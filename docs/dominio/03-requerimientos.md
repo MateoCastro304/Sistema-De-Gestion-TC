@@ -1,13 +1,13 @@
 # 03 · Requerimientos funcionales y no funcionales
 
-> Fuente: ERS V1.1 §3.2 y §3.3. Los RF detallados reciben ID `RFxx.y` (nuevo en este SDD) y se vinculan al caso de uso que los realiza.
+> Fuente: ERS V1.3 §3.2 y §3.3. Los RF detallados reciben ID `RFxx.y` (nuevo en este SDD) y se vinculan al caso de uso que los realiza.
 > Prioridad (MoSCoW): **M** = Must, **S** = Should. `⚠️ SUPUESTO`: la prioridad la asignó el analista según la categoría del CU (esencial → M); validar.
 
 ---
 
 ## Parte 1 — Requerimientos funcionales
 
-**Cobertura:** 11 RF globales · 63 RF detallados · todos tienen al menos un CU.
+**Cobertura:** 11 RF globales · 65 RF detallados · todos tienen al menos un CU.
 
 ### RF01 · Administrar Fábricas y Encargados (clientes)
 
@@ -98,36 +98,38 @@ Reglas: RN01 (rubro «Particular»).
 
 | ID | Requerimiento detallado | CU | Actor | Prio |
 |---|---|---|---|---|
-| RF08.1 | Registrar Solicitud de Cotización, con documentación adjunta (PDF, planos, fotos de pieza patrón, diseño 3D) | CU-13 | ERP | M |
-| RF08.2 | Registrar Cotización (datos generales y cotización secuencial de ítems) | CU-14 | EC | M |
+| RF08.1 | Registrar Solicitud de Cotización, con documentación adjunta (PDF, planos, fotos de pieza patrón, diseño 3D) y asignación del encargado de cotización | CU-13 | ERP | M |
+| RF08.2 | Registrar Cotización (datos generales y cotización secuencial de ítems; la cotización se crea en `Borrador` al confirmar los datos generales; incluye el registro de los ítems y sus componentes y la aplicación de las condiciones comerciales: condición de pago, descuentos y seña) | CU-14, CU-14.1, CU-14.2, CU-14.3 | EC | M |
 | RF08.3 | Generar Cotización a partir de una Cotización Anterior (precarga procesos y costos modificables) | CU-17 | EC | M |
-| RF08.4 | Modificar Cotización (solo en `Borrador` o `Cotizado`: descuentos, señas, datos generales, piezas, materiales, procesos, proveedores y cantidades; todo cambio va al historial) `🔁 D-04` | CU-18 | EC | M |
+| RF08.4 | Modificar Cotización (solo en `Borrador` o `Cotizado`; si está vencida se genera una nueva cotización de la misma solicitud; descuentos porcentuales generales o por ítem, señas, condición de pago, datos generales, piezas, materiales, procesos, proveedores y cantidades; toda variación queda en el historial) | CU-18 | EC | M |
 | RF08.5 | Generar Informe de Cotización (PDF con formato propio) | CU-20 | EC | M |
 | RF08.6 | Enviar Informe de Cotización (mail o WhatsApp) | CU-21 | EC + SC/SM | M |
 | RF08.7 | Verificar Validez de Oferta (automático: `Cotizado` con plazo vencido → `Vencido`) | CU-22 | Temporizador | M |
-| RF08.8 | Guardar Cotización como Borrador (retomar sin perder lo cargado) | CU-14 (A1, A18) | EC | M |
+| RF08.8 | Guardar Cotización como Borrador (retomar sin perder lo cargado o eliminar el borrador) | CU-14 (A1, A9, A10) | EC | M |
+| RF08.9 | Registrar Desestimación de Solicitud de Cotización (con motivo; solo si ninguna de sus cotizaciones está adjudicada ni cotizada vigente; elimina los borradores) | CU-62 | EC | M |
 
-Reglas: RN03–RN12, RN19–RN33.
+Reglas: RN02–RN12, RN19–RN33, RN45–RN48.
 
 ### RF09 · Consultar Historial
 
 | ID | Requerimiento detallado | CU | Actor | Prio |
 |---|---|---|---|---|
-| RF09.1 | Consultar Historial de Cotizaciones de una Pieza (por nº de plano: fecha, adjudicación, dólar del momento, desvío, observaciones, acceso a hoja de ruta) | CU-16 | EC | M |
-| RF09.2 | Consultar Cotizaciones (por cliente, fábrica, nº de plano, estado, responsable, descripción y rango de fechas) | CU-15 | EC | M |
+| RF09.1 | Consultar Historial de Cotizaciones de una Pieza (por nº de plano, con todas sus revisiones y variantes agrupadas por pieza: fecha, adjudicación, dólar del momento, desvío, observaciones, acceso a hoja de ruta) | CU-16 | EC | M |
+| RF09.2 | Consultar Cotizaciones (por cliente, fábrica, nº de plano, estado, responsable de la cotización, descripción y rango de fechas) | CU-15 | EC | M |
 | RF09.3 | Consultar Historial de Compras a Proveedores (material, calidad, presentación, cantidad, precio unitario, fecha; filtros por proveedor, material y fechas) | CU-55 | EC | S |
 | RF09.4 | Consultar Historial de Cotizaciones por Fábrica | CU-15 (filtro por fábrica) | EC | S |
 | RF09.5 | Consultar Trabajos Realizados (por fábrica, material, descripción; acceso a cotización de origen, hoja de ruta y desvíos) | CU-56 | ER | S |
 
-Reglas: RN08, RN42, RN43.
+Reglas: RN08, RN42, RN48.
 
 ### RF10 · Gestionar Trabajos Adjudicados
 
 | ID | Requerimiento detallado | CU | Actor | Prio |
 |---|---|---|---|---|
-| RF10.1 | Registrar Orden de Compra (aprobación total o parcial; **congela el precio en cada OT** `🔁 D-02`; genera una OT por ítem adjudicado) | CU-23 | ERP | M |
-| RF10.2 | Consultar Órdenes de Trabajo (**no facturadas** `🔁 D-03`; filtros por estado y descripción) | CU-19 | JT | M |
-| RF10.3 | Registrar Compra de Material (permite cambiar proveedor o material respecto de lo cotizado; registra precio real total; OT → `MaterialPedido`) | CU-25 | JT | M |
+| RF10.1 | Registrar Orden de Compra (aprobación total o parcial, **única por cotización**; permite ajustar el precio unitario de cada ítem adjudicado y registrar observaciones; **fija el precio**; genera una OT por ítem adjudicado) | CU-23 | ERP | M |
+| RF10.2 | Consultar Órdenes de Trabajo (en cualquier estado, mostrando por defecto las que aún no fueron facturadas ni canceladas; filtros por estado y descripción) | CU-19 | JT | M |
+| RF10.3 | Registrar Compra de Material (permite cambiar proveedor o material —calidad, presentación, cantidad— respecto de lo cotizado; registra precio real total; OT → `MaterialPedido`) | CU-25 | JT | M |
+| RF10.12 | Registrar Contratación a Proveedores (servicios tercerizados, insumo de pintura y repuestos: confirma o cambia el proveedor cotizado y registra el costo real; queda en el historial) | CU-63 | JT | M |
 | RF10.4 | Registrar Recepción de Material (OT → `PteConstruccion`) | CU-26 | JT | M |
 | RF10.5 | Registrar Inicio de Construcción (OT → `EnConstruccion`; genera la hoja de ruta con los procesos planificados) | CU-27 | JT | M |
 | RF10.6 | Modificar Hoja de Ruta (cambia procesos sin modificar el precio; queda en el historial) | CU-28 | JT | M |
@@ -135,9 +137,9 @@ Reglas: RN08, RN42, RN43.
 | RF10.8 | Registrar Entrega de Trabajo (OT → `Entregado`; nº de remito; admite entrega parcial) | CU-31 | ERP | M |
 | RF10.9 | Registrar Facturación de Trabajo (OT → `Facturado`; nº de factura; admite facturación parcial; cierra el ciclo) | CU-32 | ERP | M |
 | RF10.10 | Validar Plazo de Entrega (automático, diario: marca demorados sin cambiar el estado) | CU-29 | Temporizador | M |
-| RF10.11 | Registrar Cancelación de Trabajo (excepcional, con motivo, solo antes de `Finalizado`) | CU-24 | JT | M |
+| RF10.11 | Registrar Cancelación de Trabajo (excepcional, con motivo, solo antes de `Finalizado`) | CU-24 | ERP | M |
 
-Reglas: RN33–RN41, RN43.
+Reglas: RN33–RN41, RN42.
 
 ### RF11 · Generar Reportes y Estadísticas
 
@@ -145,16 +147,25 @@ Reglas: RN33–RN41, RN43.
 |---|---|---|---|---|
 | RF11.1 | Generar Reporte Mensual de Facturación (total facturado por cliente en un mes) | CU-49 | ER | S |
 | RF11.2 | Generar Reporte Anual de Facturación por Rubro (total facturado por rubro en un año) | CU-50 | ER | S |
-| RF11.3 | Generar Estadísticas de Desvíos de Cotizaciones (desvío promedio de cotizaciones adjudicadas y entregadas; filtros por mes, cliente y EC; compara tiempo real vs. planificado por proceso, material comprado vs. planificado y precio hora real) | CU-51 | ER | S |
-| RF11.4 | Generar Estadística de Efectividad de Adjudicación (cotizaciones adjudicadas / cotizaciones emitidas; filtros por período, cliente y EC) | CU-57 | ER | S |
+| RF11.3 | Generar Estadísticas de Desvíos de Cotizaciones (desvío promedio de cotizaciones adjudicadas y entregadas; filtros por mes, cliente y encargado de cotización —responsable de la cotización—; compara tiempo real vs. planificado por proceso, material comprado vs. planificado y precio hora real) | CU-51 | ER | S |
+| RF11.4 | Generar Estadística de Efectividad de Adjudicación (proporción de solicitudes concretadas sobre el total de solicitudes concretadas y desestimadas en el período; filtros por período, cliente y encargado de cotización asignado a la solicitud) | CU-57 | ER | S |
 
-Reglas: RN40, RN41. RNF: RNF06, RNF17.
+Reglas: RN40, RN41, RN45, RN48. RNF: RNF06, RNF17.
 
 **Fórmula de efectividad (RF11.4):**
 ```
-efectividad = #cotizaciones{Adjudicado, AdjudicadoParcial} / #cotizaciones emitidas{Cotizado, Vencido, Adjudicado, AdjudicadoParcial}
+efectividad = #solicitudes{Concretada} / #solicitudes{Concretada, Desestimada}   [en el período]
 ```
-`⚠️ SUPUESTO` Las cotizaciones en `PteCotizacion` y `Borrador` no cuentan como "emitidas".
+
+### Requerimientos futuros
+
+Identificados en la elicitación y fuera del alcance de esta versión:
+
+- Margen de ganancia configurable sobre el costo del ítem. Hoy el costo total del ítem es su precio, porque la empresa obtiene su ganancia ajustando el precio hora de los tipos de proceso (RN24).
+- Conservar en cada cotización el nivel de detalle elegido para su informe, para que una reimpresión reproduzca el mismo informe (RN30).
+- Recotización formal: vincular una nueva cotización con la cotización vencida que reemplaza y actualizar automáticamente sus precios por variación del dólar (dividiendo el precio por el dólar de aquella fecha y multiplicándolo por el actual).
+- Registrar, para cada ítem adjudicado, su precio cotizado y su precio pactado, para analizar las diferencias producto de la negociación.
+- Adjudicar en una orden de compra posterior los ítems que no fueron adjudicados en una adjudicación parcial.
 
 ---
 
@@ -188,16 +199,16 @@ efectividad = #cotizaciones{Adjudicado, AdjudicadoParcial} / #cotizaciones emiti
 | RNF20 | Compatibilidad | Integración con WhatsApp | E | SÍ |
 | RNF21 | Confiabilidad | Tolerancia a fallos y trazabilidad de envíos | P | SÍ |
 
-`⚠️ SUPUESTO` Las columnas Clas. y Arq. las asignó el analista; la ERS V1.1 no las incluye.
+`⚠️ SUPUESTO` Las columnas Clas. y Arq. las asignó el analista; la ERS no las incluye.
 
 ### Detalle
 
 #### RNF01 · Usabilidad — Carga guiada y secuencial de la cotización
-- **Requisito:** el sistema guía al EC en la carga de cada ítem en este orden: tipo de trabajo → material → procesos propios → tercerizados → tratamientos superficiales → repuestos.
+- **Requisito:** el sistema guía al EC en la carga de cada ítem en este orden: tipo de trabajo → material → procesos propios → procesos tercerizados (incluidos los tratamientos superficiales y térmicos) → pintura → repuestos.
   - Al terminar cada ítem pregunta si requiere tercerizaciones (RN21) y si se quiere agregar otro ítem.
   - Muestra **siempre el subtotal acumulado**.
   - Permite **volver a un ítem ya cargado sin perder información**.
-- **Verificación:** prueba de aceptación sobre CU-14 (curso normal + A15) comprobando la secuencia, el subtotal visible en cada paso y la edición de un ítem previo sin pérdida.
+- **Verificación:** prueba de aceptación sobre CU-14 y CU-14.1 (curso normal y edición de un ítem, A5) comprobando la secuencia, el subtotal visible en cada paso y la edición de un ítem previo sin pérdida.
 
 #### RNF02 · Usabilidad — Facilidad de aprendizaje y lenguaje del dominio
 - **Requisito:**
@@ -219,7 +230,7 @@ efectividad = #cotizaciones{Adjudicado, AdjudicadoParcial} / #cotizaciones emiti
   - La hoja de ruta se imprime en **A4, blanco y negro**, legible en el taller.
   - Muestra destacados el nº de OT, la pieza y su nº de plano.
   - Tiene espacios diferenciados para escribir a mano: responsables, tiempos reales, material usado y observaciones.
-  - `🔁 D-01` No incluye costos ni precios hora.
+  - No incluye costos ni precios hora (información comercial reservada, RN42).
 - **Verificación:** impresión de prueba revisada por el JT.
 
 #### RNF05 · Eficiencia — Tiempo de respuesta
@@ -251,21 +262,20 @@ efectividad = #cotizaciones{Adjudicado, AdjudicadoParcial} / #cotizaciones emiti
   - **Cierre automático de sesión tras 30 min de inactividad**.
 - **Verificación:** tests de integración de login, bloqueo y expiración.
 
-#### RNF09 · Seguridad — Control de acceso por rol y confidencialidad `🔁 D-01` `🔁 D-03`
+#### RNF09 · Seguridad — Control de acceso por rol y confidencialidad
 - **Requisito:**
-  - El sistema restringe la información visible y las operaciones según el rol (ver `07-matriz-rbac.md`).
-  - El JT:
-    - ve en la consulta operativa **solo trabajos adjudicados no facturados**;
-    - registra horas y ejecución de procesos;
-    - **del dinero solo ve los precios de materiales**; no accede a precios hora, costos de procesos, precios pactados o finales, descuentos, márgenes ni desvíos económicos.
-  - La información interna (costos, márgenes, horas reales, desvíos) se mantiene separada de la información para el cliente (precio final, plazo, condición de pago).
+  - El sistema restringe la información visible y las operaciones disponibles según el rol del usuario, aplicando los **tres niveles de RN42** (ver `07-matriz-rbac.md`):
+    - el informe al cliente solo contiene el nivel (a), información al cliente;
+    - el JT solo accede al nivel (b), información de producción: material, tercerizados, pintura y repuestos con sus costos cotizados y reales, procesos propios sin importes, horas reales y desvíos no económicos;
+    - el nivel (c), información comercial reservada (costo hora, mano de obra, costo total del ítem, precios cotizados y pactados, descuentos, seña, condición de pago, desvío económico, facturación), solo lo ven los roles comerciales.
   - Planos y diseños 3D del cliente solo son accesibles para usuarios autenticados y autorizados.
   - **El filtrado se hace en el backend**: las respuestas de la API para un rol no incluyen campos prohibidos para ese rol.
 - **Verificación:** por cada endpoint × rol de la matriz, test de integración que afirme el código HTTP **y la ausencia de las claves prohibidas en el cuerpo de la respuesta**.
 
 #### RNF10 · Seguridad — Trazabilidad y no repudio
 - **Requisito:**
-  - Toda modificación sobre cotizaciones, precios de piezas, precios hora de tipos de proceso, hojas de ruta y estados de OT se registra con: **usuario, fecha y hora, valor anterior y valor nuevo**.
+  - Toda modificación sobre cotizaciones emitidas, precios de piezas, precios hora de tipos de proceso, hojas de ruta y estados de OT se registra con: **usuario, fecha y hora, valor anterior y valor nuevo**.
+  - Se exceptúa el ajuste de precios al registrar la orden de compra, que se justifica en sus observaciones (RN33).
   - Ningún rol puede modificar ni eliminar esos registros.
 - **Verificación:** por cada operación, test que verifique la entrada en `HistorialCambio` con el usuario autenticado; test de que no existe operación de edición o borrado del historial.
 
@@ -302,14 +312,15 @@ efectividad = #cotizaciones{Adjudicado, AdjudicadoParcial} / #cotizaciones emiti
   - rubros;
   - presentaciones y unidades de medida de materiales;
   - plazo de validez de las cotizaciones;
-  - porcentajes de descuento y seña.
+  - porcentajes de descuento y seña;
+  - cantidad de días para advertir sobre solicitudes con todas sus cotizaciones vencidas (RN45).
 - **Verificación:** cambiar cada parámetro desde la UI y verificar su efecto.
 - `⚠️ SUPUESTO` Presentaciones, unidades de medida y tipos de proveedor no tienen CU de ABM (en el modelo son atributos o un catálogo); definir si se administran como enumerados configurables.
 
 #### RNF16 · Mantenibilidad — Modularidad y testabilidad
 - **Requisito:**
   - Separación en capas: interfaz, lógica de negocio y acceso a datos.
-  - Las reglas de cálculo (costos, descuentos, señas, conversión de moneda, desvíos: RN14, RN18, RN20, RN22–RN28, RN40) van en **componentes independientes con pruebas automatizadas**.
+  - Las reglas de cálculo (costos, descuentos, señas, conversión de moneda, desvíos) van en **componentes independientes con pruebas automatizadas** (RN14, RN18, RN20, RN22–RN28, RN40, RN46).
 - **Verificación:** cobertura de tests unitarios sobre esas reglas en CI.
 
 #### RNF17 · Compatibilidad — Formatos de archivo

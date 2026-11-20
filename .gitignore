@@ -126,7 +126,6 @@ Desktop.ini
 #  Configuración local de Claude Code. Los archivos que ya estaban versionados
 #  (ej: frontend/.claude/launch.json) siguen versionados.
 # -----------------------------------------------------------------------------
-.claude/
 .atl
 
 /tema-login

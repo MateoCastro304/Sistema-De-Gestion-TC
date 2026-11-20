@@ -1,6 +1,6 @@
 # 00 · Índice y convenciones — Sistema de Gestión Tornería Castro SRL
 
-> **Qué es esto.** La documentación de análisis del sistema (ERS, Casos de Uso y Modelo de Dominio V1.1) organizada en archivos Markdown delimitados. Cada archivo trata un único tema y cada ítem tiene un ID estable que se puede referenciar desde código, tests, issues y PRs.
+> **Qué es esto.** La documentación de análisis del sistema (ERS, Casos de Uso y Modelo de Dominio V1.3) organizada en archivos Markdown delimitados. Cada archivo trata un único tema y cada ítem tiene un ID estable que se puede referenciar desde código, tests, issues y PRs.
 
 ---
 
@@ -10,11 +10,11 @@
 |---|---|---|---|
 | 00 | `00-indice-y-convenciones.md` | Este archivo: índice y convenciones | — |
 | 01 | `01-introduccion-alcance.md` | Flujo propuesto, objetivos, alcance y **no alcance**, perspectiva del producto y restricciones. El contexto, el propósito y los usuarios están en [`vision-general.md`](../vision-general.md); el glosario, en [`glosario.md`](../glosario.md) | `OBJ-xx` |
-| 02 | `02-reglas-de-negocio.md` | Las 44 reglas de negocio, tipificadas y trazadas | `RN01`…`RN44` |
+| 02 | `02-reglas-de-negocio.md` | Las 48 reglas de negocio, tipificadas y trazadas (RN43 deprecada) | `RN01`…`RN48` |
 | 03 | `03-requerimientos.md` | Requerimientos funcionales (globales y detallados) y no funcionales | `RF01`…`RF11`, `RF01.1`…, `RNF01`…`RNF21` |
-| 04 | `04-actores-y-casos-de-uso.md` | Actores, catálogo de 61 CU, diagramas de CU, descripciones de CU 13 y CU 14 | `CU-01`…`CU-61` |
+| 04 | `04-actores-y-casos-de-uso.md` | Actores, catálogo de 66 CU, diagramas de CU, descripciones de CU 13, CU 14, CU 14.1, CU 14.2 y CU 14.3 | `CU-01`…`CU-63`, `CU-14.1`…`CU-14.3` |
 | 05 | `05-modelo-de-dominio.md` | Diagrama de clases (Mermaid) y argumentación | Clases del dominio |
-| 06 | `06-maquinas-de-estado.md` | Máquinas de estado de `Cotizacion` y `OrdenDeTrabajo` + tabla evento ↔ CU | Estados y transiciones |
+| 06 | `06-maquinas-de-estado.md` | Máquinas de estado de `Cotizacion`, `SolicitudCotizacion` y `OrdenDeTrabajo` + tabla evento ↔ CU | Estados y transiciones |
 | 07 | `07-matriz-rbac.md` | Roles × operaciones y visibilidad de datos por rol | Permisos |
 | 08 | `08-erd.md` *(pendiente)* | Diagrama entidad-relación derivado de `schema.prisma` | — |
 
@@ -28,12 +28,11 @@
 
 | Prefijo | Elemento | Ejemplo | Nota |
 |---|---|---|---|
-| `RNxx` | Regla de negocio | `RN34` | Numeración de la ERS V1.1 |
+| `RNxx` | Regla de negocio | `RN34` | Numeración de la ERS V1.3 |
 | `RFxx` | Requerimiento funcional global | `RF08` | |
 | `RFxx.y` | Requerimiento funcional detallado (alcance) | `RF08.3` | Numeración nueva, introducida en esta documentación |
-| `RNFxx` | Requerimiento no funcional | `RNF09` | Numeración de la ERS V1.1 |
-| `CU-xx` | Caso de uso | `CU-23` | Numeración del documento de CU V1.1 |
-| `D-xx` | Decisión de análisis posterior a la V1.1 | `D-02` | Indica qué cambió respecto de la V1.1 |
+| `RNFxx` | Requerimiento no funcional | `RNF09` | Numeración de la ERS V1.3 |
+| `CU-xx` | Caso de uso | `CU-23` | Numeración del documento de CU V1.3 (los abstractos del CU 14 son `CU-14.1`…`CU-14.3`) |
 
 Si un ítem se elimina, **no se reutiliza su número**: se marca `~~DEPRECADO~~` con el motivo.
 
@@ -41,8 +40,7 @@ Si un ítem se elimina, **no se reutiliza su número**: se marca `~~DEPRECADO~~`
 
 | Marca | Significado |
 |---|---|
-| *(sin marca)* | Transcripción fiel de la documentación V1.1 |
-| `🔁 D-xx` | Texto modificado respecto de la documentación V1.1 |
+| *(sin marca)* | Transcripción fiel de la documentación V1.3 |
 | `⚠️ SUPUESTO` | Inferencia del analista no confirmada explícitamente por el cliente; validar antes de implementar si es crítica |
 
 ### 2.3 Nomenclatura (alineada con el modelo de dominio)
@@ -52,7 +50,7 @@ Si un ítem se elimina, **no se reutiliza su número**: se marca `~~DEPRECADO~~`
 | Clase | PascalCase, singular | `OrdenDeTrabajo`, `ItemCotizacion` |
 | Atributo | camelCase | `fechaVtoOferta`, `estaDemorado` |
 | Método / evento | camelCase con `()` | `adjudicar()`, `marcarDemorado()` |
-| Estado | PascalCase compacto (como en los diagramas) | `PteCotizacion`, `EnConstruccion` |
+| Estado | PascalCase compacto (como en los diagramas) | `EnCotizacion`, `EnConstruccion` |
 | Caso de uso | Frase verbal en infinitivo | `Registrar Orden de Compra` |
 
 ### 2.4 Abreviaturas de actores
@@ -66,3 +64,4 @@ Si un ítem se elimina, **no se reutiliza su número**: se marca `~~DEPRECADO~~`
 | Versión | Fecha | Responsable | Cambios |
 |---|---|---|---|
 | DOM 1.0 | 15/10/2026 | M. Castro | Primera versión en Markdown. Hace referencia a la documentación V1.1 (ERS, Casos de Uso y Modelo de Dominio). |
+| DOM 2.0 | 20/11/2026 | M. Castro | Actualización a la documentación V1.3: reglas RN45 a RN48 y RN43 deprecada; casos de uso CU-14.1 a CU-14.3, CU-62 y CU-63; máquina de estados de la solicitud; identidad de la pieza y `Documento`; costos de lote y por unidad; niveles de información de RN42. Se quitan las marcas de decisiones D-01 a D-05, ya incorporadas en la V1.3. |

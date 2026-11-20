@@ -1,6 +1,6 @@
 # Matriz de permisos — Castro Tornería
 
-Fuente: historias de usuario del Jira (proyecto **DTC**) y actores de *Casos de Uso V1.1*. Actualizado el 15/10/2026.
+Fuente: historias de usuario del Jira (proyecto **DTC**) y actores de *Casos de Uso V1.3*. Actualizado el 20/11/2026.
 
 ## Cómo leerla
 
@@ -34,7 +34,7 @@ Roles: **ERP** Encargado de Recepción · **EC** Encargado de Cotización · **A
 | DTC-95 | 43 | Consultar rubro | | ✅ | | | | | |
 | DTC-99 | 44 | Registrar baja de rubro | | ✅ | | | | | |
 | **Catálogos técnicos** |||||||||
-| DTC-107 | 33 | Registrar proveedor | | | ✅¹ | ✅ | | | |
+| DTC-107 | 33 | Registrar proveedor | | | ✅¹ | ✅ | ✅ | | |
 | DTC-110 | 34 | Modificar proveedor | | | ✅¹ | ✅ | | | |
 | DTC-108 | 35 | Consultar proveedores | | | ✅¹ | ✅ | | | |
 | DTC-109 | 36 | Registrar baja de proveedores | | | ✅¹ | ✅ | | | |
@@ -49,19 +49,24 @@ Roles: **ERP** Encargado de Recepción · **EC** Encargado de Cotización · **A
 | **Cotizaciones** |||||||||
 | DTC-2 | 13 | Registrar solicitud de cotización | | ✅ | | | | | |
 | DTC-1 | 14 | Registrar cotización | | | ✅ | | | | |
+| DTC-228 | 14.1 | Registrar ítem de cotización | | | ✅ | | | | |
+| DTC-230 | 14.2 | Registrar componentes de conjunto | | | ✅ | | | | |
+| DTC-229 | 14.3 | Aplicar condiciones comerciales | | | ✅ | | | | |
 | DTC-3 | 15 | Consultar cotizaciones | | | ✅ | | | | |
 | DTC-4 | 16 | Consultar historial de cotizaciones de una pieza | | | ✅ | | | | |
 | DTC-5 | 17 | Generar cotización a partir de una anterior | | | ✅ | | | | |
 | DTC-6 | 18 | Modificar cotización | | | ✅ | | | | |
 | DTC-8 | 20 | Generar informe de cotización | | | ✅ | | | | |
 | DTC-9 | 21 | Enviar informe de cotización | | | ✅ | | | | |
-| DTC-215 | 55 | Consultar historial de compras a proveedores | | | ✅ | | | | |
+| DTC-215 | 55 | Consultar historial de compras a proveedores | | | ✅ | | ✅ | | |
+| DTC-231 | 62 | Registrar desestimación de solicitud de cotización | | | ✅ | | | | |
 | DTC-20 | 22 | Verificar validez de oferta | *Sistema* | | | | | | |
 | DTC-10 | 23 | Registrar orden de compra | | ✅ | | | | | |
 | **Taller** |||||||||
 | DTC-7 | 19 | Consultar órdenes de trabajo | | | | | ✅ | | |
-| DTC-11 | 24 | Registrar cancelación de trabajo | | | | | ✅ | | |
+| DTC-11 | 24 | Registrar cancelación de trabajo | | ✅ | | | | | |
 | DTC-12 | 25 | Registrar compra de material | | | | | ✅ | | |
+| — | 63 | Registrar contratación a proveedores | | | | | ✅ | | |
 | DTC-13 | 26 | Registrar recepción de material | | | | | ✅ | | |
 | DTC-14 | 27 | Registrar inicio de construcción | | | | | ✅ | | |
 | DTC-21 | 28 | Modificar hoja de ruta | | | | | ✅ | | |
@@ -86,6 +91,9 @@ Roles: **ERP** Encargado de Recepción · **EC** Encargado de Cotización · **A
 | DTC-132 | 08 | Registrar baja de usuario | | | | | | | ✅ |
 
 ## Notas para el API contract
+
+- CU-63 todavía no tiene historia de usuario en Jira.
+- Lo que ve cada rol dentro de una operación (niveles de información de RN42) está en [`07-matriz-rbac.md`](07-matriz-rbac.md) §2.
 
 - Sin sesión válida → `401`. Con sesión pero sin ninguno de los roles de la fila → `403`.
 - CU-21 usa servicios externos (servidor de correo y de mensajería); el permiso se valida solo para EC.
