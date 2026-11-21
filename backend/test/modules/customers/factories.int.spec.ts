@@ -47,9 +47,7 @@ describe('Factories', () => {
     it('rechaza un cuit con formato inválido y no guarda nada', async () => {
       const category = await createCategory();
 
-      const res = await api
-        .post('/factories')
-        .send(aFactoryBody({ categoryId: category.id, cuit: '123' }));
+      const res = await api.post('/factories').send(aFactoryBody({ categoryId: category.id, cuit: '123' }));
 
       expectError(res, 400, 'Bad Request', ['cuit']);
       expect(await getPrisma().factory.count()).toBe(0);
@@ -108,9 +106,7 @@ describe('Factories', () => {
     it('actualiza la razón social', async () => {
       const existing = await createFactory();
 
-      const res = await api
-        .patch(`/factories/${existing.id}`)
-        .send({ legalName: 'Nuevo Nombre S.A.' });
+      const res = await api.patch(`/factories/${existing.id}`).send({ legalName: 'Nuevo Nombre S.A.' });
 
       expect(expectData(res, 200)).toMatchObject({ id: String(existing.id), legalName: 'Nuevo Nombre S.A.' });
       const saved = await getPrisma().factory.findUnique({ where: { id: existing.id } });

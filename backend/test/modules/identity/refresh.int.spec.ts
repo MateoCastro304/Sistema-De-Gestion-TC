@@ -31,7 +31,13 @@ describe('POST /auth/refresh', () => {
   async function createUser(username: string, roleCodes: string[]) {
     dni += 1;
     const employee = await getPrisma().employee.create({
-      data: { firstName: 'Diego', lastName: 'Castro', dni: String(dni), position: 'EMPLOYEE', searchKey: 'diego castro' },
+      data: {
+        firstName: 'Diego',
+        lastName: 'Castro',
+        dni: String(dni),
+        position: 'EMPLOYEE',
+        searchKey: 'diego castro',
+      },
     });
     return getPrisma().user.create({
       data: {
@@ -88,8 +94,12 @@ describe('POST /auth/refresh', () => {
       const res = await refreshWith(refreshToken);
 
       expect(await getPrisma().userSession.count()).toBe(1);
-      const old = await getPrisma().refreshToken.findUniqueOrThrow({ where: { tokenHash: hashRefreshToken(refreshToken) } });
-      const next = await getPrisma().refreshToken.findUniqueOrThrow({ where: { tokenHash: hashRefreshToken(tokenOf(res)) } });
+      const old = await getPrisma().refreshToken.findUniqueOrThrow({
+        where: { tokenHash: hashRefreshToken(refreshToken) },
+      });
+      const next = await getPrisma().refreshToken.findUniqueOrThrow({
+        where: { tokenHash: hashRefreshToken(tokenOf(res)) },
+      });
       expect(old.revokedAt).not.toBeNull();
       expect(old.replacedBy).toBe(next.id);
       expect(await getPrisma().refreshToken.count({ where: { revokedAt: null } })).toBe(1);
@@ -109,7 +119,7 @@ describe('POST /auth/refresh', () => {
     it('returns the roles the user has now, not the ones from the login', async () => {
       const { user, refreshToken } = await loginAs('dcastro', ['EC']);
       await getPrisma().userRole.deleteMany({ where: { userId: user.id } });
-      await getPrisma().userRole.create({ data: { userId: user.id, roleId: (await roleId('AS')) } });
+      await getPrisma().userRole.create({ data: { userId: user.id, roleId: await roleId('AS') } });
 
       const res = await refreshWith(refreshToken);
 

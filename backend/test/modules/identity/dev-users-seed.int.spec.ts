@@ -34,9 +34,12 @@ describe('seedDevUsers', () => {
 
     const users = await getPrisma().user.findMany({ include: { roles: { include: { role: true } }, employee: true } });
     expect(users).toHaveLength(7);
-    expect(users.map((u) => u.roles.map((r) => r.role.code)).flat().sort()).toEqual([
-      'AS', 'AS', 'AT', 'AT', 'EC', 'EC', 'ER', 'ER', 'ERP', 'ERP', 'JT', 'JT',
-    ]);
+    expect(
+      users
+        .map((u) => u.roles.map((r) => r.role.code))
+        .flat()
+        .sort(),
+    ).toEqual(['AS', 'AS', 'AT', 'AT', 'EC', 'EC', 'ER', 'ER', 'ERP', 'ERP', 'JT', 'JT']);
     expect(new Set(users.map((u) => u.employeeId)).size).toBe(7);
   });
 
@@ -54,7 +57,10 @@ describe('seedDevUsers', () => {
   it('gives the system administrator the administration position and no creator, as the first employee of the system', async () => {
     await seedDevUsers(getPrisma(), hasher);
 
-    const admin = await getPrisma().user.findUniqueOrThrow({ where: { username: 'admin' }, include: { employee: true } });
+    const admin = await getPrisma().user.findUniqueOrThrow({
+      where: { username: 'admin' },
+      include: { employee: true },
+    });
 
     expect(admin.employee.position).toBe('ADMINISTRATION');
     expect(admin.employee.createdByUserId).toBeNull();
@@ -124,13 +130,16 @@ describe('seedDevUsers', () => {
     expect(await getPrisma().employee.count()).toBe(8);
   });
 
-  it.each(['', 'corta', 'sieteee'])('rejects the password %p: the minimum is 8 characters (RNF08)', async (password) => {
-    const weak = [{ ...DEV_USERS[0], password }, ...DEV_USERS.slice(1)];
+  it.each(['', 'corta', 'sieteee'])(
+    'rejects the password %p: the minimum is 8 characters (RNF08)',
+    async (password) => {
+      const weak = [{ ...DEV_USERS[0], password }, ...DEV_USERS.slice(1)];
 
-    await expect(seedDevUsers(getPrisma(), hasher, weak)).rejects.toThrow(/8 caracteres/);
+      await expect(seedDevUsers(getPrisma(), hasher, weak)).rejects.toThrow(/8 caracteres/);
 
-    expect(await getPrisma().user.count()).toBe(0);
-  });
+      expect(await getPrisma().user.count()).toBe(0);
+    },
+  );
 
   it('uses usernames that can be typed and are valid under the usernames rule (lowercase, up to 30 characters)', () => {
     for (const { username } of DEV_USERS) {

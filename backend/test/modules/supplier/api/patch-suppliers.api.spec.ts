@@ -24,9 +24,7 @@ describe('PATCH /suppliers/:id', () => {
   it('200 Supplier updated successfully', async () => {
     const supplier = await createSupplier({ legalName: 'Original Supplier Name' });
 
-    const response = await api
-      .patch(`/suppliers/${supplier.id}`)
-      .send({ address: 'Nueva direccion 123' });
+    const response = await api.patch(`/suppliers/${supplier.id}`).send({ address: 'Nueva direccion 123' });
 
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({
@@ -49,18 +47,14 @@ describe('PATCH /suppliers/:id', () => {
   it('200 sets the observation', async () => {
     const supplier = await createSupplier({ legalName: 'Sin observacion' });
 
-    const response = await api
-      .patch(`/suppliers/${supplier.id}`)
-      .send({ observation: 'Entrega los martes' });
+    const response = await api.patch(`/suppliers/${supplier.id}`).send({ observation: 'Entrega los martes' });
 
     expect(response.status).toBe(200);
     expect(response.body.observation).toBe('Entrega los martes');
   });
 
   it('404 Supplier not found', async () => {
-    const response = await api
-      .patch('/suppliers/999999')
-      .send({ address: 'Nueva direccion 123' });
+    const response = await api.patch('/suppliers/999999').send({ address: 'Nueva direccion 123' });
 
     expect(response.status).toBe(404);
     expect(response.body).toMatchObject({ statusCode: 404, error: 'Not Found', id: 999999 });
@@ -69,9 +63,7 @@ describe('PATCH /suppliers/:id', () => {
   it('404 for an inactive supplier', async () => {
     const supplier = await createSupplier({ legalName: 'Dado de baja', isActive: false });
 
-    const response = await api
-      .patch(`/suppliers/${supplier.id}`)
-      .send({ address: 'Nueva direccion 123' });
+    const response = await api.patch(`/suppliers/${supplier.id}`).send({ address: 'Nueva direccion 123' });
 
     expect(response.status).toBe(404);
   });
@@ -79,9 +71,7 @@ describe('PATCH /suppliers/:id', () => {
   it('400 supplierType cannot be updated', async () => {
     const supplier = await createSupplier({ legalName: 'Original Supplier Name' });
 
-    const response = await api
-      .patch(`/suppliers/${supplier.id}`)
-      .send({ supplierType: 'PAINT' });
+    const response = await api.patch(`/suppliers/${supplier.id}`).send({ supplierType: 'PAINT' });
 
     expect(response.status).toBe(400);
     expect(response.body.message.join(' ')).toContain('supplierType');
@@ -99,9 +89,7 @@ describe('PATCH /suppliers/:id', () => {
   it('400 field does not exist', async () => {
     const supplier = await createSupplier({ legalName: 'Original Supplier Name' });
 
-    const response = await api
-      .patch(`/suppliers/${supplier.id}`)
-      .send({ nonExistentField: 'foo' });
+    const response = await api.patch(`/suppliers/${supplier.id}`).send({ nonExistentField: 'foo' });
 
     expect(response.status).toBe(400);
     expect(response.body.message.join(' ')).toContain('nonExistentField');
@@ -111,9 +99,7 @@ describe('PATCH /suppliers/:id', () => {
     await createSupplier({ legalName: 'Otro Proveedor' });
     const supplier = await createSupplier({ legalName: 'Aceros del Sur' });
 
-    const response = await api
-      .patch(`/suppliers/${supplier.id}`)
-      .send({ legalName: 'OTRO PROVEEDOR' });
+    const response = await api.patch(`/suppliers/${supplier.id}`).send({ legalName: 'OTRO PROVEEDOR' });
 
     expect(response.status).toBe(409);
     expect(response.body).toMatchObject({ statusCode: 409, field: 'legalName' });

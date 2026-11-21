@@ -51,9 +51,7 @@ describe('Managers', () => {
     it('rechaza un mail con formato inválido y no guarda nada', async () => {
       const factory = await createFactory();
 
-      const res = await api
-        .post(`/factories/${factory.id}/managers`)
-        .send(aManagerBody({ mail: 'no-es-un-mail' }));
+      const res = await api.post(`/factories/${factory.id}/managers`).send(aManagerBody({ mail: 'no-es-un-mail' }));
 
       expectError(res, 400, 'Bad Request', ['mail']);
       expect(await getPrisma().customer.count()).toBe(0);
@@ -62,9 +60,7 @@ describe('Managers', () => {
     it('rechaza un encargado sin mail ni teléfono y no guarda nada', async () => {
       const factory = await createFactory();
 
-      const res = await api
-        .post(`/factories/${factory.id}/managers`)
-        .send(aManagerBody({ mail: null, phone: null }));
+      const res = await api.post(`/factories/${factory.id}/managers`).send(aManagerBody({ mail: null, phone: null }));
 
       expectError(res, 400, 'Bad Request');
       expect(await getPrisma().customer.count()).toBe(0);
@@ -73,9 +69,7 @@ describe('Managers', () => {
     it('rechaza un encargado sin nombre y no guarda nada', async () => {
       const factory = await createFactory();
 
-      const res = await api
-        .post(`/factories/${factory.id}/managers`)
-        .send(aManagerBody({ firstName: '' }));
+      const res = await api.post(`/factories/${factory.id}/managers`).send(aManagerBody({ firstName: '' }));
 
       expectError(res, 400, 'Bad Request', ['firstName']);
       expect(await getPrisma().customer.count()).toBe(0);
@@ -174,9 +168,7 @@ describe('Managers', () => {
     it('responde 404 si no existe', async () => {
       const factory = await createFactory();
 
-      const res = await api
-        .patch(`/factories/${factory.id}/managers/999999`)
-        .send({ firstName: 'X' });
+      const res = await api.patch(`/factories/${factory.id}/managers/999999`).send({ firstName: 'X' });
 
       expectError(res, 404, 'Not Found');
     });
@@ -186,9 +178,7 @@ describe('Managers', () => {
     it('da de baja lógica al encargado (204, sin cuerpo)', async () => {
       const existing = await createManager();
 
-      const res = await api.patch(
-        `/factories/${existing.factoryId}/managers/${existing.id}/deactivate`,
-      );
+      const res = await api.patch(`/factories/${existing.factoryId}/managers/${existing.id}/deactivate`);
 
       expectNoContent(res);
       const saved = await getPrisma().customer.findUnique({

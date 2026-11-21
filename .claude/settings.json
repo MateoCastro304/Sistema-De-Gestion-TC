@@ -1,0 +1,76 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git show*)",
+      "PowerShell(git status*)",
+      "PowerShell(git diff*)",
+      "PowerShell(git log*)",
+      "PowerShell(git show*)",
+      "Bash(node .claude/hooks/pruebas/correr.mjs*)",
+      "Bash(docker compose * ps*)",
+      "Write(backend/test/**)",
+      "Edit(backend/test/**)",
+      "Write(.claude/plans/**)",
+      "Edit(.claude/plans/**)"
+    ],
+    "ask": [
+      "Bash(git commit*)",
+      "Bash(git push*)",
+      "PowerShell(git commit*)",
+      "PowerShell(git push*)",
+      "Edit(docs/dominio/**)",
+      "Write(docs/dominio/**)",
+      "Edit(docs/decisiones/**)",
+      "Write(docs/decisiones/**)",
+      "Edit(docs/api-contract/**)",
+      "Write(docs/api-contract/**)",
+      "Edit(docs/arquitectura/**)",
+      "Write(docs/arquitectura/**)",
+      "Edit(.claude/hooks/**)",
+      "Write(.claude/hooks/**)",
+      "Edit(.claude/agents/**)",
+      "Write(.claude/agents/**)",
+      "Edit(.claude/settings.json)",
+      "Write(.claude/settings.json)",
+      "Edit(scripts/**)",
+      "Write(scripts/**)"
+    ],
+    "deny": [
+      "Bash(npx prisma migrate reset:*)",
+      "Bash(prisma migrate reset:*)",
+      "PowerShell(npx prisma migrate reset:*)",
+      "PowerShell(prisma migrate reset:*)",
+      "Bash(make migrate*)",
+      "Bash(*prisma migrate*)",
+      "Bash(*prisma:migrate*)",
+      "Bash(*prisma db push*)",
+      "PowerShell(make migrate*)",
+      "PowerShell(*prisma migrate*)",
+      "PowerShell(*prisma:migrate*)",
+      "PowerShell(*prisma db push*)",
+      "Read(**/.env)",
+      "Read(**/.env.dev)",
+      "Read(**/.env.prod)",
+      "Read(**/.env.test)",
+      "Read(**/.env.local)",
+      "Read(**/.env.storage.dev)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guardia.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

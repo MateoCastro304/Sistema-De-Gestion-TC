@@ -48,10 +48,7 @@ export class AuthController {
   /** No lleva cuerpo ni `Authorization`: la sesión se identifica con la cookie `refresh_token`. */
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
-  async refresh(
-    @Req() request: Request,
-    @Res({ passthrough: true }) response: Response,
-  ): Promise<SessionResponseBody> {
+  async refresh(@Req() request: Request, @Res({ passthrough: true }) response: Response): Promise<SessionResponseBody> {
     const cookies = request.cookies as Record<string, string | undefined> | undefined;
 
     try {

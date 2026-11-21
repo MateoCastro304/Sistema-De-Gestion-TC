@@ -56,14 +56,12 @@ describe('validate (auth variables)', () => {
   });
 
   it('rejects SameSite=None without Secure, which browsers discard', () => {
-    expect(() =>
-      validate({ ...baseEnv, COOKIE_REFRESH_SAMESITE: 'None', COOKIE_SECURE: 'false' }),
-    ).toThrow(/COOKIE_SECURE/);
+    expect(() => validate({ ...baseEnv, COOKIE_REFRESH_SAMESITE: 'None', COOKIE_SECURE: 'false' })).toThrow(
+      /COOKIE_SECURE/,
+    );
   });
 
   it('keeps rejecting an environment where the two JWT secrets match', () => {
-    expect(() => validate({ ...baseEnv, JWT_REFRESH_SECRET: baseEnv.JWT_SECRET })).toThrow(
-      /JWT_REFRESH_SECRET/,
-    );
+    expect(() => validate({ ...baseEnv, JWT_REFRESH_SECRET: baseEnv.JWT_SECRET })).toThrow(/JWT_REFRESH_SECRET/);
   });
 });

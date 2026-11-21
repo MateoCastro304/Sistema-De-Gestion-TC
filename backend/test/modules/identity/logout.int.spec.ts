@@ -31,7 +31,13 @@ describe('POST /auth/logout', () => {
   async function createUser(username: string) {
     dni += 1;
     const employee = await getPrisma().employee.create({
-      data: { firstName: 'Diego', lastName: 'Castro', dni: String(dni), position: 'EMPLOYEE', searchKey: 'diego castro' },
+      data: {
+        firstName: 'Diego',
+        lastName: 'Castro',
+        dni: String(dni),
+        position: 'EMPLOYEE',
+        searchKey: 'diego castro',
+      },
     });
     return getPrisma().user.create({
       data: {

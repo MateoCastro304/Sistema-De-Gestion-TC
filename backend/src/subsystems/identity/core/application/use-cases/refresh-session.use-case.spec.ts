@@ -6,7 +6,13 @@ import { SessionExpired } from '../../domain/errors/session-expired.error';
 import { hashRefreshToken } from '../../domain/refresh-token-secret';
 import { AuthenticateUser } from './authenticate-user.use-case';
 import { RefreshSession } from './refresh-session.use-case';
-import { FakePasswordHasher, FakeSessionPolicy, FakeTokenIssuer, FixedClock, anAuthUser } from './test-support/identity-fakes';
+import {
+  FakePasswordHasher,
+  FakeSessionPolicy,
+  FakeTokenIssuer,
+  FixedClock,
+  anAuthUser,
+} from './test-support/identity-fakes';
 
 const IP = '10.0.0.1';
 const MINUTE = 60;

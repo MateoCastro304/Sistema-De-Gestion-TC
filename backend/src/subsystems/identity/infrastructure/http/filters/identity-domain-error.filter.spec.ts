@@ -20,7 +20,11 @@ function run(exception: Parameters<IdentityDomainErrorFilter['catch']>[0]) {
 
   new IdentityDomainErrorFilter().catch(exception, host);
 
-  return { status: status.mock.calls[0][0] as number, body: json.mock.calls[0][0] as Record<string, unknown>, setHeader };
+  return {
+    status: status.mock.calls[0][0] as number,
+    body: json.mock.calls[0][0] as Record<string, unknown>,
+    setHeader,
+  };
 }
 
 describe('IdentityDomainErrorFilter', () => {

@@ -128,6 +128,11 @@ Desktop.ini
 # -----------------------------------------------------------------------------
 .atl
 
+# Harness de Claude Code: se versiona .claude/ salvo lo personal y lo generado.
+.claude/settings.local.json
+.claude/state/
+.claude/audit/
+
 /tema-login
 
 # Documentos de seguimiento del trabajo asistido (ODD): locales de cada dev.

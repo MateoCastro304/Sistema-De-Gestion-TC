@@ -48,9 +48,7 @@ describe('[CU33] Register Supplier', () => {
   it('TC-02: Supplier with no assigned type', async () => {
     const before = await getPrisma().supplier.count();
 
-    const response = await api
-      .post('/suppliers')
-      .send(aSupplier({ supplierType: undefined }));
+    const response = await api.post('/suppliers').send(aSupplier({ supplierType: undefined }));
 
     expect(response.status).toBe(400);
     expect(await getPrisma().supplier.count()).toBe(before);
@@ -62,9 +60,7 @@ describe('[CU33] Register Supplier', () => {
 
     // Distinta capitalizacion: la razon social es unica sin distinguir
     // mayusculas, igual que el indice supplier_legal_name_active_key.
-    const response = await api
-      .post('/suppliers')
-      .send(aSupplier({ legalName: 'corblock' }));
+    const response = await api.post('/suppliers').send(aSupplier({ legalName: 'corblock' }));
 
     expect(response.status).toBe(409);
     expect(response.body).toMatchObject({ statusCode: 409, field: 'legalName' });
@@ -93,9 +89,7 @@ describe('[CU33] Register Supplier', () => {
 
     // La baja es logica y no hay reactivacion, asi que la razon social y el
     // CUIT de un proveedor dado de baja quedan libres.
-    const response = await api
-      .post('/suppliers')
-      .send(aSupplier({ legalName: 'EDASA', cuit }));
+    const response = await api.post('/suppliers').send(aSupplier({ legalName: 'EDASA', cuit }));
 
     expect(response.status).toBe(201);
     expect(response.body.id).not.toBe(inactive.id);
@@ -104,9 +98,7 @@ describe('[CU33] Register Supplier', () => {
   });
 
   it('TC-06: Only legalName and supplierType are required', async () => {
-    const response = await api
-      .post('/suppliers')
-      .send({ legalName: 'Minimo SA', supplierType: 'PROCESS' });
+    const response = await api.post('/suppliers').send({ legalName: 'Minimo SA', supplierType: 'PROCESS' });
 
     expect(response.status).toBe(201);
     expect(response.body).toMatchObject({

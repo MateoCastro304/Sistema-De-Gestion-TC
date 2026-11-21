@@ -5,7 +5,13 @@ import { Unauthenticated } from '../../domain/errors/unauthenticated.error';
 import { AuthenticateUser } from './authenticate-user.use-case';
 import { Logout } from './logout.use-case';
 import { RefreshSession } from './refresh-session.use-case';
-import { FakePasswordHasher, FakeSessionPolicy, FakeTokenIssuer, FixedClock, anAuthUser } from './test-support/identity-fakes';
+import {
+  FakePasswordHasher,
+  FakeSessionPolicy,
+  FakeTokenIssuer,
+  FixedClock,
+  anAuthUser,
+} from './test-support/identity-fakes';
 
 describe('Logout', () => {
   let sessions: InMemorySessionRepository;

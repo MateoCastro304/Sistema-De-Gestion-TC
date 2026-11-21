@@ -21,17 +21,18 @@ const NAMES: Record<number, string> = {
  * formato de error del contrato (incluido `code`, `path` y `timestamp`).
  */
 export function toHttpException(error: unknown): unknown {
-  if (
-    !(
-      error instanceof Unauthenticated ||
-      error instanceof AccessTokenExpired ||
-      error instanceof SessionExpired ||
-      error instanceof Forbidden
-    )
-  ) {
+  if (!(
+    error instanceof Unauthenticated ||
+    error instanceof AccessTokenExpired ||
+    error instanceof SessionExpired ||
+    error instanceof Forbidden
+  )) {
     return error;
   }
 
   const status = error instanceof Forbidden ? HttpStatus.FORBIDDEN : HttpStatus.UNAUTHORIZED;
-  return new HttpException({ statusCode: status, error: NAMES[status], code: error.code, message: error.message }, status);
+  return new HttpException(
+    { statusCode: status, error: NAMES[status], code: error.code, message: error.message },
+    status,
+  );
 }

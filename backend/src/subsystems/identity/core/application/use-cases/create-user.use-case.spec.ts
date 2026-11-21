@@ -1,6 +1,5 @@
 import { CreateUser } from './create-user.use-case';
 import { Employee } from '../../domain/entities/employee.entity';
-import { User } from '../../domain/entities/user.entity';
 import { EmployeeNotFoundForUser } from '../../domain/errors/employee-not-found-for-user.error';
 import { EmployeeInactive } from '../../domain/errors/employee-inactive.error';
 import { EmployeeAlreadyHasUser } from '../../domain/errors/employee-already-has-user.error';

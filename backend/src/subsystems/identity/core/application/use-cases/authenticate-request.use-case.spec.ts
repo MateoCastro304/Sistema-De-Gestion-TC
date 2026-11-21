@@ -5,7 +5,13 @@ import { AccessTokenExpired } from '../../domain/errors/access-token-expired.err
 import { Unauthenticated } from '../../domain/errors/unauthenticated.error';
 import { AuthenticateRequest } from './authenticate-request.use-case';
 import { AuthenticateUser } from './authenticate-user.use-case';
-import { FakePasswordHasher, FakeSessionPolicy, FakeTokenIssuer, FixedClock, anAuthUser } from './test-support/identity-fakes';
+import {
+  FakePasswordHasher,
+  FakeSessionPolicy,
+  FakeTokenIssuer,
+  FixedClock,
+  anAuthUser,
+} from './test-support/identity-fakes';
 
 const MINUTE = 60;
 const DAY = 24 * 3600;

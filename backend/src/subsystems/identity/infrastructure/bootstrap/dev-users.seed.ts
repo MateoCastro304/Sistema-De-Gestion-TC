@@ -29,13 +29,69 @@ export type DevUser = {
  * `NODE_ENV=production`, pero nunca se debe sembrar una base compartida.
  */
 export const DEV_USERS: readonly DevUser[] = [
-  { username: 'admin', password: 'admin123', roles: ['AS'], firstName: 'Administrador', lastName: 'del Sistema', dni: '10000001', position: 'ADMINISTRATION' },
-  { username: 'recepcion', password: 'recepcion123', roles: ['ERP'], firstName: 'Encargado', lastName: 'de Recepción', dni: '10000002', position: 'EMPLOYEE' },
-  { username: 'cotizacion', password: 'cotizacion123', roles: ['EC'], firstName: 'Encargado', lastName: 'de Cotización', dni: '10000003', position: 'EMPLOYEE' },
-  { username: 'tecnico', password: 'tecnico123', roles: ['AT'], firstName: 'Administrativo', lastName: 'Técnico', dni: '10000004', position: 'EMPLOYEE' },
-  { username: 'taller', password: 'taller123', roles: ['JT'], firstName: 'Jefe', lastName: 'de Taller', dni: '10000005', position: 'WORKSHOP_HEAD' },
-  { username: 'reportes', password: 'reportes123', roles: ['ER'], firstName: 'Encargado', lastName: 'de Reportes', dni: '10000006', position: 'EMPLOYEE' },
-  { username: 'superadmin', password: 'superadmin123', roles: ['JT', 'ERP', 'EC', 'ER', 'AT', 'AS'], firstName: 'Super', lastName: 'Administrador', dni: '10000007', position: 'ADMINISTRATION' },
+  {
+    username: 'admin',
+    password: 'admin123',
+    roles: ['AS'],
+    firstName: 'Administrador',
+    lastName: 'del Sistema',
+    dni: '10000001',
+    position: 'ADMINISTRATION',
+  },
+  {
+    username: 'recepcion',
+    password: 'recepcion123',
+    roles: ['ERP'],
+    firstName: 'Encargado',
+    lastName: 'de Recepción',
+    dni: '10000002',
+    position: 'EMPLOYEE',
+  },
+  {
+    username: 'cotizacion',
+    password: 'cotizacion123',
+    roles: ['EC'],
+    firstName: 'Encargado',
+    lastName: 'de Cotización',
+    dni: '10000003',
+    position: 'EMPLOYEE',
+  },
+  {
+    username: 'tecnico',
+    password: 'tecnico123',
+    roles: ['AT'],
+    firstName: 'Administrativo',
+    lastName: 'Técnico',
+    dni: '10000004',
+    position: 'EMPLOYEE',
+  },
+  {
+    username: 'taller',
+    password: 'taller123',
+    roles: ['JT'],
+    firstName: 'Jefe',
+    lastName: 'de Taller',
+    dni: '10000005',
+    position: 'WORKSHOP_HEAD',
+  },
+  {
+    username: 'reportes',
+    password: 'reportes123',
+    roles: ['ER'],
+    firstName: 'Encargado',
+    lastName: 'de Reportes',
+    dni: '10000006',
+    position: 'EMPLOYEE',
+  },
+  {
+    username: 'superadmin',
+    password: 'superadmin123',
+    roles: ['JT', 'ERP', 'EC', 'ER', 'AT', 'AS'],
+    firstName: 'Super',
+    lastName: 'Administrador',
+    dni: '10000007',
+    position: 'ADMINISTRATION',
+  },
 ];
 
 export type SeedDevUsersResult = {
@@ -61,9 +117,7 @@ export async function seedDevUsers(
 ): Promise<SeedDevUsersResult> {
   const weak = users.find((dev) => dev.password.length < MIN_PASSWORD_LENGTH);
   if (weak) {
-    throw new Error(
-      `La contraseña de "${weak.username}" tiene que tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`,
-    );
+    throw new Error(`La contraseña de "${weak.username}" tiene que tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`);
   }
 
   const result: SeedDevUsersResult = { created: [], existing: [] };

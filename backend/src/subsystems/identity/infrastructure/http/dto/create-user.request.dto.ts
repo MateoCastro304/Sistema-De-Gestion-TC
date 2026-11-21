@@ -10,6 +10,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { trim } from '../../../../../shared/http/trim.transform';
 import { ROLES } from '../../../core/domain/value-objects/role.vo';
 import type { Role } from '../../../core/domain/value-objects/role.vo';
 
@@ -29,7 +30,7 @@ export class CreateUserRequestDto {
 
   @MaxLength(30, { message: 'El nombre de usuario no puede superar los 30 caracteres' })
   @MinLength(1, { message: 'Ingresá el nombre de usuario' })
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(trim)
   @IsString({ message: 'Ingresá el nombre de usuario' })
   username!: string;
 

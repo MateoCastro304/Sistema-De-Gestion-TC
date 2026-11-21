@@ -49,54 +49,42 @@ describe('POST /suppliers', () => {
   });
 
   it('400 legalName missing', async () => {
-    const response = await api
-      .post('/suppliers')
-      .send(aSupplier({ legalName: undefined }));
+    const response = await api.post('/suppliers').send(aSupplier({ legalName: undefined }));
 
     expect(response.status).toBe(400);
     expect(response.body.message.join(' ')).toContain('legalName');
   });
 
   it('400 legalName over 80 characters', async () => {
-    const response = await api
-      .post('/suppliers')
-      .send(aSupplier({ legalName: 'a'.repeat(81) }));
+    const response = await api.post('/suppliers').send(aSupplier({ legalName: 'a'.repeat(81) }));
 
     expect(response.status).toBe(400);
     expect(response.body.message.join(' ')).toContain('legalName');
   });
 
   it('400 supplierType missing', async () => {
-    const response = await api
-      .post('/suppliers')
-      .send(aSupplier({ supplierType: undefined }));
+    const response = await api.post('/suppliers').send(aSupplier({ supplierType: undefined }));
 
     expect(response.status).toBe(400);
     expect(response.body.message.join(' ')).toContain('supplierType');
   });
 
   it('400 unknown supplierType', async () => {
-    const response = await api
-      .post('/suppliers')
-      .send(aSupplier({ supplierType: 'procc' }));
+    const response = await api.post('/suppliers').send(aSupplier({ supplierType: 'procc' }));
 
     expect(response.status).toBe(400);
     expect(response.body.message.join(' ')).toContain('supplierType');
   });
 
   it('400 cuit with a malformed pattern', async () => {
-    const response = await api
-      .post('/suppliers')
-      .send(aSupplier({ cuit: '3046033121-2' }));
+    const response = await api.post('/suppliers').send(aSupplier({ cuit: '3046033121-2' }));
 
     expect(response.status).toBe(400);
     expect(response.body.message.join(' ')).toContain('cuit');
   });
 
   it('400 cuit that is not a number at all', async () => {
-    const response = await api
-      .post('/suppliers')
-      .send(aSupplier({ cuit: 'e-stonoesuncu-it' }));
+    const response = await api.post('/suppliers').send(aSupplier({ cuit: 'e-stonoesuncu-it' }));
 
     expect(response.status).toBe(400);
     expect(response.body.message.join(' ')).toContain('cuit');
@@ -106,9 +94,7 @@ describe('POST /suppliers', () => {
     // Pasa el patron del DTO y lo rechaza el value object Cuit, asi que el 400
     // sale del DomainErrorFilter y no del ValidationPipe: trae `message` como
     // string, no como arreglo.
-    const response = await api
-      .post('/suppliers')
-      .send(aSupplier({ cuit: '30-70987654-3' }));
+    const response = await api.post('/suppliers').send(aSupplier({ cuit: '30-70987654-3' }));
 
     expect(response.status).toBe(400);
     expect(response.body).toMatchObject({
@@ -119,18 +105,14 @@ describe('POST /suppliers', () => {
   });
 
   it('400 invalid contactEmail', async () => {
-    const response = await api
-      .post('/suppliers')
-      .send(aSupplier({ contactEmail: 'not.valid@' }));
+    const response = await api.post('/suppliers').send(aSupplier({ contactEmail: 'not.valid@' }));
 
     expect(response.status).toBe(400);
     expect(response.body.message.join(' ')).toContain('contactEmail');
   });
 
   it('400 unknown property', async () => {
-    const response = await api
-      .post('/suppliers')
-      .send({ ...aSupplier(), nonExistentField: 'foo' });
+    const response = await api.post('/suppliers').send({ ...aSupplier(), nonExistentField: 'foo' });
 
     expect(response.status).toBe(400);
     expect(response.body.message.join(' ')).toContain('nonExistentField');
@@ -140,9 +122,7 @@ describe('POST /suppliers', () => {
     const payload = aSupplier({ legalName: 'Aceros del Sur' });
     await api.post('/suppliers').send(payload);
 
-    const response = await api
-      .post('/suppliers')
-      .send(aSupplier({ legalName: 'Aceros del Sur' }));
+    const response = await api.post('/suppliers').send(aSupplier({ legalName: 'Aceros del Sur' }));
 
     expect(response.status).toBe(409);
     expect(response.body).toMatchObject({

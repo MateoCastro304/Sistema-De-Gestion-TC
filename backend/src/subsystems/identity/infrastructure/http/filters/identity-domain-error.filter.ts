@@ -8,12 +8,7 @@ import { Unauthenticated } from '../../../core/domain/errors/unauthenticated.err
 import { UserBlocked } from '../../../core/domain/errors/user-blocked.error';
 
 type HandledError =
-  | InvalidCredentials
-  | UserBlocked
-  | Unauthenticated
-  | AccessTokenExpired
-  | SessionExpired
-  | Forbidden;
+  InvalidCredentials | UserBlocked | Unauthenticated | AccessTokenExpired | SessionExpired | Forbidden;
 
 /**
  * Traduce los errores de sesión y autorización al cuerpo de error del contrato

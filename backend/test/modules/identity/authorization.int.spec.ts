@@ -99,7 +99,9 @@ describe('Authorization (all the endpoints require a session and a permission)',
 
       expect(registeredRoutes().length).toBeGreaterThanOrEqual(25);
       expect(keys).toEqual(expect.arrayContaining(PUBLIC_ROUTES));
-      expect(keys).toEqual(expect.arrayContaining(['GET /suppliers', 'GET /categories', 'PATCH /process-types/:processTypeId']));
+      expect(keys).toEqual(
+        expect.arrayContaining(['GET /suppliers', 'GET /categories', 'PATCH /process-types/:processTypeId']),
+      );
     });
 
     it('401 UNAUTHENTICATED on every registered route except the public ones', async () => {
@@ -356,7 +358,10 @@ describe('Authorization (all the endpoints require a session and a permission)',
 
       await getPrisma().userSession.update({
         where: { id: user.sessionId },
-        data: { startedAt: new Date(Date.now() - 10 * 60 * 1000), lastActivityAt: new Date(Date.now() - 5 * 60 * 1000) },
+        data: {
+          startedAt: new Date(Date.now() - 10 * 60 * 1000),
+          lastActivityAt: new Date(Date.now() - 5 * 60 * 1000),
+        },
       });
       await user.get('/suppliers');
       expect(await lastActivity()).toBeGreaterThan(Date.now() - 10 * 1000);

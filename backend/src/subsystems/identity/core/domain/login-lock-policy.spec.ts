@@ -211,8 +211,6 @@ describe('assertUsableTier', () => {
   });
 
   it('names the offending variable, so the error is actionable', () => {
-    expect(() => assertUsableTier({ ...TIER, ladderSeconds: [] }, 'LOGIN_LOCK_USER')).toThrow(
-      /LOGIN_LOCK_USER_LADDER/,
-    );
+    expect(() => assertUsableTier({ ...TIER, ladderSeconds: [] }, 'LOGIN_LOCK_USER')).toThrow(/LOGIN_LOCK_USER_LADDER/);
   });
 });

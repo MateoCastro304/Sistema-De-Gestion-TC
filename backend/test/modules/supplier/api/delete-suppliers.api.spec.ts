@@ -68,9 +68,7 @@ describe('DELETE /suppliers/:id', () => {
 
     await api.delete(`/suppliers/${supplier.id}`);
 
-    const response = await api
-      .post('/suppliers')
-      .send(aSupplier({ legalName: 'EDASA', cuit }));
+    const response = await api.post('/suppliers').send(aSupplier({ legalName: 'EDASA', cuit }));
 
     expect(response.status).toBe(201);
     expect(response.body.id).not.toBe(supplier.id);

@@ -114,7 +114,9 @@ describe('SessionAuthGuard', () => {
   it('does not take another scheme for a Bearer token', async () => {
     authenticateRequest.execute.mockRejectedValue(new Unauthenticated());
 
-    await rejectedBy(guard.canActivate(contextFor(routes.anyUser, Routes, { headers: { authorization: 'Basic abc' } })));
+    await rejectedBy(
+      guard.canActivate(contextFor(routes.anyUser, Routes, { headers: { authorization: 'Basic abc' } })),
+    );
 
     expect(authenticateRequest.execute).toHaveBeenCalledWith({ accessToken: undefined });
   });

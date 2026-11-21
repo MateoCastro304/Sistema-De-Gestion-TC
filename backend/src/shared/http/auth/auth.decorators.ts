@@ -21,7 +21,9 @@ export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);
 
 /** Si la ruta (o su controlador) es `@Public()`. Lo usan los dos guards. */
 export function isPublicRoute(reflector: Reflector, context: ExecutionContext): boolean {
-  return reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC_KEY, [context.getHandler(), context.getClass()]) === true;
+  return (
+    reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC_KEY, [context.getHandler(), context.getClass()]) === true
+  );
 }
 
 /**
