@@ -13,6 +13,7 @@ import { casosCierre } from './cierre.casos.mjs';
 import { hashBackend, escribirMarca, anotarSesion } from '../lib/estado.mjs';
 import { contratoVigente, rutaHU, numeroHU } from '../../../scripts/lib/fuentes.mjs';
 import { huActivas } from '../lib/comun.mjs';
+import { casosAcceso } from './acceso.casos.mjs';
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 const raizReal = path.resolve(aqui, '..', '..', '..');
@@ -73,7 +74,7 @@ function resultado(proceso) {
   return `error (exit ${proceso.status}): ${proceso.stderr.trim().split('\n')[0]}`;
 }
 
-function correr(hook, casos) {
+function correr(hook, casos, args = []) {
   const escenarios = new Map();
   let fallas = 0;
   for (const [nombre, evento, espera, escenario] of casos) {
@@ -84,7 +85,7 @@ function correr(hook, casos) {
     }
     let entrada = typeof evento === 'string' ? evento : JSON.stringify(evento);
     entrada = entrada.replace('<RAIZ>', raizReal.replace(/\\/g, '\\\\'));
-    const proceso = spawnSync(process.execPath, [path.join(aqui, '..', hook)], {
+    const proceso = spawnSync(process.execPath, [path.join(aqui, '..', hook), ...args], {
       input: entrada,
       encoding: 'utf8',
       env: { ...process.env, CLAUDE_PROJECT_DIR: proyecto },
@@ -93,7 +94,7 @@ function correr(hook, casos) {
     const obtenido = resultado(proceso);
     const ok = obtenido === espera;
     if (!ok) fallas++;
-    console.log(`${ok ? '✅' : '❌'} ${hook} · ${nombre}${ok ? '' : ` → esperaba ${espera}, dio ${obtenido}`}`);
+    console.log(`${ok ? '✅' : '❌'} ${[hook, ...args].join(' ')} · ${nombre}${ok ? '' : ` → esperaba ${espera}, dio ${obtenido}`}`);
   }
   for (const dir of escenarios.values()) rmSync(dir, { recursive: true, force: true });
   return fallas;
@@ -224,6 +225,7 @@ const fallas =
   correrReglas(casosFronteras) +
   correr('fronteras.mjs', casosHookFronteras) +
   correr('verificacion-pendiente.mjs', casosCierre) +
+  Object.entries(casosAcceso).reduce((n, [perfil, casos]) => n + correr('acceso-agente.mjs', casos, [perfil]), 0) +
   registrar.fallas +
   fuentes.fallas +
   plantilla.fallas;
@@ -232,6 +234,7 @@ const total =
   casosFronteras.length +
   casosHookFronteras.length +
   casosCierre.length +
+  Object.values(casosAcceso).reduce((n, casos) => n + casos.length, 0) +
   registrar.total +
   fuentes.total +
   plantilla.total;
