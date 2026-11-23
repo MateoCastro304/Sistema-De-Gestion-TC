@@ -10,6 +10,9 @@
       "PowerShell(git log*)",
       "PowerShell(git show*)",
       "Bash(node .claude/hooks/pruebas/correr.mjs*)",
+      "Bash(node .claude/hooks/fronteras.mjs*)",
+      "Bash(node scripts/verificar.mjs*)",
+      "PowerShell(node scripts/verificar.mjs*)",
       "Bash(docker compose * ps*)",
       "Write(backend/test/**)",
       "Edit(backend/test/**)",
@@ -68,6 +71,34 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guardia.mjs\"",
             "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/registrar.mjs\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/fronteras.mjs\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/verificacion-pendiente.mjs\"",
+            "timeout": 30
           }
         ]
       }

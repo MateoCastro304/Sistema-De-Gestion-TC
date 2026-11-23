@@ -31,21 +31,26 @@ un ADR, **se frena y se pregunta**: no se resuelve por cuenta propia.
 
 ## Arquitectura modular y hexagonal
 
-- **Ningún import del `core` de otro subsistema.** Entre subsistemas solo se pasa por puerto + ACL. Un
+Lo marcado con **(hook F#)** lo chequea `.claude/hooks/fronteras.mjs` después de cada edición: si aparece,
+el hook lo informa y se corrige en el momento. `node .claude/hooks/fronteras.mjs --todo` revisa todo el
+backend. Los desvíos que ya existían están en `.claude/hooks/desvios-conocidos.json`, que solo se achica.
+
+- **(hook F1) Ningún import del `core` de otro subsistema.** Entre subsistemas solo se pasa por puerto + ACL. Un
   módulo exporta únicamente casos de uso, nunca repositorios ni entidades.
-- **`core/domain` no importa** NestJS, Prisma, class-validator ni nada de `application` o `infrastructure`.
-- **`core/application` no importa** `infrastructure`, `http` ni excepciones HTTP de NestJS
+- **(hook F2) `core/domain` no importa** NestJS, Prisma, class-validator ni nada de `application` o
+  `infrastructure`.
+- **(hook F3) `core/application` no importa** `infrastructure`, `http` ni excepciones HTTP de NestJS
   (`BadRequestException`, `NotFoundException`, `ConflictException`…). Lanza errores de dominio.
-- **Ningún modelo de Prisma sale de `infrastructure/persistence/`.** El mapper lo convierte en entidad. El
-  cliente se importa de `src/generated/prisma/`.
+- **(hook F4) Ningún modelo de Prisma sale de `infrastructure/persistence/`.** El mapper lo convierte en
+  entidad. El cliente se importa de `src/generated/prisma/`.
 - **Puertos:**
     - son clases abstractas que sirven de token de inyección (`{ provide: Puerto, useClass: Impl }`);
     - se nombran por la necesidad del negocio, no por la tecnología;
-    - nunca son opcionales (`puerto?:`) ni se chequean con `if (this.puerto)`.
+    - **(hook F5)** nunca son opcionales (`puerto?:`) ni se chequean con `if (this.puerto)`.
 - **Entidades:** nunca usan repositorios ni puertos. Reciben por parámetro lo que necesitan.
 - **Transacción:** sale de `TransactionManagerPort` (`shared/transaction/`). Nunca se llama al servicio de
   PDF, a S3, al correo ni a WhatsApp con una transacción abierta.
-- **Reloj:** la fecha sale de `ClockPort` (`shared/clock/`), nunca de `new Date()` en el dominio ni en la
+- **(hook F6) Reloj:** la fecha sale de `ClockPort` (`shared/clock/`), nunca de `new Date()` en el dominio ni en la
   aplicación. Construir una fecha derivada de otra (`new Date(x)`) está bien.
 - **Archivos:** el subsistema dueño de la entidad la valida y después registra el archivo en `files` por
   ACL. `files` no ofrece un alta genérica.

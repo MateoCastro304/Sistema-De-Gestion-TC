@@ -1,0 +1,107 @@
+[
+  {
+    "archivo": "backend/src/subsystems/customers/core/application/use-cases/create-factory.use-case.ts",
+    "chequeo": "F3",
+    "ref": "backend.md#desvios-conocidos"
+  },
+  {
+    "archivo": "backend/src/subsystems/customers/core/application/use-cases/create-manager.use-case.ts",
+    "chequeo": "F3",
+    "ref": "backend.md#desvios-conocidos"
+  },
+  {
+    "archivo": "backend/src/subsystems/customers/core/application/use-cases/deactivate-category.use-case.ts",
+    "chequeo": "F3",
+    "ref": "backend.md#desvios-conocidos"
+  },
+  {
+    "archivo": "backend/src/subsystems/customers/core/application/use-cases/deactivate-category.use-case.ts",
+    "chequeo": "F5",
+    "ref": "backend.md#desvios-conocidos"
+  },
+  {
+    "archivo": "backend/src/subsystems/customers/core/application/use-cases/deactivate-factory.use-case.ts",
+    "chequeo": "F3",
+    "ref": "backend.md#desvios-conocidos"
+  },
+  {
+    "archivo": "backend/src/subsystems/customers/core/application/use-cases/deactivate-factory.use-case.ts",
+    "chequeo": "F5",
+    "ref": "backend.md#desvios-conocidos"
+  },
+  {
+    "archivo": "backend/src/subsystems/customers/core/application/use-cases/deactivate-manager.use-case.ts",
+    "chequeo": "F3",
+    "ref": "backend.md#desvios-conocidos"
+  },
+  {
+    "archivo": "backend/src/subsystems/customers/core/application/use-cases/get-factory-by-id.use-case.ts",
+    "chequeo": "F3",
+    "ref": "backend.md#desvios-conocidos"
+  },
+  {
+    "archivo": "backend/src/subsystems/customers/core/application/use-cases/get-manager-by-id.use-case.ts",
+    "chequeo": "F3",
+    "ref": "backend.md#desvios-conocidos"
+  },
+  {
+    "archivo": "backend/src/subsystems/customers/core/application/use-cases/list-categories.use-case.ts",
+    "chequeo": "F3",
+    "ref": "backend.md#desvios-conocidos"
+  },
+  {
+    "archivo": "backend/src/subsystems/customers/core/application/use-cases/list-factories.use-case.ts",
+    "chequeo": "F3",
+    "ref": "backend.md#desvios-conocidos"
+  },
+  {
+    "archivo": "backend/src/subsystems/customers/core/application/use-cases/list-managers.use-case.ts",
+    "chequeo": "F3",
+    "ref": "backend.md#desvios-conocidos"
+  },
+  {
+    "archivo": "backend/src/subsystems/customers/core/application/use-cases/update-factory.use-case.ts",
+    "chequeo": "F3",
+    "ref": "backend.md#desvios-conocidos"
+  },
+  {
+    "archivo": "backend/src/subsystems/customers/core/application/use-cases/update-manager.use-case.ts",
+    "chequeo": "F3",
+    "ref": "backend.md#desvios-conocidos"
+  },
+  {
+    "archivo": "backend/src/subsystems/customers/core/domain/entities/category.ts",
+    "chequeo": "F6",
+    "ref": "backend.md#desvios-conocidos"
+  },
+  {
+    "archivo": "backend/src/subsystems/customers/core/domain/entities/factory.ts",
+    "chequeo": "F6",
+    "ref": "backend.md#desvios-conocidos"
+  },
+  {
+    "archivo": "backend/src/subsystems/customers/core/domain/entities/manager.ts",
+    "chequeo": "F6",
+    "ref": "backend.md#desvios-conocidos"
+  },
+  {
+    "archivo": "backend/src/subsystems/identity/core/domain/entities/employee.entity.ts",
+    "chequeo": "F6",
+    "ref": "sin-registrar"
+  },
+  {
+    "archivo": "backend/src/subsystems/identity/core/domain/entities/user.entity.ts",
+    "chequeo": "F6",
+    "ref": "sin-registrar"
+  },
+  {
+    "archivo": "backend/src/subsystems/identity/infrastructure/bootstrap/dev-users.seed.ts",
+    "chequeo": "F4",
+    "ref": "sin-registrar"
+  },
+  {
+    "archivo": "backend/src/subsystems/supplier/core/domain/entities/supplier.ts",
+    "chequeo": "F6",
+    "ref": "sin-registrar"
+  }
+]
