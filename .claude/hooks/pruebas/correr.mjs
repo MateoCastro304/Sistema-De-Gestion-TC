@@ -11,6 +11,8 @@ import { casosReglas as casosFronteras, casosHook as casosHookFronteras } from '
 import { analizar } from '../lib/fronteras-reglas.mjs';
 import { casosCierre } from './cierre.casos.mjs';
 import { hashBackend, escribirMarca, anotarSesion } from '../lib/estado.mjs';
+import { contratoVigente, rutaHU, numeroHU } from '../../../scripts/lib/fuentes.mjs';
+import { huActivas } from '../lib/comun.mjs';
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 const raizReal = path.resolve(aqui, '..', '..', '..');
@@ -144,13 +146,94 @@ function correrRegistrar() {
   return { fallas, total: chequeos.length };
 }
 
+/** scripts/lib/fuentes.mjs: contrato vigente y ruta de la HU, sobre carpetas temporales. */
+function correrFuentes() {
+  const dir = mkdtempSync(path.join(tmpdir(), 'harness-fuentes-'));
+  const archivo = (rel) => {
+    mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    writeFileSync(path.join(dir, rel), 'x');
+  };
+  for (const n of [1, 2, 9, 10]) archivo(`docs/api-contract/API_CONTRACT_SPRINT_${n}.md`);
+  archivo('docs/api-contract/API_CONTRACT_V3.md');
+  archivo('docs/dominio/historias-de-usuario/sprint2/hu-09-registrar-tipo.md');
+  archivo('docs/dominio/historias-de-usuario/sprint3/hu-114-otra.md');
+  archivo('docs/dominio/historias-de-usuario/sprint1/hu-05-a.md');
+  archivo('docs/dominio/historias-de-usuario/sprint2/hu-05-b.md');
+  const intentar = (f) => {
+    try {
+      return f();
+    } catch (e) {
+      return `error: ${e.message}`;
+    }
+  };
+  const chequeos = [
+    ['contrato: SPRINT_10 le gana a SPRINT_9 (numérico, no alfabético)', contratoVigente(dir) === 'docs/api-contract/API_CONTRACT_SPRINT_10.md'],
+    ['HU: "9" encuentra hu-09 en cualquier sprint', rutaHU('9', dir) === 'docs/dominio/historias-de-usuario/sprint2/hu-09-registrar-tipo.md'],
+    ['HU: "CU-09" y "HU-9" son la misma', rutaHU('CU-09', dir) === rutaHU('HU-9', dir)],
+    ['HU: "114" no confunde con "14"', rutaHU('14', dir) === null && rutaHU('114', dir) !== null],
+    ['HU: inexistente → null', rutaHU('37', dir) === null],
+    ['HU: duplicada → error con las dos rutas', /más de una HU-05/.test(intentar(() => rutaHU('5', dir)))],
+    ['HU: texto que no es número → error', /no es un número/.test(intentar(() => rutaHU('abc', dir)))],
+    ['numeroHU normaliza', numeroHU('hu-7') === '07' && numeroHU('037') === '37'],
+  ];
+  rmSync(dir, { recursive: true, force: true });
+  let fallas = 0;
+  for (const [nombre, ok] of chequeos) {
+    if (!ok) fallas++;
+    console.log(`${ok ? '✅' : '❌'} fuentes.mjs · ${nombre}`);
+  }
+  return { fallas, total: chequeos.length };
+}
+
+/** La plantilla real de progreso.md tiene que ser legible por los hooks (huActivas, Estado). */
+function correrPlantilla() {
+  const plantilla = readFileSync(
+    path.join(raizReal, '.claude', 'skills', 'implementar-hu-backend', 'plantillas', 'progreso.md'),
+    'utf8',
+  );
+  const conEstado = (estado, aprobado) =>
+    plantilla.replace(/^Estado: .+$/m, `Estado: ${estado}`).replace(/^Plan aprobado: .+$/m, `Plan aprobado: ${aprobado}`);
+  const probar = (contenido) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'harness-plantilla-'));
+    mkdirSync(path.join(dir, '.claude', 'plans', 'HU-99'), { recursive: true });
+    writeFileSync(path.join(dir, '.claude', 'plans', 'HU-99', 'progreso.md'), contenido);
+    const activas = huActivas(dir);
+    rmSync(dir, { recursive: true, force: true });
+    return activas.join();
+  };
+  const chequeos = [
+    ['plantilla recién creada: ninguna HU activa', probar(plantilla) === ''],
+    ['plan aprobado y paso en curso: HU activa', probar(conEstado('paso 2 en curso', 'sí (23/11/2026)')) === 'HU-99'],
+    ['plan aprobado y esperando aprobación: HU activa', probar(conEstado('esperando-aprobacion (paso 3)', 'sí (23/11/2026)')) === 'HU-99'],
+    ['HU cerrada: no activa', probar(conEstado('cerrada', 'sí (23/11/2026)')) === ''],
+    ['la plantilla trae exactamente una línea Estado: y una Plan aprobado:', (plantilla.match(/^Estado: /gm) || []).length === 1 && (plantilla.match(/^Plan aprobado: /gm) || []).length === 1],
+  ];
+  let fallas = 0;
+  for (const [nombre, ok] of chequeos) {
+    if (!ok) fallas++;
+    console.log(`${ok ? '✅' : '❌'} plantilla progreso.md · ${nombre}`);
+  }
+  return { fallas, total: chequeos.length };
+}
+
 const registrar = correrRegistrar();
+const fuentes = correrFuentes();
+const plantilla = correrPlantilla();
 const fallas =
   correr('guardia.mjs', casosGuardia) +
   correrReglas(casosFronteras) +
   correr('fronteras.mjs', casosHookFronteras) +
   correr('verificacion-pendiente.mjs', casosCierre) +
-  registrar.fallas;
-const total = casosGuardia.length + casosFronteras.length + casosHookFronteras.length + casosCierre.length + registrar.total;
+  registrar.fallas +
+  fuentes.fallas +
+  plantilla.fallas;
+const total =
+  casosGuardia.length +
+  casosFronteras.length +
+  casosHookFronteras.length +
+  casosCierre.length +
+  registrar.total +
+  fuentes.total +
+  plantilla.total;
 console.log(`\n${total - fallas}/${total} casos OK`);
 process.exit(fallas === 0 ? 0 : 1);

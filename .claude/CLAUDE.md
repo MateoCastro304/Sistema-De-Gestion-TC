@@ -23,17 +23,19 @@ No asumir que un subsistema, módulo, puerto o modelo existe: verificarlo en `ba
 
 | Acción | Comando |
 | --- | --- |
-| Levantar el entorno | `make dev-up` |
-| Shell del backend (usuario) | `make backend-shell` |
+| Estado del entorno (lo corre solo al abrir la sesión) | `node scripts/init.mjs --check` |
+| Verificación rápida (en cada corte de paso) | `node scripts/verificar.mjs --rapido` |
+| Verificación completa (antes de revisar y de cerrar) | `node scripts/verificar.mjs` |
+| Contrato vigente / ruta de una HU | `node scripts/lib/fuentes.mjs contrato` · `node scripts/lib/fuentes.mjs hu <nn>` |
+| Fronteras de todo el backend | `node .claude/hooks/fronteras.mjs --todo` |
+| Implementar una HU de backend | `/implementar-hu-backend HU-<nn>` |
+| Levantar el entorno (usuario) | `make dev-up` |
 | Crear migración (la corre el usuario) | `make migrate-create name=<nombre>` |
 | Aplicar migraciones (la corre el usuario) | `make migrate-dev` |
 
-Los comandos del backend corren dentro del contenedor `backend`. La IA, que no puede usar una consola
-interactiva, los corre con `exec -T`:
-
-```bash
-docker compose -f infrastructure/docker/docker-compose.yaml -f infrastructure/docker/docker-compose.dev.yaml --env-file infrastructure/docker/.env.dev --env-file infrastructure/docker/.env.storage.dev exec -T backend sh -c "npx tsc --noEmit && npx tsc --noEmit -p test/tsconfig.json && npm run lint && npm run format:check && npm test && npm run test:int"
-```
+`verificar.mjs` es la única forma de verificar: corre tsc, lint, formato y tests dentro del contenedor
+`backend` (tiene que estar arriba) y deja la marca que mira el hook de cierre. Sin esa marca no se cierra
+un turno con cambios en `backend/`.
 
 ## Flujo de trabajo: planificar todo, después avanzar paso a paso
 

@@ -13,6 +13,10 @@
       "Bash(node .claude/hooks/fronteras.mjs*)",
       "Bash(node scripts/verificar.mjs*)",
       "PowerShell(node scripts/verificar.mjs*)",
+      "Bash(node scripts/init.mjs*)",
+      "PowerShell(node scripts/init.mjs*)",
+      "Bash(node scripts/lib/fuentes.mjs*)",
+      "PowerShell(node scripts/lib/fuentes.mjs*)",
       "Bash(docker compose * ps*)",
       "Write(backend/test/**)",
       "Edit(backend/test/**)",
@@ -63,6 +67,18 @@
     ]
   },
   "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/init.mjs\" --check",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit",
