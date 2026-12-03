@@ -126,6 +126,8 @@ paths:
     $ref: './paths/users.yaml'
   /users/{userId}:
     $ref: './paths/users@{userId}.yaml'
+  /users/{userId}/deactivate:
+    $ref: './paths/users@{userId}@deactivate.yaml'
 
   /process-types:
     $ref: './paths/process-types.yaml'

@@ -4,6 +4,7 @@ import { ClockPort } from '../../../../../shared/clock/clock.port';
 import { TextKey } from '../../../../../shared/domain/text-key';
 import { PrismaClientProvider } from '../../../../../shared/infrastructure/prisma/prisma-client.provider';
 import { PrismaService } from '../../../../../shared/infrastructure/prisma/prisma.service';
+import { TransactionManagerPort } from '../../../../../shared/transaction/transaction-manager.port';
 import { User } from '../../../core/domain/entities/user.entity';
 import { EmployeeAlreadyHasUser } from '../../../core/domain/errors/employee-already-has-user.error';
 import { UsernameAlreadyExists } from '../../../core/domain/errors/username-already-exists.error';
@@ -36,6 +37,7 @@ export class PrismaUserRepository implements UserRepository {
     private readonly prisma: PrismaService,
     private readonly clients: PrismaClientProvider,
     private readonly clock: ClockPort,
+    private readonly transactions: TransactionManagerPort,
   ) {}
 
   async save(user: User): Promise<User> {
@@ -61,8 +63,8 @@ export class PrismaUserRepository implements UserRepository {
       }
     }
 
-    // No lo usa ningún caso de uso todavía (CU-06/08 no existen), pero el
-    // puerto lo exige para cuando existan. Reemplaza el set de roles entero
+    // No lo usa ningún caso de uso todavía (CU-06 no existe), pero el
+    // puerto lo exige para cuando exista. Reemplaza el set de roles entero
     // en vez de diferenciar altas/bajas: más simple, y la cardinalidad
     // (1..6 roles por usuario) hace que el costo sea irrelevante.
     const updated = await this.prisma.$transaction(async (tx) => {
@@ -128,6 +130,42 @@ export class PrismaUserRepository implements UserRepository {
     ]);
 
     return { items: await this.toDomain(rows), total };
+  }
+
+  /**
+   * El `FOR UPDATE` sobre la fila del rol `AS` pone en fila a las bajas
+   * simultáneas: sin él, dos administradores podrían darse de baja entre sí.
+   */
+  async lockAndCountOtherActiveAdmins(userId: number): Promise<number> {
+    const client = this.clients.current();
+    await client.$queryRaw`SELECT "id" FROM "role" WHERE "code" = 'AS' FOR UPDATE`;
+    return client.user.count({
+      where: {
+        id: { not: userId },
+        isActive: true,
+        employee: { isActive: true },
+        roles: { some: { role: { code: 'AS' } } },
+      },
+    });
+  }
+
+  async deactivate(user: User, now: Date): Promise<void> {
+    const userId = user.getId() as number;
+
+    await this.transactions.runInTransaction(async () => {
+      const client = this.clients.current();
+      // El motivo, la fecha y el autor (`user.getDeactivation()`) se guardan
+      // cuando `app_user` tenga las columnas.
+      await client.user.update({ where: { id: userId }, data: { isActive: user.getActive() } });
+      await client.userSession.updateMany({
+        where: { userId, endedAt: null },
+        data: { endedAt: now, endReason: 'REVOKED' },
+      });
+      await client.refreshToken.updateMany({
+        where: { session: { userId }, revokedAt: null },
+        data: { revokedAt: now },
+      });
+    });
   }
 
   /**

@@ -22,6 +22,8 @@ import { TokenIssuer } from '../core/domain/ports/token-issuer.port';
 import { UserAuthRepository } from '../core/domain/ports/user-auth.repository';
 import { CreateUser } from '../core/application/use-cases/create-user.use-case';
 import { GetUserById } from '../core/application/use-cases/get-user-by-id.use-case';
+import { DeactivateEmployeeUser } from '../core/application/use-cases/deactivate-employee-user.use-case';
+import { DeactivateUser } from '../core/application/use-cases/deactivate-user.use-case';
 import { ListUsers } from '../core/application/use-cases/list-users.use-case';
 import { UserRepository } from '../core/domain/ports/user.repository';
 import { ConfigSessionPolicy } from './config/config-session-policy';
@@ -69,6 +71,8 @@ const readerOf = (config: ConfigService) => (key: string) => {
     CreateUser,
     GetUserById,
     ListUsers,
+    DeactivateUser,
+    DeactivateEmployeeUser,
     // Guards globales (D-40): primero la sesión, después los permisos. El orden de
     // registro es el orden de ejecución.
     { provide: APP_GUARD, useClass: SessionAuthGuard },

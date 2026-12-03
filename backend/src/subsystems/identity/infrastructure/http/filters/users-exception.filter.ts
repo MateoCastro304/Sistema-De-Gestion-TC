@@ -3,6 +3,9 @@ import { Request, Response } from 'express';
 import { DomainError } from '../../../../../shared/domain/errors/domain.error';
 import { UserValidationError } from '../../../core/domain/errors/user-validation.error';
 import { UserNotFound } from '../../../core/domain/errors/user-not-found.error';
+import { UserAlreadyInactive } from '../../../core/domain/errors/user-already-inactive.error';
+import { LastAdmin } from '../../../core/domain/errors/last-admin.error';
+import { SelfDeactivation } from '../../../core/domain/errors/self-deactivation.error';
 import { UsernameAlreadyExists } from '../../../core/domain/errors/username-already-exists.error';
 import { EmployeeAlreadyHasUser } from '../../../core/domain/errors/employee-already-has-user.error';
 import { EmployeeInactive } from '../../../core/domain/errors/employee-inactive.error';
@@ -47,6 +50,42 @@ export class UsersExceptionFilter implements ExceptionFilter {
           statusCode: HttpStatus.NOT_FOUND,
           error: 'Not Found',
           code: 'USER_NOT_FOUND',
+          message: exception.message,
+        },
+      };
+    }
+
+    if (exception instanceof UserAlreadyInactive) {
+      return {
+        status: HttpStatus.CONFLICT,
+        body: {
+          statusCode: HttpStatus.CONFLICT,
+          error: 'Conflict',
+          code: 'USER_INACTIVE',
+          message: exception.message,
+        },
+      };
+    }
+
+    if (exception instanceof LastAdmin) {
+      return {
+        status: HttpStatus.CONFLICT,
+        body: {
+          statusCode: HttpStatus.CONFLICT,
+          error: 'Conflict',
+          code: 'LAST_ADMIN',
+          message: exception.message,
+        },
+      };
+    }
+
+    if (exception instanceof SelfDeactivation) {
+      return {
+        status: HttpStatus.CONFLICT,
+        body: {
+          statusCode: HttpStatus.CONFLICT,
+          error: 'Conflict',
+          code: 'SELF_DEACTIVATION',
           message: exception.message,
         },
       };

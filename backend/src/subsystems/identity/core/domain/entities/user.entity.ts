@@ -1,3 +1,4 @@
+import { UserAlreadyInactive } from '../errors/user-already-inactive.error';
 import { UserValidationError } from '../errors/user-validation.error';
 import { ROLES, Role } from '../value-objects/role.vo';
 import { UserStatus, UserStatusResolver } from '../value-objects/user-status.vo';
@@ -27,8 +28,17 @@ type ReconstructData = {
   updatedAt: Date;
 };
 
+/** Datos de la baja lógica (CU-08). */
+export type UserDeactivation = {
+  reason: string;
+  byUserId: number;
+  at: Date;
+};
+
 export class User {
   private readonly _roles: Role[];
+  // Todavía no se persiste: faltan las columnas en `app_user`.
+  private _deactivation: UserDeactivation | null = null;
 
   private constructor(
     private readonly _id: number | null,
@@ -114,6 +124,14 @@ export class User {
     return this._active;
   }
 
+  getDeactivation(): UserDeactivation | null {
+    return this._deactivation;
+  }
+
+  isAdmin(): boolean {
+    return this._roles.includes('AS');
+  }
+
   getLastAccessAt(): Date | null {
     return this._lastAccessAt;
   }
@@ -141,6 +159,23 @@ export class User {
       employeeActive: this._employeeActive,
       locked: this._locked,
     });
+  }
+
+  // CU-08: baja lógica, sin reactivación.
+  deactivate({ reason, byUserId, at }: UserDeactivation): void {
+    if (!this._active) {
+      throw new UserAlreadyInactive(this._id as number);
+    }
+    const trimmed = reason?.trim() ?? '';
+    if (trimmed.length === 0) {
+      throw new UserValidationError('Indicá el motivo de la baja', 'reason');
+    }
+    if (trimmed.length > 200) {
+      throw new UserValidationError('El motivo no puede superar los 200 caracteres', 'reason');
+    }
+    this._active = false;
+    this._deactivation = { reason: trimmed, byUserId, at };
+    this._updatedAt = at;
   }
 
   private validate() {

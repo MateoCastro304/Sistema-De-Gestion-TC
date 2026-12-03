@@ -13,9 +13,13 @@ import { UserListParams, UserListResult, UserRepository } from '../../../core/do
 export class InMemoryUserRepository implements UserRepository {
   private items: User[] = [];
   private nextId = 1;
+  /** Usuarios a los que se les cerraron las sesiones. Lo miran los tests. */
+  readonly revokedSessionsOf: number[] = [];
 
+  // Devuelve una copia, como una base: modificarla no cambia lo guardado.
   async findById(id: number): Promise<User | null> {
-    return this.items.find((u) => u.getId() === id) ?? null;
+    const found = this.items.find((u) => u.getId() === id);
+    return found ? (Object.assign(Object.create(User.prototype), found) as User) : null;
   }
 
   // Único sin distinguir mayúsculas, activo o no (CU-05 Escenario 3).
@@ -77,6 +81,15 @@ export class InMemoryUserRepository implements UserRepository {
     }
     this.items[idx] = user;
     return user;
+  }
+
+  async lockAndCountOtherActiveAdmins(userId: number): Promise<number> {
+    return this.items.filter((u) => u.getId() !== userId && u.isAdmin() && u.getStatus() !== 'INACTIVE').length;
+  }
+
+  async deactivate(user: User): Promise<void> {
+    await this.save(user);
+    this.revokedSessionsOf.push(user.getId() as number);
   }
 
   /** Total de usuarios guardados. Lo usan los tests para verificar efectos. */

@@ -26,4 +26,11 @@ export abstract class UserRepository {
   // CU-05 Escenario 4: cada empleado tiene como máximo un usuario.
   abstract findByEmployeeId(employeeId: number): Promise<User | null>;
   abstract list(params: UserListParams): Promise<UserListResult>;
+  /**
+   * Cuántos administradores (`AS`) activos hay sin contar a `userId`. Dentro de
+   * una transacción, hace esperar a cualquier otra baja hasta que se confirme.
+   */
+  abstract lockAndCountOtherActiveAdmins(userId: number): Promise<number>;
+  /** Guarda la baja (CU-08) y cierra todas las sesiones abiertas del usuario. */
+  abstract deactivate(user: User, now: Date): Promise<void>;
 }

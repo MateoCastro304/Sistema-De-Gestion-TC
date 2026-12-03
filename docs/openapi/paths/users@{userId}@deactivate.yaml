@@ -1,0 +1,92 @@
+parameters:
+  - $ref: '../components/parameters/UserIdParam.yaml'
+
+patch:
+  summary: Dar de baja un usuario
+  description: |
+    **Rol:** `AS`.
+
+    Baja lógica (CU-08): el usuario queda `INACTIVE`, se cierran sus sesiones
+    abiertas y no puede volver a ingresar. No hay reactivación. Los registros
+    que generó lo siguen referenciando y su empleado no cambia.
+
+    No se puede dar de baja al último Administrador del Sistema activo, ni a
+    uno mismo.
+  operationId: deactivateUser
+  tags:
+    - Usuarios
+  x-roles:
+    - AS
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          required:
+            - reason
+          properties:
+            reason:
+              type: string
+              minLength: 1
+              maxLength: 200
+        example:
+          reason: Dejó la empresa
+  responses:
+    '204':
+      description: Usuario dado de baja. Sin cuerpo.
+    '400':
+      description: |
+        `VALIDATION_ERROR`: falta el motivo o supera los 200 caracteres.
+        `INVALID_PATH_PARAMETER`: `userId` no es un entero.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`USER_NOT_FOUND`: no existe un usuario con ese identificador.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: |
+        - `USER_INACTIVE`: el usuario ya estaba dado de baja.
+        - `LAST_ADMIN`: es el último Administrador del Sistema activo.
+        - `SELF_DEACTIVATION`: la baja debe ejecutarla otro administrador.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+          examples:
+            alreadyInactive:
+              summary: USER_INACTIVE
+              value:
+                statusCode: 409
+                error: Conflict
+                code: USER_INACTIVE
+                message: 'El usuario ya está dado de baja.'
+                path: /api/users/8/deactivate
+                timestamp: '2026-12-03T13:00:00.000Z'
+            lastAdmin:
+              summary: LAST_ADMIN
+              value:
+                statusCode: 409
+                error: Conflict
+                code: LAST_ADMIN
+                message: 'Debe existir al menos un Administrador del Sistema activo.'
+                path: /api/users/8/deactivate
+                timestamp: '2026-12-03T13:00:00.000Z'
+            selfDeactivation:
+              summary: SELF_DEACTIVATION
+              value:
+                statusCode: 409
+                error: Conflict
+                code: SELF_DEACTIVATION
+                message: 'No podés darte de baja: la baja debe ejecutarla otro administrador.'
+                path: /api/users/8/deactivate
+                timestamp: '2026-12-03T13:00:00.000Z'
