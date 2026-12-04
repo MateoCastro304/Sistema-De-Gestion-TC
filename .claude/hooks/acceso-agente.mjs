@@ -8,7 +8,9 @@
 import { leerStdin, parsear, raiz, relativa, bloquear, permitir } from './lib/comun.mjs';
 
 const PLANTILLAS = /^\.claude\/skills\/implementar-hu-backend\/plantillas\//;
-const DOCS_SIN_OPENAPI = (r) => /^docs\//.test(r) && !/^docs\/openapi\//.test(r);
+// El OpenAPI no es fuente de verdad (manda el contrato .md vigente). Se excluye cualquier carpeta
+// `openapi` dentro de docs/ (hoy docs/api-contract/openapi/), para que no dependa de dónde esté.
+const DOCS_SIN_OPENAPI = (r) => /^docs\//.test(r) && !/(^|\/)openapi(\/|$)/i.test(r);
 const PLANES = (r) => /^\.claude\/plans\//.test(r);
 const ENV = (r) => /(^|\/)\.env(?![\w])(?![\w.-]*\.example)/.test(r);
 

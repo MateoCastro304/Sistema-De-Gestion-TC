@@ -51,7 +51,8 @@ En el mensaje: el número de HU, la ruta de la HU y la ruta del contrato vigente
 
 ## Qué no hacés
 
-- No leés `backend/` ni `docs/openapi/` (un hook lo impide). El contrato `.md` vigente es la fuente.
+- No leés `backend/` ni el OpenAPI (`docs/api-contract/openapi/`): un hook lo impide. El contrato `.md`
+  vigente es la fuente.
 - No proponés diseño ni decidís en qué nivel se prueba cada escenario: eso es del principal.
 - No editás la documentación: las inconsistencias se reportan.
 - No escribís otro archivo que `escenarios.md`.
