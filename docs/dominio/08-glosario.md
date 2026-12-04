@@ -11,15 +11,16 @@ Las abreviaturas de los actores (JT, ERP, ER, EC, AT, AS…) están en las [conv
 | **Camino de la pieza** | Ciclo completo: pedido de cotización → cotización → OC → construcción → entrega → facturación. |
 | **Cantidad efectiva** | Unidades que se fabrican de un ítem en la cotización: la cantidad pedida en un ítem de primer nivel; en una pieza hija, su cantidad por conjunto por la cantidad efectiva del padre ([RN46](dominio/02-reglas-de-negocio.md)). |
 | **Cantidad por conjunto** | Unidades de una pieza hija que lleva una unidad del ítem que la contiene. |
-| **Código interno** | Identificador que el sistema genera para una pieza sin número de plano, con el código de la fábrica (p. ej. `OC-001`); se informa al cliente ([RN06](dominio/02-reglas-de-negocio.md)). |
-| **Condición de pago** | Única por cotización: una de las formas de pago de la fábrica u otra acordada para esa oferta ([RN02](dominio/02-reglas-de-negocio.md)). |
+| **Código de fábrica** | Código de 3 caracteres alfanuméricos que el Encargado de Recepción elige al registrar la fábrica; es único sin distinguir mayúsculas, no se modifica ni se reutiliza, y forma el código interno de sus piezas sin plano ([RN01](dominio/02-reglas-de-negocio.md)). |
+| **Código interno** | Identificador que el sistema genera para una pieza sin número de plano: el código de la fábrica y un correlativo de 4 dígitos por fábrica (p. ej. `OXY-0001`); se informa al cliente ([RN06](dominio/02-reglas-de-negocio.md)). |
+| **Condición de pago** | Texto que describe cómo paga el cliente. La fábrica puede tener una; la cotización tiene una única y obligatoria, que el sistema sugiere a partir de la de la fábrica y el Encargado de Cotización puede modificar ([RN02](dominio/02-reglas-de-negocio.md)). |
 | **Conjunto / Ensamblaje** | Ítem compuesto por piezas hijas más procesos propios del conjunto (ensamblaje, pintura general, tratamiento final). |
 | **Costo de lote / costo por unidad** | Costos de lote: se estiman una vez para todo el ítem (material, tercerizados, insumo de pintura). Costos por unidad: se multiplican por la cantidad efectiva (procesos propios, mano de obra de pintura, repuestos) ([RN23](dominio/02-reglas-de-negocio.md)). |
 | **Cotización (presupuesto)** | Oferta económica formal para una solicitud, numerada con el número de la solicitud y un número de orden (p. ej. `COT-123-1`). |
 | **Demora** | Condición, no estado, de un trabajo adjudicado que todavía no se finalizó y cuya fecha de entrega pactada ya pasó; no altera su avance por los estados ([RN38](dominio/02-reglas-de-negocio.md#rn38--marcado-automático-de-trabajos-demorados)). |
 | **Desestimación** | Cierre de una solicitud cuya demanda terminó sin trabajo, con su motivo ([RN45](dominio/02-reglas-de-negocio.md), CU-62). |
 | **Desvío** | Diferencia entre lo planificado y lo real: horas, material, tercerizados, insumo de pintura y repuestos ([RN40](dominio/02-reglas-de-negocio.md)). |
-| **Días hábiles** | Unidad del plazo de entrega de cada ítem, contada desde la fecha de la orden de compra ([RN38](dominio/02-reglas-de-negocio.md)). |
+| **Días hábiles** | Días de lunes a viernes. Unidad del plazo de entrega de cada ítem, contada desde la fecha de la orden de compra ([RN38](dominio/02-reglas-de-negocio.md)), y del plazo de validez de la cotización, contado desde su emisión y sin considerar feriados ([RN29](dominio/02-reglas-de-negocio.md)). |
 | **Empleado** | Persona del personal de la empresa. Puede tener o no un usuario; su baja lógica desactiva el usuario asociado ([RN44](dominio/02-reglas-de-negocio.md)). |
 | **Encargado cliente** | Persona de una fábrica cliente que pide cotizaciones. |
 | **Fábrica cliente** | Empresa cliente; un particular se registra como fábrica de rubro «Particular». |

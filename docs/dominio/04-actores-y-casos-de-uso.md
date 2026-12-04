@@ -53,10 +53,10 @@ flowchart BT
 | CU-42 | Modificar Rubro | Actualizar un rubro. | ERP | — | S |
 | CU-43 | Consultar Rubro | Consultar los rubros registrados. | ERP | — | S |
 | CU-44 | Registrar Baja de Rubro | Baja lógica de un rubro. | ERP | — | S |
-| CU-58 | Registrar Fábrica | Registrar una fábrica cliente: nombre, dirección, CUIT, formas de pago y rubro. | ERP | — | S |
-| CU-59 | Modificar Fábrica | Actualizar los datos de una fábrica. | ERP | — | S |
+| CU-58 | Registrar Fábrica | Registrar una fábrica cliente: nombre, código (3 caracteres alfanuméricos, único y no modificable), dirección, CUIT, condición de pago (texto, opcional) y rubro. | ERP | — | S |
+| CU-59 | Modificar Fábrica | Actualizar los datos de una fábrica, salvo su código, que no es modificable. | ERP | — | S |
 | CU-60 | Consultar Fábricas | Visualizar las fábricas registradas. | ERP | — | S |
-| CU-61 | Registrar Baja de Fábrica | Baja lógica de una fábrica. | ERP | — | S |
+| CU-61 | Registrar Baja de Fábrica | Baja lógica de una fábrica; da de baja también a sus encargados. | ERP | — | S |
 
 ### 2.2 Usuarios, empleados y sesión — RF02, RF04
 
@@ -96,12 +96,12 @@ flowchart BT
 
 | CU | Nombre | Objetivo | AP | AS | Cat. |
 |---|---|---|---|---|---|
-| CU-13 | Registrar Solicitud de Cotización | Registrar una solicitud recibida por mail o WhatsApp con fecha, descripción, cliente, PDF de la solicitud y planos o fotos de pieza patrón, asignarle un número correlativo y asignarla al encargado de cotización seleccionado, dejándola en `Pendiente`. | ERP | — | E |
+| CU-13 | Registrar Solicitud de Cotización | Registrar una solicitud recibida por mail o WhatsApp con fecha, descripción, cliente y su documentación, si la hay (PDF de la solicitud, planos, fotos de pieza patrón o diseños 3D), asignarle un número correlativo y asignarla al encargado de cotización seleccionado, dejándola en `Pendiente`. | ERP | — | E |
 | CU-14 | Registrar Cotización | Crear una cotización de una solicitud cargando datos generales (validez y moneda, que queda fija); al confirmarlos se crea en `Borrador` con un número derivado del de la solicitud (`COT-123-1`). Cotizar cada ítem en secuencia, calcular su costo total (costos de lote y por unidad) y su precio unitario y total, y emitir la cotización. Incluye CU-14.1 y CU-14.3. | EC | — | E |
 | CU-14.1 | Registrar Ítem de Cotización | Registrar un ítem —identificación, cantidad, plazo de entrega en días hábiles, material, procesos propios, procesos tercerizados, pintura y repuestos— calculando su costo total (costos de lote y por unidad) y su precio unitario y total. **Abstracto**, incluido por CU-14, CU-18 y CU-14.2. | EC | — | E |
 | CU-14.2 | Registrar Componentes de Conjunto | Registrar los componentes de un ítem de tipo conjunto o reparación con su cantidad por conjunto, calculando su cantidad efectiva, en cualquier nivel de profundidad. **Abstracto**, extiende CU-14.1. | EC | — | E |
-| CU-14.3 | Aplicar Condiciones Comerciales | Registrar la condición de pago de la cotización (una forma de pago de la fábrica u otra acordada), el descuento general y los descuentos por ítem (porcentuales y acumulables) y la seña, recalculando los precios. **Abstracto**, incluido por CU-14 y CU-18. | EC | — | E |
-| CU-15 | Consultar Cotizaciones | Visualizar las cotizaciones filtrando por cliente, fábrica, nº de plano, estado, responsable de la cotización (el usuario que la creó), descripción e intervalo de fechas. | EC | — | E |
+| CU-14.3 | Aplicar Condiciones Comerciales | Registrar la condición de pago de la cotización (sugerida a partir de la condición de pago de la fábrica y modificable), el descuento general y los descuentos por ítem (porcentuales y acumulables) y la seña, recalculando los precios. **Abstracto**, incluido por CU-14 y CU-18. | EC | — | E |
+| CU-15 | Consultar Cotizaciones | Visualizar las cotizaciones, ordenadas por fecha de solicitud de la más reciente a la más antigua, filtrando por cliente, fábrica, nº de plano (incluido el código interno de las piezas sin plano), estado, responsable de la cotización (el usuario que la creó), descripción del trabajo de la solicitud e intervalo de fechas de solicitud, y abrir el detalle de una cotización, desde el que el EC puede retomar un borrador. | EC, ERP | — | E |
 | CU-16 | Consultar Historial de Cotizaciones de una Pieza | Consultar por nº de plano las cotizaciones anteriores de todas sus revisiones y variantes, agrupadas por pieza, con fecha, adjudicación, dólar del momento, desvío y observaciones, con acceso a la hoja de ruta y al detalle. | EC | — | E (extiende CU-14.1) |
 | CU-17 | Generar Cotización a partir de Cotización Anterior | Iniciar la cotización de una pieza ya cotizada partiendo de una cotización anterior (de la misma pieza o de otra revisión o variante del mismo nº de plano), con procesos y costos precargados y modificables. | EC | — | E (extiende CU-16) |
 | CU-18 | Modificar Cotización | Modificar una cotización en `Borrador` o `Cotizado`: descuentos porcentuales generales o por ítem, señas, condición de pago, datos generales, piezas, materiales, procesos, proveedores y cantidades. Toda modificación queda en el historial. Incluye CU-14.1 y CU-14.3. **Si la cotización está vencida**, el sistema genera directamente una nueva cotización de la misma solicitud (`COT-123-n`) en `Borrador`, a partir de la vencida (CU-17), cuyos importes el EC actualiza manualmente. | EC | — | E |
@@ -151,8 +151,9 @@ flowchart BT
 | `«include»` | CU-18 Modificar Cotización | CU-14.3 Aplicar Condiciones Comerciales | Modificación de las condiciones comerciales |
 | `«include»` | CU-14.2 Registrar Componentes de Conjunto | CU-14.1 Registrar Ítem de Cotización | Paso 6: por cada componente |
 | `«extend»` | CU-14.2 Registrar Componentes de Conjunto | CU-14.1 Registrar Ítem de Cotización | Paso 7: ítem de tipo conjunto o reparación (A1) |
-| `«extend»` | CU-01 Registrar Cliente | CU-13 Registrar Solicitud | El cliente solicitante no está registrado |
-| `«extend»` | CU-16 Consultar Historial de una Pieza | CU-14.1 Registrar Ítem de Cotización | Paso 6: el EC elige consultar el historial (A5) |
+| `«extend»` | CU-58 Registrar Fábrica | CU-13 Registrar Solicitud | La fábrica del cliente solicitante no está registrada (A4) |
+| `«extend»` | CU-01 Registrar Cliente | CU-13 Registrar Solicitud | El encargado cliente solicitante no está registrado (A4) |
+| `«extend»` | CU-16 Consultar Historial de una Pieza | CU-14.1 Registrar Ítem de Cotización | Pasos 5 a 22: el EC elige la opción «Consultar historial» (A5) |
 | `«extend»` | CU-17 Cotización a partir de Anterior | CU-16 Consultar Historial | El EC elige usar una cotización anterior como base (A5 del CU-14.1) |
 | `«extend»` | CU-37 Registrar Material | CU-14.1 Registrar Ítem de Cotización | Paso 7: material inexistente (A6) |
 | `«extend»` | CU-09 Registrar Tipo de Proceso | CU-14.1 Registrar Ítem de Cotización | Paso 10: tipo de proceso inexistente (A8) |
@@ -324,8 +325,9 @@ flowchart LR
 | **Categoría / Tipo** | Esencial · Concreto |
 | **Actor principal** | Encargado de Recepción (ERP) |
 | **Actor secundario** | — |
-| **Objetivo** | Registrar una solicitud de cotización recibida por mail o WhatsApp, asociándola a un cliente, adjuntando la documentación correspondiente, asignándole un número correlativo y asignándola al Encargado de Cotización que se selecciona. |
-| **Precondición** | El usuario inició sesión. El cliente ya se encuentra registrado. |
+| **Objetivo** | Registrar una solicitud de cotización recibida por mail o WhatsApp, asociándola a un cliente, adjuntando la documentación correspondiente si la hay, asignándole un número correlativo y asignándola al Encargado de Cotización que se selecciona. |
+| **Precondición** | El usuario inició sesión. |
+| **Inclusiones / extensiones** | Lo extienden CU-58 y CU-01 (cliente no registrado, A4). |
 | **Reglas** | RN01, RN03, RN06, RN45, RN48 |
 | **Cambios de estado** | `SolicitudCotizacion`: (inicial) → `Pendiente` en el paso 17 |
 
@@ -334,7 +336,7 @@ flowchart LR
 | # | Acción |
 |---|---|
 | 1 | **ERP:** selecciona "Registrar Solicitud de Cotización" desde el módulo Cotizaciones. |
-| 2 | **Sistema:** solicita seleccionar el cliente solicitante. |
+| 2 | **Sistema:** muestra los encargados cliente activos (de fábricas activas) y solicita seleccionar el cliente solicitante. |
 | 3 | **ERP:** selecciona el cliente solicitante. |
 | 4 | **Sistema:** solicita la fecha de solicitud. |
 | 5 | **ERP:** ingresa la fecha de solicitud. |
@@ -344,11 +346,11 @@ flowchart LR
 | 9 | **ERP:** ingresa la descripción. |
 | 10 | **Sistema:** muestra los usuarios activos con rol Encargado de Cotización y solicita seleccionar aquel al que se asigna la solicitud. |
 | 11 | **ERP:** selecciona el encargado de cotización. |
-| 12 | **Sistema:** solicita cargar la documentación correspondiente, y existe. |
+| 12 | **Sistema:** solicita cargar la documentación correspondiente, si la hay. |
 | 13 | **ERP:** adjunta la documentación. |
-| 14 | **Sistema:** valida que los archivos tengan un formato válido, y lo tienen. Solicita confirmar los datos. |
+| 14 | **Sistema:** valida que los archivos tengan un formato válido y no superen los 50 MB, y es así. Solicita confirmar los datos. |
 | 15 | **ERP:** confirma. |
-| 16 | **Sistema:** valida los datos obligatorios. |
+| 16 | **Sistema:** valida que los datos obligatorios estén completos y que la fecha de solicitud no sea posterior a la del día, y son válidos. |
 | 17 | **Sistema:** registra la solicitud con cliente, fecha de solicitud, número de pedido o nota del cliente, descripción, documentación asociada y encargado de cotización asignado. **Le asigna un número correlativo (p. ej. `COT-123`) y la deja en estado `Pendiente`.** |
 | 18 | Fin del CU. |
 
@@ -359,13 +361,19 @@ flowchart LR
 | A1 | 12 | El cliente no tiene plano | El ERP adjunta foto de pieza patrón y/o diseño 3D; el sistema valida los formatos y continúa. |
 | A2 | 14 | Algún archivo tiene un formato no permitido | El sistema informa el error y pide cargar un archivo válido; continúa desde el mismo paso. |
 | A3 | 10 | No hay usuarios activos con rol Encargado de Cotización | El sistema informa que no es posible asignar la solicitud y el CU se cancela. |
+| A4 | 3 | El cliente solicitante no está registrado | El ERP selecciona «+ Nuevo cliente». Si la fábrica no existe, se ejecuta CU-58 Registrar Fábrica y luego CU-01 Registrar Cliente para el encargado; si la fábrica existe, solo CU-01. Al finalizar, vuelve al paso 3 con el encargado registrado seleccionado y conserva los datos cargados. |
+| A5 | 13 | Sin documentación | El ERP no adjunta archivos. El sistema no valida formatos y continúa en el paso 14 solicitando confirmar los datos. |
+| A6 | 14 | Algún archivo supera los 50 MB | El sistema rechaza ese archivo indicando el tamaño máximo, conserva los demás datos y archivos válidos y continúa desde el mismo paso. |
+| A7 | 16 | Datos obligatorios incompletos o fecha futura | El sistema señala los campos con error (encargado cliente, fecha, descripción o encargado de cotización), o informa que la fecha de solicitud no puede ser futura, y no registra la solicitud hasta que se corrijan. |
+| A8 | Antes de 15 | Cancelación | El sistema solicita confirmación e informa que se perderán los datos no guardados. Si el ERP confirma, no se registra la solicitud ni se guarda la documentación. Fin del CU. |
 
 #### Resultado
 - **Éxito:** se registra una nueva solicitud con su documentación asociada, asignada al encargado de cotización seleccionado (RN48), en estado `Pendiente`, identificada con su número correlativo y disponible para crear su primera cotización (CU-14).
 - **Fracaso:** no se registra la solicitud ni se guarda documentación.
 
 #### Observaciones
-- En el paso 5 aparece por defecto la fecha del día, modificable.
+- En el paso 5 aparece por defecto la fecha del día, modificable, pero no puede ser posterior a la fecha actual.
+- La documentación es opcional: un pedido puede llegar sin archivos ni PDF de solicitud.
 - En el paso 13 pueden adjuntarse: fotografías de la pieza patrón (JPG o PNG), plano (PDF o AutoCAD) y diseño 3D (STEP, STP o SLDPRT); hasta 50 MB por archivo (RNF07, RNF17).
 
 ---
@@ -390,7 +398,7 @@ flowchart LR
 | # | Acción |
 |---|---|
 | 1 | **EC:** selecciona la opción de cotizar una solicitud de cotización. |
-| 2 | **Sistema:** muestra los datos de la solicitud (número, fábrica y encargado cliente, fecha, referencia del cliente, descripción y documentación adjunta) y solicita los datos generales de la cotización: moneda, valor del dólar, plazo de validez en días y observaciones, proponiendo el valor del dólar vigente y el plazo de validez parametrizado. |
+| 2 | **Sistema:** muestra los datos de la solicitud (número, fábrica y encargado cliente, fecha, referencia del cliente, descripción y documentación adjunta) y solicita los datos generales de la cotización: moneda, valor del dólar, plazo de validez en días hábiles y observaciones (opcionales), proponiendo el valor del dólar obtenido de una API externa y el plazo de validez parametrizado. |
 | 3 | **EC:** ingresa o verifica los datos generales. |
 | 4 | **Sistema:** solicita confirmar los datos generales. |
 | 5 | **EC:** confirma. |
@@ -403,7 +411,7 @@ flowchart LR
 | 12 | Se ejecuta **CU-14.3** Aplicar Condiciones Comerciales. |
 | 13 | **Sistema:** muestra el resumen de la cotización (ítems, descuentos, condición de pago, seña y precio final) y solicita confirmar su emisión. |
 | 14 | **EC:** confirma la emisión. |
-| 15 | **Sistema:** registra la fecha actual como **fecha de cotización** (fecha de emisión), calcula el precio final y la fecha de vencimiento (fecha de cotización + plazo de validez) y **cambia el estado a `Cotizado`**. |
+| 15 | **Sistema:** registra la fecha actual como **fecha de cotización** (fecha de emisión), conserva el valor del dólar cargado en el borrador, calcula el precio final y la fecha de vencimiento (fecha de cotización + plazo de validez en días hábiles, sin considerar feriados) y **cambia el estado a `Cotizado`**. |
 | 16 | Fin del CU. |
 
 #### Alternativas y excepciones
@@ -411,7 +419,7 @@ flowchart LR
 | ID | Paso | Condición | Comportamiento |
 |---|---|---|---|
 | A1 | 1 | Retomar un borrador | El EC selecciona una cotización `Borrador` de la solicitud. El sistema recupera todo lo registrado y continúa en el paso 7. |
-| A2 | 6 | Datos generales incompletos o inválidos | Si faltan datos obligatorios o son inválidos (p. ej. valor del dólar o plazo de validez ≤ 0), el sistema indica los campos con error y vuelve al paso 3. |
+| A2 | 6 | Datos generales incompletos o inválidos | Si faltan datos obligatorios o son inválidos (p. ej. valor del dólar ≤ 0, o plazo de validez que no es un número entero mayor a 0), el sistema indica los campos con error y vuelve al paso 3. |
 | A3 | 5 | Cancelación antes de crear la cotización | El EC cancela. No se crea ninguna cotización y la solicitud no cambia. Fin del CU. |
 | A4 | 7 | Modificar datos generales | El sistema los muestra con la moneda no editable; continúa en los pasos 3 a 5 y vuelve al paso 7 sin crear una nueva cotización. |
 | A5 | 7 o 10 | Editar un ítem | El EC selecciona un ítem. Se ejecuta CU-14.1 con los datos precargados y continúa en el paso 10. |
@@ -421,6 +429,8 @@ flowchart LR
 | A9 | > 6 | Salir | El EC abandona la carga. La cotización queda en `Borrador` con todo lo registrado. Fin del CU. |
 | A10 | > 6 | Eliminar el borrador | El sistema solicita confirmación. Si confirma, elimina la cotización con todos sus ítems y, si era la única cotización de la solicitud, la vuelve a `Pendiente`; fin del CU. Si no confirma, continúa donde estaba. |
 | A11 | 15 | Generar el informe | Emitida la cotización, si el EC elige generar el informe, se ejecuta CU-20. |
+| A12 | 2 | Valor del dólar no disponible | Si el sistema no puede obtener el valor del dólar de la API externa, deja el campo vacío para que el EC lo ingrese. |
+| A13 | 14 | Sin ítems o sin condición de pago | El sistema no permite emitir e indica que la cotización debe tener al menos un ítem y condición de pago; vuelve al paso 7 o al 12. |
 
 #### Resultado
 - **Éxito:** la cotización queda en `Cotizado` con su número, datos generales, ítems, condiciones comerciales, precio final y fecha de vencimiento. Comienza a correr su plazo de validez y, desde ese momento, toda modificación (CU-18) queda en el historial.
@@ -444,7 +454,7 @@ flowchart LR
 | **Precondición** | Existe una cotización en `Borrador` (CU-14), una cotización en `Cotizado` no adjudicada (CU-18) o un conjunto en registro (CU-14.2). |
 | **Reglas** | RN06, RN07, RN10, RN12, RN14, RN16, RN17, RN19–RN25, RN32, RN47 |
 | **RNF** | RNF01, RNF03, RNF11, RNF16 |
-| **Inclusiones / extensiones** | Lo incluyen CU-14, CU-18 y CU-14.2. Lo extienden CU-14.2 (paso 7), CU-16 y CU-17 (paso 6) y CU-09, CU-33 y CU-37 (altas durante la carga). |
+| **Inclusiones / extensiones** | Lo incluyen CU-14, CU-18 y CU-14.2. Lo extienden CU-14.2 (paso 7), CU-16 y CU-17 (A5) y CU-09, CU-33 y CU-37 (altas durante la carga). |
 
 #### Secuencia principal
 
@@ -452,10 +462,10 @@ flowchart LR
 |---|---|
 | 1 | **Sistema:** muestra la documentación de la solicitud de origen y solicita el tipo de ítem: pieza individual, conjunto o reparación. |
 | 2 | **EC:** selecciona pieza individual. |
-| 3 | **Sistema:** muestra la documentación de la solicitud y solicita seleccionar uno o más archivos que corresponden al ítem (planos, fotografías de pieza patrón o diseños 3D) e ingresar el número de plano y, si el plano la indica, su revisión. |
+| 3 | **Sistema:** muestra la documentación de la solicitud y solicita seleccionar cero o más archivos que corresponden al ítem (planos, fotografías de pieza patrón o diseños 3D) e ingresar el número de plano y, si el plano la indica, su revisión. |
 | 4 | **EC:** selecciona los archivos e ingresa el número de plano y la revisión. |
-| 5 | **Sistema:** busca, en la fábrica de la solicitud, piezas con ese número de plano y revisión, y no encuentra ninguna. Solicita el nombre de la pieza, la descripción del ítem, la cantidad y el plazo de entrega en días hábiles, y consulta si se desea buscar el historial de cotizaciones de ese número de plano. |
-| 6 | **EC:** ingresa nombre de la pieza, descripción del ítem, cantidad y plazo de entrega, e indica que no desea consultar el historial. |
+| 5 | **Sistema:** busca, en la fábrica de la solicitud, piezas con ese número de plano y revisión, y no encuentra ninguna. Solicita el nombre de la pieza, la descripción del ítem, la cantidad y el plazo de entrega en días hábiles. |
+| 6 | **EC:** ingresa nombre de la pieza, descripción del ítem, cantidad y plazo de entrega. |
 | 7 | **Sistema:** valida los datos, y son válidos. Solicita los datos del material: material del catálogo (tipo y calidad), presentación, proveedor, cantidad estimada para todas las unidades del ítem y precio por kilogramo —o por metro si la presentación es caño o cilindro hueco— en la moneda de la cotización. |
 | 8 | **EC:** ingresa los datos del material. |
 | 9 | **Sistema:** calcula el costo del material y solicita los procesos propios: tipo de proceso del catálogo, descripción y horas por unidad. |
@@ -481,9 +491,9 @@ flowchart LR
 |---|---|---|---|
 | A1 | 7 | Ítem de tipo conjunto o reparación | Si en el paso 2 se eligió conjunto o reparación, se ejecuta CU-14.2. Al finalizar, continúa en el paso 7 para registrar los componentes propios del conjunto (ensamblaje, armado y desarmado, pintura general, repuestos del conjunto); en este caso el material es opcional. |
 | A2 | 5 | Ítem componente de un conjunto | Si el ítem es un componente registrado desde CU-14.2, el sistema no solicita la cantidad ni el plazo de entrega: la cantidad efectiva la provee CU-14.2 y el plazo es el del conjunto. En el paso 4 el componente puede vincular los mismos archivos que el conjunto. |
-| A3 | 4 | Pieza sin número de plano | El sistema muestra las piezas sin plano de la fábrica (código interno, nombre y fotografía) y solicita seleccionar una o registrar una nueva. Si selecciona una, continúa como en A19. Si es nueva, le asigna un código interno secuencial con el código de la fábrica (p. ej. `OC-001`), que se informa al cliente (RN06), y continúa en el paso 5. |
+| A3 | 4 | Pieza sin número de plano | El sistema muestra las piezas sin plano de la fábrica (código interno, nombre y fotografía) y solicita seleccionar una o registrar una nueva. Si selecciona una, continúa como en A19. Si es nueva, le asigna un código interno formado por el código de la fábrica y un correlativo de 4 dígitos (p. ej. `OXY-0001`), que se informa al cliente (RN06), y continúa en el paso 5. |
 | A4 | 7 | Datos inválidos | Si la cantidad o el plazo de entrega no son enteros mayores a cero, o falta algún dato obligatorio, el sistema indica los errores y vuelve al paso 6. |
-| A5 | 6 | Consultar el historial | Se ejecuta CU-16. Si el EC usa una cotización anterior como base, se ejecuta CU-17, que precarga material, procesos, tercerizados, pintura y repuestos —y los componentes, si es un conjunto—, todos modificables. Los importes se precargan tal como fueron cotizados y el EC debe revisarlos. La cotización base puede ser de otra revisión o variante del mismo número de plano; el ítem queda vinculado a la pieza identificada en los pasos 4 y 5. Continúa en el paso 7 con los datos precargados. |
+| A5 | 5 a 22 | Consultar el historial | Ingresado el número de plano, el EC selecciona la opción «Consultar historial» y se ejecuta CU-16. Si el EC usa una cotización anterior como base, se ejecuta CU-17, que precarga material, procesos, tercerizados, pintura y repuestos —y los componentes, si es un conjunto—, todos modificables. Los importes se precargan tal como fueron cotizados y el EC debe revisarlos. La cotización base puede ser de otra revisión o variante del mismo número de plano; el ítem queda vinculado a la pieza identificada en los pasos 4 y 5. Continúa en el paso 7 con los datos precargados; si no usa ninguna cotización como base, vuelve al paso en que se encontraba. |
 | A6 | 7 | Material inexistente | Se ejecuta CU-37 Registrar Material. Continúa en el paso 7. |
 | A7 | 7, 13, 15, 17 | Proveedor inexistente | Se ejecuta CU-33 Registrar Proveedor. Continúa en el paso en que se encontraba. |
 | A8 | 10 | Tipo de proceso inexistente | Se ejecuta CU-09 Registrar Tipo de Proceso. Continúa en el paso 10. |
@@ -497,7 +507,7 @@ flowchart LR
 | A16 | 22 | El EC no confirma el ítem | Puede volver a cualquiera de los pasos 7 a 20 para corregir. Si cancela, el ítem no se registra —o conserva sus datos anteriores, si se estaba editando— y el control vuelve al CU que lo invocó. |
 | A17 | 1 | Edición de un ítem existente | El sistema muestra los datos registrados, con el tipo de ítem y la pieza vinculada no modificables. El EC modifica lo que desee y continúa en el paso 21. |
 | A18 | 6 (en edición) | Cambio de cantidad | El sistema recalcula los costos por unidad y las cantidades efectivas de los componentes, pero no los costos de lote, y advierte que deben revisarse el material, los procesos tercerizados y el insumo de pintura (RN32). |
-| A19 | 5 | Pieza existente | El sistema encuentra una pieza de la fábrica con ese número de plano y revisión y la muestra con su nombre y sus últimas cotizaciones. El EC confirma que el ítem corresponde a esa pieza. El sistema no solicita el nombre de la pieza, precarga la descripción del ítem con él y continúa en el paso 6. |
+| A19 | 5 | Pieza existente | El sistema encuentra una pieza de la fábrica con ese número de plano y revisión y la muestra con su nombre e indica cuántas cotizaciones emitidas anteriores tiene, sin contar los borradores, y no las muestra. El EC confirma que el ítem corresponde a esa pieza. El sistema no solicita el nombre de la pieza, precarga la descripción del ítem con él y continúa en el paso 6. |
 | A20 | 5 | Otras revisiones o variantes | Si existen piezas de la fábrica con ese número de plano en otra revisión, o variantes de la misma revisión, el sistema las muestra. El EC elige una (continúa como en A19), confirma que es una revisión nueva, o registra una variante nueva indicando en qué se diferencia; en estos dos casos el sistema registrará una nueva pieza y continúa en el paso 5 (RN07). |
 
 #### Resultado
@@ -582,8 +592,8 @@ flowchart LR
 
 | # | Acción |
 |---|---|
-| 1 | **Sistema:** muestra los ítems de primer nivel con su cantidad, costo total y precio unitario y total, el subtotal y las formas de pago acordadas con la fábrica, y solicita la condición de pago de la cotización. Si la cotización ya tiene una, la propone; si la fábrica tiene una sola forma de pago, propone esa. |
-| 2 | **EC:** selecciona la condición de pago. |
+| 1 | **Sistema:** muestra los ítems de primer nivel con su cantidad, costo total y precio unitario y total, el subtotal, y solicita la condición de pago de la cotización. Si la cotización ya tiene una, la propone; si no, sugiere la condición de pago de la fábrica. |
+| 2 | **EC:** acepta la condición de pago propuesta o la modifica. |
 | 3 | **Sistema:** consulta si se desea aplicar un descuento general. |
 | 4 | **EC:** indica que no. |
 | 5 | **Sistema:** consulta si se desea aplicar descuentos por ítem. |
@@ -599,17 +609,18 @@ flowchart LR
 
 | ID | Paso | Condición | Comportamiento |
 |---|---|---|---|
-| A1 | 2 | Otra condición de pago | Si la condición acordada no figura entre las formas de pago de la fábrica, el EC elige "Otra" e ingresa la condición como texto. Continúa en el paso 3. |
+| A1 | 1 | Fábrica sin condición de pago | Si ni la cotización ni la fábrica tienen condición de pago, el sistema presenta el campo vacío y el EC ingresa la condición de pago manualmente. Continúa en el paso 3. |
 | A2 | 4 | Aplicar descuento general | El EC ingresa porcentaje y motivo. Si ya existía, puede modificarlo o quitarlo. Continúa en el paso 5. |
 | A3 | 6 | Aplicar descuento por ítem | El EC elige un ítem de primer nivel e ingresa porcentaje y motivo, pudiendo repetirlo con otros ítems. Si el ítem ya tenía descuento, puede modificarlo o quitarlo. Se aplica después del general (RN26). Continúa en el paso 7. |
 | A4 | 8 | Solicitar seña | El EC ingresa el porcentaje. El sistema calcula su monto sobre el precio final y continúa en el paso 9. |
-| A5 | A2, A3, A4 | Porcentaje inválido | Si no es mayor a 0 y menor a 100, el sistema informa el error y pide reingresarlo. |
+| A5 | A2, A3, A4 | Porcentaje inválido | Si no es mayor a 0 y menor a 100, con hasta dos decimales, el sistema informa el error y pide reingresarlo. |
 | A6 | 10 | El EC no confirma | Puede volver al paso 1 para corregir. Si cancela, se conservan las condiciones anteriores. Fin del CU. |
+| A7 | 10 | Condición de pago vacía | El sistema informa que la condición de pago es obligatoria y vuelve al paso 1. |
 
 #### Resultado
 - **Éxito:** la cotización tiene su condición de pago y, si corresponde, sus descuentos y su seña, con los precios recalculados. Si lo invocó CU-18, los cambios quedan en el historial (RN32).
 - **Fracaso:** el EC cancela: se conservan las condiciones comerciales anteriores (A6).
 
 #### Observaciones
-- Los descuentos son siempre porcentuales y se acumulan: primero el general y luego el del ítem (RN26). La seña se calcula sobre el precio final (RN27).
+- Los descuentos son siempre porcentuales y se acumulan: primero el general y luego el del ítem (RN26). La seña se calcula sobre el precio final y su monto se redondea a dos decimales (RN27).
 - La condición de pago es una sola para toda la cotización y se informa al cliente (RN02, RN30).

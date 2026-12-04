@@ -35,7 +35,7 @@ Leyenda: ✅ permitido · ⛔ denegado · 👁 solo lectura · 🔒 solo con la 
 | 13 | Registrar Solicitud de Cotización (con asignación del encargado de cotización) | ⛔ | ✅ | ⛔ | ⛔ | ⛔ | ⛔ |
 | 62 | Registrar Desestimación de Solicitud | ⛔ | ⛔ | ⛔ | ✅ | ⛔ | ⛔ |
 | 14, 14.1–14.3 | Registrar Cotización (incl. borrador, ítems, componentes y condiciones comerciales) | ⛔ | ⛔ | ⛔ | ✅ | ⛔ | ⛔ |
-| 15 | Consultar Cotizaciones | ⛔ | ⛔ | ⛔ | 👁 | ⛔ | ⛔ |
+| 15 | Consultar Cotizaciones (con detalle; retomar un borrador, solo EC) | ⛔ | 👁 | ⛔ | 👁 | ⛔ | ⛔ |
 | 16 | Historial de cotizaciones de una pieza | ⛔ | ⛔ | ⛔ | 👁 | ⛔ | ⛔ |
 | 17 | Cotizar a partir de una anterior | ⛔ | ⛔ | ⛔ | ✅ | ⛔ | ⛔ |
 | 18 | Modificar Cotización | ⛔ | ⛔ | ⛔ | ✅ | ⛔ | ⛔ |

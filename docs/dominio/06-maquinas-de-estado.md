@@ -42,7 +42,7 @@ stateDiagram-v2
 | C1 | — | `new()` | Solicitud en `Pendiente` o `EnCotizacion`; datos generales completos y válidos | `Borrador` | Asigna `nroCotizacion` (`COT-123-n`) y `responsable`; la solicitud ejecuta `agregarCotizacion()` (T2 o T3) | CU-14 (paso 6), CU-17, CU-18 (cotización vencida) | RN04, RN05, RN45, RN48 |
 | C2 | `Borrador` | `guardarBorrador()` | — | `Borrador` | Autotransición: persiste lo cargado | CU-14 (A9) | RN31 |
 | C3 | `Borrador` | `eliminarBorrador()` | Confirmación del EC | — (deja de existir) | Elimina sus ítems; el número no se reutiliza; la solicitud ejecuta `quitarCotizacion()` (T4) y `evaluarCierre()` (T5) | CU-14 (A10), CU-62 | RN04, RN31, RN45 |
-| C4 | `Borrador` | `emitir()` | ≥ 1 ítem y condiciones comerciales registradas | `Cotizado` | Registra `fechaCotizacion` (fecha de emisión), calcula `precioFinal` y `fechaVtoOferta` | CU-14 (paso 15) | RN25, RN29 |
+| C4 | `Borrador` | `emitir()` | ≥ 1 ítem y condición de pago registrada | `Cotizado` | Registra `fechaCotizacion` (fecha de emisión), conserva el valor del dólar, calcula `precioFinal` y `fechaVtoOferta` (en días hábiles) | CU-14 (paso 15) | RN25, RN29 |
 | C5 | `Cotizado` | modificación | — | `Cotizado` | Registra `HistorialCambio` y recalcula precios. `⚠️ SUPUESTO` No reinicia `fechaVtoOferta` | CU-18 | RN32 |
 | C6 | `Cotizado` | `controlarFechaValidez()` | `hoy <= fechaVtoOferta` | `Cotizado` | Ninguno | CU-22 | RN29 |
 | C7 | `Cotizado` | `marcarVencido()` | `hoy > fechaVtoOferta` | `Vencido` | La solicitud ejecuta `evaluarCierre()` | CU-22 | RN29, RN45 |

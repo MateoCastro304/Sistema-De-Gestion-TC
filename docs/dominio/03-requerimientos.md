@@ -98,7 +98,7 @@ Reglas: RN01 (rubro «Particular»).
 
 | ID | Requerimiento detallado | CU | Actor | Prio |
 |---|---|---|---|---|
-| RF08.1 | Registrar Solicitud de Cotización, con documentación adjunta (PDF, planos, fotos de pieza patrón, diseño 3D) y asignación del encargado de cotización | CU-13 | ERP | M |
+| RF08.1 | Registrar Solicitud de Cotización, con documentación adjunta opcional (PDF, planos, fotos de pieza patrón, diseño 3D) y asignación del encargado de cotización | CU-13 | ERP | M |
 | RF08.2 | Registrar Cotización (datos generales y cotización secuencial de ítems; la cotización se crea en `Borrador` al confirmar los datos generales; incluye el registro de los ítems y sus componentes y la aplicación de las condiciones comerciales: condición de pago, descuentos y seña) | CU-14, CU-14.1, CU-14.2, CU-14.3 | EC | M |
 | RF08.3 | Generar Cotización a partir de una Cotización Anterior (precarga procesos y costos modificables) | CU-17 | EC | M |
 | RF08.4 | Modificar Cotización (solo en `Borrador` o `Cotizado`; si está vencida se genera una nueva cotización de la misma solicitud; descuentos porcentuales generales o por ítem, señas, condición de pago, datos generales, piezas, materiales, procesos, proveedores y cantidades; toda variación queda en el historial) | CU-18 | EC | M |
@@ -115,7 +115,7 @@ Reglas: RN02–RN12, RN19–RN33, RN45–RN48.
 | ID | Requerimiento detallado | CU | Actor | Prio |
 |---|---|---|---|---|
 | RF09.1 | Consultar Historial de Cotizaciones de una Pieza (por nº de plano, con todas sus revisiones y variantes agrupadas por pieza: fecha, adjudicación, dólar del momento, desvío, observaciones, acceso a hoja de ruta) | CU-16 | EC | M |
-| RF09.2 | Consultar Cotizaciones (por cliente, fábrica, nº de plano, estado, responsable de la cotización, descripción y rango de fechas) | CU-15 | EC | M |
+| RF09.2 | Consultar Cotizaciones (por cliente, fábrica, nº de plano o código interno, estado, responsable de la cotización, descripción del trabajo y rango de fechas de solicitud; ordenadas por fecha de solicitud; detalle desde el que el EC puede retomar un borrador) | CU-15 | EC, ERP | M |
 | RF09.3 | Consultar Historial de Compras a Proveedores (material, calidad, presentación, cantidad, precio unitario, fecha; filtros por proveedor, material y fechas) | CU-55 | EC | S |
 | RF09.4 | Consultar Historial de Cotizaciones por Fábrica | CU-15 (filtro por fábrica) | EC | S |
 | RF09.5 | Consultar Trabajos Realizados (por fábrica, material, descripción; acceso a cotización de origen, hoja de ruta y desvíos) | CU-56 | ER | S |
@@ -257,7 +257,7 @@ Identificados en la elicitación y fuera del alcance de esta versión:
 #### RNF08 · Seguridad — Autenticación y sesiones
 - **Requisito:**
   - Usuario y contraseña personales e intransferibles.
-  - Contraseñas **cifradas (hash)**, nunca en texto plano; **mínimo 8 caracteres**.
+  - Contraseñas **cifradas (hash)**, nunca en texto plano; **mínimo 8 caracteres y al menos un número**.
   - **Bloqueo tras 5 intentos fallidos consecutivos**.
   - **Cierre automático de sesión tras 30 min de inactividad**.
 - **Verificación:** tests de integración de login, bloqueo y expiración.
@@ -307,13 +307,13 @@ Identificados en la elicitación y fuera del alcance de esta versión:
 #### RNF15 · Mantenibilidad — Parametrización
 - **Requisito:** un usuario autorizado administra desde el sistema, **sin tocar código ni reinstalar**:
   - tipos de proceso y precios hora en $ y USD;
-  - valor del dólar;
   - tipos de proveedor;
   - rubros;
   - presentaciones y unidades de medida de materiales;
-  - plazo de validez de las cotizaciones;
+  - plazo de validez de las cotizaciones (en días hábiles);
   - porcentajes de descuento y seña;
   - cantidad de días para advertir sobre solicitudes con todas sus cotizaciones vencidas (RN45).
+- El **valor del dólar no es un parámetro**: el sistema lo obtiene de una API externa al cargar los datos generales de la cotización y el encargado de cotización puede modificarlo; si la API no responde, lo ingresa manualmente (CU-14).
 - **Verificación:** cambiar cada parámetro desde la UI y verificar su efecto.
 - `⚠️ SUPUESTO` Presentaciones, unidades de medida y tipos de proveedor no tienen CU de ABM (en el modelo son atributos o un catálogo); definir si se administran como enumerados configurables.
 

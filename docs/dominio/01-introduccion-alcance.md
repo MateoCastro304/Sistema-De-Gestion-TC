@@ -59,7 +59,7 @@ Trasladado a la [visión general, «Propósito»](../vision-general.md#propósit
 | # | Capacidad | RF |
 |---|---|---|
 | A-01 | Registro de solicitudes de cotización recibidas por mail o WhatsApp, con su documentación, su seguimiento por estados y su eventual desestimación | RF08 |
-| A-02 | Registro de clientes (fábricas y encargados), rubros y formas de pago | RF01, RF07 |
+| A-02 | Registro de clientes (fábricas y encargados), rubros y condición de pago | RF01, RF07 |
 | A-03 | Registro de piezas —identificadas por fábrica, número de plano, revisión y variante— y su documentación (planos PDF/AutoCAD, fotos de pieza patrón, diseños 3D SolidWorks/STEP) | RF08 |
 | A-04 | Registro de procesos propios y tercerizados necesarios para fabricar cada pieza | RF08 |
 | A-05 | Tipos de proceso con costo por hora preestablecido en pesos y dólares | RF03 |

@@ -25,18 +25,21 @@
 ### RN01 — Identificación del cliente: fábrica y encargado
 - **Tipo:** Estructural
 - **Enunciado:** Todo pedido de cotización proviene de un **encargado** que pertenece a una **fábrica cliente**.
-  - De la fábrica se registran: nombre, condición de persona física o jurídica, CUIT, dirección, rubro y forma de pago.
+  - De la fábrica se registran: nombre, **código**, condición de persona física o jurídica, CUIT, dirección, rubro y condición de pago (texto, opcional).
+  - El **código de fábrica** tiene exactamente 3 caracteres (letras, números o ambos), lo elige el encargado de recepción al registrar la fábrica, es **único sin distinguir mayúsculas**, **no se modifica** y **no se reutiliza** aunque la fábrica se dé de baja.
+  - Al dar de baja una fábrica, **se dan de baja también sus encargados**; los encargados dados de baja, o de una fábrica dada de baja, no se ofrecen al registrar una solicitud.
   - De cada encargado se registran: nombre, apellido, correo electrónico, teléfono y fábrica a la que pertenece.
   - Una fábrica puede tener varios encargados de distintas áreas solicitando cotizaciones.
   - Si el solicitante es un **particular**, se registra igualmente como encargado asociado a una fábrica cliente de rubro **«Particular»**.
 - **Trazabilidad:** CU-01..04, CU-58..61 · `FabricaCliente`, `EncargadoCliente`, `Rubro`.
 
-### RN02 — Formas de pago de la fábrica cliente
+### RN02 — Condición de pago de la fábrica cliente
 - **Tipo:** Estructural
-- **Enunciado:** Cada fábrica cliente tiene **una o varias** formas de pago acordadas. Pueden variar en el tiempo, aunque habitualmente se mantienen. Deben estar disponibles al cotizar porque condicionan las condiciones comerciales del presupuesto.
-  - Cada cotización tiene **una única condición de pago**: se selecciona entre las formas de pago de la fábrica o, si se acordó una condición puntual para esa oferta, se registra como **otra condición** mediante su descripción.
+- **Enunciado:** Cada fábrica cliente puede tener **una única condición de pago** acordada, registrada como **texto**. Puede variar en el tiempo, aunque habitualmente se mantiene. Debe estar disponible al cotizar porque condiciona las condiciones comerciales del presupuesto.
+  - Cada cotización tiene **una única condición de pago, de texto y obligatoria**: el sistema **sugiere** la condición de pago de la fábrica, si la tiene, y el encargado de cotización **puede modificarla**; si la fábrica no tiene condición de pago, el encargado de cotización la **ingresa manualmente**.
+  - No se puede confirmar las condiciones comerciales ni emitir la cotización sin condición de pago.
   - La condición de pago se informa al cliente (RN30).
-- **Trazabilidad:** CU-58, CU-59, CU-14.3 · `FabricaCliente.formasPago`, `Cotizacion.condicionPago`.
+- **Trazabilidad:** CU-58, CU-59, CU-14.3, CU-14 · `FabricaCliente.condicionPago`, `Cotizacion.condicionPago`.
 
 ### RN03 — Registro obligatorio de la solicitud de cotización
 - **Tipo:** Restricción
@@ -44,7 +47,9 @@
   - fecha de solicitud y encargado cliente solicitante;
   - número de pedido o referencia del cliente, cuando lo informe;
   - descripción breve;
-  - documentación asociada: PDF de la solicitud, planos, fotografías de la pieza patrón o diseños 3D.
+  - documentación asociada, **opcional**: PDF de la solicitud, planos, fotografías de la pieza patrón o diseños 3D (un pedido puede llegar sin archivos ni PDF de solicitud).
+
+  La fecha de solicitud se propone como la del día y puede modificarse para registrar pedidos que llegaron días antes, pero **nunca puede ser posterior a la fecha actual**.
 
   Al registrarse se le asigna un **número correlativo** y se asigna al **encargado de cotización** que la elaborará, seleccionado entre los usuarios activos con ese rol (RN48). **Ningún trabajo puede ingresar a producción sin su registro administrativo previo.**
 - **Trazabilidad:** CU-13 · `SolicitudCotizacion`, `Documento`, `SolicitudCotizacion.encargadoAsignado`.
@@ -85,7 +90,7 @@
 - **Enunciado:** Toda cotización se identifica con:
   - fábrica y encargado cliente;
   - número de plano de las piezas a cotizar;
-  - fecha de cotización y valor del dólar vigente a esa fecha;
+  - fecha de cotización (la fecha de emisión) y valor del dólar cargado en los datos generales —propuesto desde una API externa y modificable por el encargado de cotización—, que **se conserva al emitir**;
   - número de pedido o nota de pedido del cliente;
   - **número de cotización** compuesto por el número correlativo de su solicitud y un número de orden dentro de ella (por ejemplo, `COT-123-1` es la primera cotización de la solicitud `COT-123`).
 
@@ -107,8 +112,8 @@
 - **Enunciado:**
   - Una pieza pertenece a una fábrica cliente y se identifica por su **número de plano, su revisión y su variante**: no pueden existir dos piezas de la misma fábrica con igual número de plano, revisión y variante.
   - La **revisión** se registra con el formato que indique el plano (por ejemplo, A, B, 1.2 o 4) y puede no existir.
-  - La comparación de estos datos **no distingue mayúsculas ni espacios**.
-  - Si la pieza no tiene número de plano, el sistema genera un **código interno secuencial** con el código de la fábrica (por ejemplo, `OC-001` para OxyCAM), que la identifica en lugar del número de plano y **se informa al cliente**.
+  - La comparación de estos datos **no distingue mayúsculas, espacios ni guiones**.
+  - Si la pieza no tiene número de plano, el sistema genera un **código interno** formado por el código de la fábrica (RN01) y un **correlativo de 4 dígitos por fábrica** (por ejemplo, `OXY-0001` para OxyCAM; queda pendiente definir qué ocurre al llegar a `9999`), que la identifica en lugar del número de plano y **se informa al cliente**.
   - La documentación técnica (planos PDF o AutoCAD, fotografías de pieza patrón y diseños 3D en SolidWorks o STEP) se recibe con cada solicitud y se vincula a los ítems que la utilizan (RN47).
 - **Trazabilidad:** CU-13, CU-14.1 · `Pieza` (unicidad `{fabrica, numeroPlano, revision, variante}` o `{fabrica, codigoInterno}`), `Documento`.
 
@@ -291,12 +296,13 @@
 - **Enunciado:** El descuento puede ser **general** (sobre el total de la cotización) o **particular** (sobre un ítem de primer nivel). Se expresa **siempre como porcentaje** y lleva su motivo. **Un mismo descuento es general o por ítem, nunca ambas cosas.**
   - Ambos tipos pueden coexistir en una misma cotización y **se acumulan**: primero el general y luego, sobre el precio ya descontado, el del ítem.
   - Ejemplo: un 3 % general y un 10 % sobre un ítem de $100.000 dan $87.300.
+  - El porcentaje debe ser mayor a 0 y menor a 100, con **hasta dos decimales**.
 - **Trazabilidad:** CU-14.3, CU-18 · `Descuento.porcentaje`, `Cotizacion → 0..1 descuentoGeneral`, `ItemCotizacion → 0..1 descuentoItem`.
 
 ### RN27 — Seña o adelanto
 - **Tipo:** Cálculo
 - **Enunciado:** Cuando la compra de material es costosa, la cotización incluye una **seña**, expresada como porcentaje del precio final.
-- **Fórmula:** `montoSeña = precioFinal × porcSeña / 100`, con `0 < porcSeña < 100`.
+- **Fórmula:** `montoSeña = redondear(precioFinal × porcSeña / 100, 2)`, con `0 < porcSeña < 100` y hasta dos decimales. Como se calcula sobre el precio final, si cambia un descuento se recalcula.
 - **Trazabilidad:** CU-14.3 · `Cotizacion.calcularSeña()`.
 
 ### RN28 — Moneda de referencia
@@ -309,8 +315,8 @@
 
 ### RN29 — Validez de la oferta
 - **Tipo:** Disparador
-- **Enunciado:** Toda cotización tiene un plazo de validez referencial, **habitualmente 7 días** (parametrizable, RNF15). Superado sin adjudicación, la cotización queda **vencida**; si el cliente sigue interesado, debe crearse una **nueva cotización**.
-- **Fórmula:** `fechaVtoOferta = fechaCotizacion + plazoValidez` (se calcula al emitir, al pasar a `Cotizado`).
+- **Enunciado:** Toda cotización tiene un plazo de validez referencial, **habitualmente 7 días hábiles** (parametrizable, RNF15). Los días hábiles son de lunes a viernes y el sistema **no considera feriados**. Superado sin adjudicación, la cotización queda **vencida**; si el cliente sigue interesado, debe crearse una **nueva cotización**.
+- **Fórmula:** `fechaVtoOferta = fechaCotizacion + plazoValidez días hábiles` (se calcula al emitir, al pasar a `Cotizado`). Ejemplo: emitida el viernes 20/11/2026 con 7 días hábiles, vence el martes 01/12/2026.
 - **Trazabilidad:** CU-14 (paso 15), CU-22 · `Cotizacion.calcularFechaVto()`, `marcarVencido()` · `06-maquinas-de-estado.md` §1.
 
 ### RN46 — Cantidad efectiva de un ítem

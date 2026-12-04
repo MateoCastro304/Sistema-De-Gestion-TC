@@ -16,7 +16,7 @@ classDiagram
             -nombre
             -cuit
             -direccion
-            -formasPago
+            -condicionPago
             -codigoFabrica
         }
         class Rubro {
@@ -360,14 +360,14 @@ classDiagram
 | `Rol.rol` | `JT`, `ERP`, `ER`, `EC`, `AT`, `AS` (RN44) |
 | `SolicitudCotizacion.nroSolicitud` | Correlativo, p. ej. `COT-123` (RN03) |
 | `Cotizacion.nroCotizacion` | Número de la solicitud + número de orden, p. ej. `COT-123-1` (RN04) |
-| `Pieza.codigoInterno` | Solo sin número de plano: `<código fábrica>-<secuencial>` (p. ej. `OC-001`, RN06) |
+| `Pieza.codigoInterno` | Solo sin número de plano: `<código fábrica>-<correlativo de 4 dígitos>` (p. ej. `OXY-0001`, RN06) |
 
 ---
 
 ## 2. Argumentación por bloque
 
 ### 2.1 Entrada comercial
-- **FabricaCliente:** fábrica industrial con un rubro y varios encargados. Concentra los datos comerciales necesarios para cotizar: nombre, CUIT, dirección y formas de pago (RN01, RN02).
+- **FabricaCliente:** fábrica industrial con un rubro y varios encargados. Concentra los datos comerciales necesarios para cotizar: nombre, `codigoFabrica` (3 caracteres alfanuméricos, único sin distinguir mayúsculas, no modificable ni reutilizable), CUIT, dirección y `condicionPago` (texto, opcional) (RN01, RN02). Su baja lógica da de baja también a sus encargados.
 - **EncargadoCliente:** trabajador de la fábrica que pide cotizaciones; puede haber varios por fábrica. Un particular = encargado + fábrica de rubro «Particular».
 - **SolicitudCotizacion:** el pedido que llega por mail o WhatsApp antes de que exista un presupuesto.
   - Registra la entrada administrativa (fecha, descripción, cliente) y su documentación, como instancias de `Documento`.
@@ -385,7 +385,7 @@ classDiagram
   - Su número se forma con el de la solicitud y un número de orden (`COT-123-1`) y se asigna al crearse; la moneda es única y queda fija.
   - El precio final se obtiene aplicando sobre el costo total de cada ítem de primer nivel primero el descuento general y luego el del ítem (RN25).
   - Registra los datos de su **única** orden de compra (`nroOrdenCompra`, `fechaOrdenCompra`, `ordenCompraPdf`, `observacionesOC`). Su precio pactado no es un atributo: se calcula como la suma de los precios pactados de los ítems adjudicados.
-  - Registra su condición de pago (`condicionPago`): una forma de pago de la fábrica o, si se acordó otra para esa oferta, su descripción (RN02).
+  - Registra su condición de pago (`condicionPago`), de texto y obligatoria: se sugiere a partir de la condición de pago de la fábrica y el EC puede modificarla, o la ingresa manualmente si la fábrica no tiene (RN02).
   - Registra su responsable (`responsable : Usuario`, multiplicidad 1): el usuario que la crea en CU-14, que puede no ser el encargado asignado a la solicitud (RN48).
 - **EstadoCotizacion:** codifica los estados de su máquina de estados (ver `06` §1).
 - **ItemCotizacion (clase nuclear):** una línea de la cotización, es decir el trabajo que se presupuesta y, si se adjudica, se fabrica. Puede ser pieza individual, conjunto/ensamblaje o reparación.
@@ -403,7 +403,7 @@ classDiagram
   - sobre `OrdenDeTrabajo` (`historialPieza`): cambios de procesos y proveedores después de la adjudicación, que no alteran el precio.
 
 ### 2.3 Pieza, material y repuestos
-- **Pieza:** identidad de una pieza de una fábrica cliente. Atributos: `idPieza` (interno), `numeroPlano` (opcional), `revision` (formato libre: A, B, 1.2, 4; opcional), `variante` (descripción de la diferencia; opcional), `codigoInterno` (solo sin plano, p. ej. `OC-001`) y `nombre`; se asocia a 1 `FabricaCliente`.
+- **Pieza:** identidad de una pieza de una fábrica cliente. Atributos: `idPieza` (interno), `numeroPlano` (opcional), `revision` (formato libre: A, B, 1.2, 4; opcional), `variante` (descripción de la diferencia; opcional), `codigoInterno` (solo sin plano, p. ej. `OXY-0001`) y `nombre`; se asocia a 1 `FabricaCliente`.
   - La combinación fábrica + número de plano + revisión + variante es **única** (o fábrica + código interno si no hay plano). Una revisión o una variante nuevas son piezas distintas que comparten el número de plano, lo que permite consultar juntas todas sus versiones (RN06, RN07).
   - **No guarda archivos:** su documentación es la de los ítems que la cotizaron.
   - Su relación con `ItemCotizacion` es 1 — 0..*: la misma pieza puede cotizarse en muchas solicitudes, en varias cotizaciones de una misma solicitud, más de una vez en una cotización o como componente de distintos conjuntos; cada ítem conserva su propia cantidad, costos y precio (RN47).
@@ -468,5 +468,5 @@ classDiagram
 
 - **Entidad faltante para RNF21:** el registro de envíos del informe (canal, destinatario, fecha y hora, usuario, resultado) no tiene clase en el modelo. `⚠️ SUPUESTO` Hay que agregarla en el diseño o en el `schema.prisma` (p. ej. `EnvioInforme`, asociada a `Cotizacion`).
 - **Contadores correlativos:** `SolicitudCotizacion.nroSolicitud` (RN03), el número de orden de `Cotizacion.nroCotizacion` dentro de su solicitud (RN04) y el código interno de `Pieza` (RN06) necesitan una generación atómica bajo concurrencia.
-- **Días hábiles:** `OrdenDeTrabajo.calcularFechaEntregaPactada()` suma días hábiles a la fecha de la OC (RN38). `⚠️ SUPUESTO` Falta definir si los días hábiles excluyen feriados y, en ese caso, cómo se administra el calendario.
+- **Días hábiles:** `OrdenDeTrabajo.calcularFechaEntregaPactada()` suma días hábiles a la fecha de la OC (RN38). `⚠️ SUPUESTO` Falta definir si los días hábiles excluyen feriados y, en ese caso, cómo se administra el calendario. Para la validez de la oferta (RN29) se decidió no considerar feriados.
 - **Instancia real de repuestos:** el modelo indica que `Repuesto` tiene una instancia cotizada y otra real (CU-63). `⚠️ SUPUESTO` Se representa con `ambito` y la asociación `OrdenDeTrabajo → 0..* Repuesto` (`repuestosReales`), por analogía con `CompraDeMaterial`.

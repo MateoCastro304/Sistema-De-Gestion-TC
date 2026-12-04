@@ -1,6 +1,6 @@
 # Matriz de permisos — Castro Tornería
 
-Fuente: historias de usuario del Jira (proyecto **DTC**) y actores de *Casos de Uso V1.3*. Actualizado el 20/11/2026.
+Fuente: historias de usuario del Jira (proyecto **DTC**) y actores de *Casos de Uso V1.3*. Actualizado el 03/12/2026.
 
 ## Cómo leerla
 
@@ -52,7 +52,7 @@ Roles: **ERP** Encargado de Recepción · **EC** Encargado de Cotización · **A
 | DTC-228 | 14.1 | Registrar ítem de cotización | | | ✅ | | | | |
 | DTC-230 | 14.2 | Registrar componentes de conjunto | | | ✅ | | | | |
 | DTC-229 | 14.3 | Aplicar condiciones comerciales | | | ✅ | | | | |
-| DTC-3 | 15 | Consultar cotizaciones | | | ✅ | | | | |
+| DTC-3 | 15 | Consultar cotizaciones | | ✅ | ✅ | | | | |
 | DTC-4 | 16 | Consultar historial de cotizaciones de una pieza | | | ✅ | | | | |
 | DTC-5 | 17 | Generar cotización a partir de una anterior | | | ✅ | | | | |
 | DTC-6 | 18 | Modificar cotización | | | ✅ | | | | |
