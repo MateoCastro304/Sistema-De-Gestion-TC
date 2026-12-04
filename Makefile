@@ -52,6 +52,10 @@ DC_TOOLS   := $(DC_DEV) --profile tools
 # corriendo después de un dev-stop o un nuke.
 DC_ALL     := $(DC_DEV) --profile "*"
 
+# Segundos que esperan backend-up, backend-env y backend-deps a que el backend
+# esté "healthy" (ver healthcheck en docker-compose.dev.yaml).
+BACKEND_WAIT := 240
+
 # Loads variables from .env.dev as Make variables (for targets like shell-db).
 # The "-" before include prevents failure if the file doesn't exist yet.
 # No se hace `export`: el entorno de los comandos no tiene que ver los secretos.
@@ -155,8 +159,12 @@ frontend-up: export VITE_USE_MOCKS=true
 frontend-up: ## Starts only the frontend with mocks, without the backend or the DB (real API: make dev-up)
 	$(DC_DEV) up -d --no-deps frontend
 
-backend-up: ## Starts only the backend (with postgres and migrate, which it needs)
-	$(DC_DEV) up -d backend
+# --wait: sin esto "up -d" vuelve apenas el contenedor está creado y no espera
+# al healthcheck (Nest tarda en compilar). Con --wait el comando termina
+# cuando el backend está "healthy", o falla si pasa a "unhealthy" o se acaba el
+# tiempo (start_period 90 s + 12 reintentos de 10 s, con margen).
+backend-up: ## Starts only the backend (with postgres and migrate) and waits until it is healthy
+	$(DC_DEV) up -d --wait --wait-timeout $(BACKEND_WAIT) backend
 
 storage-up: ## Starts SeaweedFS (local S3) and creates the buckets (needed to upload files)
 	$(DC_STORAGE) up -d seaweed storage-init
@@ -175,8 +183,8 @@ tools-stop: ## Stops Adminer and Swagger UI
 # restart no relee el env_file del backend (.env.dev) ni el compose: el
 # contenedor hay que recrearlo. Cambiar POSTGRES_* no cambia una DB que ya
 # existe (para eso, db-reset). Si el servicio estaba detenido, lo arranca.
-backend-env: ## Recreates the backend so it reads the changed .env.dev
-	$(DC_DEV) up -d --force-recreate --no-deps backend
+backend-env: ## Recreates the backend so it reads the changed .env.dev and waits until it is healthy
+	$(DC_DEV) up -d --force-recreate --no-deps --wait --wait-timeout $(BACKEND_WAIT) backend
 
 # El frontend no carga .env.dev: lee frontend/.env.local al arrancar. Se
 # reinicia (y no se recrea) para conservar si corre con mocks o contra el backend.
@@ -197,7 +205,7 @@ backend-deps: ## Reinstalls backend dependencies (the DB is kept)
 	$(DC_DEV) build backend migrate
 	$(DC_DEV) up -d --wait postgres
 	$(DC_DEV) up -V --no-deps migrate
-	$(DC_DEV) up -d -V --no-deps backend
+	$(DC_DEV) up -d -V --no-deps --wait --wait-timeout $(BACKEND_WAIT) backend
 
 # Recrea el frontend contra el backend. Con mocks: make frontend-deps VITE_USE_MOCKS=true
 frontend-deps: ## Reinstalls frontend dependencies (with mocks: make frontend-deps VITE_USE_MOCKS=true)
@@ -236,22 +244,24 @@ migrate-create: ## Create Prisma migration inside the backend container (dev). T
 seed: ## Runs Prisma seed inside the backend container (dev)
 	$(DC_DEV) exec backend npx prisma db seed
 
-# Prisma 7 ya no siembra solo al resetear: el seed se corre aparte. No toca
+# Prisma 7 ya no siembra solo al resetear (y por eso quitó --skip-seed): el
+# seed se corre aparte. No toca
 # SeaweedFS: los archivos ya subidos quedan huérfanos en el bucket.
 db-reset: ## Empties the DB, reapplies migrations and the seed (storage volume is kept)
 	$(DC_DEV) up -d backend
-	$(DC_DEV) exec backend npx prisma migrate reset --force --skip-seed
+	$(DC_DEV) exec backend npx prisma migrate reset --force
 	$(DC_DEV) exec backend npx prisma db seed
 	$(DC_DEV) restart backend
 
-backend-test-int: ## Runs backend integration tests inside the backend container (dev)
-	$(DC_DEV) exec backend npm run test:int
+backend-test-int: ## Runs backend integration tests inside the backend container (dev). No SUITE: all of them, loading the app once. SUITE=<pattern>: only those files
+ifeq ($(strip $(SUITE)),)
+	$(DC_DEV) exec backend npm run test:int:all
+else
+	$(DC_DEV) exec backend npm run test:int -- $(SUITE)
+endif
 
 backend-test: ## Runs backend unit tests inside the backend container (dev)
 	$(DC_DEV) exec backend npm run test
-
-backend-test-module: ## Runs unit and integration tests for a single module (usage: make backend-test-module name=suppliers)
-	$(DC_DEV) exec backend sh -c "npm test -- $(name); npm run test:int -- $(name)"
 
 # ---- Frontend Scoped ------------------------------------------------------
 

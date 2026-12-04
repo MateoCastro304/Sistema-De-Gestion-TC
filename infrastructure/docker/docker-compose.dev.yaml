@@ -13,13 +13,36 @@ services:
     command: npm run start:dev
     environment:
       - TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal
+    # El contenedor esta "up" desde que arranca el shell, pero Nest tarda mucho
+    # mas en escuchar: compila TypeScript sobre el bind mount. Sin esto, quien
+    # depende del backend (nginx, o el frontend por el proxy) le pega a un puerto
+    # cerrado y devuelve 502, que se lee como un error del backend en vez de
+    # como "todavia no termino de arrancar".
+    # Solo dev: el healthcheck de produccion (docker-compose.yaml) no cambia.
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/health/db']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      # Largo a proposito: la primera compilacion puede tardar.
+      start_period: 90s
+      # Durante el start_period chequea cada 1 s en vez de cada 10 s, asi no
+      # queda "unhealthy" ni "starting" varios segundos despues de que Nest
+      # ya escucha.
+      start_interval: 1s
 
   # En dev migrate usa la imagen "development" con backend/ montado: asi el
   # "prisma generate" escribe el cliente en backend/src/generated/prisma, que
   # es del host y el backend (que espera a que migrate termine) ya lo ve al dia.
   # Con target production el cliente quedaria dentro de este contenedor.
   # Prisma 7 ya no regenera el cliente solo despues de migrar.
+  # image propia: compose reutiliza una imagen que ya existe con el nombre del
+  # servicio (torneria-migrate) aunque cambie el target del build. Con el nombre
+  # viejo, quien ya tenia la imagen "production" seguia corriendo migrate como
+  # usuario node y "prisma generate" fallaba con EACCES sobre backend/src/generated.
+  # Con un nombre nuevo, compose la construye sola la primera vez.
   migrate:
+    image: torneria-migrate-dev
     build:
       target: development
     volumes:

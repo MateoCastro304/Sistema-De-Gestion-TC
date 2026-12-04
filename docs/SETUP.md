@@ -21,9 +21,10 @@ Guía de incorporación: cómo poner en funcionamiento el proyecto localmente de
 Para un desarrollador que ya tiene Docker y `make` instalados, el camino más corto hacia un entorno de desarrollo funcional es:
 
 ```bash
-cp infrastructure/docker/.env.example infrastructure/docker/.env.dev
-cp infrastructure/docker/.env.storage.example infrastructure/docker/.env.storage.dev
+make dev-env
 ```
+
+`make dev-env` crea `infrastructure/docker/.env.dev` y `.env.storage.dev` a partir de los `.example`; si ya existen no los pisa (`make dev-env FORCE=1` los reemplaza y deja un `.bak`).
 
 Los valores de ejemplo de `.env.example` pasan la validación del backend, así que para desarrollo funcionan sin cambios (ver [sección 3](#3-clonar-el-repositorio-y-configurar-variables-de-entorno)). Luego:
 
@@ -64,8 +65,7 @@ cd torneria-castro
 Completá los archivos de entorno de Docker (no están versionados; cada desarrollador crea los suyos a partir de `.env.example`):
 
 ```bash
-cp infrastructure/docker/.env.example infrastructure/docker/.env.dev
-cp infrastructure/docker/.env.storage.example infrastructure/docker/.env.storage.dev
+make dev-env
 ```
 
 El backend valida sus variables al arrancar (`backend/src/config/env.validation.ts`) y no levanta si falta alguna o tiene un formato inválido. Los valores de `.env.example` son de ejemplo y **pasan esa validación**, así que para desarrollo podés usarlos tal cual. `.env.storage.dev` tiene las credenciales de storage que el backend no tiene que ver (backup y admin): va aparte porque el backend carga `.env.dev` entero. Lo que contiene `.env.dev`:
@@ -110,15 +110,28 @@ El entorno de desarrollo está compuesto por tres servicios principales:
 - **Frontend** — Aplicación React/Vite.
 - **PostgreSQL** — Base de datos de desarrollo.
 
-> Además de estos tres, un servicio auxiliar `openapi-docs` sirve la documentación del contrato de la API de forma independiente: ver [Verificar la documentación OpenAPI](#verificar-la-documentación-openapi).
+> Además hay un contenedor `migrate` (aplica las migraciones y regenera el cliente de Prisma antes de que arranque el backend), Nginx, SeaweedFS (S3 local) con su backup y dos herramientas opcionales, Adminer y Swagger UI (`openapi-docs`): ver [Verificar la documentación OpenAPI](#verificar-la-documentación-openapi).
 
 Con el `Makefile` de la raíz del repositorio, todo el flujo de desarrollo se maneja mediante comandos breves.
+
+No hace falta levantar todo siempre. Elegí el comando según lo que estés haciendo:
+
+| Estoy… | Comando | Qué levanta |
+| --- | --- | --- |
+| Trabajando en el frontend **con mocks** | `make frontend-up` | Solo el frontend (sin backend ni base de datos) |
+| Trabajando en el frontend contra la API real, o en todo | `make dev-up` | Todo menos Adminer y Swagger |
+| Trabajando en el backend | `make backend-up` | PostgreSQL + migrate + backend (espera a que esté sano) |
+| En el backend, subiendo archivos | `make backend-up` y `make storage-up` | Suma SeaweedFS (S3 local) |
+| Necesitando Adminer o Swagger | `make tools-up` | Adminer (`:8080`) y Swagger UI (`:8081`) |
+| Probando el backup de la base | `make backup-up` | El cron de backup diario (no va con `storage-up`) |
 
 Iniciá todos los servicios en segundo plano:
 
 ```bash
 make dev-up
 ```
+
+> `make dev-up` ya no levanta Adminer ni Swagger UI: están en el perfil `tools` (`make tools-up`). Los detalles de los perfiles están en el [README de Docker](../infrastructure/docker/README.md#development-profiles-and-roles).
 
 Consultá el estado de los contenedores:
 
@@ -150,6 +163,8 @@ Una vez que los contenedores estén ejecutándose, aplicá las migraciones de la
 make migrate-dev
 ```
 
+Al levantar el entorno, el contenedor `migrate` ya aplica las migraciones existentes y regenera el cliente de Prisma. Crear o aplicar una migración **nueva** (`make migrate-create name=<nombre>`, `make migrate-dev`) se hace dentro del contenedor del backend, así que **el backend tiene que estar levantado primero** (`make backend-up`).
+
 El procedimiento completo de migraciones se explica en [Migraciones de base de datos con Prisma](uso-ORM-DB/Migrations.md).
 
 ### Cargar datos de prueba
@@ -172,7 +187,7 @@ Además de los datos de demo (rubros, proveedores, fábricas y encargados), el s
 | `reportes` | `reportes123` | Encargado de Reportes (ER) | Nada todavía |
 | `superadmin` | `superadmin123` | Todos los roles (JT, ERP, EC, ER, AT, AS) | La unión de los permisos de todos los roles |
 
-Las contraseñas están definidas en `DEV_USERS` (`backend/src/subsystems/identity/infrastructure/bootstrap/dev-users.seed.ts`) y en la base se guarda solo su hash. **Son públicas**: sirven únicamente en bases de desarrollo descartables; no siembres una base compartida. El seed no corre con `NODE_ENV=production`. Si los usuarios ya existen, el seed no los toca (ni cambia su contraseña); para empezar de cero, `make dev-down-v` y de nuevo los pasos de arriba.
+Las contraseñas están definidas en `DEV_USERS` (`backend/src/subsystems/identity/infrastructure/bootstrap/dev-users.seed.ts`) y en la base se guarda solo su hash. **Son públicas**: sirven únicamente en bases de desarrollo descartables; no siembres una base compartida. El seed no corre con `NODE_ENV=production`. Si los usuarios ya existen, el seed no los toca (ni cambia su contraseña); para empezar de cero, `make db-reset` (vacía la base, reaplica las migraciones y carga el seed).
 
 ### Verificar el backend
 
@@ -194,11 +209,13 @@ http://localhost:5173
 
 ### Verificar la documentación OpenAPI
 
-Swagger UI sirve el contrato de la API (`docs/openapi/`) en:
+Swagger UI sirve el contrato de la API (`docs/api-contract/openapi/`) en:
 
 ```text
 http://localhost:8081
 ```
+
+No arranca con `make dev-up`: está en el perfil `tools`. Levantalo con `make tools-up` (junto con Adminer, en `http://localhost:8080`) y bajalo con `make tools-stop`.
 
 Se ejecuta en su propio contenedor (`openapi-docs`), separado del backend, por lo que el contrato sigue siendo legible incluso si el backend está detenido o falla.
 
@@ -260,7 +277,7 @@ make frontend-shell
 PostgreSQL:
 
 ```bash
-make db-shell
+make shell-db
 ```
 
 ---
@@ -296,7 +313,7 @@ make frontend-restart
 
 pueden usarse cuando un servicio específico necesita reiniciarse.
 
-Reconstruí la imagen afectada cuando cambies su Dockerfile o sus dependencias:
+Reconstruí la imagen afectada cuando cambies su Dockerfile:
 
 ```bash
 make backend-build
@@ -309,38 +326,55 @@ O reconstruí todo:
 make dev-build
 ```
 
-### Reiniciar la base de datos de desarrollo
+### Cambió el `.env`
 
-Si necesitás reiniciar completamente la base de datos PostgreSQL local, usá:
+`make backend-restart` **no** vuelve a leer `infrastructure/docker/.env.dev`: el contenedor tiene que recrearse.
 
 ```bash
-make dev-down-v
+make backend-env    # recrea el backend y espera a que esté sano (.env.dev)
+make frontend-env   # reinicia el frontend (frontend/.env.local)
+make env-reload     # las dos cosas
 ```
 
-Esto detiene los contenedores de desarrollo y elimina sus volúmenes Docker.
+Cambiar `POSTGRES_USER`, `POSTGRES_PASSWORD` o `POSTGRES_DB` no modifica una base que ya existe: usá `make db-reset`.
+
+### Cambiaron las dependencias (`package-lock.json`)
+
+```bash
+make deps            # backend y frontend
+make backend-deps    # solo el backend
+make frontend-deps   # solo el frontend
+```
+
+Reconstruyen la imagen y recrean el contenedor con un `node_modules` nuevo (en un volumen anónimo que Compose reutiliza si no se renueva). La base de datos no se toca. Si trabajás con mocks: `make frontend-deps VITE_USE_MOCKS=true`.
+
+### Reiniciar la base de datos de desarrollo
+
+Si necesitás una base de datos PostgreSQL local vacía, usá:
+
+```bash
+make db-reset
+```
+
+Vacía la base, reaplica las migraciones, carga el seed y reinicia el backend. No toca los demás volúmenes (SeaweedFS conserva los archivos ya subidos, que quedan huérfanos en el bucket).
 
 **Advertencia:** esto elimina los datos locales de PostgreSQL.
 
-Después de reiniciar, volvé a iniciar el entorno:
+Para borrar **todo** (contenedores y volúmenes, incluido el storage local):
 
 ```bash
-make dev-up
+make nuke-v
 ```
 
-Luego ejecutá:
-
-```bash
-make migrate-dev
-make seed
-```
-
-para recrear el esquema de la base de datos y cargar los datos de desarrollo.
+y después `make dev-up`, `make migrate-dev` y `make seed`. `make nuke` borra los contenedores y conserva los volúmenes; para solo frenar, `make dev-stop`.
 
 ### Frontend sin backend y sus pruebas
 
-El frontend también puede ejecutarse **fuera de Docker y sin backend**, con la API simulada en el navegador ([ADR-011](decisiones/011-frontend-api-mocks.md)). Sirve para trabajar en pantallas cuyo endpoint todavía no existe y es lo que usan las pruebas E2E del frontend. Requiere Node.js 20 o superior.
+El frontend también puede ejecutarse **sin backend**, con la API simulada en el navegador ([ADR-011](decisiones/011-frontend-api-mocks.md)). Sirve para trabajar en pantallas cuyo endpoint todavía no existe y es lo que usan las pruebas E2E del frontend.
 
-Desde `frontend/`, con `VITE_USE_MOCKS=true` en `frontend/.env.local`:
+**Dentro de Docker** (no hace falta Node.js): `make frontend-up` levanta solo el frontend, con los mocks prendidos, sin backend ni base de datos. Para volver a la API real, `make dev-up`.
+
+**Fuera de Docker** requiere Node.js 20 o superior. Desde `frontend/`, con `VITE_USE_MOCKS=true` en `frontend/.env.local`:
 
 ```bash
 npm install
@@ -434,10 +468,13 @@ Nunca incluyas este archivo en un commit del repositorio.
 | Error de Prisma porque no encuentra `schema.prisma` | Reconstruí la imagen del backend con `make backend-build` o `make dev-build` si la imagen Docker contiene una compilación desactualizada o incompleta. |
 | Los cambios de código no se reflejan en el backend | Confirmá que el montaje de enlace del backend esté activo en la configuración Compose de desarrollo. |
 | Los cambios de código no se reflejan en el frontend | Confirmá que el montaje de enlace del frontend y el servidor de desarrollo Vite se ejecuten correctamente dentro del contenedor del frontend. |
-| Los cambios de dependencias no se reflejan | Reconstruí la imagen afectada con `make backend-build` o `make frontend-build`. |
+| Los cambios de dependencias no se reflejan | `make deps` (o `make backend-deps` / `make frontend-deps`): reconstruyen la imagen y renuevan el volumen de `node_modules`. `make backend-build` solo no alcanza. |
+| Cambié `.env.dev` y el backend sigue con los valores viejos | `make backend-restart` no relee el archivo: usá `make backend-env`. |
+| `prisma generate` falla con `EACCES` en `src/generated/prisma` | El contenedor `migrate` sigue usando una imagen vieja de producción. Reconstruila con `make backend-deps` (o `make dev-build`). |
 | Todas las pruebas E2E del frontend fallan en milisegundos con `Executable doesn't exist` | Falta el navegador de Playwright: ejecutá `npx playwright install chromium` desde `frontend/`. Pasa la primera vez y cada vez que se actualiza Playwright. |
 | `npm run lint` del frontend falla en archivos de `e2e/.report/` | Quedó el reporte de una prueba fallida y ESLint no ignora esa carpeta. Borrá `frontend/e2e/.report` y `frontend/e2e/.results`. |
-| Desaparecieron los datos de la base de datos | `make dev-down-v` o `make clean` pueden haber eliminado el volumen Docker que contiene la base de datos de desarrollo. |
+| Desaparecieron los datos de la base de datos | `make nuke-v` elimina el volumen Docker que contiene la base de datos de desarrollo (y el storage local). Para una base vacía sin borrar los demás volúmenes, usá `make db-reset`. |
+| `http://localhost:8081` o `:8080` no responden | Swagger UI y Adminer no arrancan con `make dev-up`: levantalos con `make tools-up`. |
 | Swagger UI no refleja un cambio del contrato | Ejecutá `make openapi-docs-build` y recargá con `Ctrl+F5`. Swagger lee `build/openapi.yaml`, que solo regenera `openapi-build`. |
 | «Try it out» de Swagger falla con un error de CORS | `ALLOWED_ORIGINS` en `.env.dev` debe incluir `http://localhost:8081`. Recreá el contenedor del backend después de cambiarlo. |
 | «Try it out» de Swagger devuelve `404` | La solicitud llegó al backend, pero la ruta no existe. Comprobá que la URL `servers` de `openapi.yaml` no tenga el prefijo `/api` (ese prefijo solo existe en Nginx). |
@@ -450,13 +487,19 @@ Nunca incluyas este archivo en un commit del repositorio.
 
 | Comando | Qué hace |
 | ----------------- | -------------------------------------------------------------------------------- |
-| `make dev-up` | Inicia backend + frontend + postgres (desarrollo) |
-| `make dev-build` | Reconstruye todas las imágenes e inicia los servicios (usar después de cambiar un Dockerfile o dependencias) |
-| `make dev-down` | Detiene los contenedores |
-| `make dev-down-v` | Detiene los contenedores **y elimina los datos de Postgres** (reinicio completo) |
+| `make dev-env` | Crea `.env.dev` y `.env.storage.dev` desde los `.example` (`FORCE=1` los reemplaza, con `.bak`) |
+| `make dev-up` | Inicia postgres, migrate, backend, frontend, Nginx y storage (desarrollo). Sin Adminer ni Swagger |
+| `make dev-build` | Reconstruye todas las imágenes e inicia los servicios (usar después de cambiar un Dockerfile) |
+| `make dev-stop` | Detiene todos los contenedores (tools y storage incluidos) sin borrar nada; `make dev-up` retoma |
+| `make nuke` | Elimina los contenedores y los huérfanos; **conserva los volúmenes**. No es de uso diario |
+| `make nuke-v` | Elimina los contenedores **y los volúmenes** (base de datos y storage locales). Para una base vacía, `make db-reset` |
 | `make dev-logs` | Registros en vivo de todos los servicios |
-| `make ps` | Estado de los contenedores |
-| `make clean` | Detiene todo, elimina volúmenes e imágenes/contenedores huérfanos |
+| `make ps` | Estado de los contenedores (tools y storage incluidos) |
+| `make env-reload` | Aplica un `.env` modificado: recrea el backend y reinicia el frontend |
+| `make deps` | Reinstala las dependencias de backend y frontend (tras cambiar un `package-lock.json`) |
+| `make tools-up` / `make tools-stop` | Levanta / detiene Adminer (`:8080`) y Swagger UI (`:8081`) |
+| `make storage-up` | Levanta SeaweedFS (S3 local) y crea los buckets |
+| `make backup-up` | Levanta el cron de backup diario de la base |
 | `make prod-up` | Inicia el entorno de producción |
 | `make prod-build` | Reconstruye todas las imágenes de producción e inicia el entorno de producción |
 | `make prod-logs` | Registros en vivo de producción |
@@ -466,12 +509,16 @@ Nunca incluyas este archivo en un commit del repositorio.
 
 | Comando | Qué hace |
 | ---------------------- | ---------------------------------- |
-| `make backend-restart` | Reinicia solo el contenedor del backend |
+| `make backend-up` | Levanta solo el backend (con postgres y migrate) y espera a que esté sano |
+| `make backend-env` | Recrea el backend para que lea el `.env.dev` modificado |
+| `make backend-deps` | Reinstala solo las dependencias del backend |
+| `make backend-restart` | Reinicia solo el contenedor del backend (no relee el `.env`) |
 | `make backend-logs` | Registros en vivo solo del backend |
 | `make backend-shell` | Consola dentro del contenedor del backend |
 | `make backend-build` | Reconstruye solo la imagen del backend |
-| `make migrate-dev` | Ejecuta migraciones Prisma |
+| `make migrate-dev` | Ejecuta migraciones Prisma (el backend tiene que estar levantado) |
 | `make seed` | Carga datos de prueba y un usuario por rol (ver [Seed](#verificar-el-backend)) |
+| `make db-reset` | Vacía la base, reaplica las migraciones, carga el seed y reinicia el backend (no toca el storage) |
 
 ### Para la documentación OpenAPI
 
@@ -484,6 +531,9 @@ Nunca incluyas este archivo en un commit del repositorio.
 
 | Comando | Qué hace |
 | ----------------------- | ----------------------------------- |
+| `make frontend-up` | Levanta solo el frontend **con mocks**, sin backend ni base de datos (API real: `make dev-up`) |
+| `make frontend-env` | Reinicia el frontend para que lea `frontend/.env.local` (conserva mocks o API real) |
+| `make frontend-deps` | Reinstala solo las dependencias del frontend (con mocks: `VITE_USE_MOCKS=true`) |
 | `make frontend-restart` | Reinicia solo el contenedor del frontend |
 | `make frontend-logs` | Registros en vivo solo del frontend |
 | `make frontend-shell` | Consola dentro del contenedor del frontend |
@@ -493,7 +543,7 @@ Nunca incluyas este archivo en un commit del repositorio.
 
 | Comando | Qué hace |
 | --------------- | -------------------- |
-| `make db-shell` | psql dentro de Postgres |
+| `make shell-db` | psql dentro de Postgres |
 
 ---
 
