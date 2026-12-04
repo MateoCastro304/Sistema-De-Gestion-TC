@@ -16,4 +16,5 @@ especificación.
 - **Una decisión nueva** se propone como ADR con la plantilla de `docs/plantillas/`; no se decide en el código.
 - `docs/seguimiento/` sí se puede actualizar (por ejemplo, `inconsistencias-documentales.md` para registrar
   una inconsistencia encontrada).
-- `docs/openapi/` no es fuente de verdad: manda el contrato vigente en `docs/api-contract/`.
+- El OpenAPI (`docs/api-contract/openapi/`) no es fuente de verdad: manda el contrato vigente,
+  `docs/api-contract/API_CONTRACT_SPRINT_<n>.md`.

@@ -147,11 +147,12 @@ O entrando al contenedor con `make backend-shell` y corriendo los comandos desde
 | Comando | Qué corre |
 | --- | --- |
 | `npm test` | Unitarias |
-| `npm run test:int` | Integración |
+| `npm run test:int:all` | Integración, todas las suites en una sola corrida (carga el grafo de `AppModule` una vez) |
+| `npm run test:int` | Integración, un archivo por suite |
 | `npm run test:int -- --testPathPatterns categories` | Integración de un solo archivo |
 | `npm run test:cov` | Cobertura de las unitarias |
 
-Las pruebas de integración necesitan Docker: el contenedor `backend` usa el `docker.sock` del host para que Testcontainers levante la base. El script usa `node --experimental-vm-modules`, porque el runtime de Prisma carga su compilador WASM con `import()` dinámico dentro de la VM de Jest.
+Las pruebas de integración necesitan Docker: el contenedor `backend` usa el `docker.sock` del host para que Testcontainers levante la base. `test:int:all` carga todas las `*.int.spec.ts` de `test/modules/` desde `test/int-all.entry.spec.ts`, dentro de un `describe('[<ruta>]')` por suite: el reporte muestra el archivo de cada una. Para correr una sola suite o filtrar por ruta se usa `test:int`. Los scripts usan `node --experimental-vm-modules`, porque el runtime de Prisma carga su compilador WASM con `import()` dinámico dentro de la VM de Jest.
 
 ### En la CI
 

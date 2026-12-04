@@ -11,7 +11,7 @@ Se leen bajo demanda; no se asume su contenido ni se copian acá.
 | --- | --- |
 | Historias de usuario | `docs/dominio/historias-de-usuario/**/hu-<nn>-*.md` (HU-nn = CU-nn) |
 | Casos de uso, reglas, estados, permisos | `docs/dominio/` (`04-actores-y-casos-de-uso.md`, `02-reglas-de-negocio.md`, `06-maquinas-de-estado.md`, `07-matriz-rbac.md`, `Matriz de permisos.md`) |
-| Contrato de la API | **el vigente**: `docs/api-contract/API_CONTRACT_SPRINT_<n>.md` con el `<n>` más alto. `docs/openapi/` no se consulta |
+| Contrato de la API | **el vigente**: `docs/api-contract/API_CONTRACT_SPRINT_<n>.md` con el `<n>` más alto. El OpenAPI (`docs/api-contract/openapi/`) no se consulta |
 | Arquitectura del backend | `docs/arquitectura/backend.md` (anatomía del subsistema, errores, nombres, desvíos conocidos) |
 | Decisiones | `docs/decisiones/` — ADR-013 (hexágono por subsistema) y ADR-014 (subsistemas y dueño de cada tabla) para fronteras |
 | Pruebas | `docs/testing/pruebas-backend.md` y `backend/test/README.md` |

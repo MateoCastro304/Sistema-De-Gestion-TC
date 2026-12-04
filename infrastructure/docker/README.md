@@ -9,10 +9,12 @@ The project uses Docker Compose to orchestrate multiple services:
 - **backend**: NestJS application server
 - **postgres**: PostgreSQL 16 database server
 - **frontend**: React + Vite application, served via Nginx in production
-- **openapi-build**: Development-only init container that bundles and validates the OpenAPI contract
-- **openapi-docs**: Development-only Swagger UI serving the bundled contract, with "Try it out" against the backend
+- **migrate**: One-shot container that applies the Prisma migrations (and, in development, regenerates the Prisma client)
+- **web**: Nginx, the single entry point in front of frontend and backend
+- **seaweed**, **storage-init**, **backup**: Development-only local S3 (SeaweedFS), its bucket setup and the daily DB backup (profile `storage`)
+- **adminer**, **openapi-build**, **openapi-docs**: Development-only tools: DB web UI, and the OpenAPI bundler and Swagger UI (profile `tools`)
 
-The setup supports both development and production environments with different configurations and resource constraints.
+The setup supports both development and production environments with different configurations and resource constraints. In development, not every developer needs every container: see [Development Profiles and Roles](#development-profiles-and-roles).
 
 ## Directory Structure
 
@@ -160,12 +162,14 @@ Run it once per secret: two runs, two different values.
 
 ### OpenAPI Build Service (Development Only)
 
-An init container that bundles and validates the modular OpenAPI contract before the backend and the docs viewer can use it.
+An init container that bundles and validates the modular OpenAPI contract before the docs viewer can use it. The backend does not depend on it.
 
 **Configuration:**
 
 - Container name: `torneria-openapi-build`
 - Network: `torneria-network`
+- Profile: `tools` (`make tools-up`)
+- Source: `docs/api-contract/openapi/`, mounted at `/docs/openapi` inside the container (the path `tooling/openapi` expects)
 - Defined only in `docker-compose.dev.yaml` — this service does not exist in production. Bundling the OpenAPI contract for production is planned to happen inside the backend's `production` Dockerfile stage instead (baked into the image at build time), consistent with how the frontend's Nginx config and the rest of the production setup avoid runtime dependencies.
 
 **What it does:**
@@ -187,6 +191,7 @@ The official `swaggerapi/swagger-ui` image (no custom Dockerfile) serving the co
 
 - Container name: `torneria-openapi-docs`
 - Network: `torneria-network`
+- Profile: `tools` (`make tools-up` starts it together with Adminer)
 - Port: `8081:8080` (the image listens on 8080)
 - Spec: `../../build` is mounted read-only at `/spec`, and `SWAGGER_JSON=/spec/openapi.yaml` points the UI at it. The image links the file instead of copying it, so a re-bundle shows up after a `Ctrl+F5` without restarting the container. Do not mount anything over `/usr/share/nginx/html`: that is where the image keeps the Swagger UI itself.
 - Depends on: `openapi-build` (`condition: service_completed_successfully`) — waits for the bundle to exist before starting
@@ -208,24 +213,68 @@ All Docker operations are managed through the Makefile at the project root. See 
 ### Quick Start (Development)
 
 ```bash
-# Start the development environment
-make dev
+# Create .env.dev and .env.storage.dev from the examples (first time only)
+make dev-env
+
+# Start the development environment (everything except the tools)
+make dev-up
 
 # View logs
 make dev-logs
 
-# Stop services
-make dev-down
+# Stop everything without deleting anything
+make dev-stop
 
-# Reset database (removes volumes)
-make dev-down-v
+# Empty the database, keeping the rest of the volumes
+make db-reset
 ```
+
+### Development Profiles and Roles
+
+Not every developer needs every container. A frontend developer working with mocks does not need the backend or the DB, and Adminer and Swagger are not always used. `docker-compose.dev.yaml` splits the services in two **profiles** (a service with a profile is invisible to `up`, `ps`, `logs` and `exec` until its profile is active) and the Makefile has one command per role.
+
+| Services | Profile | Started by |
+| --- | --- | --- |
+| `postgres`, `migrate`, `backend`, `frontend`, `web` | none (core) | `make dev-up`, or by name from the role commands |
+| `seaweed`, `storage-init`, `backup` | `storage` | `make storage-up`, `make backup-up`, `make dev-up` |
+| `adminer`, `openapi-build`, `openapi-docs` | `tools` | `make tools-up` |
+
+| I am… | Command | What starts |
+| --- | --- | --- |
+| Working on the frontend with mocks | `make frontend-up` | Only `frontend`, with `VITE_USE_MOCKS=true`. No backend, no DB |
+| Working on the frontend against the real API, or on everything | `make dev-up` | Core + `storage`, with `VITE_USE_MOCKS=false`. Not Adminer or Swagger |
+| Working on the backend | `make backend-up` | `postgres` + `migrate` + `backend`; waits until the backend is healthy |
+| Working on the backend and uploading files | `make backend-up` then `make storage-up` | Adds SeaweedFS and the bucket setup |
+| Needing the DB UI or the API docs | `make tools-up` | Adminer (`:8080`) and Swagger UI (`:8081`) |
+| Testing the DB backup | `make backup-up` | The daily backup cron (it is **not** part of `storage-up`) |
+
+Switching between `make frontend-up` (mocks) and `make dev-up` (real API) recreates the frontend container, because `VITE_USE_MOCKS` changes. `make dev-stop`, `make nuke`, `make nuke-v` and `make ps` always see every profile.
+
+### Maintenance Without Deleting Volumes
+
+| Situation | Command | What it does |
+| --- | --- | --- |
+| `.env.dev` changed | `make backend-env` | Recreates the backend so it reads the new file (`make backend-restart` does **not**: `env_file` is read when the container is created) and waits until it is healthy |
+| `frontend/.env.local` changed | `make frontend-env` | Restarts the frontend, keeping it with or without mocks |
+| Both changed | `make env-reload` | The two commands above |
+| `package-lock.json` changed | `make deps` (or `backend-deps` / `frontend-deps`) | Rebuilds the image and recreates the container with a fresh `node_modules` volume. The DB is untouched. With mocks: `make frontend-deps VITE_USE_MOCKS=true` |
+| Need an empty database | `make db-reset` | `prisma migrate reset --force` + seed + restart of the backend. SeaweedFS is untouched (files already uploaded stay in the bucket) |
+| Need to stop | `make dev-stop` | Stops every container; `make dev-up` resumes |
+| Need to delete the containers | `make nuke` | Removes containers and orphans; volumes are kept |
+| Need to delete everything | `make nuke-v` | Removes containers **and volumes** (the whole local DB and storage). For an empty DB use `make db-reset` |
+
+Changing `POSTGRES_USER`, `POSTGRES_PASSWORD` or `POSTGRES_DB` does not change a database that already exists: use `make db-reset` (or `make nuke-v` if the credentials themselves changed).
+
+### Prisma Migrations and the Prisma Client
+
+- **`migrate`** runs `prisma migrate deploy && prisma generate` in development. It uses the `development` image with `backend/` mounted, so the client is written to `backend/src/generated/prisma` on the host. The backend waits for `migrate` to finish, so it always starts with an up-to-date client. Its image is named `torneria-migrate-dev` on purpose: Compose reuses an image that already exists under the service's old name even if the build target changed, and the old `production` image runs as `node`, which cannot rewrite the generated files.
+- **Creating a migration** (`make migrate-create name=<name>`, then `make migrate-dev`) runs inside the backend container, so **the backend must be up first** (`make backend-up`). The AI never runs these commands: see `.claude/CLAUDE.md`.
 
 ### Production
 
 ```bash
 # Start production environment
-make prod
+make prod-up
 
 # View logs
 make prod-logs
@@ -237,8 +286,8 @@ make prod-down
 ### Database Management
 
 ```bash
-# Run Prisma migrations
-make migrate
+# Run Prisma migrations (backend must be up)
+make migrate-dev
 
 # Execute database seed
 make seed
@@ -252,8 +301,10 @@ make shell-db
 `make dev-*` passes `.env.dev` both to Compose (`--env-file`, for interpolation) and to the backend (`env_file`); see [Environment Variables](#environment-variables). The file is local-only and gitignored. Create it from the template before starting Docker Compose:
 
 ```bash
-cp .env.example .env.dev
+make dev-env
 ```
+
+`make dev-env` copies `.env.example` to `.env.dev` and `.env.storage.example` to `.env.storage.dev`. It never overwrites an existing file; `make dev-env FORCE=1` replaces them, keeping the old ones as `.bak`.
 
 ### How It Works
 
@@ -267,7 +318,9 @@ cp .env.example .env.dev
    - Mounts backend and frontend source code as volumes for hot reload
    - Uses development build target with `npm run start:dev` (backend) / `npm run dev` (frontend)
    - Creates persistent volume for database data
-   - Sets the frontend's dev-server variables directly in `environment` (`API_PROXY_TARGET=http://backend:3000`, `VITE_WATCH_POLLING=true`, `VITE_USE_MOCKS=false`)
+   - Sets the frontend's dev-server variables directly in `environment` (`API_PROXY_TARGET=http://backend:3000`, `VITE_WATCH_POLLING=true`, `VITE_USE_MOCKS=${VITE_USE_MOCKS:-false}`: `false` unless `make frontend-up` exports `true`)
+   - Puts the optional services in the `storage` and `tools` profiles (see [Development Profiles and Roles](#development-profiles-and-roles))
+   - Overrides `migrate` to the `development` target, and the backend's healthcheck (see [Health Checks](#health-checks))
 
 3. **Environment Variables** (`.env.dev`):
    - Sets NODE_ENV to `development`
@@ -278,7 +331,7 @@ cp .env.example .env.dev
 
 - **Hot Reload**: Backend and frontend code changes are immediately reflected without container restart
 - **Database Persistence**: Data persists across container restarts in `postgres_dev_data` volume
-- **Easy Shell Access**: Quick access to backend container (`make shell-backend`) and database (`make shell-db`)
+- **Easy Shell Access**: Quick access to backend container (`make backend-shell`) and database (`make shell-db`)
 - **Full Logging**: Direct access to container logs for debugging
 
 ## Production Environment Setup
@@ -337,7 +390,7 @@ postgres/init/
 
 1. Create `.sql` or `.sh` files in `postgres/init/`
 2. Files are executed in alphabetical order
-3. Restart the container or use `make dev-down-v && make dev` to reinitialize
+3. Init scripts only run on an empty data directory: use `make nuke-v && make dev-up` to reinitialize (it deletes the local DB and storage)
 
 Example SQL script:
 
@@ -419,7 +472,7 @@ docker compose -f docker-compose.yaml -f docker-compose.dev.yaml build frontend
 
 ## Health Checks
 
-Only the PostgreSQL service implements health checks:
+PostgreSQL, the backend and SeaweedFS implement health checks. PostgreSQL:
 
 ```yaml
 healthcheck:
@@ -428,6 +481,20 @@ healthcheck:
   timeout: 5s
   retries: 5
 ```
+
+The backend's development override (`docker-compose.dev.yaml`) waits for Nest to listen, which takes long because TypeScript compiles over the bind mount. Without it, Nginx or the frontend's proxy would hit a closed port and answer `502`, which reads as a backend error instead of "still starting":
+
+```yaml
+healthcheck:
+  test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/health/db']
+  interval: 10s       # how often it checks once the start period is over
+  timeout: 5s         # how long one check may take before it counts as failed
+  retries: 12         # consecutive failures (after the start period) to become unhealthy
+  start_period: 90s   # grace time: failures do not count, the first success makes it healthy
+  start_interval: 1s  # during start_period it checks every 1 s instead of every 10 s
+```
+
+`make backend-up`, `make backend-env` and `make backend-deps` use `--wait`: they return when the backend is `healthy`, and fail if it becomes `unhealthy` or after `BACKEND_WAIT` seconds (240, set at the top of the Makefile). Production keeps the base file's healthcheck.
 
 The backend waits for PostgreSQL to be healthy before starting:
 
@@ -450,7 +517,7 @@ This ensures the database is ready before the application attempts to connect. T
 1. Check logs: `make dev-logs`
 2. Verify database connectivity: `make shell-db`
 3. Ensure environment variables are set: if the log shows lines like `JWT_SECRET: ...` or `PORT: ...`, the environment validation failed. Compare `.env.dev` with `.env.example` (see [Variables](#variables)) and recreate the container
-4. Check Prisma migrations: `make migrate`
+4. Check Prisma migrations: `make migrate-dev` (and the `migrate` container logs: `docker logs torneria-migrate`)
 
 ### Frontend build fails with "file not found" on package.json
 
@@ -496,8 +563,8 @@ This ensures the database is ready before the application attempts to connect. T
 
 **Solution**:
 
-- Use `make dev-down` instead of `make dev-down-v`
-- `dev-down-v` removes volumes (intentional reset)
+- Use `make nuke` (or `make dev-stop`) instead of `make nuke-v`
+- `nuke-v` removes volumes (intentional reset). For an empty database only, use `make db-reset`
 - To backup data: `docker volume inspect <volume-name>`
 
 ### Slow performance (Windows/Mac)

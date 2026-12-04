@@ -16,7 +16,9 @@ Cada prueba de integración:
 
 ```
 backend/test/
-├── jest-integration.config.ts
+├── jest-integration.config.ts       ← `test:int`: un archivo por suite
+├── jest-integration-all.config.ts   ← `test:int:all`: copia de la anterior, con `int-all.entry.spec.ts` como único testMatch
+├── int-all.entry.spec.ts            ← carga todas las suites en un solo registro de módulos
 ├── tsconfig.json
 ├── modules/<subsistema>/<recurso>.int.spec.ts       ← las pruebas, un archivo por recurso…
 ├── modules/<subsistema>/<caso-de-uso>.int.spec.ts   ← …o por caso de uso específico
@@ -68,7 +70,9 @@ make dev-up
 make backend-test-int
 ```
 
-Para un solo archivo, desde `make backend-shell`:
+`make backend-test-int` corre `npm run test:int:all`: todas las suites en una sola corrida, con el archivo de cada una en el reporte (`[identity/login] › …`). El grafo de `AppModule` se carga una vez en vez de una por suite, y la corrida tarda aproximadamente la mitad. Cada suite sigue levantando y cerrando su propia app. Las suites no deben declarar `beforeAll`/`afterAll` fuera de su `describe`, y las dos configs (`jest-integration*.config.ts`) deben mantenerse iguales salvo por `testMatch`.
+
+Para un solo archivo (o para filtrar por ruta), `npm run test:int`, desde `make backend-shell`:
 
 ```bash
 npm run test:int -- --testPathPatterns categories
