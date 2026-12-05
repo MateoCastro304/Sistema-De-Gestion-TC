@@ -26,6 +26,8 @@ Diferencias entre documentos detectadas durante la reorganización de la documen
 | DOC-18 | Fábricas: HU-58 y HU-61 frente al prototipo V3.1 | Decidida en el contrato (D-68) |
 | DOC-19 | Presentaciones del material: modelo de dominio frente al prototipo V3.1 | Abierta |
 | DOC-20 | Alta de proveedores por el Jefe de Taller: matriz de permisos frente a lo implementado | Abierta |
+| DOC-21 | Formatos de la documentación: HU-13, CU-13 y RNF17 frente al flujo de vistas previas | Decidida en el contrato (D-59) |
+| DOC-22 | Documentación de una solicitud cancelada: HU-13 frente a la subida previa | Decidida en el contrato (D-87) |
 
 ---
 
@@ -145,4 +147,12 @@ El [modelo de dominio](../dominio/05-modelo-de-dominio.md) (§1.1) define las pr
 ### DOC-20 · Alta de proveedores por el Jefe de Taller
 
 La [matriz de permisos](../dominio/Matriz%20de%20permisos.md) da al JT el alta de proveedores (CU-33); lo implementado, y el contrato, solo la permiten a AT y EC (P-08).
+
+### DOC-21 · Formatos de la documentación
+
+[HU-13](../dominio/historias-de-usuario/sprint3/hu-13-registrar-solicitud-de-cotizacion.md) («Tipos de documentación admitida»), [CU-13](../dominio/04-actores-y-casos-de-uso.md) (observaciones) y [RNF17](../dominio/03-requerimientos.md) admiten planos en PDF o AutoCAD y diseños 3D en STEP, STP o SLDPRT; el prototipo V3.2 acepta al subir solo PDF y DWG en planos y STEP, STP y SLDPRT en 3D. El flujo de vistas previas definido por el equipo (05/12/2026) suma DXF, IGES, STL y OBJ. El contrato sigue al flujo (D-59).
+
+### DOC-22 · Documentación de una solicitud cancelada
+
+[HU-13](../dominio/historias-de-usuario/sprint3/hu-13-registrar-solicitud-de-cotizacion.md) (escenario 16) dice que, al cancelar, «no registra la solicitud ni almacena la documentación». Con la subida directa a S3 del flujo de vistas previas, los archivos se guardan antes de confirmar la solicitud. El contrato los trata como archivos sueltos: el cliente los borra al cancelar y el backend elimina a las 24 horas los que queden (D-87).
 
