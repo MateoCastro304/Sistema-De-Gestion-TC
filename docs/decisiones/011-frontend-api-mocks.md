@@ -23,7 +23,7 @@ Simular la API en el navegador con **MSW** (Mock Service Worker), instalado en e
 - **Copian el comportamiento real.** Los del Sprint 1 copian lo que hace hoy el backend: rutas, mensajes, códigos de error y normalizaciones. Los del Sprint 2 copian el contrato. Si el backend o el contrato cambian, el mock se actualiza en el mismo PR.
 - **Sesión simulada.** Los mocks reproducen el ingreso, la renovación y el cierre de sesión del Sprint 2, y los usuarios de prueba de cada rol. Los endpoints del Sprint 1 empiezan a exigir sesión cuando el ingreso esté implementado (`SPRINT_1_REQUIRES_SESSION`).
 
-El detalle de uso está en [MOCKS.md](../../frontend/frontend-Documents/MOCKS.md).
+El detalle de uso está en [mocks de la API](../arquitectura/frontend-mocks.md).
 
 ## Consecuencias
 

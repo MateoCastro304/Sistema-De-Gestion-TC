@@ -4,7 +4,7 @@ Esta guía explica cómo se prueba el backend del sistema de gestión: qué nive
 
 Complementa a la [arquitectura del backend](../arquitectura/backend.md). Las pruebas siguen la misma anatomía de subsistemas.
 
-Las pruebas del frontend tienen su propia guía: [TESTING.md](../../frontend/frontend-Documents/TESTING.md).
+Las pruebas del frontend tienen su propia guía: [pruebas del frontend](pruebas-frontend.md).
 
 ---
 

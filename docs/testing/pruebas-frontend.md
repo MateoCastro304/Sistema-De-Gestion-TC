@@ -7,7 +7,7 @@ no hace falta backend, base de datos ni Docker.
 > Esta suite prueba **el frontend**: pantallas, navegación, validaciones y cómo
 > se muestran las respuestas de la API. La integración con el backend real la
 > cubren las pruebas de integración del backend, descriptas en
-> [`docs/testing/pruebas-backend.md`](../../docs/testing/pruebas-backend.md).
+> [`docs/testing/pruebas-backend.md`](pruebas-backend.md).
 
 ## Cómo se corre
 
@@ -20,9 +20,12 @@ npx playwright install chromium   # una sola vez por máquina
 
 | Comando                    | Qué hace                                                          |
 | -------------------------- | ----------------------------------------------------------------- |
-| `npm run test:e2e`         | Todos los tests (Sprint 1 y Sprint 2)                             |
-| `npm run test:e2e:sprint1` | Sólo el Sprint 1. **Tiene que estar siempre en verde**            |
-| `npm run test:e2e:sprint2` | Sólo el Sprint 2. En rojo hasta que se hagan sus pantallas        |
+| `npm run test:e2e`         | Todos los tests                                                   |
+| `npm run test:e2e:sprint1` | Sólo el Sprint 1                                                  |
+| `npm run test:e2e:sprint2` | Sólo el Sprint 2                                                  |
+
+Los sprints cerrados (hoy el 1 y el 2) **tienen que estar siempre en verde**. Los
+tests de una historia en curso nacen en rojo y pasan a verde con su pantalla.
 | `npm run test:e2e:ui`      | Modo interactivo de Playwright (ver, pausar, repetir cada test)   |
 | `npm run test:e2e:report`  | Abre el último reporte HTML                                       |
 
@@ -47,14 +50,11 @@ Los tests siguen la misma estructura de `src/features/`: un archivo por feature.
 frontend/
 ├── playwright.config.ts           # proyectos sprint-1 / sprint-2, dev server con mocks
 ├── tsconfig.e2e.json              # TypeScript de los tests (lo chequea `npm run build`)
-├── frontend-Documents/
-│   ├── TESTING.md                 # este archivo
-│   └── MOCKS.md                   # los mocks de la API que usan los tests
 └── e2e/
     ├── support/                   # lo compartido por todos los tests
     │   ├── fixtures.ts            # `test` con la opción `sessionUser` + helpers de UI
     │   ├── session.ts             # usuarios de ejemplo y sesión precargada
-    │   └── routes.ts              # todas las URLs (las del Sprint 2 son propuestas)
+    │   └── routes.ts              # todas las URLs que usan los tests
     ├── auth/
     │   └── session.e2e.spec.ts            # Sprint 2: ingreso, cierre de sesión, acceso por rol
     └── catalogs/
@@ -108,11 +108,11 @@ frontend/
 ## Datos y sesión
 
 Los tests usan los mocks de la API: cómo funcionan, qué datos traen y cómo se
-agregan está en [MOCKS.md](MOCKS.md). Lo que importa para escribir un test:
+agregan está en [frontend-mocks.md](../arquitectura/frontend-mocks.md). Lo que importa para escribir un test:
 
 - **Cada `page.goto` vuelve a la semilla.** Los datos que crea un test no los ve
   otro, y si un test crea algo y navega con un link (sin recargar), lo sigue viendo.
-- **Los usuarios de ejemplo** y su rol están en [MOCKS.md](MOCKS.md#sesión-simulada).
+- **Los usuarios de ejemplo** y su rol están en [frontend-mocks.md](../arquitectura/frontend-mocks.md#sesión-simulada).
 - **`test.use({ sessionUser: 'mrios' })`** arranca el test logueado: escribe la
   sesión simulada en `localStorage` antes de que cargue la app, y cuando la app
   pide `POST /auth/refresh` al arrancar, el mock la reconoce. Sin `sessionUser`
@@ -138,67 +138,41 @@ agregan está en [MOCKS.md](MOCKS.md). Lo que importa para escribir un test:
 | Fábricas    | `catalogs/customers/factories.e2e.spec.ts`    | CU-58 a CU-61   | Búsqueda por CUIT y filtro por rubro, alta que abre "Agregar encargado", CUIT inválido y repetido, edición sin CUIT, baja bloqueada con encargados y baja permitida |
 | Proveedores | `catalogs/suppliers/suppliers.e2e.spec.ts`    | CU-33 a CU-36   | Listado sin dados de baja, búsqueda por CUIT, filtro por tipo, alta, razón social repetida, edición, baja múltiple |
 
-### Sprint 2 — 30 tests, en rojo hasta que existan las pantallas
+### Sprint 2 — 78 tests, en verde
 
-Son la **especificación ejecutable** del sprint: se escribieron antes que las
-pantallas, a partir del prototipo y del contrato. Mientras se implementa cada
-feature, el objetivo es llevar su archivo a verde.
+Se escribieron antes que las pantallas, a partir del prototipo y del contrato,
+y cada feature se dio por terminada al llevar su archivo a verde.
 
 | Feature          | Archivo                                           | Casos de uso       | Qué cubre                                                                                    |
 | ---------------- | ------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------- |
-| Sesión           | `auth/session.e2e.spec.ts`                          | CU-53, CU-52, RNF09 | Redirección al ingreso, campos vacíos, credenciales malas, usuario dado de baja, bloqueo al 5.º intento, usuario bloqueado, pantalla inicial por rol y recarga, inicio vacío (JT), sesión expirada, acceso denegado, cerrar sesión, confirmación con datos sin guardar. Con la sesión abierta (`[DTC-33][CU-53]`): token vencido renovado con un solo refresh, sesión vencida a los 7 días y refresh token reusado. Detalle en [`src/features/auth/README.md`](../src/features/auth/README.md) |
+| Sesión           | `auth/session.e2e.spec.ts`                          | CU-53, CU-52, RNF09 | Redirección al ingreso, campos vacíos, credenciales malas, usuario dado de baja, bloqueo al 5.º intento, usuario bloqueado, pantalla inicial por rol y recarga, inicio vacío (JT), sesión expirada, acceso denegado, cerrar sesión, confirmación con datos sin guardar. Con la sesión abierta (`[DTC-33][CU-53]`): token vencido renovado con un solo refresh, sesión vencida a los 7 días y refresh token reusado. Detalle en [`src/features/auth/README.md`](../../frontend/src/features/auth/README.md) |
 | Empleados        | `catalogs/employees/employees.e2e.spec.ts`          | CU-45, CU-47       | Listado, búsqueda por puesto, dados de baja, alta, obligatorios, DNI repetido, detalle con y sin usuario |
 | Usuarios         | `catalogs/users/users.e2e.spec.ts`                  | CU-05, CU-07       | Listado con bloqueados, filtro por rol, dados de baja, alta con nombre propuesto, validaciones, usuario repetido, empleado que ya tiene usuario, aviso de bloqueado. Con `[DTC-129]`: buscador de empleado que se abre al hacer clic, "+ Registrar empleado" sin perder lo cargado y llegada con `?employeeId=`. Con `[DTC-131]`: orden por nombre de usuario, búsqueda sin acentos, sin resultados, detalle desde el listado, inactivo, inexistente y acceso denegado (`mrios`) |
 | Tipos de proceso | `catalogs/process-types/process-types.e2e.spec.ts`  | CU-09, CU-10, CU-11 | Un `describe` por historia (DTC-203/204/205). Listado ordenado, búsqueda y sin resultados; detalle con historial; alta con precios vinculados, cotización precargada y "Restablecer", sin cotización (502), obligatorios, precios inválidos y nombre repetido; modificación por dólar y por pesos con "Confirmar cambios", sólo descripción, nombre de otro tipo y "No hay cambios para guardar"; acceso denegado a JT, ER, ERP y AS |
 | Materiales       | `catalogs/materials/materials.e2e.spec.ts`          | CU-37, CU-39       | Filtro por material con orden natural, búsqueda por calidad, alta con la grafía existente, obligatorios y combinación repetida. Con `[DTC-116]`: nombre nuevo escrito a mano que entra al filtro y sugerencias del campo "Material" (`<datalist>`). Con `[DTC-118]`: filtro y búsqueda combinados, orden del catálogo, sin resultados, opciones del filtro y acceso denegado (`wcastro`) |
 
-#### Lo que estos tests esperan de las pantallas del Sprint 2
+## Tests antes que la pantalla
 
-Salen del prototipo (`docs/prototipo/`). Si al implementar se decide otra cosa,
-se cambia el test en el mismo PR:
+Los tests de una historia se escriben **antes** que su pantalla y son su
+especificación ejecutable: nacen en rojo y la historia está terminada cuando su
+archivo pasa a verde (así se hicieron los del Sprint 2).
 
-- **URLs** (en `e2e/support/routes.ts`, un solo lugar): `/ingresar`,
-  `/administracion`, `/administracion/empleados[/nuevo|/:id]`,
-  `/administracion/usuarios[/nuevo|/:id]`, `/catalogos/tipos-de-proceso[/nuevo|/:id]`
-  y `/catalogos/materiales`.
-- **Ingreso:** título "Ingresar", campos "Nombre de usuario" y "Contraseña",
-  botón "Ingresar"; los errores de credenciales con `role="alert"`; después de
-  cerrar sesión, "Cerraste sesión correctamente".
-- **Menú:** botón "Cerrar sesión"; sólo los módulos que permite el rol.
-- **Sistema:** "Acceso denegado" (encabezado) y, para JT y ER, "Hola, {nombre}" y
-  "Todavía no hay módulos disponibles para tu rol."
-- **Listados:** el total en el encabezado ("11 empleados activos"), el buscador
-  como `searchbox` con el placeholder del prototipo, los filtros como `combobox`
-  ("Filtrar por rol", "Filtrar por material") y el checkbox "Incluir dados de baja".
-- **Formularios:** cada campo con su `<label>` asociado (el componente `Input` ya
-  lo garantiza) y los textos de error y avisos del prototipo y del contrato.
-- **Usuario nuevo:** el buscador "Empleado" muestra sugerencias como `option` (con
-  "Ya tiene usuario" si corresponde) apenas se hace clic, y abajo el botón
-  "+ Registrar empleado", que abre la ventana "Registrar empleado". "Permisos" es
-  un `combobox` con una `listbox` de opciones múltiples.
-- **Nuevo material:** botón "+ Nuevo material" (en la barra y en "sin
-  resultados") que abre la ventana (`dialog`) "Nuevo material", con "Material"
-  (sugerencias en un `<datalist>`), "Calidad" y "Registrar material".
-
-## Problemas que encontraron los tests
-
-Al escribir el Sprint 1 aparecieron dos bugs de la app, ya corregidos:
-
-1. **"Editar" guardaba solo** en el detalle de encargado y de fábrica: tocarlo
-   enviaba el formulario y volvía a modo lectura con "actualizado". React
-   reutilizaba el mismo `<button>` y lo convertía en el `type="submit"` de
-   "Guardar cambios" durante el mismo click. Se resolvió con `key` distintos en
-   los dos botones (`CustomerDetailPage.tsx`, `FactoryDetailPage.tsx`).
-2. **Rótulos sin asociar:** el `Input` compartido no tenía `id` cuando no se lo
-   pasaban, así que en los formularios de encargado y fábrica el `<label>` no
-   apuntaba al campo (un lector de pantalla los anunciaba sin nombre). Ahora genera
-   uno con `useId` (`shared/components/ui/Input.tsx`).
+- Cada criterio de aceptación de la historia tiene su test, o se dice por qué no
+  se puede probar en el navegador (ver "Pendientes y observaciones").
+- Los textos (títulos, rótulos, botones, mensajes) salen del **prototipo**
+  (`docs/prototipo/`) y del **contrato**; los datos, de la semilla de los mocks.
+- Las URLs nuevas se agregan en `e2e/support/routes.ts`, el único lugar donde
+  los tests las nombran.
+- Un test nuevo tiene que fallar porque la pantalla no existe, no por un error
+  del propio test.
+- Si al implementar se decide otra cosa que lo que espera el test, se cambia el
+  test en el mismo PR y se dice por qué.
 
 ## Pendientes y observaciones
 
 - Lo que no está mockeado (los tiempos reales de la sesión y la tolerancia de
   30 segundos del refresh token) tampoco se puede probar acá: ver
-  [MOCKS.md](MOCKS.md#lo-que-no-está-mockeado).
+  [frontend-mocks.md](../arquitectura/frontend-mocks.md#lo-que-no-está-mockeado).
 - Los tests corren sólo en Chromium y en escritorio. El menú de celular no está
   cubierto.
 - **Paginación sin probar** en Empleados, Usuarios y Materiales: las semillas
@@ -212,20 +186,3 @@ Al escribir el Sprint 1 aparecieron dos bugs de la app, ya corregidos:
 - No están en CI. Para sumarlos, en el job `frontend` de `.github/workflows/ci.yaml`
   alcanza con `npx playwright install --with-deps chromium` y
   `npm run test:e2e:sprint1`.
-
-## Para el futuro CLAUDE.md
-
-Reglas que conviene pasarle tal cual:
-
-- Los tests E2E del frontend están en `frontend/e2e/`, uno por feature, y se
-  corren con `npm run test:e2e:sprint1` / `test:e2e:sprint2` desde `frontend/`.
-- Después de tocar una pantalla o un mock del Sprint 1, correr
-  `npm run test:e2e:sprint1`: tiene que quedar en verde.
-- Un test nuevo va en el archivo de su feature, con el `describe` etiquetado
-  (`[CU-xx]` + `@sprintN`), selectores por rol o rótulo, y `test.use({ sessionUser })`
-  con un usuario del rol que corresponde.
-- Si un test no encuentra un elemento por rol o rótulo, primero revisar la
-  accesibilidad de la pantalla antes de cambiar el selector.
-- Los datos de los tests salen de los mocks: si se cambia una semilla, revisar
-  los tests que la nombran (las reglas de los mocks están en `MOCKS.md`).
-- No importar código de `src/` desde `e2e/`: los tests ven la app como un usuario.

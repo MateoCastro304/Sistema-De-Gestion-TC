@@ -2,15 +2,15 @@
 //
 // 1. Anota la edición en .claude/audit/<fecha>.md (hora, herramienta, archivo, sesión, agente).
 //    Registra QUÉ se tocó, no qué decía: el contenido está en git.
-// 2. Si el archivo es de backend/, anota que la sesión tocó el backend (.claude/state/sesiones/),
-//    para que el hook de cierre sepa si tiene que pedir verificación.
+// 2. Si el archivo es de backend/ o de frontend/, anota que la sesión tocó esa área
+//    (.claude/state/sesiones/), para que el hook de cierre sepa qué verificación tiene que pedir.
 //
 // Nunca bloquea: un hook de auditoría que rompe la sesión es peor que no tenerlo.
 
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { leerStdin, parsear, raiz, relativa } from './lib/comun.mjs';
-import { anotarSesion } from './lib/estado.mjs';
+import { AREAS, anotarSesion } from './lib/estado.mjs';
 
 try {
   const evento = parsear(leerStdin());
@@ -48,7 +48,7 @@ try {
   }
   appendFileSync(salida, `| ${hora} | ${evento.tool_name} | \`${rel}\` | ${sesion} | ${agente} |\n`);
 
-  if (evento.session_id && rel.startsWith('backend/')) anotarSesion(evento.session_id, rel, base);
+  if (evento.session_id && AREAS.some((area) => rel.startsWith(`${area}/`))) anotarSesion(evento.session_id, rel, base);
 } catch {
   // silencio a propósito
 }

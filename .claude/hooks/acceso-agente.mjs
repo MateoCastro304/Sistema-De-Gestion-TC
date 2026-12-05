@@ -1,13 +1,24 @@
 // Hook PreToolUse de los subagentes (va en el frontmatter de cada uno, no en settings.json):
 //
-//   node .claude/hooks/acceso-agente.mjs <perfil>      perfil: analista | autor | revisor
+//   node .claude/hooks/acceso-agente.mjs <perfil>
+//   perfil: analista | autor | revisor (backend) · autor-e2e | revisor-front (frontend)
 //
 // Es una lista de lo PERMITIDO, no de lo prohibido: lo que no está en la lista se bloquea.
-// Grep y Glob tienen que indicar la carpeta: sin `path` buscan en todo el repo y verían backend/src.
+// Grep y Glob tienen que indicar la carpeta: sin `path` buscan en todo el repo y verían el código.
 
 import { leerStdin, parsear, raiz, relativa, bloquear, permitir } from './lib/comun.mjs';
 
-const PLANTILLAS = /^\.claude\/skills\/implementar-hu-backend\/plantillas\//;
+const PLANTILLAS = /^\.claude\/skills\/implementar-hu-(?:backend|frontend)\/plantillas\//;
+// Lo que el autor-e2e puede ver del frontend: los tests, los mocks y la configuración de Playwright.
+// Nunca pantallas, componentes, hooks ni *.api.ts: el test se escribe contra el contrato y el prototipo.
+const FRONT_PARA_E2E = (r) =>
+  /^frontend\/e2e(?:\/|$)/.test(r) ||
+  /^frontend\/src\/features\/.+\/api\/[^/]+\.(?:mocks|db)\.ts$/.test(r) ||
+  /^frontend\/src\/(?:app|shared)\/mocks(?:\/|$)/.test(r) ||
+  r === 'frontend/src/domain/roles.ts' ||
+  r === 'frontend/playwright.config.ts' ||
+  r === 'frontend/tsconfig.e2e.json' ||
+  r === 'frontend/package.json';
 // El OpenAPI no es fuente de verdad (manda el contrato .md vigente). Se excluye cualquier carpeta
 // `openapi` dentro de docs/ (hoy docs/api-contract/openapi/), para que no dependa de dónde esté.
 const DOCS_SIN_OPENAPI = (r) => /^docs\//.test(r) && !/(^|\/)openapi(\/|$)/i.test(r);
@@ -41,6 +52,19 @@ export const PERFILES = {
       !/[;&|<>`$\n\r]/.test(comando) &&
       /^\s*(?:git\s+(?:diff|status|log|show)\b|node\s+\.claude\/hooks\/fronteras\.mjs\b)/.test(comando),
   },
+  'autor-e2e': {
+    descripcion:
+      'el autor-e2e lee docs/ (sin openapi), los planes, frontend/e2e/, los mocks (*.mocks.ts, *.db.ts, app/mocks, shared/mocks), roles.ts y la configuración de Playwright, y escribe solo en frontend/e2e/; nunca ve pantallas, componentes, hooks ni *.api.ts',
+    leer: (r) => DOCS_SIN_OPENAPI(r) || PLANES(r) || PLANTILLAS.test(r) || FRONT_PARA_E2E(r),
+    escribir: (r) => /^frontend\/e2e\//.test(r) && !/^frontend\/e2e\/\.(?:report|results)(?:\/|$)/.test(r),
+    consola: () => false,
+  },
+  'revisor-front': {
+    descripcion: 'el revisor-front lee todo (salvo .env), escribe solo revision-front.md y en consola solo usa git diff/status/log/show',
+    leer: (r) => !ENV(r),
+    escribir: (r) => /^\.claude\/plans\/HU-\d+\/revision-front\.md$/.test(r),
+    consola: (comando) => !/[;&|<>`$\n\r]/.test(comando) && /^\s*git\s+(?:diff|status|log|show)\b/.test(comando),
+  },
 };
 
 function decidir(perfil, evento) {
@@ -59,7 +83,7 @@ function decidir(perfil, evento) {
   if (herramienta === 'Grep' || herramienta === 'Glob') {
     if (!entrada.path) {
       // El revisor puede buscar en todo el repo; los demás, no.
-      if (perfil === 'revisor' && !/\.\./.test(entrada.pattern || '')) return null;
+      if ((perfil === 'revisor' || perfil === 'revisor-front') && !/\.\./.test(entrada.pattern || '')) return null;
       return motivo(`${herramienta} sin "path" busca en todo el repo: indicá una carpeta permitida`);
     }
     const r = relativa(entrada.path, base);

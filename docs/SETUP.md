@@ -381,7 +381,7 @@ npm install
 npm run dev
 ```
 
-Las peticiones a `/api` las responden los mocks, con datos de prueba que vuelven a su estado inicial al recargar la página. Sin esa variable, o con `false`, van al backend real. Los usuarios de prueba y el detalle de los mocks están en [MOCKS.md](../frontend/frontend-Documents/MOCKS.md).
+Las peticiones a `/api` las responden los mocks, con datos de prueba que vuelven a su estado inicial al recargar la página. Sin esa variable, o con `false`, van al backend real. Los usuarios de prueba y el detalle de los mocks están en [mocks de la API](arquitectura/frontend-mocks.md).
 
 Para las pruebas E2E del frontend ([ADR-012](decisiones/012-frontend-e2e-tests.md)), la primera vez hay que instalar el navegador de Playwright:
 
@@ -395,7 +395,7 @@ Después, desde `frontend/`:
 npm run test:e2e:sprint1
 ```
 
-Las pruebas levantan solas el frontend con los mocks en el puerto 5180: no hace falta tener nada corriendo. Las del Sprint 1 tienen que pasar siempre; las del Sprint 2 (`npm run test:e2e:sprint2`) fallan hasta que existan sus pantallas. Más opciones en [TESTING.md](../frontend/frontend-Documents/TESTING.md).
+Las pruebas levantan solas el frontend con los mocks en el puerto 5180: no hace falta tener nada corriendo. Las de los sprints cerrados (`npm run test:e2e:sprint1` y `test:e2e:sprint2`) tienen que pasar siempre. Más opciones en [pruebas del frontend](testing/pruebas-frontend.md).
 
 ---
 

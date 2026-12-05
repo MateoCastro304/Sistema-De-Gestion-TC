@@ -10,7 +10,7 @@ import { casos as casosGuardia } from './guardia.casos.mjs';
 import { casosReglas as casosFronteras, casosHook as casosHookFronteras } from './fronteras.casos.mjs';
 import { analizar } from '../lib/fronteras-reglas.mjs';
 import { casosCierre } from './cierre.casos.mjs';
-import { hashBackend, escribirMarca, anotarSesion } from '../lib/estado.mjs';
+import { hashArea, hashBackend, escribirMarca, anotarSesion } from '../lib/estado.mjs';
 import { contratoVigente, rutaHU, numeroHU } from '../../../scripts/lib/fuentes.mjs';
 import { huActivas } from '../lib/comun.mjs';
 import { casosAcceso } from './acceso.casos.mjs';
@@ -28,6 +28,8 @@ function armarEscenario(nombre) {
   };
   if (nombre === 'hu-activa') archivo('.claude/plans/HU-99/progreso.md', 'Estado: paso 2 en curso\nPlan aprobado: sí (21/11/2026)\n');
   if (nombre === 'hu-cerrada') archivo('.claude/plans/HU-99/progreso.md', 'Estado: cerrada\nPlan aprobado: sí (21/11/2026)\n');
+  if (nombre === 'hu-front-activa') archivo('.claude/plans/HU-99/progreso-front.md', 'Estado: paso 2 en curso\nPlan aprobado: sí (21/11/2026)\n');
+  if (nombre === 'hu-front-cerrada') archivo('.claude/plans/HU-99/progreso-front.md', 'Estado: cerrada\nPlan aprobado: sí (21/11/2026)\n');
   if (nombre === 'linea-base') archivo('.claude/hooks/desvios-conocidos.json', JSON.stringify([{ archivo: 'a.ts', chequeo: 'F3' }]));
   if (nombre === 'fronteras') {
     const S = 'backend/src/subsystems';
@@ -40,16 +42,45 @@ function armarEscenario(nombre) {
     );
   }
   if (nombre.startsWith('cierre-')) {
-    // Repo git con backend/src/a.ts commiteado y después modificado.
+    // Repo git con backend/src/a.ts y frontend/src/b.ts commiteados y después modificados.
     const git = (...args) => execFileSync('git', args, { cwd: dir, stdio: 'ignore' });
     git('init', '-q');
     git('config', 'user.email', 'prueba@harness.local');
     git('config', 'user.name', 'prueba');
     git('config', 'core.autocrlf', 'false');
     archivo('backend/src/a.ts', 'export const a = 1;\n');
+    archivo('frontend/src/b.ts', 'export const b = 1;\n');
     git('add', '.');
     git('commit', '-q', '-m', 'inicial');
     archivo('backend/src/a.ts', 'export const a = 2;\n');
+    archivo('frontend/src/b.ts', 'export const b = 2;\n');
+    if (nombre.startsWith('cierre-front') || nombre.startsWith('cierre-ambas')) {
+      // Escenarios del frontend: la sesión toca frontend/ (y backend/ en los de "ambas").
+      anotarSesion('s1', 'frontend/src/b.ts', dir);
+      if (nombre.startsWith('cierre-ambas')) {
+        anotarSesion('s1', 'backend/src/a.ts', dir);
+        escribirMarca('completa', { hash: hashBackend(dir) }, dir);
+      }
+      if (nombre === 'cierre-front-completa' || nombre === 'cierre-ambas-verificadas') {
+        escribirMarca('completa', { hash: hashArea('frontend', dir) }, dir, 'frontend');
+      }
+      if (nombre === 'cierre-front-solo-marca-back') escribirMarca('completa', { hash: hashBackend(dir) }, dir);
+      if (nombre.startsWith('cierre-front-rapida')) escribirMarca('rapida', { hash: hashArea('frontend', dir) }, dir, 'frontend');
+      if (nombre === 'cierre-front-rapida-hu-en-curso') {
+        archivo('.claude/plans/HU-99/progreso-front.md', 'Estado: paso 2 en curso\nPlan aprobado: sí (21/11/2026)\n');
+      }
+      if (nombre === 'cierre-front-rapida-hu-esperando') {
+        archivo('.claude/plans/HU-99/progreso-front.md', 'Estado: esperando-aprobacion (paso 3)\nPlan aprobado: sí (21/11/2026)\n');
+      }
+      if (nombre === 'cierre-front-rapida-hu-back-en-curso') {
+        archivo('.claude/plans/HU-99/progreso.md', 'Estado: paso 2 en curso\nPlan aprobado: sí (21/11/2026)\n');
+      }
+      if (nombre === 'cierre-front-archivo-nuevo') {
+        escribirMarca('completa', { hash: hashArea('frontend', dir) }, dir, 'frontend');
+        archivo('frontend/src/Nuevo.tsx', 'export const Nuevo = () => null;\n');
+      }
+      return dir;
+    }
     if (nombre !== 'cierre-sin-sesion') anotarSesion('s1', 'backend/src/a.ts', dir);
     if (nombre === 'cierre-completa') escribirMarca('completa', { hash: hashBackend(dir) }, dir);
     if (nombre === 'cierre-archivo-nuevo') {
@@ -125,7 +156,9 @@ function correrRegistrar() {
     enviar({ tool_name: 'Edit', session_id: 'sesion-abc-123', tool_input: { file_path: path.join(dir, 'backend', 'src', 'x.ts') } }),
     enviar({ tool_name: 'Write', session_id: 'sesion-abc-123', agent_type: 'autor-tests', tool_input: { file_path: 'docs/x.md' } }),
     enviar({ roto: true }),
+    enviar({ tool_name: 'Edit', session_id: 'sesion-front-1', tool_input: { file_path: path.join(dir, 'frontend', 'src', 'y.tsx') } }),
   ];
+  const sesionFront = path.join(dir, '.claude', 'state', 'sesiones', 'sesion-front-1.json');
   const audit = path.join(dir, '.claude', 'audit');
   const hoy = existsSync(audit) ? readFileSync(path.join(audit, readdirSync(audit)[0]), 'utf8') : '';
   const sesion = path.join(dir, '.claude', 'state', 'sesiones', 'sesion-abc-123.json');
@@ -136,6 +169,10 @@ function correrRegistrar() {
     [
       'registrar marca que la sesión tocó backend (solo backend)',
       existsSync(sesion) && JSON.parse(readFileSync(sesion, 'utf8')).archivos.join() === 'backend/src/x.ts',
+    ],
+    [
+      'registrar marca que la sesión tocó frontend',
+      existsSync(sesionFront) && JSON.parse(readFileSync(sesionFront, 'utf8')).archivos.join() === 'frontend/src/y.tsx',
     ],
   ];
   rmSync(dir, { recursive: true, force: true });
@@ -186,19 +223,22 @@ function correrFuentes() {
   return { fallas, total: chequeos.length };
 }
 
-/** La plantilla real de progreso.md tiene que ser legible por los hooks (huActivas, Estado). */
-function correrPlantilla() {
-  const plantilla = readFileSync(
-    path.join(raizReal, '.claude', 'skills', 'implementar-hu-backend', 'plantillas', 'progreso.md'),
-    'utf8',
-  );
+/** Las plantillas reales de progreso.md y progreso-front.md tienen que ser legibles por los hooks (huActivas, Estado). */
+function correrPlantillas() {
+  const a = correrPlantilla('implementar-hu-backend', 'progreso.md');
+  const b = correrPlantilla('implementar-hu-frontend', 'progreso-front.md');
+  return { fallas: a.fallas + b.fallas, total: a.total + b.total };
+}
+
+function correrPlantilla(skill, nombreArchivo) {
+  const plantilla = readFileSync(path.join(raizReal, '.claude', 'skills', skill, 'plantillas', nombreArchivo), 'utf8');
   const conEstado = (estado, aprobado) =>
     plantilla.replace(/^Estado: .+$/m, `Estado: ${estado}`).replace(/^Plan aprobado: .+$/m, `Plan aprobado: ${aprobado}`);
   const probar = (contenido) => {
     const dir = mkdtempSync(path.join(tmpdir(), 'harness-plantilla-'));
     mkdirSync(path.join(dir, '.claude', 'plans', 'HU-99'), { recursive: true });
-    writeFileSync(path.join(dir, '.claude', 'plans', 'HU-99', 'progreso.md'), contenido);
-    const activas = huActivas(dir);
+    writeFileSync(path.join(dir, '.claude', 'plans', 'HU-99', nombreArchivo), contenido);
+    const activas = huActivas(dir, nombreArchivo);
     rmSync(dir, { recursive: true, force: true });
     return activas.join();
   };
@@ -212,14 +252,14 @@ function correrPlantilla() {
   let fallas = 0;
   for (const [nombre, ok] of chequeos) {
     if (!ok) fallas++;
-    console.log(`${ok ? '✅' : '❌'} plantilla progreso.md · ${nombre}`);
+    console.log(`${ok ? '✅' : '❌'} plantilla ${nombreArchivo} · ${nombre}`);
   }
   return { fallas, total: chequeos.length };
 }
 
 const registrar = correrRegistrar();
 const fuentes = correrFuentes();
-const plantilla = correrPlantilla();
+const plantilla = correrPlantillas();
 const fallas =
   correr('guardia.mjs', casosGuardia) +
   correrReglas(casosFronteras) +
