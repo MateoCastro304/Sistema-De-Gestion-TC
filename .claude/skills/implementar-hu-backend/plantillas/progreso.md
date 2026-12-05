@@ -27,8 +27,9 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 5 | HTTP y módulo: DTO, controller, mapper de respuesta, filtro, módulo | `infrastructure/http/**`, `*.module.ts` | `verificar.mjs --rapido` | ⏳ | |
 | 6 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ⏳ | |
 | 7 | Verificación completa | — | `verificar.mjs` | ⏳ | |
-| 8 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ⏳ | |
-| 9 | Cierre: `tests.md` y `progreso.md` finales, resumen | `.claude/plans/HU-<nn>/**` | — | ⏳ | |
+| 8 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` | relectura contra el código | ⏳ | |
+| 9 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ⏳ | |
+| 10 | Cierre: `tests.md` y `progreso.md` finales, resumen | `.claude/plans/HU-<nn>/**` | — | ⏳ | |
 
 Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 

@@ -2,8 +2,9 @@
 
 El frontend puede funcionar sin backend: con **MSW** (Mock Service Worker), un
 Service Worker responde las peticiones a `/api/*` con datos en memoria. Sirve
-para trabajar en una pantalla antes de que su endpoint exista (como todo el
-Sprint 2 hoy) y es lo que usan los tests E2E (ver [TESTING.md](TESTING.md)).
+para trabajar en una pantalla antes de que su endpoint exista en el backend (el
+frontend de una historia se hace contra el contrato, muchas veces antes que el
+backend) y es lo que usan los tests E2E (ver [pruebas-frontend.md](../testing/pruebas-frontend.md)).
 
 ## Cómo se prenden
 
@@ -45,11 +46,13 @@ los junta todos:
 
 ## Reglas
 
-- **Los mocks copian al backend, no al revés.** Para el Sprint 1 la fuente es el
-  código de `backend/src/subsystems/` (`customers/` tiene rubros, fábricas y
-  encargados; `supplier/`, proveedores: mensajes, `409`, normalizaciones); para el Sprint 2,
-  [`API_CONTRACT_SPRINT_2.md`](../../docs/api-contract/API_CONTRACT_SPRINT_2.md). Si
-  el backend o el contrato cambian, se actualiza el mock **en el mismo PR**.
+- **Los mocks copian al contrato, no al revés.** La fuente es el contrato vigente
+  (`docs/api-contract/API_CONTRACT_SPRINT_<n>.md` con el `<n>` más alto), que
+  también registra los cambios a endpoints de sprints anteriores (§7). Lo que el
+  contrato no documenta de los endpoints del Sprint 1 (mensajes, normalizaciones)
+  se copia del backend, `backend/src/subsystems/` (`customers/`: rubros, fábricas y
+  encargados; `supplier/`: proveedores). Si el contrato o el backend cambian, se
+  actualiza el mock **en el mismo PR**.
 - **Los mensajes que la pantalla interpreta tienen que ser idénticos.** Por
   ejemplo, `customers/utils/errorMessages.ts` traduce los 409 de fábricas leyendo
   el texto en inglés del backend (`"active managers"`, `"already inactive"`): si
@@ -57,7 +60,7 @@ los junta todos:
 - **Los datos se guardan como los guarda el backend:** CUIT de proveedor con
   guiones, CUIT de fábrica en 11 dígitos, mails en minúsculas, teléfonos sin
   separadores (`+5493515550001`), textos recortados y opcionales vacíos como
-  `null` (Sprint 2) o `''` (encargados y fábricas, como su backend).
+  `null` (desde el Sprint 2) o `''` (encargados y fábricas, como su backend).
 - **Un mock puede leer la tabla de otro feature** (`import ... from
   '@/features/<otro>/api/<otro>.db'`), como un JOIN del backend: una fábrica
   necesita que su rubro exista; un usuario, su empleado. ESLint lo permite sólo
@@ -87,8 +90,7 @@ los junta todos:
    }
    ```
 
-3. **Handlers.** `api/<feature>.mocks.ts`. La forma habitual de un handler del
-   Sprint 2:
+3. **Handlers.** `api/<feature>.mocks.ts`. La forma habitual de un handler:
 
    ```ts
    http.get('/api/materials', ({ request }) => {
@@ -120,16 +122,20 @@ En `src/shared/mocks/`:
 | Helper                                       | Archivo      | Para qué                                                                           |
 | -------------------------------------------- | ------------ | ---------------------------------------------------------------------------------- |
 | `apiError(request, status, message, opts)`   | `errors.ts`  | Cualquier error con la forma del backend (`statusCode`, `error`, `message`, `path`, `timestamp`). `opts`: `code`, `details`, `extra` |
-| `validationError(request, details, message?)` | `errors.ts` | El `400 VALIDATION_ERROR` del Sprint 2 con un `{ field, message }` por campo       |
+| `validationError(request, details, message?)` | `errors.ts` | El `400 VALIDATION_ERROR` con un `{ field, message }` por campo                    |
 | `authorize(request, roles)`                  | `session.ts` | Verifica sesión y rol. Devuelve quién llama o el `401` / `403` a devolver          |
-| `readPageOrError(request)`                   | `paging.ts`  | `page` y `limit` (defaults 1 y 20, máximo 100) o el `400` del Sprint 2             |
+| `openSession`, `currentSession`, `saveSession`, `closeSession`, `issueAccessToken` | `session.ts` | La sesión simulada (ver [Sesión simulada](#sesión-simulada)) |
+| `readPageOrError(request)`                   | `paging.ts`  | `page` y `limit` (defaults 1 y 20, máximo 100) o el `400 VALIDATION_ERROR`         |
 | `readPageParams(url)` + `PAGE_LIMIT_ERROR`   | `paging.ts`  | Lo mismo con el mensaje del backend del Sprint 1                                   |
 | `paginate(items, pageParams)`                | `paging.ts`  | El sobre `{ items, total, page, limit }`                                           |
 | `readPathId(request, raw, field, message)`   | `paging.ts`  | El id de la ruta como entero, o el `400 INVALID_PATH_PARAMETER`                     |
-| `sameText(a, b)` / `containsText(a, b)`      | `text.ts`    | Comparar sin mayúsculas, acentos ni espacios repetidos (contrato §4)               |
+| `sameText(a, b)` / `containsText(a, b)` / `comparable(texto)` | `text.ts` | Comparar sin mayúsculas, acentos ni espacios repetidos (contrato §4) |
 
-Para el Sprint 1 los errores no llevan `code` (su backend no lo manda); desde el
-Sprint 2 sí, con los códigos del catálogo del contrato (§5.3).
+`authorize` recibe los roles de `MODULE_ROLES` (`@/domain/roles`), así los mocks
+usan la misma matriz de permisos que la app.
+
+Los errores de los endpoints del Sprint 1 no llevan `code` (su backend no lo
+manda); los del contrato sí, con los códigos de su catálogo (§5).
 
 ## Sesión simulada
 
@@ -176,46 +182,30 @@ El contrato hace que todo el Sprint 1 pida sesión y rol (§7.2). Desde el login
 una tabla con el rol de cada catálogo. Los tests del Sprint 1 siguen en verde
 porque ya arrancan con el usuario del rol que les toca.
 
-## Estado de los mocks
+## Decisiones de los mocks
 
-### Sprint 1 (actualizados al backend)
+Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
 
-Habían quedado atrás del backend. Lo que se corrigió:
+### Endpoints del Sprint 1 (siguen al backend)
 
-- **Rubros:** valida el mínimo de 3 caracteres (400), no deja modificar un rubro
-  dado de baja (409), filtra por `name`, y la baja con fábricas activas se calcula
-  con la tabla de fábricas (antes eran ids fijos, así que un rubro recién asignado
-  se podía borrar). Mensajes iguales a los del backend.
-- **Fábricas:** se agregó `GET /factories/{id}`, los filtros del listado
-  (`categoryId`, `nameContains`, `active`), la validación del CUIT, que el rubro
-  exista y esté activo (400), el nombre único y el "ya estaba dada de baja". Se
-  sumó **Agro Pampa**, una fábrica sin encargados.
-- **Encargados:** fábrica inexistente responde 404 y dada de baja 409 con el texto
-  del backend (antes el mensaje en castellano hacía que la pantalla mostrara el
-  error equivocado); al menos un medio de contacto; mail en minúsculas y único
-  entre los activos de la fábrica; teléfono guardado sin separadores.
-- **Proveedores:** el CUIT vuelve con guiones y se valida; mail en minúsculas y
-  teléfono sin separadores; el 404 con el mensaje y el `id` del backend.
-
-Con la reorganización del backend en subsistemas (16/10/2026):
-
-- **Encargados:** la ruta pasó de `/customers` a `/managers` (el backend llama
-  `Manager` al encargado) y la baja de una fábrica con encargados responde
-  `"... has active managers and cannot be deactivated"`.
+- **Encargados:** el backend llama `Manager` al encargado: la ruta es `/managers`
+  (y `/factories/{factoryId}/managers`), aunque el feature se llame `customers`.
+  Los `400` de validación marcan el campo como el backend: `name` si falta el
+  nombre y `mail` si no hay ningún medio de contacto. Fábrica inexistente responde
+  `404` y dada de baja `409`, con el texto del backend.
 - **Fábricas:** la razón social viaja como `legalName`. El mock la guarda como
   `name` (igual que los formularios) y la traduce al recibir y al responder, como
-  hace `customers.api.ts` con el backend real.
+  hace `customers.api.ts` con el backend real. La semilla incluye **Agro Pampa**,
+  una fábrica sin encargados.
 - **Rubros:** el alta con el nombre de un rubro dado de baja lo reactiva y
-  responde `201` con ese rubro (antes era un `409` con su `categoryId`). Al
-  modificar, el nombre no puede ser el de otro rubro, activo o dado de baja.
-- **Encargados:** los `400` de validación marcan el campo como el backend:
-  `name` si falta el nombre y `mail` si no hay ningún medio de contacto.
-- **Paginación:** el tope de `limit` es `100` en todos los listados (antes `1000`).
+  responde `201` con ese rubro. Al modificar, el nombre no puede ser el de otro
+  rubro, activo o dado de baja. La baja con fábricas activas se calcula con la
+  tabla de fábricas.
+- **Proveedores:** el CUIT vuelve con guiones; el `404` lleva el mensaje y el `id`
+  del backend.
+- **Paginación:** el tope de `limit` es `100` en todos los listados.
 
-### Sprint 2 (según el contrato)
-
-Los 18 endpoints del contrato con sus códigos de error. Decisiones a tener en
-cuenta:
+### Endpoints del contrato
 
 - **Historial de tipos de proceso, en dólares:** hay un registro cada vez que
   cambia alguno de los dos precios, con `previousValueUsd`, `newValueUsd` y
@@ -234,21 +224,3 @@ cuenta:
 - Los tiempos reales de la sesión (15 minutos, 30 minutos, 7 días) y la
   tolerancia de 30 segundos después de rotar el refresh token (D-47): el mock
   no los mide, se simulan con las marcas de la [sesión simulada](#sesión-simulada).
-
-## Para el futuro CLAUDE.md
-
-Reglas que conviene pasarle tal cual:
-
-- Los mocks de la API están en `src/features/<feature>/api/` (`*.db.ts` con los
-  datos, `*.mocks.ts` con los handlers) y se registran en `src/app/mocks/handlers.ts`.
-  Se prenden con `VITE_USE_MOCKS=true`.
-- Los mocks copian al backend (Sprint 1, `backend/src/`) y al contrato (Sprint 2,
-  `docs/api-contract/`). Si cambia uno de los dos, actualizar el mock en el mismo cambio.
-- Un mensaje de error que la pantalla interpreta tiene que ser idéntico al del
-  backend, letra por letra.
-- Usar los helpers de `src/shared/mocks/` (`apiError`, `validationError`,
-  `authorize`, `readPageOrError`, `paginate`, `readPathId`, `sameText`) en vez de
-  armar las respuestas a mano.
-- Un mock puede importar el `api/*.db.ts` y los `types/` de otro feature; nada más
-  de otro feature. Nunca exportar mocks desde el `index.ts` de un feature.
-- Después de tocar un mock, correr `npm run lint` y `npm run test:e2e:sprint1`.

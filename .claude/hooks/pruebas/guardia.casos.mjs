@@ -93,6 +93,23 @@ export const casos = [
   ['G10 permite unitario del principal', editar('backend/src/shared/domain/cuit.spec.ts'), 'permite'],
   ['G10 con HU activa: bloquea', escribir('backend/test/modules/x/y.int.spec.ts'), 'bloquea', 'hu-activa'],
   ['G10 con HU cerrada: pregunta', escribir('backend/test/modules/x/y.int.spec.ts'), 'pregunta', 'hu-cerrada'],
+  ['G10 una HU de front activa no bloquea los int', escribir('backend/test/modules/x/y.int.spec.ts'), 'pregunta', 'hu-front-activa'],
+
+  // G11 — revisión del frontend
+  ['G11 principal escribe revision-front', escribir('.claude/plans/HU-37/revision-front.md'), 'bloquea'],
+  ['G11 revisor-hu no escribe revision-front', escribir('.claude/plans/HU-37/revision-front.md', 'x', 'revisor-hu'), 'bloquea'],
+  ['G11 revisor-front escribe revision-front', escribir('.claude/plans/HU-37/revision-front.md', 'x', 'revisor-front'), 'permite'],
+  ['G11 revisor-front no escribe revision.md', escribir('.claude/plans/HU-37/revision.md', 'x', 'revisor-front'), 'bloquea'],
+
+  // G13 — tests E2E del frontend
+  ['G13 sin HU de front: pregunta', editar('frontend/e2e/catalogs/materials/materials.e2e.spec.ts'), 'pregunta'],
+  ['G13 sin HU de front: support pregunta', editar('frontend/e2e/support/routes.ts'), 'pregunta'],
+  ['G13 autor-e2e escribe', escribir('frontend/e2e/x/y.e2e.spec.ts', 'x', 'autor-e2e'), 'permite'],
+  ['G13 con HU de front activa: bloquea', escribir('frontend/e2e/x/y.e2e.spec.ts'), 'bloquea', 'hu-front-activa'],
+  ['G13 con HU de front cerrada: pregunta', escribir('frontend/e2e/x/y.e2e.spec.ts'), 'pregunta', 'hu-front-cerrada'],
+  ['G13 una HU de back activa no bloquea los E2E', escribir('frontend/e2e/x/y.e2e.spec.ts'), 'pregunta', 'hu-activa'],
+  ['G13 no toca los reportes de Playwright', escribir('frontend/e2e/.report/index.html'), 'permite'],
+  ['G13 no toca el código del front', editar('frontend/src/features/catalogs/materials/pages/MaterialsPage.tsx'), 'permite'],
 
   // G12 — línea base
   [

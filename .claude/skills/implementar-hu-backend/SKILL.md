@@ -1,6 +1,6 @@
 ---
 name: implementar-hu-backend
-description: Orquesta una HU de backend de punta a punta (especificación → plan → pasos por capa con cortes → verificación → revisión → cierre), delegando en analista-spec, autor-tests y revisor-hu. Solo cuando el desarrollador la invoca.
+description: Orquesta una HU de backend de punta a punta (especificación → plan → pasos por capa con cortes → verificación → documentación → revisión → cierre), delegando en analista-spec, autor-tests y revisor-hu. Solo cuando el desarrollador la invoca.
 disable-model-invocation: true
 argument-hint: "HU-nn (o CU-nn, o nn)"
 ---
@@ -115,15 +115,23 @@ Para cada paso de la tabla, en orden:
   el contrato: si es el código, corregí el código; si el test contradice el contrato, volvé a delegar en el
   autor-tests con la cita; si es ambiguo, ⏸ preguntale al desarrollador. Toda corrección fuera de la capa del
   paso se informa como novedad. Actualizá los estados de `tests.md`.
-- **Revisión (paso 8).** Delegá en **revisor-hu**, en primer plano, con `verificar.mjs` en verde:
+- **Documentación (paso 8).** Según `rules/docs.md`, actualizás los documentos **descriptivos** que la HU dejó
+  viejos: `docs/arquitectura/backend.md` (el estado de un subsistema o módulo, una pieza compartida nueva;
+  nunca sus principios ni una fila nueva en "Desvíos conocidos"), `docs/testing/pruebas-backend.md` y
+  `backend/test/README.md` (un helper, una factory o una convención de tests nueva). Se actualiza lo que
+  cambió, sin bitácora. Los **normativos** (`docs/dominio/`, `docs/decisiones/`, `docs/api-contract/`) no se
+  editan: si encontrás una inconsistencia, se reporta en el corte con la cita de ambos lados y se propone el
+  cambio. En el corte listá qué documento cambió y por qué, o "ninguno: la HU no cambió nada de lo que
+  describen".
+- **Revisión (paso 9).** Delegá en **revisor-hu**, en primer plano, con `verificar.mjs` en verde:
 
   > HU-<nn>. Plan en `.claude/plans/HU-<nn>/`. Contrato vigente: `<ruta del contrato>`. Archivos tocados:
   > <salida de `git diff --name-only HEAD` + no versionados de backend/>. Endpoints tocados: <sí|no>.
   > Esquema tocado: <sí|no>. Escribí `revision.md` según tu checklist y devolvé solo el veredicto.
 
   En el corte mostrá el veredicto y los ❌ con su evidencia. Si *requiere cambios*, proponé cada corrección
-  como un paso nuevo agregado al plan (con aprobación) y repetí 7 y 8. A la tercera vuelta, ⏸ el
+  como un paso nuevo agregado al plan (con aprobación) y repetí 7, 8 y 9. A la tercera vuelta, ⏸ el
   desarrollador decide.
-- **Cierre (paso 9).** `tests.md` con estado final y conteo real U/I; `Estado: cerrada`. Resumen final:
+- **Cierre (paso 10).** `tests.md` con estado final y conteo real U/I; `Estado: cerrada`. Resumen final:
   escenarios cubiertos, desvíos encontrados, lo NO verificado (sale de `verificar.mjs`), migraciones
   aplicadas. No commiteás ni pusheás.

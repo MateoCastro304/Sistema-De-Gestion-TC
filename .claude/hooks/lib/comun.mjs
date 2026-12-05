@@ -73,16 +73,17 @@ export function permitir() {
 }
 
 /**
- * HU con el plan aprobado y sin cerrar, según `.claude/plans/HU-<nn>/progreso.md`.
+ * HU con el plan aprobado y sin cerrar, según `.claude/plans/HU-<nn>/<archivo>`.
+ * `archivo` es `progreso.md` (HU de backend) o `progreso-front.md` (HU de frontend).
  * Una HU está activa si su progreso tiene `Plan aprobado: sí` y su `Estado:` no es `cerrada`.
  */
-export function huActivas(base = raiz()) {
+export function huActivas(base = raiz(), archivo = 'progreso.md') {
   const dir = path.join(base, '.claude', 'plans');
   if (!existsSync(dir)) return [];
   const activas = [];
   for (const nombre of readdirSync(dir)) {
     if (!/^HU-\d+$/i.test(nombre)) continue;
-    const progreso = path.join(dir, nombre, 'progreso.md');
+    const progreso = path.join(dir, nombre, archivo);
     if (!existsSync(progreso)) continue;
     const texto = readFileSync(progreso, 'utf8');
     // Sin \b: en JS la "í" no es un carácter de palabra y \b no funciona después de ella.

@@ -13,6 +13,7 @@ Archivos revisados: <lista>
 | 6 | Cada escenario de `escenarios.md` está en `tests.md`, ninguno borrado ni reescrito | | |
 | 7 | Ningún desvío nuevo ni entrada nueva en la línea base | | |
 | 8 | Esquema: migración nueva, sin editar las versionadas | | |
+| 9 | Documentación descriptiva al día (`rules/docs.md`); la normativa sin editar | | |
 
 ✅ cumple · ❌ no cumple (con evidencia) · ➖ no aplica
 

@@ -1,7 +1,7 @@
 // Hook PreToolUse (Bash | PowerShell | Edit | Write | MultiEdit | NotebookEdit).
 //
 // Bloquea lo irreversible y hace cumplir la propiedad de archivos entre agentes.
-// Cada regla tiene un id (G1…G12) que se cita en el mensaje y en las pruebas
+// Cada regla tiene un id (G1…G13) que se cita en el mensaje y en las pruebas
 // (.claude/hooks/pruebas/guardia.casos.mjs).
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -138,9 +138,24 @@ function revisarArchivo(herramienta, entrada, agente) {
     );
   }
 
-  // G11: informe del revisor.
+  // G11: informe del revisor (backend: revision.md; frontend: revision-front.md).
   if (/^\.claude\/plans\/[^/]+\/revision\.md$/.test(rel) && agente !== 'revisor-hu') {
     bloquear('[guardia G11] revision.md lo escribe solo el revisor-hu.');
+  }
+  if (/^\.claude\/plans\/[^/]+\/revision-front\.md$/.test(rel) && agente !== 'revisor-front') {
+    bloquear('[guardia G11] revision-front.md lo escribe solo el revisor-front.');
+  }
+
+  // G13: tests E2E del frontend (los reportes de Playwright no cuentan).
+  if (/^frontend\/e2e\//.test(rel) && !/^frontend\/e2e\/\.(?:report|results)\//.test(rel) && agente !== 'autor-e2e') {
+    const activas = huActivas(base, 'progreso-front.md');
+    if (activas.length > 0) {
+      bloquear(
+        `[guardia G13] Con ${activas.join(', ')} (frontend) en curso, los tests E2E y frontend/e2e/support/ los escribe solo el autor-e2e. ` +
+          'Si un test contradice al contrato o al prototipo, re-delegá al autor-e2e con la cita; si es ambiguo, preguntale al usuario.',
+      );
+    }
+    preguntar(`[guardia G13] ${rel} es un test E2E o un helper de los tests. ¿Lo edito?`);
   }
 
   // G10: tests de integración y helpers compartidos.

@@ -20,6 +20,8 @@
       "Bash(docker compose * ps*)",
       "Write(backend/test/**)",
       "Edit(backend/test/**)",
+      "Write(frontend/e2e/**)",
+      "Edit(frontend/e2e/**)",
       "Write(.claude/plans/**)",
       "Edit(.claude/plans/**)"
     ],

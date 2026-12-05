@@ -2,7 +2,7 @@
 
 Este documento describe todo lo que hay en `frontend/src/shared/`: los componentes de interfaz, el cliente HTTP, `ApiError`, las utilidades y los helpers de los mocks. Antes de escribir un componente o una función nueva, fijate acá si ya existe.
 
-`shared/` no tiene lógica de negocio y no conoce ni `app/` ni `features/` (ver la regla 2 en [ESTRUCTURA.md](ESTRUCTURA.md)). Todo lo que hay acá sirve igual para Proveedores, Cotizaciones o cualquier pantalla futura. Lo que sí es de negocio y comparten varias features (los roles y la matriz de permisos) está en `domain/`, no acá.
+`shared/` no tiene lógica de negocio y no conoce ni `app/` ni `features/` (ver la regla 2 en [frontend-estructura.md](frontend-estructura.md)). Todo lo que hay acá sirve igual para Proveedores, Cotizaciones o cualquier pantalla futura. Lo que sí es de negocio y comparten varias features (los roles y la matriz de permisos) está en `domain/`, no acá.
 
 ```
 shared/
@@ -55,11 +55,13 @@ shared/
 | Simular un endpoint en un mock de MSW                        | `apiError()`, `authorize()`, `paginate()`... | `@/shared/mocks/...` (ver sección 7) |
 | Avisarle al usuario que algo salió bien o mal                | `useToast()` *                        | `@/app/providers/ToastContext`          |
 | Mostrar el nombre del registro abierto en la miga de pan     | `useCrumbTitle()` *                   | `@/app/providers/BreadcrumbContext`     |
+| Saber quién es el usuario de la sesión y sus roles           | `useSession()` *                      | `@/app/providers/SessionContext`        |
+| Pedir confirmación antes de salir de un formulario con cambios | `useUnsavedChanges(dirty)` *        | `@/app/providers/UnsavedChangesContext` |
 | Saber qué roles hay o si un usuario puede usar un módulo     | `ROLES`, `ROL_LABEL`, `canAccess()` † | `@/domain/roles`                        |
 
-\* `useToast` y `useCrumbTitle` no están en `shared/` sino en `app/providers/`. Son la única parte de `app/` que una feature puede importar.
+\* Estos hooks no están en `shared/` sino en `app/providers/`. Es la única parte de `app/` que una feature puede importar (ESLint lo controla).
 
-† Los roles no están en `shared/` porque son de negocio: viven en `domain/roles.ts` (ver [ESTRUCTURA.md](ESTRUCTURA.md#11-roles-y-permisos-domainrolests)).
+† Los roles no están en `shared/` porque son de negocio: viven en `domain/roles.ts` (ver [frontend-estructura.md](frontend-estructura.md#11-roles-y-permisos-domainrolests)).
 
 ---
 
@@ -149,12 +151,13 @@ Todo error que sale de `http` es un `ApiError`, con estas propiedades:
 | Propiedad | Qué tiene                                                                  |
 | --------- | -------------------------------------------------------------------------- |
 | `status`  | Código HTTP. `0` significa que no hubo respuesta (sin red, backend caído, timeout) |
-| `code`    | Código del catálogo del contrato (`INVALID_CREDENTIALS`, `USERNAME_TAKEN`...). Falta en los errores de red y en los del Sprint 1 que no lo mandan |
+| `code`    | Código del catálogo del contrato (`INVALID_CREDENTIALS`, `USERNAME_TAKEN`...). Falta en los errores de red y en los endpoints viejos que todavía no lo mandan |
 | `message` | Mensaje para mostrar (del backend, o uno en español por defecto)           |
 | `details` | Errores por campo, `{ field, message }[]` (400 de validación y 409 de unicidad). Lista vacía si el error no es de un campo |
 | `field`   | El campo que causó el error, si el backend lo informa (por ejemplo, `cuit` en un 409 de proveedores) |
+| `retryAfterSeconds` | Los segundos del header `Retry-After`, si vino (el `423 USER_BLOCKED` del ingreso los usa para decir cuánto esperar) |
 
-Se crea con `new ApiError(status, message, { code, details, field })`; las opciones son todas optativas.
+Se crea con `new ApiError(status, message, { code, details, field, retryAfterSeconds })`; las opciones son todas optativas.
 
 Y estos atajos para no comparar códigos a mano:
 
@@ -174,7 +177,7 @@ Y estos atajos para no comparar códigos a mano:
 3. Si no manda nada, se usa un mensaje en español según el código (por ejemplo, 403: *"No tenés permiso para realizar esta acción."*).
 4. Sin respuesta: *"Error de red..."* o, si fue timeout, *"El servidor tardó demasiado..."*.
 
-> **Desde el Sprint 2** todas las respuestas de error traen `code` y los 400 y 409 informan los campos en `details` (contrato §5.2). La pantalla tiene que decidir por `code`, no por el texto (por ejemplo, el ingreso marca los campos de un `VALIDATION_ERROR`). No diseñes nada nuevo en base a `field`: es la forma vieja de proveedores.
+> Las respuestas de error del contrato traen `code`, y los 400 y 409 informan los campos en `details` (contrato vigente, §5). La pantalla tiene que decidir por `code`, no por el texto (por ejemplo, el ingreso marca los campos de un `VALIDATION_ERROR`). No diseñes nada nuevo en base a `field`: es la forma vieja de proveedores.
 
 ### Cómo se usa
 
@@ -442,42 +445,4 @@ El backend guarda los teléfonos sin separadores y el CUIT de las fábricas en 1
 
 ## 7. Helpers de los mocks (`shared/mocks/`)
 
-Solo los usan los `*.mocks.ts` de las features, que se cargan en desarrollo con `VITE_USE_MOCKS=true` y en los tests E2E. **El código de la app nunca importa de acá.** Cómo se arma un mock está en [MOCKS.md](MOCKS.md).
-
-| Helper                                        | Archivo      | Para qué                                                                  |
-| --------------------------------------------- | ------------ | ------------------------------------------------------------------------- |
-| `apiError(request, status, message, opts)`    | `errors.ts`  | Un error con la forma del backend (`statusCode`, `error`, `message`, `path`, `timestamp`). `opts`: `code`, `details`, `extra` |
-| `validationError(request, details, message?)` | `errors.ts`  | El `400 VALIDATION_ERROR` del Sprint 2, con un `{ field, message }` por campo |
-| `authorize(request, roles)`                   | `session.ts` | Verifica la sesión simulada y el rol: devuelve quién llama o el `401` / `403` |
-| `openSession`, `currentSession`, `saveSession`, `closeSession`, `issueAccessToken` | `session.ts` | La sesión simulada (la "cookie" en `localStorage`) |
-| `readPageOrError(request)`                    | `paging.ts`  | `page` y `limit` (defaults 1 y 20, máximo 100) o el `400` del Sprint 2    |
-| `readPageParams(url)` + `PAGE_LIMIT_ERROR`    | `paging.ts`  | Lo mismo con el mensaje del backend del Sprint 1                          |
-| `paginate(items, pageParams)`                 | `paging.ts`  | El sobre `{ items, total, page, limit }`                                  |
-| `readPathId(request, raw, field, message)`    | `paging.ts`  | El id de la ruta como entero, o el `400 INVALID_PATH_PARAMETER`           |
-| `sameText(a, b)` / `containsText(a, b)` / `comparable(texto)` | `text.ts` | Comparar sin mayúsculas, acentos ni espacios repetidos (contrato §4) |
-
-`authorize` recibe los roles de `MODULE_ROLES` (`@/domain/roles`), así los mocks usan la misma matriz de permisos que la app.
-
----
-
-## 8. Guía para Claude
-
-Reglas para cuando Claude escribe o modifica código del frontend:
-
-1. **Buscá en la tabla de la sección 1 antes de crear algo.** Si ya existe un componente o función que lo resuelve, usalo. No escribas un botón, una tabla, un modal, un buscador ni un formateador propio.
-2. **No uses elementos nativos cuando hay uno propio:** `<Button>` en vez de `<button>`, `<Select>` en vez de `<select>`, `<CheckBox>` en vez de `<input type="checkbox">`, `<ValueOrDash>` en vez de `'—'`.
-3. **Nunca importes `axios`.** Toda llamada al backend usa `http`, dentro del `api/<entidad>.api.ts` de la feature, y devuelve solo `data` (o `data.items` en los catálogos chicos).
-4. **Tratá los errores siempre como `ApiError`.** Usá `isApiError()` y los getters (`isConflict`, `isNotFound`...), nunca compares `status` a mano. Traducí los mensajes en el `utils/errorMessages.ts` de la feature; solo los de red y servidor se muestran tal cual. Para el Sprint 2, decidí por `code` (ver la sección 3).
-5. **Usá `validateStatus` solo si necesitás un dato del cuerpo del error** que `ApiError` no guarda, y si el caso sigue siendo un error, lanzá un `ApiError`.
-6. **No cambies los valores por defecto de `queryClient`** desde una feature. Las mutaciones no se reintentan.
-7. **Los avisos al usuario van con `useToast()`** desde `@/app/providers/ToastContext`: `success` para lo que se creó o guardó, `info` para bajas, `error` para fallas.
-8. **Toda pantalla de detalle publica su título con `useCrumbTitle()`**, pasando `undefined` mientras el dato carga. Todo listado lleva `PageHero` con `back` armado desde `PANELS`.
-9. **No pongas lógica de negocio en `shared/`.** Si una función sabe qué es un proveedor, una cotización o un rubro, va en la feature (o en `domain/` si la necesitan varias). `shared/` no importa nada de `app/` ni de `features/`.
-10. **Los roles salen de `@/domain/roles`**: son seis (`JT`, `ERP`, `EC`, `ER`, `AT`, `AS`), ni más ni menos. No escribas códigos de rol sueltos ni una lista de permisos propia: usá `MODULE_ROLES` y `canAccess()`.
-11. **Algo pasa a `shared/` cuando lo necesita una segunda feature**, no antes. Al moverlo, sacale todo lo que sea de negocio y agregalo a la tabla de este documento.
-12. **Los componentes nuevos de `ui/` se exportan en `shared/components/ui/index.ts`.** Desde afuera se importan desde `@/shared/components/ui`, nunca desde el archivo suelto.
-13. **Los estilos van en `styles/styles.css`**, no en línea. El componente solo elige clases con `cn()`. La única excepción es pasar datos como custom properties (`--hero-foto`, `--hero-pos`, `--rp-cols`).
-14. **Cuidá la accesibilidad:** todo campo con su `<label>` (o `aria-label`), todo botón de solo ícono con `label` o `aria-label`, y las filas clickeables con `onRowClick` de `Table`, que ya maneja el teclado. Los tests E2E buscan por rol y rótulo: si algo no es accesible, el test no lo encuentra.
-15. **Dos botones que se reemplazan en el mismo lugar llevan `key` distintos** (ver `Button`).
-16. **`shared/mocks/` es solo para los mocks.** No lo importes desde una pantalla, un hook ni un `*.api.ts`.
-17. **Si cambiás la API de algo de `shared/`** (props, nombre, comportamiento), actualizá este documento en el mismo cambio.
+Solo los usan los `*.mocks.ts` de las features, que se cargan en desarrollo con `VITE_USE_MOCKS=true` y en los tests E2E. **El código de la app nunca importa de acá.** La lista de helpers y cómo se arma un mock están en [frontend-mocks.md](frontend-mocks.md#helpers).

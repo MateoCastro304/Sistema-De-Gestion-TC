@@ -66,6 +66,11 @@ Checklist (un renglón por punto en `revision.md`):
    base (`git diff HEAD -- .claude/hooks/desvios-conocidos.json`).
 8. **Esquema** (solo si se tocó): migración nueva en `backend/prisma/migrations/`, sin editar las
    versionadas; SQL a mano solo para lo que Prisma no genera. ➖ si no se tocó.
+9. **Documentación** (`rules/docs.md`): si la HU cambió algo que describen `docs/arquitectura/backend.md`,
+   `docs/testing/pruebas-backend.md` o `backend/test/README.md`, el documento está al día, sin bitácora y sin
+   tocar sus principios ni agregar filas a "Desvíos conocidos". La normativa (`docs/dominio/`,
+   `docs/decisiones/`, `docs/api-contract/`) no se editó salvo con una decisión registrada en `progreso.md`
+   (`git diff HEAD -- docs/`). ➖ si la HU no cambió nada de eso.
 
 ## Qué no hacés
 

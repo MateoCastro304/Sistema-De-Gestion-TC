@@ -1,6 +1,7 @@
 # Tornería Castro SRL — Sistema de Gestión
 
-Monolito modular: backend NestJS + Prisma + PostgreSQL, SPA React, servicio auxiliar de PDF en Python.
+Monolito modular: backend NestJS + Prisma + PostgreSQL, SPA React (`frontend/`), servicio auxiliar de PDF en
+Python.
 Infra: Docker Compose sobre EC2, GitHub Actions, S3. Auth: JWT (access + refresh) y RBAC por Guards.
 
 ## Fuentes de verdad
@@ -9,23 +10,28 @@ Se leen bajo demanda; no se asume su contenido ni se copian acá.
 
 | Qué | Dónde |
 | --- | --- |
-| Historias de usuario | `docs/dominio/historias-de-usuario/**/hu-<nn>-*.md` (HU-nn = CU-nn) |
+| Historias de usuario | `docs/dominio/historias-de-usuario/**/hu-<nn>-*.md` (HU-nn = CU-nn; el id de Jira, DTC-xx, está en la HU). Jira no se consulta |
 | Casos de uso, reglas, estados, permisos | `docs/dominio/` (`04-actores-y-casos-de-uso.md`, `02-reglas-de-negocio.md`, `06-maquinas-de-estado.md`, `07-matriz-rbac.md`, `Matriz de permisos.md`) |
 | Contrato de la API | **el vigente**: `docs/api-contract/API_CONTRACT_SPRINT_<n>.md` con el `<n>` más alto. El OpenAPI (`docs/api-contract/openapi/`) no se consulta |
 | Arquitectura del backend | `docs/arquitectura/backend.md` (anatomía del subsistema, errores, nombres, desvíos conocidos) |
+| Arquitectura del frontend | `docs/arquitectura/frontend.md` y sus guías: `frontend-estructura.md` (carpetas, reglas entre carpetas, nombres, roles), `frontend-shared.md` (componentes, `http`, `ApiError`) y `frontend-mocks.md` (mocks y usuarios de prueba) |
+| Pantallas y sus textos | el prototipo, `docs/prototipo/` (empezar por `fuente/CONTEXTO.md`; el `.dc.html` se busca con grep, no se lee entero) |
 | Decisiones | `docs/decisiones/` — ADR-013 (hexágono por subsistema) y ADR-014 (subsistemas y dueño de cada tabla) para fronteras |
-| Pruebas | `docs/testing/pruebas-backend.md` y `backend/test/README.md` |
+| Pruebas | Back: `docs/testing/pruebas-backend.md` y `backend/test/README.md`. Front: `docs/testing/pruebas-frontend.md` |
 
 No asumir que un subsistema, módulo, puerto o modelo existe: verificarlo en `backend/src/` y en
-`backend/prisma/schema.prisma`. Si una decisión técnica contradice un ADR, avisar antes de implementar.
+`backend/prisma/schema.prisma`. Lo mismo con una feature, un componente o un mock del front: verificarlo en
+`frontend/src/`. Si una decisión técnica contradice un ADR, avisar antes de implementar.
 
 ## Comandos
 
 | Acción | Comando |
 | --- | --- |
 | Estado del entorno (lo corre solo al abrir la sesión) | `node scripts/init.mjs --check` |
-| Verificación rápida (en cada corte de paso) | `node scripts/verificar.mjs --rapido` |
-| Verificación completa (antes de revisar y de cerrar) | `node scripts/verificar.mjs` |
+| Verificación rápida del back (en cada corte de paso) | `node scripts/verificar.mjs --rapido` |
+| Verificación completa del back (antes de revisar y de cerrar) | `node scripts/verificar.mjs` |
+| Verificación rápida del front (en cada corte de paso) | `node scripts/verificar.mjs --front --rapido [--e2e e2e/<area>/<feature>]` |
+| Verificación completa del front (antes de revisar y de cerrar) | `node scripts/verificar.mjs --front` |
 | Contrato vigente / ruta de una HU | `node scripts/lib/fuentes.mjs contrato` · `node scripts/lib/fuentes.mjs hu <nn>` |
 | Fronteras de todo el backend | `node .claude/hooks/fronteras.mjs --todo` |
 | Implementar una HU de backend | `/implementar-hu-backend HU-<nn>` |
@@ -33,9 +39,10 @@ No asumir que un subsistema, módulo, puerto o modelo existe: verificarlo en `ba
 | Crear migración (la corre el usuario) | `make migrate-create name=<nombre>` |
 | Aplicar migraciones (la corre el usuario) | `make migrate-dev` |
 
-`verificar.mjs` es la única forma de verificar: corre tsc, lint, formato y tests dentro del contenedor
-`backend` (tiene que estar arriba) y deja la marca que mira el hook de cierre. Sin esa marca no se cierra
-un turno con cambios en `backend/`.
+`verificar.mjs` es la única forma de verificar. El back corre tsc, lint, formato y tests dentro del
+contenedor `backend` (tiene que estar arriba). El front (`--front`) corre lint, build y los E2E en el host,
+contra los mocks: no necesita Docker ni el backend. Cada uno deja su marca, que mira el hook de cierre: sin
+ella no se cierra un turno con cambios en `backend/` o `frontend/`.
 
 ## Flujo de trabajo: planificar todo, después avanzar paso a paso
 
@@ -69,9 +76,10 @@ desarrollador lo pide.
 ## Cuándo se frena y se pregunta
 
 - La HU, el CU y el contrato no coinciden, o falta un dato.
-- Una decisión contradice un ADR o `docs/arquitectura/backend.md`.
+- Una decisión contradice un ADR, `docs/arquitectura/backend.md` o `docs/arquitectura/frontend.md`.
+- El contrato y el prototipo no coinciden en una pantalla y el contrato no lo resolvió (§8).
 - No está claro qué subsistema es el dueño de algo, o haría falta un subsistema o una tabla nueva.
-- Un test de integración contradice al código: ¿quién tiene razón, el código o el contrato?
+- Un test de integración o E2E contradice al código: ¿quién tiene razón, el código o el contrato?
 - Cambia el esquema de la base.
 
 ## Lo que la IA nunca hace
@@ -79,19 +87,24 @@ desarrollador lo pide.
 - **Ejecutar migraciones**: ni `make migrate-*`, ni `prisma migrate` (salvo `status`), ni `prisma db push`.
   Se modifica `schema.prisma` y el usuario genera y aplica la migración.
 - Editar una migración ya versionada (Prisma valida el checksum): para corregir, una migración nueva.
-- Editar `docs/dominio/`, `docs/decisiones/`, `docs/api-contract/` o `docs/arquitectura/` para que coincidan
-  con el código: se reporta la inconsistencia y se propone el cambio (`rules/docs.md`).
+- Editar la documentación **normativa** (`docs/dominio/`, `docs/decisiones/`, `docs/api-contract/`) para que
+  coincida con el código: se reporta la inconsistencia y se propone el cambio. La **descriptiva**
+  (`docs/arquitectura/`, `docs/testing/`, los README) sí se actualiza, en la misma HU que la deja vieja
+  (`rules/docs.md`).
 - Introducir infraestructura nueva (Redis, colas, brokers) sin un ADR previo.
+- Instalar dependencias o cambiar configuración (Vite, ESLint, tsconfig, Playwright, Nest, Jest) sin preguntar.
+- Tocar el backend en una HU de frontend, o el frontend en una de backend, sin que el plan lo diga.
 - Commitear o pushear sin que se lo pidan.
 
 ## Convenciones
 
-- Cómo queda el código del backend: `.claude/rules/backend.md`. Cómo se escriben sus pruebas:
-  `.claude/rules/backend-tests.md`. Se cargan solas al tocar esos archivos.
+- Cómo queda el código: `.claude/rules/backend.md` y `.claude/rules/frontend.md`. Cómo se escriben las
+  pruebas: `.claude/rules/backend-tests.md` y `.claude/rules/frontend-tests.md`. Se cargan solas al tocar
+  esos archivos.
 - Validación sintáctica en los DTO HTTP (class-validator); la semántica vive en el dominio.
 - Las FK polimórficas de `file` (`entity_type` + `entity_id`) no tienen integridad en la base: se validan
   en la aplicación.
-- Código en inglés; comentarios, documentación y mensajes al usuario, en español.
+- Código en inglés; comentarios, documentación y mensajes al usuario (y textos de pantalla), en español.
 
 ## HU en curso
 

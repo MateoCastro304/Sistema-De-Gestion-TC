@@ -1,6 +1,6 @@
 # Estructura del frontend
 
-Este documento es el mapa de `frontend/src/`: qué hay en cada carpeta, qué puede importar cada una, cómo se nombran las cosas y en qué módulo vive cada épica de Jira. Lo que hay adentro de `shared/` está detallado en [SHARED.md](SHARED.md); los mocks de la API, en [MOCKS.md](MOCKS.md), y los tests, en [TESTING.md](TESTING.md).
+Este documento es el mapa de `frontend/src/`: qué hay en cada carpeta, qué puede importar cada una, cómo se nombran las cosas y en qué módulo vive cada épica de Jira. Lo que hay adentro de `shared/` está detallado en [frontend-shared.md](frontend-shared.md); los mocks de la API, en [frontend-mocks.md](frontend-mocks.md), y los tests, en [pruebas-frontend.md](../testing/pruebas-frontend.md).
 
 Las reglas entre carpetas no son solo una convención: las hace cumplir ESLint (`frontend/eslint.config.js`). El lint corre con `--max-warnings 0`, así que un import prohibido rompe el CI.
 
@@ -13,15 +13,15 @@ frontend/src/
 ├── app/                    # Composición: arranca la app y conecta todo
 │   ├── main.tsx            # Punto de entrada (monta React, arranca MSW en desarrollo)
 │   ├── App.tsx
-│   ├── router/             # Rutas, ErrorPage, NotFoundPage
-│   ├── layouts/            # AppLayout: menú lateral, miga de pan y marco de todas las pantallas
-│   ├── providers/          # Contextos globales: React Query, notificaciones (toasts), miga de pan
-│   └── mocks/              # Junta los *.mocks.ts de cada feature para MSW (ver MOCKS.md)
+│   ├── router/             # Rutas, guards (sesión y acceso), HomePage, AccessDeniedPage, ErrorPage, NotFoundPage
+│   ├── layouts/            # AppLayout (menú lateral, miga de pan y marco de todas las pantallas) y UserMenu
+│   ├── providers/          # Contextos globales: React Query, sesión, notificaciones (toasts), miga de pan, cambios sin guardar
+│   └── mocks/              # Junta los *.mocks.ts de cada feature para MSW (ver docs/arquitectura/frontend-mocks.md)
 │
 ├── features/               # Un módulo por área de negocio
 │   ├── auth/               # Sesión: ingreso y cierre
 │   ├── catalogs/           # Catálogos (ABM de datos maestros)
-│   │   ├── panels/         # Paneles de tarjetas "Clientes" y "Gestión" (navegación)
+│   │   ├── panels/         # Paneles de tarjetas "Clientes", "Gestión" y "Administración" (navegación)
 │   │   ├── categories/     # Rubros
 │   │   ├── customers/      # Encargados clientes y fábricas
 │   │   ├── employees/      # Empleados
@@ -35,7 +35,7 @@ frontend/src/
 │   ├── work-orders/        # Órdenes de trabajo
 │   └── reports/            # Reportes y estadísticas
 │
-├── shared/                 # Infraestructura técnica reutilizable, sin lógica de negocio (ver SHARED.md)
+├── shared/                 # Infraestructura técnica reutilizable, sin lógica de negocio (ver docs/arquitectura/frontend-shared.md)
 │   ├── api/                # Cliente HTTP, ApiError, paginación, queryClient
 │   ├── components/
 │   │   ├── ui/             # Button, Input, Table, Modal, PageHero... (exporta por index.ts)
@@ -58,23 +58,19 @@ Fuera de `src/`, en `frontend/`:
 
 ```
 frontend/
-├── e2e/                    # Tests E2E con Playwright, un archivo por feature (ver TESTING.md)
-├── frontend-Documents/     # Esta documentación: ESTRUCTURA, SHARED, MOCKS y TESTING
+├── e2e/                    # Tests E2E con Playwright, un archivo por feature (ver docs/testing/pruebas-frontend.md)
 ├── playwright.config.ts
 └── tsconfig.e2e.json       # TypeScript de los tests
 ```
 
 Las carpetas vacías se mantienen con un `.gitkeep` para que la estructura exista desde el principio. Estado actual:
 
-- **Con pantallas (Sprint 1):** `catalogs/panels`, `categories`, `customers` y `suppliers`.
-- **Con pantallas (Sprint 2):** `auth` (el ingreso; falta cerrar sesión) y `process-types`.
-- **Con pantallas del Sprint 2:** `auth` (ingreso y cierre) y `catalogs/employees` (alta y detalle; el listado completo es DTC-201).
-- **Con tipos y mocks, sin pantallas todavía (Sprint 2):** `users` y `materials`. Sus tipos (`types/`) siguen el contrato del Sprint 2 y sus mocks (`api/*.mocks.ts`) ya responden todos los endpoints, así que las pantallas se pueden hacer sin backend.
+- **Con pantallas, mocks y tests:** `auth` y todos los de `catalogs/` (`panels`, `categories`, `customers`, `suppliers`, `employees`, `users`, `process-types` y `materials`).
 - **Solo el esqueleto:** `requests`, `quotations`, `parts`, `work-orders` y `reports`.
 
 ### 1.1 Roles y permisos (`domain/roles.ts`)
 
-Los roles del sistema son **exactamente seis**, los del enumerado `Role` del contrato del Sprint 2 (`docs/api-contract/API_CONTRACT_SPRINT_2.md`, §2 y D-11). No se agregan ni se administran (RN44):
+Los roles del sistema son **exactamente seis**, los del enumerado `Role` del contrato vigente (`docs/api-contract/API_CONTRACT_SPRINT_<n>.md` con el `<n>` más alto, §2 y D-11). No se agregan ni se administran (RN44):
 
 | Código | Rol                       | Qué opera                                                        |
 | ------ | ------------------------- | ---------------------------------------------------------------- |
@@ -88,7 +84,7 @@ Los roles del sistema son **exactamente seis**, los del enumerado `Role` del con
 Un usuario puede tener varios roles (`Rol[]`, nunca un `Rol` solo) y sus permisos son la suma. `roles.ts` exporta:
 
 - `ROLES`, `Rol`, `ROLE_ORDER` (el orden del contrato, que es el de los desplegables y el de las listas que devuelve la API), `ROL_LABEL` y `ROL_DESCRIPTION`.
-- `MODULE_ROLES`: la matriz de permisos del contrato ("Matriz por recurso", §4): qué roles operan cada módulo. Es la única fuente de esa matriz; la usan los mocks y la van a usar los guards de las rutas.
+- `MODULE_ROLES`: la matriz de permisos del contrato ("Matriz por recurso", §4): qué roles operan cada módulo. Es la única fuente de esa matriz; la usan los mocks, el menú y los guards de las rutas.
 - `hasAnyRole(userRoles, roles)` y `canAccess(userRoles, módulo)`.
 
 Si cambia la matriz de permisos, se cambia en el contrato y en `MODULE_ROLES`, nunca en una pantalla.
@@ -108,7 +104,7 @@ features/<area>/<feature>/
 └── index.ts      # La única puerta de entrada desde afuera
 ```
 
-En `api/` conviven el código de la app (`*.api.ts`, `*.keys.ts`, `*.queries.ts`) y los mocks, que solo se cargan en desarrollo (`*.db.ts` con los datos, `*.mocks.ts` con los handlers; ver [MOCKS.md](MOCKS.md)).
+En `api/` conviven el código de la app (`*.api.ts`, `*.keys.ts`, `*.queries.ts`) y los mocks, que solo se cargan en desarrollo (`*.db.ts` con los datos, `*.mocks.ts` con los handlers; ver [frontend-mocks.md](frontend-mocks.md)).
 
 `panels` es la excepción: no llama al backend, así que solo tiene `pages/`, un `panels.ts` con la configuración de los paneles y su `index.ts`.
 
@@ -150,9 +146,9 @@ Para sumar un catálogo nuevo a un panel, alcanza con agregar una entrada en `it
 | `/catalogos/tipos-de-proceso`          | `ProcessTypesPage`, `nuevo`, `:id` |
 | `*`                                    | `NotFoundPage`          |
 
-Salvo `/ingresar`, todas cuelgan de un único `AppLayout`, así el menú no se vuelve a crear al cambiar de sección. Los guards de `app/router/guards.tsx` las protegen: sin sesión llevan al ingreso (`RequireSession`) y una pantalla que no permiten los roles muestra "Acceso denegado" (`RequireAccess`, con `canOpen()` de `catalogs/panels`). Cómo funciona la sesión está en [`src/features/auth/README.md`](../src/features/auth/README.md).
+Salvo `/ingresar`, todas cuelgan de un único `AppLayout`, así el menú no se vuelve a crear al cambiar de sección. Los guards de `app/router/guards.tsx` las protegen: sin sesión llevan al ingreso (`RequireSession`) y una pantalla que no permiten los roles muestra "Acceso denegado" (`RequireAccess`, con `canOpen()` de `catalogs/panels`). Cómo funciona la sesión está en [`src/features/auth/README.md`](../../frontend/src/features/auth/README.md).
 
-Las rutas del Sprint 2 que esperan los tests (`/ingresar`, `/administracion/...`, `/catalogos/materiales`, `/catalogos/tipos-de-proceso`) están en `frontend/e2e/support/routes.ts` y en [TESTING.md](TESTING.md).
+Las URLs que usan los tests están en `frontend/e2e/support/routes.ts` (ver [pruebas-frontend.md](../testing/pruebas-frontend.md)): una ruta nueva se agrega ahí y en el router.
 
 ### ¿Dónde pongo esto?
 
@@ -163,8 +159,8 @@ Las rutas del Sprint 2 que esperan los tests (`/ingresar`, `/administracion/...`
 | es técnico y lo podría usar cualquier pantalla (un botón, `http.ts`)   | `shared/`                 |
 | es una regla o tipo de negocio que necesitan varias features (roles)   | `domain/`                 |
 | lo empezó a necesitar una segunda feature                              | se mueve a `shared/` o `domain/`, o se exporta en el `index.ts` de su feature |
-| simula un endpoint del backend                                         | `features/<area>/<feature>/api/*.mocks.ts` (ver [MOCKS.md](MOCKS.md)) |
-| es un test E2E                                                         | `frontend/e2e/<area>/<feature>/` (ver [TESTING.md](TESTING.md)) |
+| simula un endpoint del backend                                         | `features/<area>/<feature>/api/*.mocks.ts` (ver [frontend-mocks.md](frontend-mocks.md)) |
+| es un test E2E                                                         | `frontend/e2e/<area>/<feature>/` (ver [pruebas-frontend.md](../testing/pruebas-frontend.md)) |
 
 ---
 
@@ -197,7 +193,7 @@ app/  ──▶  features/  ──▶  shared/ y domain/
 ```
 
 - **`app/`** puede usar todo (por ejemplo, `AppLayout` usa `PANELS` de la feature `panels`).
-- **`features/`** usa `shared/` y `domain/`, y otras features solo a través de su `index.ts` (regla 1). De `app/` solo puede usar `app/providers`: `useToast()` para avisos y `useCrumbTitle()` para la miga de pan. Los mocks de una feature no pueden usar nada de `app/`.
+- **`features/`** usa `shared/` y `domain/`, y otras features solo a través de su `index.ts` (regla 1). De `app/` solo puede usar `app/providers`: `useToast()` para avisos, `useCrumbTitle()` para la miga de pan, `useSession()` para el usuario y sus roles, y `useUnsavedChanges()` para pedir confirmación antes de salir de un formulario con cambios. Los mocks de una feature no pueden usar nada de `app/`.
 - **`shared/` y `domain/`** no conocen ni `app/` ni `features/`.
 
 Si una feature necesita algo de `app/` que no está en `providers`, o si varias features necesitan lo mismo, eso es señal de que tiene que moverse a `shared/`.

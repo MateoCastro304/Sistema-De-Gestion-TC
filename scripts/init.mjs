@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ARGUMENTOS_COMPOSE } from './lib/docker.mjs';
 import { contratoVigente } from './lib/fuentes.mjs';
-import { archivosCambiados, hashBackend, leerMarca } from '../.claude/hooks/lib/estado.mjs';
+import { AREAS, archivosCambiados, hashArea, leerMarca } from '../.claude/hooks/lib/estado.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -40,13 +40,15 @@ function husEnCurso() {
   if (!existsSync(dir)) return [];
   const lista = [];
   for (const nombre of readdirSync(dir).filter((n) => /^HU-\d+$/i.test(n)).sort()) {
-    const progreso = path.join(dir, nombre, 'progreso.md');
-    if (!existsSync(progreso)) continue;
-    const texto = readFileSync(progreso, 'utf8');
-    const estado = /^\s*Estado:\s*(.+)$/im.exec(texto)?.[1]?.trim() ?? 'sin estado';
-    if (/^cerrada\b/i.test(estado)) continue;
-    const pendiente = /^##\s*Pendientes\s*\n+\s*-\s*(?!\(ninguno\))(.+)$/im.exec(texto)?.[1]?.trim();
-    lista.push(`📌 HU en curso: ${nombre} · ${estado}${pendiente ? ` · pendiente: ${pendiente}` : ''} (leé su progreso.md antes de seguir)`);
+    for (const [archivo, lado] of [['progreso.md', 'back'], ['progreso-front.md', 'front']]) {
+      const progreso = path.join(dir, nombre, archivo);
+      if (!existsSync(progreso)) continue;
+      const texto = readFileSync(progreso, 'utf8');
+      const estado = /^\s*Estado:\s*(.+)$/im.exec(texto)?.[1]?.trim() ?? 'sin estado';
+      if (/^cerrada\b/i.test(estado)) continue;
+      const pendiente = /^##\s*Pendientes\s*\n+\s*-\s*(?!\(ninguno\))(.+)$/im.exec(texto)?.[1]?.trim();
+      lista.push(`📌 HU en curso (${lado}): ${nombre} · ${estado}${pendiente ? ` · pendiente: ${pendiente}` : ''} (leé su ${archivo} antes de seguir)`);
+    }
   }
   return lista;
 }
@@ -84,18 +86,19 @@ async function main() {
 
   lineas.push(...husEnCurso());
 
-  try {
-    if (archivosCambiados(RAIZ).length > 0) {
-      const hash = hashBackend(RAIZ);
-      const completa = leerMarca('completa', RAIZ);
-      const rapida = leerMarca('rapida', RAIZ);
+  for (const area of AREAS) {
+    try {
+      if (archivosCambiados(RAIZ, area).length === 0) continue;
+      const hash = hashArea(area, RAIZ);
+      const completa = leerMarca('completa', RAIZ, area);
+      const rapida = leerMarca('rapida', RAIZ, area);
       if (completa?.hash !== hash && rapida?.hash !== hash) {
         const ultima = [completa, rapida].filter(Boolean).sort((a, b) => (a.fecha < b.fecha ? 1 : -1))[0];
-        lineas.push(`⚠️ backend/ con cambios sin verificar${ultima ? ` (último verde: ${fecha(ultima.fecha)})` : ''}`);
+        lineas.push(`⚠️ ${area}/ con cambios sin verificar${ultima ? ` (último verde: ${fecha(ultima.fecha)})` : ''}`);
       }
+    } catch {
+      // sin git no hay con qué comparar
     }
-  } catch {
-    // sin git no hay con qué comparar
   }
 
   console.log(lineas.join('\n'));

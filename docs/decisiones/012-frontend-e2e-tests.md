@@ -29,7 +29,7 @@ Probar el frontend con **Playwright**, en `frontend/e2e/`, contra la aplicación
 - Cada prueba arranca con los datos iniciales de los mocks, así que son independientes y corren en paralelo.
 - Las pruebas de una historia se escriben antes que su pantalla: primero fallan porque la pantalla no existe, y la historia está terminada cuando pasan.
 
-Esta suite **no reemplaza** a las pruebas de integración del backend: prueba el frontend (pantallas, navegación, validaciones y cómo se muestran las respuestas de la API), no la integración con el backend real. El detalle está en [TESTING.md](../../frontend/frontend-Documents/TESTING.md).
+Esta suite **no reemplaza** a las pruebas de integración del backend: prueba el frontend (pantallas, navegación, validaciones y cómo se muestran las respuestas de la API), no la integración con el backend real. El detalle está en [pruebas del frontend](../testing/pruebas-frontend.md).
 
 ## Consecuencias
 

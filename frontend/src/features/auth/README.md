@@ -42,13 +42,13 @@ Los roles se verifican en cada petición en el servidor (RNF09). Una URL de otro
 
 ## Tests
 
-Los tests son **E2E con Playwright** ([ADR-012](../../../../docs/decisiones/012-frontend-e2e-tests.md), [TESTING.md](../../../frontend-Documents/TESTING.md)): abren un navegador, usan la app como un usuario y la API la responden los mocks. Están en `e2e/auth/session.e2e.spec.ts`.
+Los tests son **E2E con Playwright** ([ADR-012](../../../../docs/decisiones/012-frontend-e2e-tests.md), [pruebas del frontend](../../../../docs/testing/pruebas-frontend.md)): abren un navegador, usan la app como un usuario y la API la responden los mocks. Están en `e2e/auth/session.e2e.spec.ts`.
 
 ### Por qué se agregaron tests nuevos
 
 Los tests que ya existían cubrían el ingreso y la sesión vencida al recargar, pero tres escenarios de la historia estaban programados y **ningún test los comprobaba**: los mocks no podían producir esas situaciones (el token del mock no vencía, los 7 días sólo se revisaban al recargar y no existía el refresh token reusado). Si alguien rompía esa lógica, nada lo avisaba.
 
-Para cubrirlos, primero se les enseñó a los mocks esos estados y después se escribieron los tests, en ese orden, como pide `frontend/CLAUDE.md`:
+Para cubrirlos, primero se les enseñó a los mocks esos estados y después se escribieron los tests, en ese orden, como pide el flujo de una HU de frontend (mocks, tests y recién después la pantalla):
 
 - **Mocks** (`shared/mocks/session.ts`, `api/auth.mocks.ts`): la sesión simulada suma `accessTokenExpired` y `refreshRevoked`, y `authorize()` ahora también revisa los 7 días, como el backend.
 - **Soporte de los tests** (`e2e/support/session.ts`): `changeSession(page, cambios)` deja la sesión en ese estado en medio del test. Los tiempos (15 minutos, 7 días) no se esperan.
