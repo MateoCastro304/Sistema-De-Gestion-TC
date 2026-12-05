@@ -1,5 +1,6 @@
-// Schema de la base (Sprint 1 y Sprint 2).
-// Diseño: docs/database/cambios-bdd-sprint2.md y docs/database/der-sprint-1-2.md
+// Schema de la base (Sprints 1 a 3).
+// Diseño: docs/database/cambios-bdd-sprint2.md, docs/database/der-sprint-1-2.md,
+// docs/database/cambios-bdd-sprint3.md y docs/database/der-sprint-3.md
 //
 // Lo que Prisma no expresa vive en migraciones escritas a mano. Prisma no lo ve
 // al calcular el diff: no lo propone para borrar, pero tampoco lo recrea solo.
@@ -42,13 +43,12 @@ enum EntityType {
   @@map("entity_type_enum")
 }
 
-/// Tipo de documento almacenado
+/// Grupo de la documentacion de una solicitud (contrato, DocumentType)
 enum DocumentType {
   REQUEST_PDF
-  BLUEPRINT
-  REFERENCE_PART_PHOTO
-  DESIGN_3D
-  OTHER
+  DRAWING
+  PATTERN_PHOTO
+  MODEL_3D
 
   @@map("document_type_enum")
 }
@@ -78,31 +78,144 @@ enum SessionEndReason {
   INACTIVITY
   EXPIRED
   REVOKED
+  /// Cerrada por un cambio de contrasena hecho desde otra sesion (D-55)
+  PASSWORD_CHANGED
 
   @@map("session_end_reason_enum")
+}
+
+/// Estado de una solicitud de cotizacion (RN45). Lo cambian los metodos de la entidad.
+enum QuoteRequestStatus {
+  PENDING
+  IN_QUOTATION
+  CONCLUDED
+  DISMISSED
+
+  @@map("quote_request_status_enum")
+}
+
+/// Estado de una cotizacion (RN31)
+enum QuoteStatus {
+  DRAFT
+  QUOTED
+  EXPIRED
+  AWARDED
+  PARTIALLY_AWARDED
+
+  @@map("quote_status_enum")
+}
+
+/// Moneda de una cotizacion (RN28)
+enum Currency {
+  ARS
+  USD
+
+  @@map("currency_enum")
+}
+
+/// Tipo de item (RN10). En el Sprint 3 solo se usa SINGLE_PART.
+enum ItemType {
+  SINGLE_PART
+  ASSEMBLY
+  REPAIR
+
+  @@map("item_type_enum")
+}
+
+/// Unidad del material cotizado (RN14). La elige el EC (D-62).
+enum MeasureUnit {
+  KG
+  M
+
+  @@map("measure_unit_enum")
+}
+
+/// Estado de la vista previa de un archivo (D-83)
+enum PreviewStatus {
+  PROCESSING
+  READY
+  NO_PREVIEW
+
+  @@map("preview_status_enum")
+}
+
+/// Formato de la vista web de un archivo
+enum PreviewFormat {
+  PDF
+  GLB
+  IMAGE
+
+  @@map("preview_format_enum")
 }
 
 // =============================================
 // Files Management
 // =============================================
 
+/// Archivo guardado en S3 (subsistema `files`, ADR-014 y ADR-015).
+///
+/// Pertenece a una sola entidad por la FK polimorfica (`entity_type` +
+/// `entity_id`), siempre obligatoria: no hay archivos sueltos (D-87). La
+/// integridad de `entity_id` la valida el subsistema dueno de la entidad.
+/// `part_id` es una asociacion aparte: la pieza a la que quedo asociado al
+/// vincularlo a un item (D-94). No se modifica: si cambia, es otro archivo.
+/// Mientras `upload_confirmed_at` es NULL la subida no se confirmo: no se muestra
+/// y se limpia a las 24 horas.
 model File {
-  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  s3Bucket     String       @map("s3_bucket") @db.VarChar(255)
-  s3Key        String       @unique @map("s3_key") @db.VarChar(1024)
-  originalName String       @map("original_name") @db.VarChar(255)
-  extension    String       @db.VarChar(10)
-  mimeType     String       @map("mime_type") @db.VarChar(100)
-  sizeBytes    BigInt       @map("size_bytes") // CHECK (size_bytes > 0) en SQL manual
-  documentType DocumentType @map("document_type")
-  entityType   EntityType   @map("entity_type")
-  entityId     Int          @map("entity_id") // FK polimorfica: sin relacion declarada
-  uploadedAt   DateTime     @default(now()) @map("uploaded_at") @db.Timestamptz(6)
-  isActive     Boolean      @default(true) @map("is_active")
-  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  s3Bucket          String         @map("s3_bucket") @db.VarChar(255)
+  s3Key             String         @unique @map("s3_key") @db.VarChar(1024)
+  originalName      String         @map("original_name") @db.VarChar(255)
+  /// En minusculas (CHECK).
+  extension         String         @db.VarChar(10)
+  mimeType          String         @map("mime_type") @db.VarChar(100)
+  /// Mayor a 0 y hasta 50 MB (CHECK).
+  sizeBytes         BigInt         @map("size_bytes")
+  documentType      DocumentType   @map("document_type")
+  entityType        EntityType     @map("entity_type")
+  entityId          Int            @map("entity_id") // FK polimorfica: sin relacion declarada
+  partId            Int?           @map("part_id")
+  uploadedByUserId  Int            @map("uploaded_by_user_id")
+  uploadConfirmedAt DateTime?      @map("upload_confirmed_at") @db.Timestamptz(6)
+  previewStatus     PreviewStatus  @default(PROCESSING) @map("preview_status")
+  previewFormat     PreviewFormat? @map("preview_format")
+  /// Claves en S3 de los derivados. READY exige miniatura, vista y formato (CHECK).
+  thumbnailKey      String?        @map("thumbnail_key") @db.VarChar(1024)
+  previewKey        String?        @map("preview_key") @db.VarChar(1024)
+  printableKey      String?        @map("printable_key") @db.VarChar(1024)
+  /// Ultimo error de conversion. No se expone.
+  processingError   String?        @map("processing_error") @db.VarChar(1000)
+  processedAt       DateTime?      @map("processed_at") @db.Timestamptz(6)
+  isActive          Boolean        @default(true) @map("is_active")
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  part       Part?            @relation(fields: [partId], references: [id], onDelete: SetNull)
+  uploadedBy User             @relation("FileUploadedBy", fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+  downloads  FileDownload[]
+  usedBy     QuotedItemFile[]
+
+  /// Documentacion de una solicitud.
+  @@index([entityType, entityId])
+  /// Planos de una pieza.
+  @@index([partId])
+  /// Limpieza de subidas sin confirmar.
+  @@index([uploadConfirmedAt, createdAt])
   @@map("file")
+}
+
+/// Auditoria de descargas de originales (D-89). Solo INSERT.
+model FileDownload {
+  id           BigInt   @id @default(autoincrement())
+  fileId       String   @map("file_id") @db.Uuid
+  userId       Int      @map("user_id")
+  downloadedAt DateTime @default(now()) @map("downloaded_at") @db.Timestamptz(6)
+
+  file File @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([fileId, downloadedAt])
+  @@map("file_download")
 }
 
 // =============================================
@@ -147,6 +260,7 @@ model Factory {
 
   category Category   @relation(fields: [categoryId], references: [id])
   managers Customer[]
+  parts    Part[]
 
   /// Regla "rubro con fabricas activas".
   @@index([categoryId])
@@ -210,6 +324,11 @@ model Supplier {
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  quotedMaterials           QuotedMaterial[]          @relation("QuotedMaterialSupplier")
+  quotedOutsourcedProcesses QuotedOutsourcedProcess[] @relation("QuotedOutsourcedSupplier")
+  quotedPaintings           QuotedPainting[]          @relation("QuotedPaintingSupplier")
+  quotedSpareParts          QuotedSparePart[]         @relation("QuotedSparePartSupplier")
+
   @@map("supplier")
 }
 
@@ -217,21 +336,283 @@ model Supplier {
 // Quote Management
 // =============================================
 
+/// Solicitud de cotizacion (CU-13, RN03, RN45, RN48). Subsistema `quoting`.
+///
+/// No se da de baja: se desestima (CU-62). `status` lo cambian los metodos de la
+/// entidad; DISMISSED exige los tres datos de la desestimacion (CHECK).
+/// `number` es el COT-n: MAX + 1 con UNIQUE y reintento ante P2002 (no hay
+/// borrados, asi que no hay numeros que reutilizar).
+/// `last_quote_sequence` es el contador de numeros de orden de sus cotizaciones:
+/// un borrador eliminado no libera su numero (RN04, cambios-bdd-sprint3 §5).
 model QuoteRequest {
-  id                Int      @id @default(autoincrement())
-  managerCustomerId Int      @map("manager_customer_id")
-  managerFactoryId  Int      @map("manager_factory_id")
-  descp             String?  @db.VarChar(200)
-  reqDate           DateTime @map("req_date") @db.Date
-  orderNumber       String?  @map("order_number") @db.VarChar(50)
-  isActive          Boolean  @default(true) @map("is_active")
-  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                Int                @id @default(autoincrement())
+  number            Int                @unique
+  status            QuoteRequestStatus @default(PENDING)
+  managerCustomerId Int                @map("manager_customer_id")
+  managerFactoryId  Int                @map("manager_factory_id")
+  assignedUserId    Int                @map("assigned_user_id")
+  requestDate       DateTime           @map("request_date") @db.Date
+  customerReference String?            @map("customer_reference") @db.VarChar(60)
+  description       String             @db.VarChar(1000)
+  /// Descripcion normalizada por la aplicacion, para `search`.
+  descriptionKey    String             @map("description_key") @db.VarChar(1000)
+  lastQuoteSequence Int                @default(0) @map("last_quote_sequence")
+  dismissedAt       DateTime?          @map("dismissed_at") @db.Date
+  dismissalReason   String?            @map("dismissal_reason") @db.VarChar(500)
+  dismissedByUserId Int?               @map("dismissed_by_user_id")
+  createdByUserId   Int                @map("created_by_user_id")
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  customer Customer @relation(fields: [managerFactoryId, managerCustomerId], references: [factoryId, id])
+  customer    Customer @relation(fields: [managerFactoryId, managerCustomerId], references: [factoryId, id])
+  assignedTo  User     @relation("QuoteRequestAssignedTo", fields: [assignedUserId], references: [id], onDelete: Restrict)
+  dismissedBy User?    @relation("QuoteRequestDismissedBy", fields: [dismissedByUserId], references: [id], onDelete: Restrict)
+  createdBy   User     @relation("QuoteRequestCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  quotes      Quote[]
 
   @@index([managerFactoryId, managerCustomerId])
+  @@index([status])
+  @@index([assignedUserId])
+  /// Orden de los listados.
+  @@index([requestDate(sort: Desc), number(sort: Desc)])
   @@map("quote_request")
+}
+
+/// Pieza de una fabrica cliente (RN06, RN07, RN47). Subsistema `quoting` (DA-01).
+///
+/// Con plano: `drawing_*`, `revision_*` y `variant_*`, sin codigo interno. Sin
+/// plano: `internal_sequence` e `internal_code` (OXY-0001), sin plano (CHECK).
+/// Los `*_key` los calcula la aplicacion: minusculas, sin acentos, sin espacios
+/// ni guiones. `revision_key` y `variant_key` son '' (no NULL) cuando no hay
+/// revision o variante, para que el UNIQUE las compare.
+/// Se registra con el primer item que la usa y se elimina con el ultimo.
+model Part {
+  id               Int      @id @default(autoincrement())
+  factoryId        Int      @map("factory_id")
+  drawingNumber    String?  @map("drawing_number") @db.VarChar(60)
+  drawingKey       String?  @map("drawing_key") @db.VarChar(60)
+  revision         String?  @db.VarChar(20)
+  revisionKey      String   @default("") @map("revision_key") @db.VarChar(20)
+  variant          String?  @db.VarChar(500)
+  variantKey       String   @default("") @map("variant_key") @db.VarChar(500)
+  /// Correlativo por fabrica, 1 a 9999 (CHECK): MAX + 1 con reintento ante P2002.
+  internalSequence Int?     @map("internal_sequence") @db.SmallInt
+  internalCode     String?  @map("internal_code") @db.VarChar(8)
+  name             String   @db.VarChar(120)
+  createdByUserId  Int      @map("created_by_user_id")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  factory   Factory     @relation(fields: [factoryId], references: [id], onDelete: Restrict)
+  createdBy User        @relation("PartCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  items     QuoteItem[]
+  files     File[]
+
+  @@unique([factoryId, drawingKey, revisionKey, variantKey])
+  @@unique([factoryId, internalSequence])
+  @@map("part")
+}
+
+/// Cotizacion de una solicitud (CU-14, RN04, RN25 a RN31). Subsistema `quoting`.
+///
+/// Los importes se guardan: se recalculan en cada cambio del borrador y quedan
+/// fijos al emitir. `payment_terms` NULL = sin condiciones comerciales
+/// registradas. QUOTED exige fecha de cotizacion, vencimiento y condicion de
+/// pago (CHECK).
+model Quote {
+  id                        Int         @id @default(autoincrement())
+  quoteRequestId            Int         @map("quote_request_id")
+  /// Numero de orden dentro de la solicitud (COT-123-1). Sale del contador de la solicitud.
+  sequence                  Int
+  status                    QuoteStatus @default(DRAFT)
+  responsibleUserId         Int         @map("responsible_user_id")
+  currency                  Currency
+  exchangeRate              Decimal     @map("exchange_rate") @db.Decimal(12, 2)
+  validityDays              Int         @map("validity_days")
+  notes                     String?     @db.VarChar(1000)
+  quotedAt                  DateTime?   @map("quoted_at") @db.Date
+  expiresAt                 DateTime?   @map("expires_at") @db.Date
+  paymentTerms              String?     @map("payment_terms") @db.VarChar(200)
+  generalDiscountPercentage Decimal?    @map("general_discount_percentage") @db.Decimal(5, 2)
+  generalDiscountReason     String?     @map("general_discount_reason") @db.VarChar(200)
+  downPaymentPercentage     Decimal?    @map("down_payment_percentage") @db.Decimal(5, 2)
+  subtotal                  Decimal     @default(0) @db.Decimal(12, 2)
+  generalDiscountAmount     Decimal     @default(0) @map("general_discount_amount") @db.Decimal(12, 2)
+  itemDiscountsAmount       Decimal     @default(0) @map("item_discounts_amount") @db.Decimal(12, 2)
+  finalPrice                Decimal     @default(0) @map("final_price") @db.Decimal(12, 2)
+  downPaymentAmount         Decimal?    @map("down_payment_amount") @db.Decimal(12, 2)
+  createdAt                 DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  quoteRequest QuoteRequest @relation(fields: [quoteRequestId], references: [id], onDelete: Restrict)
+  responsible  User         @relation("QuoteResponsible", fields: [responsibleUserId], references: [id], onDelete: Restrict)
+  items        QuoteItem[]
+
+  @@unique([quoteRequestId, sequence])
+  @@index([responsibleUserId])
+  @@index([status])
+  @@map("quote")
+}
+
+/// Item de una cotizacion (CU-14.1, RN09 a RN25, RN47). Subsistema `quoting`.
+///
+/// Tiene un material, 0..* procesos propios, 0..* tercerizados, 0..1 pintura y
+/// 0..* repuestos, cada uno en su tabla `quoted_*`, y los archivos que uso en
+/// `quoted_item_file`. El `position` del contrato es el orden por `id`.
+///
+/// Contadores `last_*_id`: los procesos propios, los tercerizados y los repuestos
+/// se numeran dentro del item (PK (quote_item_id, id)) y el numero NO se
+/// reutiliza. El PATCH del item identifica cada componente por su numero (D-95):
+/// reutilizarlo haria que un cliente con una version vieja del item modifique un
+/// componente distinto del que cree, y mezclaria componentes en el historial de
+/// cambios (CU-18). Se avanzan con
+///   UPDATE quote_item SET last_x = last_x + k WHERE id = ? RETURNING last_x
+/// en la misma transaccion que escribe el item, que bloquea su fila.
+/// Detalle en docs/database/cambios-bdd-sprint3.md §5.
+model QuoteItem {
+  id                      Int      @id @default(autoincrement())
+  quoteId                 Int      @map("quote_id")
+  itemType                ItemType @map("item_type")
+  partId                  Int      @map("part_id")
+  description             String   @db.VarChar(300)
+  quantity                Int
+  deliveryDays            Int      @map("delivery_days")
+  discountPercentage      Decimal? @map("discount_percentage") @db.Decimal(5, 2)
+  discountReason          String?  @map("discount_reason") @db.VarChar(200)
+  batchCost               Decimal  @map("batch_cost") @db.Decimal(12, 2)
+  unitCost                Decimal  @map("unit_cost") @db.Decimal(12, 2)
+  totalCost               Decimal  @map("total_cost") @db.Decimal(12, 2)
+  generalDiscountAmount   Decimal  @map("general_discount_amount") @db.Decimal(12, 2)
+  itemDiscountAmount      Decimal  @map("item_discount_amount") @db.Decimal(12, 2)
+  grossUnitPrice          Decimal  @map("gross_unit_price") @db.Decimal(12, 2)
+  grossTotalPrice         Decimal  @map("gross_total_price") @db.Decimal(12, 2)
+  unitPrice               Decimal  @map("unit_price") @db.Decimal(12, 2)
+  totalPrice              Decimal  @map("total_price") @db.Decimal(12, 2)
+  /// Ultimo numero asignado a un proceso propio del item. Nunca baja.
+  lastOwnProcessId        Int      @default(0) @map("last_own_process_id")
+  /// Ultimo numero asignado a un proceso tercerizado del item. Nunca baja.
+  lastOutsourcedProcessId Int      @default(0) @map("last_outsourced_process_id")
+  /// Ultimo numero asignado a un repuesto del item. Nunca baja.
+  lastSparePartId         Int      @default(0) @map("last_spare_part_id")
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  quote               Quote                     @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  part                Part                      @relation(fields: [partId], references: [id], onDelete: Restrict)
+  material            QuotedMaterial?
+  ownProcesses        QuotedOwnProcess[]
+  outsourcedProcesses QuotedOutsourcedProcess[]
+  painting            QuotedPainting?
+  spareParts          QuotedSparePart[]
+  files               QuotedItemFile[]
+
+  @@index([quoteId])
+  @@index([partId])
+  @@map("quote_item")
+}
+
+/// Material cotizado del item (1 por item, RN14). El proveedor es de tipo
+/// MATERIAL: lo controla la aplicacion.
+model QuotedMaterial {
+  quoteItemId  Int         @id @map("quote_item_id")
+  materialId   Int         @map("material_id")
+  supplierId   Int         @map("supplier_id")
+  presentation String      @db.VarChar(100)
+  unit         MeasureUnit
+  quantity     Decimal     @db.Decimal(10, 2)
+  unitPrice    Decimal     @map("unit_price") @db.Decimal(12, 2)
+  cost         Decimal     @db.Decimal(12, 2)
+
+  quoteItem QuoteItem @relation(fields: [quoteItemId], references: [id], onDelete: Cascade)
+  material  Material  @relation(fields: [materialId], references: [id], onDelete: Restrict)
+  supplier  Supplier  @relation("QuotedMaterialSupplier", fields: [supplierId], references: [id], onDelete: Restrict)
+
+  @@map("quoted_material")
+}
+
+/// Proceso propio cotizado (0..*, RN16, RN17). `id` correlativo dentro del item,
+/// tomado de quote_item.last_own_process_id.
+model QuotedOwnProcess {
+  quoteItemId   Int     @map("quote_item_id")
+  id            Int
+  processTypeId Int     @map("process_type_id")
+  description   String  @db.VarChar(300)
+  hoursPerUnit  Decimal @map("hours_per_unit") @db.Decimal(10, 2)
+  /// Copia editable del precio hora del catalogo (RN17).
+  hourlyRate    Decimal @map("hourly_rate") @db.Decimal(12, 2)
+  costPerUnit   Decimal @map("cost_per_unit") @db.Decimal(12, 2)
+
+  quoteItem   QuoteItem   @relation(fields: [quoteItemId], references: [id], onDelete: Cascade)
+  processType ProcessType @relation(fields: [processTypeId], references: [id], onDelete: Restrict)
+
+  @@id([quoteItemId, id])
+  @@map("quoted_own_process")
+}
+
+/// Proceso tercerizado cotizado (0..*, RN19). Proveedor de tipo PROCESS. `id`
+/// correlativo dentro del item, tomado de quote_item.last_outsourced_process_id.
+model QuotedOutsourcedProcess {
+  quoteItemId Int     @map("quote_item_id")
+  id          Int
+  supplierId  Int     @map("supplier_id")
+  name        String  @db.VarChar(100)
+  description String  @db.VarChar(300)
+  totalCost   Decimal @map("total_cost") @db.Decimal(12, 2)
+
+  quoteItem QuoteItem @relation(fields: [quoteItemId], references: [id], onDelete: Cascade)
+  supplier  Supplier  @relation("QuotedOutsourcedSupplier", fields: [supplierId], references: [id], onDelete: Restrict)
+
+  @@id([quoteItemId, id])
+  @@map("quoted_outsourced_process")
+}
+
+/// Pintura cotizada (0..1 por item, RN20). Proveedor de tipo PAINT.
+model QuotedPainting {
+  quoteItemId      Int     @id @map("quote_item_id")
+  supplierId       Int     @map("supplier_id")
+  paintType        String  @map("paint_type") @db.VarChar(100)
+  liters           Decimal @db.Decimal(10, 2)
+  pricePerLiter    Decimal @map("price_per_liter") @db.Decimal(12, 2)
+  supplyCost       Decimal @map("supply_cost") @db.Decimal(12, 2)
+  hoursPerUnit     Decimal @map("hours_per_unit") @db.Decimal(10, 2)
+  hourlyRate       Decimal @map("hourly_rate") @db.Decimal(12, 2)
+  laborCostPerUnit Decimal @map("labor_cost_per_unit") @db.Decimal(12, 2)
+
+  quoteItem QuoteItem @relation(fields: [quoteItemId], references: [id], onDelete: Cascade)
+  supplier  Supplier  @relation("QuotedPaintingSupplier", fields: [supplierId], references: [id], onDelete: Restrict)
+
+  @@map("quoted_painting")
+}
+
+/// Repuesto cotizado (0..*, RN22). Proveedor de tipo REPLACEMENT. `id`
+/// correlativo dentro del item, tomado de quote_item.last_spare_part_id.
+model QuotedSparePart {
+  quoteItemId     Int     @map("quote_item_id")
+  id              Int
+  supplierId      Int     @map("supplier_id")
+  description     String  @db.VarChar(200)
+  quantityPerUnit Decimal @map("quantity_per_unit") @db.Decimal(10, 2)
+  unitPrice       Decimal @map("unit_price") @db.Decimal(12, 2)
+  costPerUnit     Decimal @map("cost_per_unit") @db.Decimal(12, 2)
+
+  quoteItem QuoteItem @relation(fields: [quoteItemId], references: [id], onDelete: Cascade)
+  supplier  Supplier  @relation("QuotedSparePartSupplier", fields: [supplierId], references: [id], onDelete: Restrict)
+
+  @@id([quoteItemId, id])
+  @@map("quoted_spare_part")
+}
+
+/// Archivos de la solicitud que uso cada item (RN47, ADR-015). La PK impide
+/// vincular dos veces el mismo archivo.
+model QuotedItemFile {
+  quoteItemId Int    @map("quote_item_id")
+  fileId      String @map("file_id") @db.Uuid
+
+  quoteItem QuoteItem @relation(fields: [quoteItemId], references: [id], onDelete: Cascade)
+  file      File      @relation(fields: [fileId], references: [id], onDelete: Restrict)
+
+  @@id([quoteItemId, fileId])
+  @@index([fileId])
+  @@map("quoted_item_file")
 }
 
 // =============================================
@@ -297,6 +678,14 @@ model User {
   createdProcessTypes ProcessType[]             @relation("ProcessTypeCreatedBy")
   createdMaterials    Material[]                @relation("MaterialCreatedBy")
   priceChanges        ProcessTypePriceHistory[]
+
+  assignedQuoteRequests  QuoteRequest[] @relation("QuoteRequestAssignedTo")
+  dismissedQuoteRequests QuoteRequest[] @relation("QuoteRequestDismissedBy")
+  createdQuoteRequests   QuoteRequest[] @relation("QuoteRequestCreatedBy")
+  responsibleQuotes      Quote[]        @relation("QuoteResponsible")
+  createdParts           Part[]         @relation("PartCreatedBy")
+  uploadedFiles          File[]         @relation("FileUploadedBy")
+  fileDownloads          FileDownload[]
 
   @@map("app_user")
 }
@@ -447,6 +836,7 @@ model ProcessType {
 
   createdBy    User?                     @relation("ProcessTypeCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
   priceHistory ProcessTypePriceHistory[]
+  quoted       QuotedOwnProcess[]
 
   @@map("process_type")
 }
@@ -489,7 +879,8 @@ model Material {
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  createdBy User? @relation("MaterialCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  createdBy User?            @relation("MaterialCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  quoted    QuotedMaterial[]
 
   /// Nombre + calidad no se repiten (D-36). Al empezar por name_key, el mismo
   /// indice sirve para el filtro ?name= y para GET /materials/names.

@@ -1,7 +1,7 @@
 # ADR-015 — Archivos de las solicitudes, piezas e ítems de cotización
 
 **Fecha:** 2026-12  
-**Estado:** Propuesta  
+**Estado:** Aceptada (05/12/2026)  
 **Responsables de la decisión:** Equipo técnico
 
 ---
@@ -29,7 +29,7 @@ ADR-014 descartó, para la **pertenencia** de los archivos, las tablas puente co
 
 ## Decisión
 
-**Propuesta, pendiente de aprobación.**
+Aprobada por el equipo el 05/12/2026.
 
 1. **La pertenencia no cambia.** Un archivo pertenece a una sola entidad por la FK polimórfica de ADR-014. Los de la documentación de una solicitud tienen `entity_type = QUOTE_REQUEST` desde que se crean. `entity_type` y `entity_id` siguen siendo obligatorios: no hay archivos sueltos.
 2. **La subida la inicia el dueño de la entidad.** `quoting` valida la solicitud (que exista y esté abierta, y el permiso) y, por su ACL, invoca el caso de uso de `files` que registra el archivo y devuelve la URL firmada de subida. La confirmación sigue el mismo camino. `files` sigue sin exponer un alta genérica.

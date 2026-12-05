@@ -2,7 +2,7 @@
 
 | Campo      | Valor                                                                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Estado     | Propuesta (05/12/2026). Pendiente de aplicar en `schema.prisma` y de aprobar [ADR-015](../decisiones/015-archivos-de-cotizacion.md)         |
+| Estado     | Aplicado en `schema.prisma` (05/12/2026). Migración A pendiente de crear y aplicar (§9). [ADR-015](../decisiones/015-archivos-de-cotizacion.md) aceptada |
 | Fuentes    | [API Contract Sprint 3](../api-contract/API_CONTRACT_SPRINT_3.md), [reglas de negocio](../dominio/02-reglas-de-negocio.md), historias de `docs/dominio/historias-de-usuario/sprint3/`, [modelo de dominio](../dominio/05-modelo-de-dominio.md) y `backend/prisma/schema.prisma` |
 | Base       | [Cambios del Sprint 2](cambios-bdd-sprint2.md): sus criterios y convenciones se mantienen                                                    |
 | Diagrama   | [DER Sprint 3](der-sprint-3.md)                                                                                                             |
@@ -261,7 +261,8 @@ VARCHAR(300)`, `total_cost NUMERIC(12,2)`.
 
 **`quoted_item_file`** (0..*, PK `(quote_item_id, file_id)`): `file_id UUID`
 (FK → `file`, `RESTRICT`). Qué archivos usó el ítem (BD3-04). La clave compuesta
-impide vincular dos veces el mismo archivo.
+impide vincular dos veces el mismo archivo. Índice `(file_id)`, para saber qué ítems usan
+un archivo.
 
 ## 5. Correlativos y contadores
 
@@ -386,10 +387,28 @@ ALTER TABLE "quoted_painting" ADD CONSTRAINT "ck_quoted_painting_values"
 ALTER TABLE "quoted_spare_part" ADD CONSTRAINT "ck_quoted_spare_part_values" CHECK ("id" > 0 AND "quantity_per_unit" > 0 AND "unit_price" > 0);
 ```
 
+Textos sin espacios en los extremos, con el molde del Sprint 2:
+
+```sql
+ALTER TABLE "file" ADD CONSTRAINT "ck_file_original_name_trimmed" CHECK ("original_name" = btrim("original_name") AND "original_name" <> '');
+ALTER TABLE "quote_request" ADD CONSTRAINT "ck_quote_request_dismissal_reason_trimmed" CHECK ("dismissal_reason" IS NULL OR ("dismissal_reason" = btrim("dismissal_reason") AND "dismissal_reason" <> ''));
+ALTER TABLE "quote" ADD CONSTRAINT "ck_quote_texts_trimmed"
+  CHECK (("notes" IS NULL OR ("notes" = btrim("notes") AND "notes" <> ''))
+     AND ("payment_terms" IS NULL OR ("payment_terms" = btrim("payment_terms") AND "payment_terms" <> ''))
+     AND ("general_discount_reason" IS NULL OR ("general_discount_reason" = btrim("general_discount_reason") AND "general_discount_reason" <> '')));
+ALTER TABLE "quote_item" ADD CONSTRAINT "ck_quote_item_texts_trimmed"
+  CHECK ("description" = btrim("description") AND "description" <> ''
+     AND ("discount_reason" IS NULL OR ("discount_reason" = btrim("discount_reason") AND "discount_reason" <> '')));
+ALTER TABLE "quoted_material" ADD CONSTRAINT "ck_quoted_material_presentation_trimmed" CHECK ("presentation" = btrim("presentation") AND "presentation" <> '');
+ALTER TABLE "quoted_own_process" ADD CONSTRAINT "ck_quoted_own_process_description_trimmed" CHECK ("description" = btrim("description") AND "description" <> '');
+ALTER TABLE "quoted_outsourced_process" ADD CONSTRAINT "ck_quoted_outsourced_texts_trimmed"
+  CHECK ("name" = btrim("name") AND "name" <> '' AND "description" = btrim("description") AND "description" <> '');
+ALTER TABLE "quoted_painting" ADD CONSTRAINT "ck_quoted_painting_type_trimmed" CHECK ("paint_type" = btrim("paint_type") AND "paint_type" <> '');
+ALTER TABLE "quoted_spare_part" ADD CONSTRAINT "ck_quoted_spare_part_description_trimmed" CHECK ("description" = btrim("description") AND "description" <> '');
+```
+
 `ck_quote_item_total_cost_positive` expresa RN12 ("todo ítem debe tener al menos
-un costo"). Los `CHECK` de textos sin espacios en los extremos siguen el molde del
-Sprint 2 y se agregan a las demás columnas de texto obligatorias con el mismo
-patrón.
+un costo").
 
 ### 6.3 Claves foráneas entre subsistemas
 
@@ -485,7 +504,6 @@ SQL a mano a la migración que crea el desarrollador.
 
 | ID | Tema | Detalle |
 | -- | ---- | ------- |
-| BD3-P1 | Aprobación de [ADR-015](../decisiones/015-archivos-de-cotizacion.md) | `file.part_id` y `quoted_item_file` dependen de ella |
 | BD3-P2 | Búsqueda sin acentos sobre datos de `customers` | El `search` de solicitudes busca también por nombre del encargado y de la fábrica, que no tienen columna normalizada. Propuesta: `ILIKE` (sin mayúsculas, con acentos) hasta que `customers` sume sus `*_key` |
 | BD3-P3 | Cola de tareas del procesamiento de archivos | ADR pendiente (P-09 del contrato). Si usa la base, suma sus propias tablas |
 | BD3-P4 | Foto de la pieza sin plano | Pendiente (P-02). Podría ser un `file` asociado a la pieza |

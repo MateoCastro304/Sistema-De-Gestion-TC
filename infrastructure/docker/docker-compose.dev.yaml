@@ -86,7 +86,15 @@ services:
   web:
     container_name: torneria-web-server-dev
     image: nginx:alpine
-    depends_on: [backend, frontend]
+    # nginx arranca cuando el backend esta "healthy" (ver su healthcheck): asi
+    # "make dev-up" no vuelve hasta que http://localhost responde, en vez de
+    # devolver 502 mientras Nest todavia compila. Con la forma de lista
+    # (depends_on: [backend, frontend]) la condicion era service_started.
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_started
     ports:
       - '80:80'
     volumes:
