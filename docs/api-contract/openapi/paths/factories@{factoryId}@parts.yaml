@@ -1,0 +1,40 @@
+parameters:
+  - $ref: '../components/parameters/FactoryId.yaml'
+get:
+  summary: Buscar piezas por número de plano
+  description: 'Rol: `EC`.'
+  operationId: searchParts
+  tags: [Ítems y piezas]
+  parameters:
+    - name: drawingNumber
+      in: query
+      required: true
+      schema:
+        type: string
+        maxLength: 60
+    - name: revision
+      in: query
+      required: false
+      description: 'Sin el parámetro, busca la pieza sin revisión.'
+      schema:
+        type: string
+        maxLength: 20
+  responses:
+    '200':
+      description: Piezas con ese plano.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/PartSearchResult.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`FACTORY_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

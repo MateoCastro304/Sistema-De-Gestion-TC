@@ -1,0 +1,15 @@
+type: object
+required: [processTypeId, description, hoursPerUnit, hourlyRate]
+properties:
+  id:
+    type: integer
+    description: Solo en la modificación. Con `id` se modifica ese proceso; sin `id`, es uno nuevo.
+  processTypeId:
+    type: integer
+  description:
+    type: string
+    maxLength: 300
+  hoursPerUnit:
+    $ref: './PositiveAmount.yaml'
+  hourlyRate:
+    $ref: './PositiveAmount.yaml'

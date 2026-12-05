@@ -1,0 +1,62 @@
+parameters:
+  - $ref: '../components/parameters/FactoryId.yaml'
+get:
+  summary: Consultar fábrica
+  description: 'Rol: `ERP` o `EC`. También las dadas de baja.'
+  operationId: getFactory
+  tags: [Fábricas]
+  responses:
+    '200':
+      description: La fábrica.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Factory.yaml'
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`FACTORY_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+patch:
+  summary: Modificar fábrica
+  description: 'Rol: `ERP`.'
+  operationId: updateFactory
+  tags: [Fábricas]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/FactoryUpdate.yaml'
+  responses:
+    '200':
+      description: Fábrica modificada.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Factory.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`FACTORY_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`FACTORY_CUIT_TAKEN`, `FACTORY_NAME_TAKEN` o `FACTORY_INACTIVE`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

@@ -1,0 +1,82 @@
+parameters:
+  - $ref: '../components/parameters/SupplierId.yaml'
+get:
+  summary: Consultar proveedor
+  description: 'Rol: `AT` o `EC`.'
+  operationId: getSupplier
+  tags: [Proveedores]
+  responses:
+    '200':
+      description: El proveedor.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Supplier.yaml'
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`SUPPLIER_NOT_FOUND` (también si está dado de baja).'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+patch:
+  summary: Modificar proveedor
+  description: 'Rol: `AT` o `EC`.'
+  operationId: updateSupplier
+  tags: [Proveedores]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/SupplierUpdate.yaml'
+  responses:
+    '200':
+      description: Proveedor modificado.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Supplier.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`SUPPLIER_NOT_FOUND` (también si está dado de baja).'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`SUPPLIER_LEGAL_NAME_TAKEN` o `SUPPLIER_CUIT_TAKEN`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+delete:
+  summary: Dar de baja proveedor
+  description: 'Rol: `AT` o `EC`. Baja lógica, sin reactivación.'
+  operationId: deleteSupplier
+  tags: [Proveedores]
+  responses:
+    '204':
+      description: Proveedor dado de baja.
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`SUPPLIER_NOT_FOUND` (también si está dado de baja).'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

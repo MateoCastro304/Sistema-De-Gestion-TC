@@ -1,0 +1,13 @@
+type: object
+required: [exactMatches, otherVersions]
+properties:
+  exactMatches:
+    type: array
+    description: Ese plano y esa revisión.
+    items:
+      $ref: './Part.yaml'
+  otherVersions:
+    type: array
+    description: Ese plano con otra revisión.
+    items:
+      $ref: './Part.yaml'

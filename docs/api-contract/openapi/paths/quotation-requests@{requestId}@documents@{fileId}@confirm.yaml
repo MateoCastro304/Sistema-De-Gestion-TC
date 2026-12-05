@@ -1,0 +1,39 @@
+parameters:
+  - $ref: '../components/parameters/RequestId.yaml'
+  - $ref: '../components/parameters/FileId.yaml'
+post:
+  summary: Confirmar la subida
+  description: 'Rol: `ERP`. Desde ahí el archivo aparece en `documents`; encola el procesamiento.'
+  operationId: confirmRequestDocument
+  tags: [Archivos]
+  responses:
+    '200':
+      description: El archivo.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/File.yaml'
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`QUOTATION_REQUEST_NOT_FOUND` o `FILE_NOT_FOUND`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`FILE_NOT_UPLOADED`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '422':
+      description: '`FILE_SIZE_MISMATCH`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

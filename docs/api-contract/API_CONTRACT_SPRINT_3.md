@@ -32,9 +32,9 @@ más el ajuste de fábricas que el prototipo incorpora, descripto en
 
 | Jira    | CU    | Historia                          | Endpoints                                                                                                                                       |
 | ------- | ----- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| DTC-2   | 13    | Registrar solicitud de cotización | `POST /quotation-requests`, `GET /quotation-assignees`, `GET /quotation-requests`, `GET /quotation-requests/{requestId}`, `/files…` |
+| DTC-2   | 13    | Registrar solicitud de cotización | `POST /quotation-requests`, `GET /quotation-assignees`, `GET /quotation-requests`, `…/documents`, `/files…` |
 | DTC-1   | 14    | Registrar cotización              | `POST /quotations`, `GET /quotations/{quotationId}`, `PATCH /quotations/{quotationId}`, `DELETE /quotations/{quotationId}`, `POST …/issue`     |
-| DTC-228 | 14.1  | Registrar ítem de cotización      | `GET /factories/{factoryId}/parts`, `GET …/parts/without-drawing`, `POST`, `PUT` y `DELETE /quotations/{quotationId}/items…`                   |
+| DTC-228 | 14.1  | Registrar ítem de cotización      | `GET /factories/{factoryId}/parts`, `GET …/parts/without-drawing`, `POST`, `PATCH` y `DELETE /quotations/{quotationId}/items…`                   |
 | DTC-229 | 14.3  | Aplicar condiciones comerciales   | `PUT /quotations/{quotationId}/commercial-conditions`                                                                                           |
 | DTC-3   | 15    | Consultar cotizaciones            | `GET /quotations`, `GET /quotations/{quotationId}`, `GET /quotation-responsibles`                                                               |
 | DTC-214 | 54    | Cambiar contraseña                | `POST /auth/change-password`                                                                                                                    |
@@ -124,9 +124,8 @@ D-53) se conserva en las secciones 7 y 8.
 | `GET`    | `/quotation-requests`                                                |      Sí       | `ERP` o `EC`              | Consultar solicitudes                         | 13, 14         |   3    |
 | `GET`    | `/quotation-requests/{requestId}`                                    |      Sí       | `ERP` o `EC`              | Consultar solicitud                           | 13, 14         |   3    |
 | `GET`    | `/quotation-assignees`                                               |      Sí       | `ERP` o `EC`              | Nombres de los EC activos                     | 13             |   3    |
-| `POST`   | `/files`                                                             |      Sí       | `ERP`                     | Pedir la subida de un archivo                 | 13             |   3    |
-| `POST`   | `/files/{fileId}/confirm`                                            |      Sí       | `ERP`                     | Confirmar la subida                           | 13             |   3    |
-| `DELETE` | `/files/{fileId}`                                                    |      Sí       | `ERP`                     | Borrar un archivo suelto                      | 13             |   3    |
+| `POST`   | `/quotation-requests/{requestId}/documents`                          |      Sí       | `ERP`                     | Pedir la subida de un archivo                 | 13             |   3    |
+| `POST`   | `/quotation-requests/{requestId}/documents/{fileId}/confirm`         |      Sí       | `ERP`                     | Confirmar la subida                           | 13             |   3    |
 | `GET`    | `/files/{fileId}`                                                    |      Sí       | `ERP` o `EC`              | Consultar archivo (estado y miniatura)        | 13, 14.1       |   3    |
 | `GET`    | `/files/{fileId}/preview`                                            |      Sí       | `ERP` o `EC`              | Vista previa para la web                      | 13, 14.1       |   3    |
 | `GET`    | `/files/{fileId}/printable`                                          |      Sí       | `ERP` o `EC`              | PDF imprimible de un modelo 3D                | 14.1           |   3    |
@@ -139,7 +138,7 @@ D-53) se conserva en las secciones 7 y 8.
 | `POST`   | `/quotations/{quotationId}/issue`                                    |      Sí       | `EC`                      | Emitir cotización                             | 14             |   3    |
 | `GET`    | `/quotation-responsibles`                                            |      Sí       | `ERP` o `EC`              | Nombres de los responsables de cotizaciones   | 15             |   3    |
 | `POST`   | `/quotations/{quotationId}/items`                                    |      Sí       | `EC`                      | Agregar ítem                                  | 14.1           |   3    |
-| `PUT`    | `/quotations/{quotationId}/items/{itemId}`                           |      Sí       | `EC`                      | Modificar ítem                                | 14.1           |   3    |
+| `PATCH`  | `/quotations/{quotationId}/items/{itemId}`                           |      Sí       | `EC`                      | Modificar ítem                                | 14.1           |   3    |
 | `DELETE` | `/quotations/{quotationId}/items/{itemId}`                           |      Sí       | `EC`                      | Eliminar ítem                                 | 14.1           |   3    |
 | `PUT`    | `/quotations/{quotationId}/commercial-conditions`                    |      Sí       | `EC`                      | Registrar condiciones comerciales             | 14.3           |   3    |
 
@@ -152,7 +151,7 @@ D-53) se conserva en las secciones 7 y 8.
 ³ El Encargado de Recepción la recibe sin el desglose de costos de los ítems
 (D-65).
 
-En total, **66 endpoints**: 22 del Sprint 1, 18 del Sprint 2 y **26 nuevos del
+En total, **65 endpoints**: 22 del Sprint 1, 18 del Sprint 2 y **25 nuevos del
 Sprint 3**. La columna **Rol** sale de la [matriz de permisos](#permisos-por-rol)
 de la sección 4. "`AT` o `EC`" significa que alcanza con tener uno de los dos.
 
@@ -3336,13 +3335,14 @@ llegó, sin alterarlo (RNF17), y la API nunca devuelve el contenido de un archiv
 
 #### `POST /quotation-requests`
 
-Registra una solicitud de cotización con su documentación (CU-13).
+Registra una solicitud de cotización (CU-13).
 
 **Rol requerido:** `ERP`.
 
-Los archivos **se suben antes**, uno por uno, con [3.15](#315-archivos-files)
-(`POST /files`, subida directa a S3 y `POST /files/{fileId}/confirm`). Esta
-petición es JSON y solo referencia los archivos ya subidos (D-57).
+La documentación se sube **después**, ya asociada a la solicitud, con
+[`POST /quotation-requests/{requestId}/documents`](#post-quotation-requestsrequestiddocuments)
+y su confirmación ([3.15](#315-archivos-files)). Esta petición registra solo los
+datos (D-57).
 
 **Cuerpo de la petición**
 
@@ -3353,8 +3353,7 @@ petición es JSON y solo referencia los archivos ya subidos (D-57).
 	"requestDate": "2026-11-19",
 	"customerReference": "4512",
 	"description": "Eje de transmisión para la línea de envasado, según plano EDA-PL-1043.",
-	"assigneeId": 3,
-	"documentIds": [301, 302, 303]
+	"assigneeId": 3
 }
 ```
 
@@ -3366,7 +3365,6 @@ petición es JSON y solo referencia los archivos ya subidos (D-57).
 | `customerReference` | String \| `null` |    No     | "N.º de pedido o nota del cliente". Hasta 60 caracteres. Vacío se guarda como `null`                            |
 | `description`       | String           |    Sí     | "Descripción del trabajo solicitado". No vacía. Hasta 1000 caracteres                                           |
 | `assigneeId`        | Integer          |    Sí     | "Encargado de cotización asignado". Un usuario activo con rol `EC` (ver [`GET /quotation-assignees`](#get-quotation-assignees)) |
-| `documentIds`       | Integer[]        |    No     | Archivos **sueltos** subidos por el usuario de la sesión y confirmados. Sin el campo o vacío: sin documentación (escenario 6). Como máximo uno de tipo `REQUEST_PDF`. Sin tope de cantidad (D-59) |
 
 El encargado se identifica con el par `factoryId` + `managerId` porque su
 identificador es por fábrica ([3.10](#310-encargados-managers)). La fábrica de la
@@ -3375,15 +3373,18 @@ solicitud es la del encargado: "al elegirlo se recupera su fábrica".
 **Lo que resuelve el cliente, no la API**
 
 - **La fecha propuesta** (la del día) la pone el formulario.
-- **La subida de cada archivo** al elegirlo o arrastrarlo, con su miniatura
-  cuando esté lista ([3.15](#315-archivos-files)). Un archivo con otro formato o
-  de más de 50 MB lo rechaza `POST /files`, y el formulario conserva los demás
-  datos y los archivos válidos (HU-13, escenarios 9 y 10).
-- **"Quitar" un archivo** del formulario: [`DELETE /files/{fileId}`](#delete-filesfileid).
+- **Los archivos elegidos en el formulario** se validan en el navegador (formato
+  y 50 MB) y se guardan en memoria. Recién al confirmar se registra la solicitud
+  y, después, se sube cada archivo ([3.15](#315-archivos-files)). Si la API
+  rechaza alguno por formato o tamaño (HU-13, escenarios 9 y 10), el formulario
+  informa cuál es y permite reemplazarlo.
 - **La confirmación** con el resumen ("Confirmar solicitud") y la cancelación
-  con "Se van a perder los datos y los archivos cargados" (escenario 16). Al
-  cancelar, el cliente borra los archivos ya subidos; los que no borre, el
-  backend los elimina a las 24 horas (D-87).
+  con "Se van a perder los datos y los archivos cargados" (escenario 16): al
+  cancelar no se llamó a la API, así que no se registra nada ni se guarda ningún
+  archivo.
+- **Si falla la subida de un archivo** después del alta, la solicitud ya está
+  registrada: el detalle de la solicitud permite reintentarla con
+  `POST …/documents`.
 - **Sin Encargados de Cotización activos** (escenario 3): si
   [`GET /quotation-assignees`](#get-quotation-assignees) devuelve una lista
   vacía, el formulario muestra "No hay ningún usuario activo con rol Encargado de
@@ -3401,11 +3402,8 @@ solicitud es la del encargado: "al elegirlo se recupera su fábrica".
 - La solicitud queda en `PENDING`, asignada al EC elegido, y entra en su cola de
   trabajo. **No se crea ninguna cotización.**
 - Recibe el **número correlativo** siguiente (`COT-1`, `COT-2`, …). Dos altas
-  simultáneas reciben números distintos (escenario 17): el número se asigna en la
-  misma transacción, con un contador atómico.
-- Los archivos de `documentIds` **dejan de estar sueltos**: pasan a ser de la
-  solicitud y ya no se borran. Pueden seguir en `PROCESSING`: su vista previa
-  queda lista después, sin intervención.
+  simultáneas reciben números distintos (escenario 17).
+- Nace sin documentación: `documents` vacío.
 
 **Respuestas**
 
@@ -3439,15 +3437,22 @@ solicitud es la del encargado: "al elegirlo se recupera su fábrica".
 		"active": true
 	},
 	"assignee": { "id": 3, "firstName": "Federico", "lastName": "Paz" },
-	"documents": [
-		{ "id": 301, "type": "REQUEST_PDF", "category": "TWO_D", "fileName": "Pedido 4512.pdf", "extension": "pdf", "sizeBytes": 245760, "status": "READY", "thumbnailUrl": "https://…/files/301/thumbnail.png?…", "hasPrintable": false },
-		{ "id": 302, "type": "DRAWING", "category": "TWO_D", "fileName": "EDA-PL-1043 Eje transmisión.pdf", "extension": "pdf", "sizeBytes": 1863680, "status": "READY", "thumbnailUrl": "https://…/files/302/thumbnail.png?…", "hasPrintable": false },
-		{ "id": 303, "type": "DRAWING", "category": "TWO_D", "fileName": "EDA-PL-1043 Eje transmisión.dwg", "extension": "dwg", "sizeBytes": 624640, "status": "PROCESSING", "thumbnailUrl": null, "hasPrintable": false }
-	],
+	"documents": [],
 	"quotations": [],
 	"dismissal": null,
 	"createdAt": "2026-11-20T12:41:00.000Z"
 }
+```
+
+Después de subir los archivos, el detalle de la solicitud los trae en
+`documents`:
+
+```json
+"documents": [
+	{ "id": "6b1f2c3d-0a41-4d7e-9a52-1c3e5f7a9b01", "type": "REQUEST_PDF", "category": "TWO_D", "fileName": "Pedido 4512.pdf", "extension": "pdf", "sizeBytes": 245760, "status": "READY", "thumbnailUrl": "https://…/thumbnail.png?…", "hasPrintable": false, "partId": null },
+	{ "id": "6b1f2c3d-0a41-4d7e-9a52-1c3e5f7a9b02", "type": "DRAWING", "category": "TWO_D", "fileName": "EDA-PL-1043 Eje transmisión.pdf", "extension": "pdf", "sizeBytes": 1863680, "status": "READY", "thumbnailUrl": "https://…/thumbnail.png?…", "hasPrintable": false, "partId": null },
+	{ "id": "6b1f2c3d-0a41-4d7e-9a52-1c3e5f7a9b03", "type": "DRAWING", "category": "TWO_D", "fileName": "EDA-PL-1043 Eje transmisión.dwg", "extension": "dwg", "sizeBytes": 624640, "status": "PROCESSING", "thumbnailUrl": null, "hasPrintable": false, "partId": null }
+]
 ```
 
 El prototipo muestra "Solicitud registrada correctamente. Número: COT-123." y abre
@@ -3465,17 +3470,10 @@ el detalle.
 | Fecha futura (escenario 12)                       | `requestDate` | "La fecha de solicitud no puede ser futura"                            |
 | Falta la descripción                              | `description` | "Describí el trabajo solicitado"                                       |
 | Falta el Encargado de Cotización                  | `assigneeId`  | "Elegí el Encargado de Cotización al que se asigna"                    |
-| Más de un PDF de la solicitud                     | `documentIds` | "Se admite un solo PDF de la solicitud."                               |
-| Archivo inexistente, ajeno o ya adjunto a otra solicitud | `documentIds` | "Alguno de los archivos no está disponible. Volvé a cargarlo."  |
 
 **`401 Unauthorized`** · **`403 Forbidden`**
 
 `401` de sesión y `FORBIDDEN` (cualquier rol que no sea `ERP`, incluido el `EC`).
-
-**`409 Conflict`**
-
-`FILE_NOT_UPLOADED`: alguno de los archivos no terminó de subirse (no se
-confirmó). El mensaje nombra el archivo.
 
 **`422 Unprocessable Content`**
 
@@ -3984,8 +3982,8 @@ Para un usuario con rol `EC`:
 			"quantity": 4,
 			"deliveryDays": 20,
 			"documents": [
-				{ "id": 1201, "type": "DRAWING", "category": "TWO_D", "fileName": "P-450 rev B Brida ciega.pdf", "extension": "pdf", "sizeBytes": 972800, "status": "READY", "thumbnailUrl": "https://…/files/1201/thumbnail.png?…", "hasPrintable": false },
-				{ "id": 1203, "type": "MODEL_3D", "category": "THREE_D", "fileName": "brida-p450.step", "extension": "step", "sizeBytes": 4403200, "status": "READY", "thumbnailUrl": "https://…/files/1203/thumbnail.png?…", "hasPrintable": false }
+				{ "id": "a3e9d7c5-2b14-4f68-8e0a-7d9c1b3f5e21", "type": "DRAWING", "category": "TWO_D", "fileName": "P-450 rev B Brida ciega.pdf", "extension": "pdf", "sizeBytes": 972800, "status": "READY", "thumbnailUrl": "https://…/files/a3e9d7c5…/thumbnail.png?…", "hasPrintable": false, "partId": 2 },
+				{ "id": "a3e9d7c5-2b14-4f68-8e0a-7d9c1b3f5e23", "type": "MODEL_3D", "category": "THREE_D", "fileName": "brida-p450.step", "extension": "step", "sizeBytes": 4403200, "status": "READY", "thumbnailUrl": "https://…/files/a3e9d7c5…/thumbnail.png?…", "hasPrintable": false, "partId": 2 }
 			],
 			"material": {
 				"materialId": 2,
@@ -3999,11 +3997,11 @@ Para un usuario con rol `EC`:
 				"cost": 139200
 			},
 			"ownProcesses": [
-				{ "processTypeId": 2, "processTypeName": "Mecanizado Torno CNC", "description": "Torneado de caras y centrado", "hoursPerUnit": 1.5, "hourlyRate": 2547, "costPerUnit": 3820.5 },
-				{ "processTypeId": 3, "processTypeName": "Fresado", "description": "Perforado de agujeros", "hoursPerUnit": 0.5, "hourlyRate": 1890, "costPerUnit": 945 }
+				{ "id": 1, "processTypeId": 2, "processTypeName": "Mecanizado Torno CNC", "description": "Torneado de caras y centrado", "hoursPerUnit": 1.5, "hourlyRate": 2547, "costPerUnit": 3820.5 },
+				{ "id": 2, "processTypeId": 3, "processTypeName": "Fresado", "description": "Perforado de agujeros", "hoursPerUnit": 0.5, "hourlyRate": 1890, "costPerUnit": 945 }
 			],
 			"outsourcedProcesses": [
-				{ "name": "Galvanizado", "description": "Galvanizado en caliente", "supplier": { "id": 12, "legalName": "Cromados San Vicente" }, "totalCost": 60000 }
+				{ "id": 1, "name": "Galvanizado", "description": "Galvanizado en caliente", "supplier": { "id": 12, "legalName": "Cromados San Vicente" }, "totalCost": 60000 }
 			],
 			"painting": null,
 			"spareParts": [],
@@ -4045,8 +4043,8 @@ Para un usuario con rol `ERP` (sin `EC`), el mismo ítem llega así:
 	"quantity": 4,
 	"deliveryDays": 20,
 	"documents": [
-		{ "id": 1201, "type": "DRAWING", "category": "TWO_D", "fileName": "P-450 rev B Brida ciega.pdf", "extension": "pdf", "sizeBytes": 972800, "status": "READY", "thumbnailUrl": "https://…/files/1201/thumbnail.png?…", "hasPrintable": false },
-		{ "id": 1203, "type": "MODEL_3D", "category": "THREE_D", "fileName": "brida-p450.step", "extension": "step", "sizeBytes": 4403200, "status": "READY", "thumbnailUrl": "https://…/files/1203/thumbnail.png?…", "hasPrintable": false }
+		{ "id": "a3e9d7c5-2b14-4f68-8e0a-7d9c1b3f5e21", "type": "DRAWING", "category": "TWO_D", "fileName": "P-450 rev B Brida ciega.pdf", "extension": "pdf", "sizeBytes": 972800, "status": "READY", "thumbnailUrl": "https://…/files/a3e9d7c5…/thumbnail.png?…", "hasPrintable": false, "partId": 2 },
+		{ "id": "a3e9d7c5-2b14-4f68-8e0a-7d9c1b3f5e23", "type": "MODEL_3D", "category": "THREE_D", "fileName": "brida-p450.step", "extension": "step", "sizeBytes": 4403200, "status": "READY", "thumbnailUrl": "https://…/files/a3e9d7c5…/thumbnail.png?…", "hasPrintable": false, "partId": 2 }
 	],
 	"discount": null,
 	"generalDiscountAmount": 0,
@@ -4419,6 +4417,7 @@ Cada elemento de `ownProcesses`:
 
 | Campo             | Tipo    | Descripción                                                                                                         |
 | ----------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
+| `id`              | Integer | Número del proceso dentro del ítem (1, 2, …). No se reutiliza (D-95)                                               |
 | `processTypeId`   | Integer | Tipo de proceso del catálogo                                                                                        |
 | `processTypeName` | String  | Su nombre                                                                                                           |
 | `description`     | String  | "Descripción"                                                                                                       |
@@ -4426,7 +4425,7 @@ Cada elemento de `ownProcesses`:
 | `hourlyRate`      | Number  | "Costo hora" usado en esta cotización. Se propone el del catálogo y se puede cambiar solo para la cotización (RN17) |
 | `costPerUnit`     | Number  | `hoursPerUnit × hourlyRate` (costo por unidad)                                                                      |
 
-Cada elemento de `outsourcedProcesses`: `name` ("Nombre": Galvanizado),
+Cada elemento de `outsourcedProcesses`: `id` (su número dentro del ítem), `name` ("Nombre": Galvanizado),
 `description`, `supplier` (`id`, `legalName`) y `totalCost` ("Costo total" del
 servicio para todo el lote).
 
@@ -4435,9 +4434,16 @@ el lote), `pricePerLiter`, `supplyCost` (`liters × pricePerLiter`, costo de
 lote), `hoursPerUnit` (horas de pintado por unidad), `hourlyRate` ("Precio hora")
 y `laborCostPerUnit` (`hoursPerUnit × hourlyRate`, costo por unidad).
 
-Cada elemento de `spareParts`: `description`, `supplier`, `quantityPerUnit`
+Cada elemento de `spareParts`: `id` (su número dentro del ítem), `description`, `supplier`, `quantityPerUnit`
 ("Cantidad por unidad": por cada pieza), `unitPrice` ("Precio unitario") y
 `costPerUnit` (`quantityPerUnit × unitPrice`).
+
+**Números de los componentes (D-95):** los procesos propios, los tercerizados y
+los repuestos se numeran dentro de su ítem (1, 2, 3…), cada tipo por separado. El
+número identifica al componente en la modificación del ítem
+([`PATCH`](#patch-quotationsquotationiditemsitemid)) y **no se reutiliza**: si se
+elimina el 2, el próximo componente nuevo es el 3. El material y la pintura no
+llevan número: hay uno solo por ítem.
 
 ---
 
@@ -4509,7 +4515,7 @@ Ejemplo: pieza nueva con plano (escenario 1), con todos los componentes.
 	"description": "Eje de transmisión Ø 40 × 320 mm",
 	"quantity": 5,
 	"deliveryDays": 15,
-	"documentIds": [302, 303],
+	"documentIds": ["6b1f2c3d-0a41-4d7e-9a52-1c3e5f7a9b02", "6b1f2c3d-0a41-4d7e-9a52-1c3e5f7a9b03"],
 	"material": {
 		"materialId": 2,
 		"presentation": "Barra redonda Ø 2\"",
@@ -4549,7 +4555,7 @@ Resultado de ese ítem: `batchCost` 34.800 + 15.000 + 16.000 = **65.800**;
 | `description`         | String           |    Sí     | "Descripción del ítem". No vacía. Hasta 300 caracteres                                                 |
 | `quantity`            | Integer          |    Sí     | "Cantidad". Entero mayor a 0, hasta 1.000.000                                                          |
 | `deliveryDays`        | Integer          |    Sí     | "Plazo de entrega" en días hábiles. Entero mayor a 0, hasta 365                                        |
-| `documentIds`         | Integer[]        |    No     | Archivos de **la solicitud de esta cotización**, de cualquier grupo. Sin el campo o vacío: sin archivos (escenario 2) |
+| `documentIds`         | String[] (UUID)  |    No     | Archivos de **la solicitud de esta cotización**, de cualquier grupo. Quedan asociados a la pieza del ítem (D-94). Sin el campo o vacío: sin archivos (escenario 2) |
 | `material`            | Object           |    Sí     | Obligatorio en una pieza individual (escenario 15). Uno solo (escenario 16)                            |
 | `ownProcesses`        | Object[]         |    No     | Procesos propios                                                                                       |
 | `outsourcedProcesses` | Object[]         |    No     | Procesos tercerizados                                                                                  |
@@ -4629,6 +4635,9 @@ registros existentes; los proveedores, además, activos y del tipo de la tabla.
   comerciales que la cotización ya tenga (el descuento general alcanza al ítem
   nuevo), y se recalculan los totales.
 - El ítem queda al final (`position` siguiente).
+- Los archivos de `documentIds` quedan asociados a la pieza del ítem, con la
+  regla de [3.15](#archivo-y-pieza).
+- Los componentes se numeran desde 1 dentro del ítem (D-95).
 - La misma pieza puede estar en varios ítems de la cotización, cada uno con su
   cantidad, costos y precio (escenario 13).
 
@@ -4689,48 +4698,114 @@ su ruta (`material.quantity`, `ownProcesses[0].hourlyRate`):
   que ya existe en la fábrica en otra revisión. "Ese plano ya existe con otra
   revisión: indicá si es una revisión nueva."
 
-Estos dos `409` resuelven también el caso de dos EC que registran la misma pieza
-a la vez: el segundo recibe el conflicto y elige la pieza ya registrada.
+- `FILE_BELONGS_TO_OTHER_PART` (con `details` sobre `documentIds`): un archivo ya
+  es de otra pieza. "El archivo «P-450 rev B Brida ciega.pdf» ya es de la pieza
+  P-450 rev. B: no se puede vincular a otra."
+
+`PART_ALREADY_EXISTS` y `PART_DRAWING_EXISTS` resuelven también el caso de dos EC
+que registran la misma pieza a la vez: el segundo recibe el conflicto y elige la pieza ya registrada.
 
 ---
 
-#### `PUT /quotations/{quotationId}/items/{itemId}`
+#### `PATCH /quotations/{quotationId}/items/{itemId}`
 
 Modifica un ítem de un borrador (CU-14.1, A17; HU-14.1, escenarios 28 y 29).
+Solo cambia lo que llega (D-95).
 
 **Rol requerido:** `EC`.
 
 **Cuerpo de la petición**
 
-El ítem completo, **sin `type` ni `part`**: `description`, `quantity`,
-`deliveryDays`, `documentIds`, `material`, `ownProcesses`,
-`outsourcedProcesses`, `painting` y `spareParts`, con las restricciones del
-alta. Reemplaza los datos anteriores: un componente que no llega se quita.
+Cualquiera de estos campos, con las restricciones del alta. Tiene que llegar al
+menos uno.
 
-- `type` y `part` **no se modifican** (escenario 28): si llegan, responde
-  `400 VALIDATION_ERROR` ("El tipo de ítem y la pieza no se modifican").
+| Campo                 | Si no llega   | Si llega                                                                                          |
+| --------------------- | ------------- | ------------------------------------------------------------------------------------------------- |
+| `description`, `quantity`, `deliveryDays` | No cambia | Reemplaza el valor                                                                  |
+| `material`            | No cambia     | Se modifican los campos que llegan. El ítem siempre tiene material: no admite `null`              |
+| `painting`            | No cambia     | Objeto: crea o modifica la pintura con los campos que llegan. `null`: quita la pintura            |
+| `ownProcesses`, `outsourcedProcesses`, `spareParts` | No cambia | Es la **lista completa** que tiene que quedar (ver abajo)                         |
+| `documentIds`         | No cambia     | Es la lista completa de archivos vinculados                                                       |
+
+En las listas de componentes:
+
+- un elemento **con `id`** modifica ese componente y conserva su número; tiene
+  que traer todos sus campos;
+- un elemento **sin `id`** es un componente nuevo y toma el número siguiente del
+  ítem;
+- un componente que existía y **no figura** en la lista se elimina;
+- **los números no se reutilizan**: el siguiente es el último asignado más uno,
+  aunque ese componente ya no exista.
+
+`type` y `part` **no se modifican** (escenario 28): si llegan, responde
+`400 VALIDATION_ERROR` ("El tipo de ítem y la pieza no se modifican").
+
+**Ejemplo.** El ítem tiene los procesos propios 1 (torneado, 1,5 h) y 2
+(perforado). El EC sube el torneado a 2 h, quita el perforado y agrega un
+rectificado; el resto del ítem no cambia:
+
+```json
+{
+	"ownProcesses": [
+		{ "id": 1, "processTypeId": 2, "description": "Torneado de caras y centrado", "hoursPerUnit": 2, "hourlyRate": 2547 },
+		{ "processTypeId": 5, "description": "Rectificado de caras", "hoursPerUnit": 0.5, "hourlyRate": 2210 }
+	]
+}
+```
+
+Resultado: el proceso 1 queda con 2 h, el 2 se elimina y el rectificado se crea
+con el número **3** (el 2 no se reutiliza). Material, tercerizados, pintura,
+repuestos, cantidad y archivos quedan como estaban.
+
+**Lo que resuelve el cliente, no la API**
+
+- La edición se hace en la carga guiada y **se envía una sola vez, al confirmar
+  el ítem**. Cancelar la edición no llama a la API: el ítem conserva sus datos
+  (escenario 31).
+- El aviso de cambio de cantidad (abajo) es del cliente.
 
 **Efectos**
 
+- Todo el `PATCH` se aplica junto o no se aplica nada.
 - Se recalculan los costos y los precios. **Si cambia la cantidad**, los costos
   por unidad se multiplican por la cantidad nueva y **los de lote quedan como
   están** (RN32, escenario 29): son importes cargados para la cantidad anterior.
   El aviso "Cambiaste la cantidad de 5 a 10: se recalcularon los costos por
   unidad, pero no los de lote. Revisá el material, los procesos tercerizados y el
   insumo de pintura." es del cliente.
-- Cancelar la edición no llama a la API: el ítem conserva sus datos
-  (escenario 31).
+- Los archivos nuevos de `documentIds` quedan asociados a la pieza del ítem, con
+  la regla de [3.15](#archivo-y-pieza).
 
 **Respuestas**
 
 **`200 OK`**: el recurso cotización completo.
 
-**`400`** `VALIDATION_ERROR` o `INVALID_PATH_PARAMETER` · **`401`** · **`403`**.
+**`400 Bad Request`**
+
+`VALIDATION_ERROR` (también con el cuerpo vacío) o `INVALID_PATH_PARAMETER`. Un
+`id` de componente que no es de ese ítem se informa sobre su ruta:
+
+```json
+{
+	"statusCode": 400,
+	"error": "Bad Request",
+	"code": "VALIDATION_ERROR",
+	"message": "Los datos enviados no son válidos.",
+	"path": "/api/quotations/2/items/2",
+	"timestamp": "2026-11-20T13:20:00.000Z",
+	"details": [
+		{ "field": "ownProcesses[0].id", "message": "El ítem no tiene un proceso propio con ese número." }
+	]
+}
+```
+
+**`401`** · **`403`**.
 
 **`404 Not Found`**: `QUOTATION_NOT_FOUND`, o `QUOTATION_ITEM_NOT_FOUND` si el
 ítem no existe o no es de esa cotización.
 
-**`409 Conflict`**: `QUOTATION_NOT_DRAFT`.
+**`409 Conflict`**: `QUOTATION_NOT_DRAFT`, o `FILE_BELONGS_TO_OTHER_PART` si un
+archivo de `documentIds` ya es de otra pieza.
 
 ---
 
@@ -4894,14 +4969,14 @@ menos un ítem."
 ### 3.15 Archivos: /files
 
 **Autenticación requerida:** Sí.
-**Rol requerido:** subida y borrado `ERP`; lectura `ERP` o `EC`.
+**Rol requerido:** subida `ERP` (a través de la solicitud); lectura `ERP` o `EC`.
 
 Documentación técnica de las solicitudes: PDF de la solicitud, planos, fotos de
 pieza patrón y modelos 3D (CU-13, RN03, RN06, RN47, RNF07, RNF17). Esta sección
 define cómo se suben, cómo se preparan sus vistas previas y cómo se ven, se
 imprimen y se descargan (D-83). La tarea
 `docs/dominio/historias-de-usuario/sprint3/task-archivos-y-previsualizaciones.md`
-describe el flujo completo, con sus criterios de aceptación.
+(DTC-245) describe el flujo completo, con sus criterios de aceptación.
 
 **Principio:** el backend prepara todo cuando se sube el archivo. El cliente
 nunca convierte formatos: solo muestra versiones ya listas para la web. **La
@@ -4910,21 +4985,37 @@ descarga siempre entrega el archivo original**, nunca el convertido.
 #### Ciclo de un archivo
 
 ```
-1. POST /files                      → registro en PROCESSING + URL firmada de subida
-2. PUT <uploadUrl>                  → el cliente sube el original directo a S3
-3. POST /files/{fileId}/confirm     → el backend verifica y encola el procesamiento
-4. (worker)                         → genera miniatura y vista web → READY o NO_PREVIEW
-5. POST /quotation-requests         → la solicitud adjunta los archivos (documentIds)
+1. POST /quotation-requests                                     → se registra la solicitud
+2. POST /quotation-requests/{requestId}/documents               → registro del archivo + URL firmada de subida
+3. PUT <uploadUrl>                                              → el cliente sube el original directo a S3
+4. POST /quotation-requests/{requestId}/documents/{fileId}/confirm → el backend verifica y encola el procesamiento
+5. (worker)                                                     → miniatura y vista web → READY o NO_PREVIEW
 ```
 
-Hasta el paso 5, el archivo está **suelto**: no pertenece a ninguna solicitud y
-solo lo ve y lo borra el usuario que lo subió. Si el formulario se cancela, el
-cliente borra los archivos sueltos con [`DELETE /files/{fileId}`](#delete-filesfileid),
-y el backend elimina además los que sigan sueltos **24 horas** después de
-creados (D-87). Así, una solicitud cancelada no conserva documentación (HU-13,
+**Todo archivo pertenece a una solicitud desde que se crea**: no hay archivos
+sueltos (D-87). La subida la hace el subsistema dueño de la solicitud, que la
+valida y registra el archivo en `files` (ADR-014). Si el ERP cancela el alta
+antes de confirmar, no se registró nada y no se subió ningún archivo (HU-13,
 escenario 16).
 
+Un archivo cuyo registro se creó pero cuya subida **nunca se confirmó** (el
+navegador se cerró, la subida falló) no aparece en `documents` y el backend lo
+elimina 24 horas después de creado. Mientras tanto, el ERP puede reintentar.
+
 Un archivo **no se modifica**: si cambia, se sube como un archivo nuevo (D-86).
+
+#### Archivo y pieza
+
+Un archivo puede quedar asociado a **una pieza** (D-94). Cuando el EC vincula un
+archivo a un ítem ([3.13](#313-ítems-y-piezas)):
+
+- si el archivo todavía no tiene pieza, pasa a ser de la pieza del ítem;
+- si ya es de la misma pieza, no cambia;
+- si es de **otra** pieza, se rechaza con `409 FILE_BELONGS_TO_OTHER_PART`.
+
+Así, los planos de una pieza a lo largo del tiempo son los archivos con su
+`partId`, aunque hayan llegado en solicitudes distintas. Si la pieza se elimina
+(RN47), los archivos quedan sin pieza.
 
 #### Procesamiento en segundo plano
 
@@ -4958,21 +5049,22 @@ solicitud ([3.11](#311-solicitudes-de-cotización)) y de cada ítem
 
 ```json
 {
-	"id": 412,
+	"id": "c4d8e2f6-9a13-4b57-8c0d-2e4f6a8b0c12",
 	"type": "MODEL_3D",
 	"category": "THREE_D",
 	"fileName": "P-4501 Camisa bomba.step",
 	"extension": "step",
 	"sizeBytes": 3993600,
 	"status": "READY",
-	"thumbnailUrl": "https://<bucket>.s3.amazonaws.com/files/412/thumbnail.png?X-Amz-Expires=3600&X-Amz-Signature=…",
-	"hasPrintable": false
+	"thumbnailUrl": "https://<bucket>.s3.amazonaws.com/files/c4d8e2f6-…/thumbnail.png?X-Amz-Expires=3600&X-Amz-Signature=…",
+	"hasPrintable": false,
+	"partId": 3
 }
 ```
 
 | Campo          | Tipo                  | Nulo | Descripción                                                                                                  |
 | -------------- | --------------------- | :--: | ------------------------------------------------------------------------------------------------------------ |
-| `id`           | Integer               |  No  | Identificador único                                                                                          |
+| `id`           | String (UUID)         |  No  | Identificador único. Es un UUID, no un entero (D-91)                                                         |
 | `type`         | `DocumentType`        |  No  | Grupo de la solicitud: PDF de la solicitud, plano, foto de pieza patrón o modelo 3D                          |
 | `category`     | `FileCategory`        |  No  | Clase de vista: `TWO_D`, `THREE_D` o `IMAGE`. Sale de la extensión                                           |
 | `fileName`     | String                |  No  | Nombre original, con su extensión                                                                            |
@@ -4981,13 +5073,13 @@ solicitud ([3.11](#311-solicitudes-de-cotización)) y de cada ítem
 | `status`       | `PreviewStatus`       |  No  | `PROCESSING`, `READY` o `NO_PREVIEW`                                                                         |
 | `thumbnailUrl` | String \| `null`      |  Sí  | URL firmada de la miniatura, **vence en 1 hora**. `null` si `status` no es `READY`                           |
 | `hasPrintable` | Boolean               |  No  | `true` si hay un PDF imprimible generado (solo modelos 3D, ver arriba)                                       |
+| `partId`       | Integer \| `null`     |  Sí  | Pieza a la que quedó asociado el archivo al vincularlo a un ítem; `null` si todavía no tiene (D-94)          |
 
 **Las URLs firmadas se piden cada vez y nunca se guardan en el cliente** (D-84):
 cada respuesta trae URLs nuevas.
 
-**Quién accede (D-88):** un archivo adjunto a una solicitud lo pueden ver y
-descargar los usuarios con acceso a las solicitudes y cotizaciones (`ERP` o
-`EC`). Un archivo suelto, solo el usuario que lo subió. Para cualquier otro, el
+**Quién accede (D-88):** los archivos los ven y los descargan los usuarios con
+acceso a las solicitudes y cotizaciones (`ERP` o `EC`). Para cualquier otro, el
 archivo no existe: `404 FILE_NOT_FOUND`.
 
 **Cómo lo usa el prototipo**
@@ -5024,13 +5116,20 @@ archivo no existe: `404 FILE_NOT_FOUND`.
 **Almacenamiento (S3):** tiene que permitir CORS desde el origen del frontend y
 peticiones parciales (`Range`), que usan pdf.js y three.js (D-84).
 
+**Identificador en la ruta:** `{fileId}` es un UUID. Si no lo es, la respuesta es
+`400 INVALID_PATH_PARAMETER`.
+
 ---
 
-#### `POST /files`
+#### `POST /quotation-requests/{requestId}/documents`
 
-Pide permiso para subir un archivo (CU-13, paso 13).
+Pide permiso para subir un archivo a una solicitud (CU-13, paso 13).
 
 **Rol requerido:** `ERP`.
+
+Se usa justo después del alta de la solicitud, una vez por archivo, y también para
+reintentar una subida que falló. La solicitud tiene que estar en `PENDING` o
+`IN_QUOTATION`.
 
 **Cuerpo de la petición**
 
@@ -5052,8 +5151,9 @@ Pide permiso para subir un archivo (CU-13, paso 13).
 
 **Efectos**
 
-- Se crea el registro del archivo, **suelto** y en `PROCESSING`, a nombre del
-  usuario de la sesión.
+- Se crea el registro del archivo, **ya asociado a la solicitud**, en
+  `PROCESSING` y a nombre del usuario de la sesión. No aparece en `documents`
+  hasta que se confirma la subida.
 - Se devuelve una **URL firmada de subida** a S3, que vence en **30 minutos**.
 
 **Respuestas**
@@ -5063,7 +5163,7 @@ Pide permiso para subir un archivo (CU-13, paso 13).
 ```json
 {
 	"file": {
-		"id": 412,
+		"id": "c4d8e2f6-9a13-4b57-8c0d-2e4f6a8b0c12",
 		"type": "MODEL_3D",
 		"category": "THREE_D",
 		"fileName": "P-4501 Camisa bomba.step",
@@ -5071,11 +5171,12 @@ Pide permiso para subir un archivo (CU-13, paso 13).
 		"sizeBytes": 3993600,
 		"status": "PROCESSING",
 		"thumbnailUrl": null,
-		"hasPrintable": false
+		"hasPrintable": false,
+		"partId": null
 	},
 	"upload": {
 		"method": "PUT",
-		"url": "https://<bucket>.s3.amazonaws.com/files/412/original?X-Amz-Expires=1800&X-Amz-Signature=…",
+		"url": "https://<bucket>.s3.amazonaws.com/files/c4d8e2f6-…/original?X-Amz-Expires=1800&X-Amz-Signature=…",
 		"headers": { "Content-Type": "application/step" },
 		"expiresAt": "2026-11-20T13:11:00.000Z"
 	}
@@ -5088,23 +5189,29 @@ El cliente sube el archivo con `upload.method` a `upload.url`, con los
 **`400 Bad Request`**
 
 `VALIDATION_ERROR` con `details`. Es donde se rechaza un archivo por formato o
-tamaño (HU-13, escenarios 9 y 10); el formulario conserva el resto:
+tamaño (HU-13, escenarios 9 y 10):
 
-| Situación                  | `field`     | `message`                                                                                    |
-| -------------------------- | ----------- | -------------------------------------------------------------------------------------------- |
-| Formato no permitido       | `fileName`  | "El archivo «plano.doc» no tiene un formato permitido. Formatos admitidos: PDF, DWG o DXF."  |
-| Más de 50 MB               | `sizeBytes` | "«brida.step» supera el tamaño máximo permitido: 50 MB por archivo."                         |
-| Falta un dato              | el campo    | "Ingresá …"                                                                                  |
+| Situación                    | `field`     | `message`                                                                                    |
+| ---------------------------- | ----------- | -------------------------------------------------------------------------------------------- |
+| Formato no permitido         | `fileName`  | "El archivo «plano.doc» no tiene un formato permitido. Formatos admitidos: PDF, DWG o DXF."  |
+| Más de 50 MB                 | `sizeBytes` | "«brida.step» supera el tamaño máximo permitido: 50 MB por archivo."                         |
+| Segundo PDF de la solicitud  | `type`      | "Se admite un solo PDF de la solicitud."                                                     |
+| Falta un dato                | el campo    | "Ingresá …"                                                                                  |
 
-**`401`** · **`403`**.
+También `INVALID_PATH_PARAMETER` si `requestId` no es un entero.
+
+**`401`** · **`403`** · **`404`** `QUOTATION_REQUEST_NOT_FOUND`.
+
+**`409 Conflict`**: `QUOTATION_REQUEST_CLOSED`, si la solicitud está en
+`CONCLUDED` o `DISMISSED`.
 
 ---
 
-#### `POST /files/{fileId}/confirm`
+#### `POST /quotation-requests/{requestId}/documents/{fileId}/confirm`
 
 Confirma que el archivo ya se subió y encola su procesamiento.
 
-**Rol requerido:** `ERP`, y ser quien lo subió.
+**Rol requerido:** `ERP`.
 
 **Cuerpo de la petición:** no requiere cuerpo.
 
@@ -5112,6 +5219,7 @@ Confirma que el archivo ya se subió y encola su procesamiento.
 
 - El backend verifica que el original esté en S3 y que su tamaño coincida con
   `sizeBytes`.
+- Desde ahí, el archivo aparece en los `documents` de la solicitud.
 - Encola la generación de los derivados. El archivo sigue en `PROCESSING` hasta
   que el worker termine.
 - Confirmar dos veces no encola dos tareas: la segunda responde `200` con el
@@ -5122,29 +5230,15 @@ Confirma que el archivo ya se subió y encola su procesamiento.
 **`200 OK`**: el recurso archivo.
 
 **`400`** `INVALID_PATH_PARAMETER` · **`401`** · **`403`** · **`404`**
-`FILE_NOT_FOUND`.
+`QUOTATION_REQUEST_NOT_FOUND`, o `FILE_NOT_FOUND` si el archivo no es de esa
+solicitud.
 
 **`409 Conflict`**: `FILE_NOT_UPLOADED`, si el original no está en S3 (la subida
 no terminó o falló). El cliente puede reintentar la subida mientras la URL esté
-vigente, o pedir otra con `POST /files`.
+vigente, o pedir otra con `POST …/documents`.
 
 **`422 Unprocessable Content`**: `FILE_SIZE_MISMATCH`, si el tamaño subido no
 coincide con el declarado o supera los 50 MB. El archivo se descarta.
-
----
-
-#### `DELETE /files/{fileId}`
-
-Borra un archivo **suelto**: el que se quita del formulario ("Quitar") o los que
-quedan al cancelar el alta de la solicitud.
-
-**Rol requerido:** `ERP`, y ser quien lo subió.
-
-**Efectos:** se borran el registro, el original y sus derivados.
-
-**`204 No Content`** · **`400`** `INVALID_PATH_PARAMETER` · **`401`** · **`403`**
-· **`404`** `FILE_NOT_FOUND` · **`409`** `FILE_ALREADY_ATTACHED`, si ya pertenece
-a una solicitud: la documentación de una solicitud registrada no se borra.
 
 ---
 
@@ -5153,10 +5247,11 @@ a una solicitud: la documentación de una solicitud registrada no se borra.
 Obtiene un archivo con su estado y su miniatura. Lo usa el cliente para
 consultar periódicamente un archivo en `PROCESSING`.
 
-**Rol requerido:** `ERP` o `EC`, con las reglas de acceso de arriba.
+**Rol requerido:** `ERP` o `EC`.
 
 **`200 OK`** con el recurso archivo · **`400`** `INVALID_PATH_PARAMETER` ·
-**`401`** · **`403`** · **`404`** `FILE_NOT_FOUND`.
+**`401`** · **`403`** · **`404`** `FILE_NOT_FOUND` (también si la subida nunca se
+confirmó).
 
 ---
 
@@ -5164,7 +5259,7 @@ consultar periódicamente un archivo en `PROCESSING`.
 
 Devuelve la vista web del archivo, para la ventana "Ver en grande".
 
-**Rol requerido:** `ERP` o `EC`, con las reglas de acceso de arriba.
+**Rol requerido:** `ERP` o `EC`.
 
 **Respuestas**
 
@@ -5172,17 +5267,17 @@ Devuelve la vista web del archivo, para la ventana "Ver en grande".
 
 ```json
 {
-	"fileId": 412,
+	"fileId": "c4d8e2f6-9a13-4b57-8c0d-2e4f6a8b0c12",
 	"category": "THREE_D",
 	"previewFormat": "GLB",
-	"url": "https://<bucket>.s3.amazonaws.com/files/412/preview.glb?X-Amz-Expires=3600&X-Amz-Signature=…",
+	"url": "https://<bucket>.s3.amazonaws.com/files/c4d8e2f6-…/preview.glb?X-Amz-Expires=3600&X-Amz-Signature=…",
 	"expiresAt": "2026-11-20T14:11:00.000Z"
 }
 ```
 
 | Campo           | Tipo              | Descripción                                                                         |
 | --------------- | ----------------- | ----------------------------------------------------------------------------------- |
-| `fileId`        | Integer           | El archivo                                                                          |
+| `fileId`        | String (UUID)     | El archivo                                                                          |
 | `category`      | `FileCategory`    | Clase de vista                                                                      |
 | `previewFormat` | `PreviewFormat`   | `PDF`, `GLB` o `IMAGE`: qué visor usar                                              |
 | `url`           | String            | URL firmada de la vista, **vence en 1 hora**. Admite `Range`                        |
@@ -5203,7 +5298,7 @@ Devuelve la vista web del archivo, para la ventana "Ver en grande".
 
 Devuelve el PDF imprimible de un modelo 3D, con sus vistas estándar.
 
-**Rol requerido:** `ERP` o `EC`, con las reglas de acceso de arriba.
+**Rol requerido:** `ERP` o `EC`.
 
 **`200 OK`**: `{ fileId, url, expiresAt }`, con una URL firmada del PDF que vence
 en 1 hora.
@@ -5219,7 +5314,7 @@ en 1 hora.
 Devuelve la URL para descargar el **archivo original**, tal como se subió
 (RNF17). Disponible en cualquier `status`, también en `NO_PREVIEW`.
 
-**Rol requerido:** `ERP` o `EC`, con las reglas de acceso de arriba.
+**Rol requerido:** `ERP` o `EC`.
 
 **Efectos:** **cada pedido queda registrado** en la auditoría de descargas, con
 el usuario, el archivo y la fecha y hora (D-89). El registro no se expone por la
@@ -5231,8 +5326,8 @@ API y no se puede modificar ni borrar.
 
 ```json
 {
-	"fileId": 302,
-	"url": "https://<bucket>.s3.amazonaws.com/files/302/original?response-content-disposition=attachment…&X-Amz-Expires=300&X-Amz-Signature=…",
+	"fileId": "6b1f2c3d-0a41-4d7e-9a52-1c3e5f7a9b02",
+	"url": "https://<bucket>.s3.amazonaws.com/files/6b1f2c3d-…/original?response-content-disposition=attachment…&X-Amz-Expires=300&X-Amz-Signature=…",
 	"expiresAt": "2026-11-20T12:46:00.000Z",
 	"fileName": "EDA-PL-1043 Eje transmisión.pdf"
 }
@@ -5418,15 +5513,13 @@ muestra "Todavía no hay módulos disponibles para tu rol".
 | `/managers`                                                                   | `ERP` o `EC`    | -                                                                                                          |
 | `/factories/{factoryId}/managers` y sus subrutas                              | `ERP`           | `ERP`                                                                                                      |
 | `/quotation-requests`, `/quotation-requests/{id}`                             | `ERP` o `EC`    | `ERP` (alta)                                                                                               |
-| `/files/{id}`, `/files/{id}/preview`, `/files/{id}/printable`, `/files/{id}/download` | `ERP` o `EC` ⁴ | -                                                                                       |
-| `/files`, `/files/{id}/confirm`, `DELETE /files/{id}`                         | -               | `ERP` ⁴                                                                                                    |
+| `/files/{id}`, `/files/{id}/preview`, `/files/{id}/printable`, `/files/{id}/download` | `ERP` o `EC`    | -                                                                                       |
+| `/quotation-requests/{id}/documents` y su `confirm`                           | -               | `ERP`                                                                                                      |
 | `/quotation-assignees`                                                        | `ERP` o `EC`    | -                                                                                                          |
 | `/quotations`, `/quotations/{id}`                                             | `ERP` o `EC`    | `EC`                                                                                                       |
 | `/quotations/{id}/items`, `/quotations/{id}/commercial-conditions`, `/quotations/{id}/issue` | -  | `EC`                                                                                                       |
 | `/quotation-responsibles`                                                     | `ERP` o `EC`    | -                                                                                                          |
 
-⁴ Un archivo suelto (todavía sin solicitud) solo lo ve y lo opera quien lo subió
-(D-88).
 
 ### Formato de intercambio
 
@@ -5567,7 +5660,7 @@ Las listas cortas se devuelven completas, con el mismo `items` pero sin `total`,
 `GET /factories/{factoryId}/parts` tiene su propia forma (`exactMatches` y
 `otherVersions`), descripta en [3.13](#313-ítems-y-piezas).
 
-**Escrituras sobre partes de una cotización** (Sprint 3): `POST` y `PUT` de ítems
+**Escrituras sobre partes de una cotización** (Sprint 3): `POST` y `PATCH` de ítems
 y `PUT` de condiciones comerciales devuelven la **cotización completa** (D-75).
 
 **DELETE / logout / change-password / deactivate — Sin contenido**
@@ -5703,9 +5796,9 @@ backend; lo único nuevo es el `code` (y `details` en los `409` de unicidad).
 | `PASSWORD_REUSED`             | 400  | `POST /auth/change-password`                                                 | La contraseña nueva es igual a la actual. Lleva `details` sobre `newPassword`                         |
 | `QUOTATION_REQUEST_NOT_FOUND` | 404  | `/quotation-requests/{requestId}` y sus subrutas                             | Solicitud inexistente                                                                                  |
 | `QUOTATION_NOT_FOUND`         | 404  | `/quotations/{quotationId}` y sus subrutas                                   | Cotización inexistente (o borrador eliminado)                                                          |
-| `QUOTATION_ITEM_NOT_FOUND`    | 404  | `PUT` y `DELETE /quotations/{quotationId}/items/{itemId}`                    | Ítem inexistente o de otra cotización                                                                  |
+| `QUOTATION_ITEM_NOT_FOUND`    | 404  | `PATCH` y `DELETE /quotations/{quotationId}/items/{itemId}`                  | Ítem inexistente o de otra cotización                                                                  |
 | `FACTORY_CODE_TAKEN`          | 409  | `POST /factories`                                                            | Código ya usado por otra fábrica, aunque esté dada de baja. Lleva `details` sobre `code`              |
-| `QUOTATION_REQUEST_CLOSED`    | 409  | `POST /quotations`                                                           | La solicitud está `CONCLUDED` o `DISMISSED`: no admite cotizaciones                                    |
+| `QUOTATION_REQUEST_CLOSED`    | 409  | `POST /quotations`, `POST /quotation-requests/{requestId}/documents`          | La solicitud está `CONCLUDED` o `DISMISSED`: no admite cotizaciones ni documentación nueva            |
 | `QUOTATION_NOT_DRAFT`         | 409  | `PATCH`, `DELETE` y `POST …/issue` de cotizaciones; ítems; condiciones        | La cotización no está en `DRAFT`                                                                       |
 | `PART_ALREADY_EXISTS`         | 409  | `POST /quotations/{quotationId}/items`                                       | Ya existe una pieza con ese plano, revisión y variante en la fábrica. Lleva `details`                  |
 | `PART_DRAWING_EXISTS`         | 409  | `POST /quotations/{quotationId}/items`                                       | `NEW` con un plano que existe en otra revisión: hay que confirmar "revisión nueva". Lleva `details`    |
@@ -5713,13 +5806,13 @@ backend; lo único nuevo es el `code` (y `details` en los `409` de unicidad).
 | `ASSIGNEE_NOT_AVAILABLE`      | 422  | `POST /quotation-requests`                                                   | El usuario asignado no es un Encargado de Cotización activo                                            |
 | `QUOTATION_WITHOUT_ITEMS`     | 422  | `POST …/issue`, `PUT …/commercial-conditions`                                | La cotización no tiene ítems                                                                           |
 | `PAYMENT_TERMS_REQUIRED`      | 422  | `POST …/issue`                                                               | La cotización no tiene condición de pago registrada                                                    |
-| `FILE_NOT_FOUND`              | 404  | `/files/{fileId}` y sus subrutas                                             | Archivo inexistente, o suelto y subido por otro usuario                                                |
+| `FILE_NOT_FOUND`              | 404  | `/files/{fileId}` y sus subrutas, `…/documents/{fileId}/confirm`             | Archivo inexistente, de otra solicitud o con la subida sin confirmar                                   |
 | `PRINTABLE_NOT_AVAILABLE`     | 404  | `GET /files/{fileId}/printable`                                              | El archivo no tiene PDF imprimible                                                                     |
-| `FILE_NOT_UPLOADED`           | 409  | `POST /files/{fileId}/confirm`, `POST /quotation-requests`                   | El original todavía no está en S3: la subida no terminó o no se confirmó                               |
-| `FILE_ALREADY_ATTACHED`       | 409  | `DELETE /files/{fileId}`                                                     | El archivo ya pertenece a una solicitud: no se borra                                                   |
+| `FILE_NOT_UPLOADED`           | 409  | `POST …/documents/{fileId}/confirm`                                          | El original todavía no está en S3: la subida no terminó o falló                                        |
+| `FILE_BELONGS_TO_OTHER_PART`  | 409  | `POST` y `PATCH` de ítems                                                    | Un archivo de `documentIds` ya está asociado a otra pieza. Lleva `details` sobre `documentIds`         |
 | `PREVIEW_NOT_READY`           | 409  | `GET /files/{fileId}/preview`                                                | El archivo está en `PROCESSING`                                                                        |
 | `PREVIEW_NOT_AVAILABLE`       | 409  | `GET /files/{fileId}/preview`                                                | El archivo está en `NO_PREVIEW`: solo se descarga el original                                          |
-| `FILE_SIZE_MISMATCH`          | 422  | `POST /files/{fileId}/confirm`                                               | El archivo subido no tiene el tamaño declarado o supera los 50 MB. Se descarta                         |
+| `FILE_SIZE_MISMATCH`          | 422  | `POST …/documents/{fileId}/confirm`                                          | El archivo subido no tiene el tamaño declarado o supera los 50 MB. Se descarta                         |
 
 Los endpoints de piezas (`/factories/{factoryId}/parts…`) responden
 `FACTORY_NOT_FOUND` si la fábrica no existe.
@@ -5777,16 +5870,16 @@ cambiar la forma de los cuerpos.
 | `POST /auth/change-password`                                                             | 54          | Cambio de contraseña propia                                   |
 | `POST /factories/{factoryId}/managers/{managerId}/restore`                               | 04          | "Reactivar" encargado, que el prototipo muestra (D-68)        |
 | `GET /factories/{factoryId}/parts`, `GET /factories/{factoryId}/parts/without-drawing`   | 14.1        | Identificación de la pieza del ítem                           |
-| `POST /quotation-requests`                                                               | 13          | Alta de solicitud con los archivos ya subidos                 |
+| `POST /quotation-requests`                                                               | 13          | Alta de solicitud; la documentación se sube después           |
 | `GET /quotation-requests`, `GET /quotation-requests/{requestId}`                         | 13, 14      | Listado y detalle de solicitudes                              |
-| `POST /files`, `POST /files/{fileId}/confirm`, `DELETE /files/{fileId}`                 | 13          | Subida directa a S3 y procesamiento de vistas previas         |
+| `POST /quotation-requests/{requestId}/documents` y `…/{fileId}/confirm`                   | 13          | Subida directa a S3, asociada a la solicitud                  |
 | `GET /files/{fileId}`, `…/preview`, `…/printable`, `…/download`                          | 13, 14.1    | Miniatura, "Ver en grande", "Imprimir" y "Descargar original" |
 | `GET /quotation-assignees`                                                               | 13          | Nombres de los EC activos para asignar                        |
 | `POST /quotations`, `PATCH /quotations/{quotationId}`, `DELETE /quotations/{quotationId}` | 14         | Crear, modificar y eliminar el borrador                       |
 | `POST /quotations/{quotationId}/issue`                                                   | 14          | Emitir                                                        |
 | `GET /quotations`, `GET /quotations/{quotationId}`                                       | 14, 15      | Consulta con filtros y detalle                                |
 | `GET /quotation-responsibles`                                                            | 15          | Nombres para el filtro "Responsable"                          |
-| `POST`, `PUT`, `DELETE /quotations/{quotationId}/items…`                                 | 14.1        | Ítems de la cotización                                        |
+| `POST`, `PATCH`, `DELETE /quotations/{quotationId}/items…`                                 | 14.1        | Ítems de la cotización                                        |
 | `PUT /quotations/{quotationId}/commercial-conditions`                                    | 14.3        | Condiciones comerciales                                       |
 
 Además, este contrato **describe por primera vez los endpoints del Sprint 1**
@@ -5995,7 +6088,7 @@ Sprint 3. Cuando una decisión del Sprint 3 reemplaza a una anterior, lo dice.
 | D-54 | Este contrato describe **la API completa**: el Sprint 3, todo el contrato del Sprint 2 y los endpoints del Sprint 1, estos últimos a partir de los tests de integración del backend. D-02 (la solicitud fuera del contrato) queda reemplazada | Definido por el equipo (05/12/2026). Hasta el Sprint 2, el Sprint 1 solo estaba en el OpenAPI, que no es fuente de verdad |
 | D-55 | `POST /auth/change-password` cierra las demás sesiones del usuario (motivo `PASSWORD_CHANGED`) y mantiene la actual. Una contraseña actual incorrecta **no** cuenta como intento fallido del ingreso | Definido por el equipo (05/12/2026). Quien cambia la contraseña porque sospecha de un acceso ajeno corta las otras sesiones sin perder la propia |
 | D-56 | La política "mínimo 8 caracteres y al menos un número" (RNF08, CA-3.4) se aplica al cambio de contraseña. `POST /users` mantiene su regla de 8 caracteres | Definido por el equipo (05/12/2026). Queda la diferencia con RNF08 registrada en `docs/seguimiento/inconsistencias-documentales.md` |
-| D-57 | El alta de solicitud es un `POST` **JSON** que referencia archivos **ya subidos** (`documentIds`). Los archivos se suben antes, directo a S3, con [3.15](#315-archivos-files) | Definido por el equipo (05/12/2026), con el flujo de vistas previas. Reemplaza la versión anterior de esta decisión (un solo `POST` multipart) |
+| D-57 | El alta de solicitud es un `POST` **JSON** sin archivos. La documentación se sube **después**, ya asociada a la solicitud, directo a S3 ([3.15](#315-archivos-files)) | Definido por el equipo (05/12/2026). Así no quedan archivos sin solicitud. Reemplaza la versión anterior de esta decisión (archivos subidos antes del alta) |
 | D-58 | Los archivos se ven y se descargan con **URLs firmadas de S3** que entregan `GET /files/{fileId}/preview`, `…/printable` y `…/download`; la descarga entrega siempre el original | Definido por el equipo (05/12/2026). Reemplaza `GET …/documents/{documentId}/download-url` |
 | D-59 | Formatos admitidos: 2D PDF, DWG y DXF; imágenes JPG y PNG; 3D STEP/STP, IGES/IGS, SLDPRT, STL y OBJ. **Un solo** PDF de la solicitud, **sin tope** de archivos y **50 MB** por archivo | Definido por el equipo (05/12/2026). Los 50 MB son los de RNF07 y HU-13 (escenario 10) |
 | D-60 | El número de solicitud es un correlativo global que empieza en 1 (`COT-1`) | Definido por el equipo (05/12/2026) |
@@ -6013,7 +6106,7 @@ Sprint 3. Cuando una decisión del Sprint 3 reemplaza a una anterior, lo dice.
 | D-72 | El alta de ítem declara cómo se identifica la pieza (`PartMode`) y la API verifica que coincida con lo que existe | HU-14.1 pide confirmar explícitamente "revisión nueva" y "variante nueva" (escenarios 7 y 8); sin el modo, la API no podría distinguir una confirmación de un error |
 | D-73 | Cualquier `EC` opera cualquier borrador, sea o no su responsable | El prototipo lo permite y ningún documento lo restringe. HU-15 (escenario 14) solo pide el rol |
 | D-74 | Las fechas de calendario viajan como `AAAA-MM-DD`, en la hora de Córdoba | La fecha de solicitud, la de cotización y el vencimiento son días, no instantes. Evita corrimientos de un día por la zona horaria |
-| D-75 | `POST` y `PUT` de ítems y `PUT` de condiciones comerciales devuelven la cotización completa | Cada cambio recalcula precios de otros ítems y totales: el cliente los necesita juntos |
+| D-75 | `POST` y `PATCH` de ítems y `PUT` de condiciones comerciales devuelven la cotización completa | Cada cambio recalcula precios de otros ítems y totales: el cliente los necesita juntos |
 | D-76 | `GET /materials` suma `search` | El selector de materiales del ítem busca en el nombre y la calidad a la vez |
 | D-77 | Longitudes y máximos que ningún documento define: descripción de la solicitud 1000, N.º de pedido 60, observaciones de la cotización 1000, plano 60, revisión 20, variante 500, nombre de pieza 120, descripción de ítem 300, presentación 100, descripciones de procesos 300, nombre de tercerizado y tipo de pintura 100, descripción de repuesto 200, condición de pago (fábrica y cotización) 200, motivo de descuento 200, nombre de fábrica 100, dirección de fábrica 200; cantidad hasta 1.000.000; plazos de entrega y de validez hasta 365 días | Propuestos en este contrato (05/12/2026), a validar por el equipo (P-06) |
 | D-78 | Los endpoints del Sprint 1 se describen con las convenciones de error del Sprint 2 (`code`, `details`), aunque los tests muestren que proveedores todavía responde con el formato anterior | D-41 y D-51 ya lo habían decidido. La diferencia es una deuda de implementación (§8.4) |
@@ -6025,13 +6118,15 @@ Sprint 3. Cuando una decisión del Sprint 3 reemplaza a una anterior, lo dice.
 | D-84 | URLs firmadas: subida 30 minutos; miniatura, vista web e imprimible 1 hora; descarga 5 minutos. Se piden cada vez y no se guardan en el cliente. S3 permite CORS y `Range` | Flujo de vistas previas (miniatura: 1 hora; el resto, "minutos u horas"). Los 30 minutos de subida, la hora de la vista y los 5 minutos de la descarga los fija este contrato (P-06) |
 | D-85 | El PDF imprimible con vistas estándar de un modelo 3D es **opcional**: `hasPrintable` dice si existe; si no, el cliente imprime la vista actual del visor | Flujo de vistas previas ("Opcional para 3D") |
 | D-86 | Un archivo no se modifica y sus derivados no se regeneran: si el archivo cambia, se sube uno nuevo | Flujo de vistas previas |
-| D-87 | Un archivo subido y todavía sin solicitud está **suelto**: lo borra quien lo subió (`DELETE /files/{fileId}`) y, si no, el backend lo elimina a las **24 horas** | HU-13 (escenario 16) pide que una solicitud cancelada no guarde documentación. Las 24 horas las fija este contrato (P-06) |
-| D-88 | Ven y descargan un archivo adjunto los usuarios con acceso a solicitudes y cotizaciones (`ERP` o `EC`); un archivo suelto, solo quien lo subió. Para el resto, `404 FILE_NOT_FOUND` | Flujo de vistas previas ("solo usuarios con acceso a la cotización") y `07-matriz-rbac.md` (planos: ERP, EC y JT; el JT no tiene endpoints en este sprint) |
+| D-87 | **No hay archivos sueltos**: todo archivo pertenece a una solicitud desde que se crea. Un registro cuya subida no se confirmó no se muestra y el backend lo elimina a las **24 horas** | Definido por el equipo (05/12/2026). Cumple HU-13 (escenario 16): si se cancela antes de confirmar, no se guarda nada. Las 24 horas las fija este contrato (P-06) |
+| D-88 | Ven y descargan los archivos los usuarios con acceso a solicitudes y cotizaciones (`ERP` o `EC`); sube `ERP`. Para el resto, `404 FILE_NOT_FOUND` | Flujo de vistas previas ("solo usuarios con acceso a la cotización") y `07-matriz-rbac.md` (planos: ERP, EC y JT; el JT no tiene endpoints en este sprint) |
 | D-89 | Cada `GET /files/{fileId}/download` queda en una auditoría con usuario, archivo y fecha y hora, que no se expone ni se modifica | Flujo de vistas previas y RNF10 |
 | D-90 | La vista web de un DWG o un DXF es un **PDF** (no SVG) | El flujo admite los dos. Con PDF hay un solo visor 2D (pdf.js) y la impresión a escala es la misma que la de los PDF |
-| D-91 | El recurso archivo usa nombres en inglés y códigos en mayúsculas: `fileName`, `category` (`TWO_D`, `THREE_D`, `IMAGE`), `status` (`PROCESSING`, `READY`, `NO_PREVIEW`), `thumbnailUrl`, `sizeBytes`; los identificadores son enteros | Convención del contrato (D-03, §2). El flujo los propone en castellano (`nombre`, `categoria`, `estado`, `miniaturaUrl`, `tam`) e `id` de texto |
-| D-92 | Los ítems devuelven sus archivos completos (`documents`) en lugar de solo sus identificadores; el alta y la modificación siguen recibiendo `documentIds` | El flujo pide la miniatura de cada archivo vinculado al pedir un ítem |
+| D-91 | El recurso archivo usa nombres en inglés y códigos en mayúsculas: `fileName`, `category` (`TWO_D`, `THREE_D`, `IMAGE`), `status` (`PROCESSING`, `READY`, `NO_PREVIEW`), `thumbnailUrl`, `sizeBytes`. Su `id` es un **UUID** (texto), como en la tabla `file` | Convención del contrato (D-03, §2). El `id` UUID lo definió el equipo (05/12/2026): no es enumerable, como el de la sesión |
+| D-92 | Los ítems devuelven sus archivos completos (`documents`) en lugar de solo sus identificadores; el alta y la modificación reciben `documentIds` (UUID) | El flujo pide la miniatura de cada archivo vinculado al pedir un ítem |
 | D-93 | Los totales y cada ítem informan por separado el descuento general y el del ítem (`generalDiscountAmount`, `itemDiscountAmount`, `itemDiscountsAmount`) | El prototipo V3.2 los muestra separados en el resumen de las condiciones comerciales |
+| D-94 | Un archivo se asocia **como máximo a una pieza**, al vincularlo por primera vez a un ítem. Un archivo de otra pieza no se vincula (`409 FILE_BELONGS_TO_OTHER_PART`). Los planos de una pieza a lo largo del tiempo son los archivos con su `partId`; qué archivos usó cada ítem queda en su propia vinculación | Definido por el equipo (05/12/2026): la pieza acumula su documentación (RN06, RN47) y el ítem conserva la suya (opción b) |
+| D-95 | La modificación de un ítem es un **`PATCH`**: solo cambia lo que llega; las listas de componentes que llegan son completas y se identifican por número. Los procesos propios, los tercerizados y los repuestos se numeran dentro de su ítem, cada tipo por separado, y **los números no se reutilizan** | Definido por el equipo (05/12/2026). Un solo `PATCH` al confirmar respeta HU-14.1 (escenario 31): cancelar no guarda nada |
 
 ### 8.2 Puntos abiertos
 
@@ -6104,8 +6199,8 @@ necesitan un código al migrar (P-07).
   para `EC` y reactivación de encargados.
 - **Archivos:** URLs firmadas de subida y de lectura de S3; verificación de la
   subida al confirmar; worker que genera miniaturas y vistas web (con su cola y
-  sus conversores, que requieren un ADR, P-09); limpieza de archivos sueltos a
-  las 24 horas; tabla de auditoría de descargas. En el bucket: CORS para el
+  sus conversores, que requieren un ADR, P-09); limpieza de las subidas sin
+  confirmar a las 24 horas; tabla de auditoría de descargas. En el bucket: CORS para el
   origen del frontend y `Range` habilitado. La API no recibe archivos, así que
   nginx no necesita un límite de cuerpo grande.
 - **Cálculos:** costos, precios, descuentos, seña y días hábiles en componentes
@@ -6212,9 +6307,9 @@ incorporar la autenticación a la vez.
 
 | Jira    | CU    | Qué entra al contrato                                                                                                                                                                  |
 | ------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| DTC-2   | 13    | `POST /quotation-requests` con los archivos ya subidos, sin cotización, con número correlativo; `GET /quotation-assignees`; listado y detalle; `/files` con subida directa a S3, vistas previas, impresión y descarga auditada |
+| DTC-2   | 13    | `POST /quotation-requests` sin cotización, con la documentación subida después a S3, con número correlativo; `GET /quotation-assignees`; listado y detalle; `/files` con subida directa a S3, vistas previas, impresión y descarga auditada |
 | DTC-1   | 14    | `POST /quotations` en `DRAFT` con número `COT-n-m`, `PATCH` de datos generales, `DELETE` del borrador y `POST …/issue` con vencimiento en días hábiles                                |
-| DTC-228 | 14.1  | Búsqueda de piezas por plano y sin plano; `POST`, `PUT` y `DELETE` de ítems con la pieza, los componentes y el cálculo de costos y precios                                            |
+| DTC-228 | 14.1  | Búsqueda de piezas por plano y sin plano; `POST`, `PATCH` y `DELETE` de ítems con la pieza, los componentes y el cálculo de costos y precios                                            |
 | DTC-229 | 14.3  | `PUT …/commercial-conditions`: condición de pago, descuento general y por ítem, seña y recálculo                                                                                      |
 | DTC-3   | 15    | `GET /quotations` con siete filtros y `GET /quotations/{quotationId}` según el rol; `GET /quotation-responsibles`                                                                      |
 | DTC-214 | 54    | `POST /auth/change-password`, que cierra las demás sesiones                                                                                                                           |
@@ -6223,9 +6318,9 @@ incorporar la autenticación a la vez.
 Además: el contrato describe los endpoints del Sprint 1 (D-54) y `GET /materials`
 suma `search`.
 
-En números: **66 endpoints** (26 nuevos del Sprint 3), 14 enumerados (11 nuevos o
+En números: **65 endpoints** (25 nuevos del Sprint 3), 14 enumerados (11 nuevos o
 documentados en el Sprint 3), 57 códigos de error (21 nuevos, 1 que deja de
-usarse), ningún código HTTP nuevo, 93 decisiones (D-54 a D-93 nuevas) y 10 puntos
+usarse), ningún código HTTP nuevo, 95 decisiones (D-54 a D-95 nuevas) y 10 puntos
 abiertos.
 
 ### Resumen del Sprint 2 (historial)

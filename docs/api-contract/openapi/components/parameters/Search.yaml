@@ -1,0 +1,7 @@
+name: search
+in: query
+required: false
+description: Texto a buscar, sin distinguir mayúsculas ni acentos.
+schema:
+  type: string
+  maxLength: 120

@@ -1,0 +1,22 @@
+type: object
+required: [file, upload]
+properties:
+  file:
+    $ref: './File.yaml'
+  upload:
+    type: object
+    description: Subida directa a S3, sin `Authorization`.
+    required: [method, url, headers, expiresAt]
+    properties:
+      method:
+        type: string
+        enum: [PUT]
+      url:
+        type: string
+      headers:
+        type: object
+        additionalProperties:
+          type: string
+      expiresAt:
+        type: string
+        format: date-time

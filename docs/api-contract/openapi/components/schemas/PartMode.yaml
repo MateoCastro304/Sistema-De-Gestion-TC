@@ -1,0 +1,3 @@
+type: string
+description: Cómo se identifica la pieza de un ítem nuevo.
+enum: [EXISTING, NEW, NEW_REVISION, NEW_VARIANT, NEW_WITHOUT_DRAWING]

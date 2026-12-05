@@ -1,0 +1,18 @@
+type: object
+required: [requestId, currency, exchangeRate, validityDays]
+properties:
+  requestId:
+    type: integer
+  currency:
+    $ref: './Currency.yaml'
+  exchangeRate:
+    $ref: './PositiveAmount.yaml'
+  validityDays:
+    type: integer
+    minimum: 1
+    maximum: 365
+    description: Días hábiles.
+  notes:
+    type: string
+    nullable: true
+    maxLength: 1000

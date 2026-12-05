@@ -1,30 +1,22 @@
 type: object
-description: |
-  Alta de proveedor. Solo `legalName` y `supplierType` son obligatorios; el
-  resto se puede omitir. El proveedor queda activo.
-additionalProperties: false
-required:
-  - legalName
-  - supplierType
+required: [legalName, supplierType]
 properties:
   legalName:
-    $ref: './Supplier.yaml#/properties/legalName'
+    type: string
+    maxLength: 80
   supplierType:
-    $ref: './Supplier.yaml#/properties/supplierType'
+    $ref: './SupplierType.yaml'
   cuit:
-    $ref: './Supplier.yaml#/properties/cuit'
+    type: string
+    pattern: '^[0-9]{2}-[0-9]{8}-[0-9]$'
   contactName:
-    $ref: './Supplier.yaml#/properties/contactName'
+    type: string
   contactEmail:
-    $ref: './Supplier.yaml#/properties/contactEmail'
+    type: string
+    format: email
   contactPhone:
     type: string
-    maxLength: 50
-    description: |
-      Teléfono de contacto, de 8 a 15 dígitos con `+` internacional opcional.
-      Acepta espacios, guiones, puntos y paréntesis, que se descartan al guardar.
-    example: +54 9 351 444-5678
   address:
-    $ref: './Supplier.yaml#/properties/address'
+    type: string
   observation:
-    $ref: './Supplier.yaml#/properties/observation'
+    type: string

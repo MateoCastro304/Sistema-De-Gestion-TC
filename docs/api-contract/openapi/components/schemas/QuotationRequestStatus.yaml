@@ -1,0 +1,3 @@
+type: string
+description: Estado de la solicitud. Lo calcula el backend.
+enum: [PENDING, IN_QUOTATION, CONCLUDED, DISMISSED]

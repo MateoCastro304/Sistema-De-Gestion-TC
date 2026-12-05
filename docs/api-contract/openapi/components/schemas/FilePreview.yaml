@@ -1,0 +1,15 @@
+type: object
+required: [fileId, category, previewFormat, url, expiresAt]
+properties:
+  fileId:
+    type: string
+    format: uuid
+  category:
+    $ref: './FileCategory.yaml'
+  previewFormat:
+    $ref: './PreviewFormat.yaml'
+  url:
+    type: string
+  expiresAt:
+    type: string
+    format: date-time

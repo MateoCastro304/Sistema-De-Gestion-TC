@@ -1,6 +1,6 @@
 apis:
   main:
-    root: ../../docs/openapi/openapi.yaml
+    root: ../../docs/api-contract/openapi/openapi.yaml
 extends:
   # recommended-strict = the recommended rules, with warnings turned into errors.
   # Same principle as ESLint (--max-warnings 0): a warning nobody reads is

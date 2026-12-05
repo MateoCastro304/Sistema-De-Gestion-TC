@@ -1,56 +1,29 @@
 type: object
-description: |
-  Fábrica cliente: la persona jurídica a la que se factura. Sus personas de
-  contacto son los encargados (`/factories/{factoryId}/managers`).
-
-  La baja es lógica (`PATCH /factories/{id}/deactivate`): una fábrica dada de
-  baja se sigue devolviendo con `isActive` en `false`.
-
-  A diferencia del resto de la API, `id` y `categoryId` se serializan como
-  string, y los campos opcionales vacíos como `""` en vez de `null`.
-required:
-  - id
-  - legalName
-  - cuit
-  - address
-  - payMethod
-  - categoryId
-  - isActive
+description: Fábrica cliente. `id` y `categoryId` viajan como texto.
+required: [id, legalName, code, cuit, categoryId, address, paymentTerms, active, activeManagerCount]
 properties:
   id:
     type: string
-    pattern: '^[0-9]+$'
-    description: Identificador único (entero serializado como string).
-    readOnly: true
-    example: '1'
+    example: '3'
   legalName:
     type: string
-    maxLength: 100
-    description: Razón social. Única entre las fábricas activas, sin distinguir mayúsculas.
-    example: OxyCAM S.A.
+  code:
+    type: string
+    pattern: '^[A-Z0-9]{3}$'
+    example: OXY
   cuit:
     type: string
+    nullable: true
     pattern: '^[0-9]{11}$'
-    description: |
-      CUIT, 11 dígitos sin separadores. Único entre las fábricas activas.
-      Inmutable: no se puede modificar.
-    example: '33709123454'
-  address:
-    type: string
-    maxLength: 255
-    description: Dirección; `""` si no tiene.
-    example: Ruta 9 Km 12, Córdoba
-  payMethod:
-    type: string
-    maxLength: 255
-    description: Aclaraciones sobre el pago (texto libre); `""` si no tiene.
-    example: Transferencia a 30 días
   categoryId:
     type: string
-    pattern: '^[0-9]+$'
-    description: Rubro de la fábrica (`/categories/{id}`), serializado como string.
-    example: '1'
-  isActive:
+  address:
+    type: string
+    nullable: true
+  paymentTerms:
+    type: string
+    nullable: true
+  active:
     type: boolean
-    description: '`false` si fue dada de baja.'
-    example: true
+  activeManagerCount:
+    type: integer

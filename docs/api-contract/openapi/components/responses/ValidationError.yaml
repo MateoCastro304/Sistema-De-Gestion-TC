@@ -1,0 +1,5 @@
+description: '`VALIDATION_ERROR`.'
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/Error.yaml'

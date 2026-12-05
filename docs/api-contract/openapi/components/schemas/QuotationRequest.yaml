@@ -1,0 +1,107 @@
+type: object
+required: [id, number, code, status, requestDate, customerReference, description, manager, factory, assignee, documents, quotations, dismissal, createdAt]
+properties:
+  id:
+    type: integer
+  number:
+    type: integer
+  code:
+    type: string
+    example: COT-123
+  status:
+    $ref: './QuotationRequestStatus.yaml'
+  requestDate:
+    type: string
+    format: date
+  customerReference:
+    type: string
+    nullable: true
+  description:
+    type: string
+  manager:
+    type: object
+    required: [factoryId, id, firstName, lastName, mail, phone, active]
+    properties:
+      factoryId:
+        type: string
+      id:
+        type: string
+      firstName:
+        type: string
+      lastName:
+        type: string
+      mail:
+        type: string
+        nullable: true
+      phone:
+        type: string
+        nullable: true
+      active:
+        type: boolean
+  factory:
+    type: object
+    required: [id, legalName, code, cuit, categoryName, paymentTerms, active]
+    properties:
+      id:
+        type: string
+      legalName:
+        type: string
+      code:
+        type: string
+      cuit:
+        type: string
+        nullable: true
+      categoryName:
+        type: string
+      paymentTerms:
+        type: string
+        nullable: true
+      active:
+        type: boolean
+  assignee:
+    $ref: './PersonSummary.yaml'
+  documents:
+    type: array
+    items:
+      $ref: './File.yaml'
+  quotations:
+    type: array
+    items:
+      type: object
+      required: [id, code, status, responsible, itemCount, currency, finalPrice, expiresAt]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+          example: COT-123-1
+        status:
+          $ref: './QuotationStatus.yaml'
+        responsible:
+          $ref: './PersonSummary.yaml'
+        itemCount:
+          type: integer
+        currency:
+          $ref: './Currency.yaml'
+        finalPrice:
+          type: number
+          nullable: true
+        expiresAt:
+          type: string
+          format: date
+          nullable: true
+  dismissal:
+    type: object
+    nullable: true
+    description: Siempre `null` en el Sprint 3.
+    properties:
+      date:
+        type: string
+        format: date
+      reason:
+        type: string
+      by:
+        $ref: './PersonSummary.yaml'
+  createdAt:
+    type: string
+    format: date-time

@@ -1,0 +1,26 @@
+parameters:
+  - $ref: '../components/parameters/FileId.yaml'
+get:
+  summary: Descargar el original
+  description: 'Rol: `ERP` o `EC`. Cada pedido queda auditado.'
+  operationId: downloadFile
+  tags: [Archivos]
+  responses:
+    '200':
+      description: URL firmada del original (5 minutos).
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/FileDownload.yaml'
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`FILE_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

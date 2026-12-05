@@ -1,0 +1,26 @@
+parameters:
+  - $ref: '../components/parameters/CategoryId.yaml'
+post:
+  summary: Reactivar rubro
+  description: 'Rol: `ERP`.'
+  operationId: restoreCategory
+  tags: [Rubros]
+  responses:
+    '200':
+      description: Rubro reactivado.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Category.yaml'
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`CATEGORY_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

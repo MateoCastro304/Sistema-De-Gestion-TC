@@ -1,0 +1,38 @@
+parameters:
+  - $ref: '../components/parameters/QuotationId.yaml'
+post:
+  summary: Agregar ítem
+  description: 'Rol: `EC`. Registra la pieza si es nueva.'
+  operationId: createQuotationItem
+  tags: [Ítems y piezas]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/QuotationItemCreate.yaml'
+  responses:
+    '201':
+      description: La cotización completa.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Quotation.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`QUOTATION_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`QUOTATION_NOT_DRAFT`, `PART_ALREADY_EXISTS`, `PART_DRAWING_EXISTS` o `FILE_BELONGS_TO_OTHER_PART`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

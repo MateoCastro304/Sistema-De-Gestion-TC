@@ -1,29 +1,45 @@
+post:
+  summary: Registrar rubro
+  description: 'Rol: `ERP`. Si hay uno dado de baja con ese nombre, lo reactiva.'
+  operationId: createCategory
+  tags: [Rubros]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/CategoryInput.yaml'
+  responses:
+    '201':
+      description: Rubro registrado.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Category.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '409':
+      description: '`CATEGORY_NAME_TAKEN`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
 get:
   summary: Consultar rubros
-  description: |
-    **Rol:** `ERP`.
-
-    Lista paginada de rubros, ordenada por identificador. Sin `active` devuelve
-    solo los activos; con `active=false`, solo los dados de baja.
+  description: 'Rol: `ERP`.'
   operationId: listCategories
-  tags:
-    - Rubros
-  x-roles:
-    - ERP
+  tags: [Rubros]
   parameters:
-    - $ref: '../components/parameters/PageParam.yaml'
-    - $ref: '../components/parameters/LimitParam.yaml'
-    - name: name
-      in: query
-      required: false
-      description: Rubros cuyo nombre contiene el texto, sin distinguir mayúsculas.
-      schema:
-        type: string
-      example: auto
+    - $ref: '../components/parameters/Page.yaml'
+    - $ref: '../components/parameters/Limit.yaml'
     - name: active
       in: query
       required: false
-      description: '`true` (por defecto): solo los activos. `false`: solo los dados de baja.'
+      description: '`true`: solo activos; `false`: solo dados de baja.'
       schema:
         type: boolean
         default: true
@@ -34,96 +50,9 @@ get:
         application/json:
           schema:
             $ref: '../components/schemas/CategoryList.yaml'
-          example:
-            items:
-              - id: 1
-                name: Metalúrgica
-                active: true
-                createdAt: '2026-08-22T15:30:00.000Z'
-                updatedAt: '2026-08-22T15:30:00.000Z'
-              - id: 2
-                name: Autopartes
-                active: true
-                createdAt: '2026-08-22T15:31:00.000Z'
-                updatedAt: '2026-08-22T15:31:00.000Z'
-            total: 2
-            page: 1
-            limit: 20
     '400':
-      $ref: '../components/responses/InvalidQuery.yaml'
+      $ref: '../components/responses/ValidationError.yaml'
     '401':
       $ref: '../components/responses/Unauthorized.yaml'
     '403':
       $ref: '../components/responses/Forbidden.yaml'
-
-post:
-  summary: Registrar rubro
-  description: |
-    **Rol:** `ERP`.
-
-    Registra un rubro, que queda activo. El nombre es la clave del rubro
-    (a diferencia de Manager/Factory/Supplier, que usan un cuit/cuil
-    opcional): si el nombre es de un rubro dado de baja, esta operación lo
-    reactiva en vez de crear un duplicado.
-  operationId: createCategory
-  tags:
-    - Rubros
-  x-roles:
-    - ERP
-  requestBody:
-    required: true
-    content:
-      application/json:
-        schema:
-          $ref: '../components/schemas/CategoryCreate.yaml'
-        example:
-          name: Metalúrgica
-  responses:
-    '201':
-      description: Rubro registrado, o reactivado si ya existía uno dado de baja con ese nombre.
-      content:
-        application/json:
-          schema:
-            $ref: '../components/schemas/Category.yaml'
-          example:
-            id: 1
-            name: Metalúrgica
-            active: true
-            createdAt: '2026-08-22T15:30:00.000Z'
-            updatedAt: '2026-08-22T15:30:00.000Z'
-    '400':
-      description: '`VALIDATION_ERROR`: el nombre falta, tiene menos de 3 caracteres o más de 80.'
-      content:
-        application/json:
-          schema:
-            $ref: '../components/schemas/Error.yaml'
-          example:
-            statusCode: 400
-            error: Bad Request
-            code: VALIDATION_ERROR
-            message: name must be longer than or equal to 3 characters
-            path: /api/categories
-            timestamp: '2026-10-15T13:00:00.000Z'
-            details:
-              - field: name
-                message: name must be longer than or equal to 3 characters
-    '401':
-      $ref: '../components/responses/Unauthorized.yaml'
-    '403':
-      $ref: '../components/responses/Forbidden.yaml'
-    '409':
-      description: '`CATEGORY_NAME_TAKEN`: el nombre ya es de un rubro activo (sin distinguir mayúsculas).'
-      content:
-        application/json:
-          schema:
-            $ref: '../components/schemas/Error.yaml'
-          example:
-            statusCode: 409
-            error: Conflict
-            code: CATEGORY_NAME_TAKEN
-            message: Ya existe un rubro con ese nombre
-            path: /api/categories
-            timestamp: '2026-10-15T13:00:00.000Z'
-            details:
-              - field: name
-                message: Ya existe un rubro con ese nombre
