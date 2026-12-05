@@ -1,0 +1,11 @@
+type: object
+required: [factoryId, id, firstName, lastName]
+properties:
+  factoryId:
+    type: string
+  id:
+    type: string
+  firstName:
+    type: string
+  lastName:
+    type: string

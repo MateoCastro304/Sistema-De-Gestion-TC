@@ -1,0 +1,15 @@
+type: object
+required: [type, fileName, mimeType, sizeBytes]
+properties:
+  type:
+    $ref: './DocumentType.yaml'
+  fileName:
+    type: string
+    maxLength: 255
+    description: Su extensión tiene que ser una de las del `type`.
+  mimeType:
+    type: string
+  sizeBytes:
+    type: integer
+    minimum: 1
+    maximum: 52428800

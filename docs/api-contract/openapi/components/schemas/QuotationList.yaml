@@ -1,0 +1,48 @@
+allOf:
+  - $ref: './PageMeta.yaml'
+  - type: object
+    required: [items]
+    properties:
+      items:
+        type: array
+        items:
+          type: object
+          required: [id, code, status, request, manager, factory, responsible, currency, itemCount, finalPrice, expiresAt]
+          properties:
+            id:
+              type: integer
+            code:
+              type: string
+            status:
+              $ref: './QuotationStatus.yaml'
+            request:
+              type: object
+              required: [id, code, requestDate, description]
+              properties:
+                id:
+                  type: integer
+                code:
+                  type: string
+                requestDate:
+                  type: string
+                  format: date
+                description:
+                  type: string
+            manager:
+              $ref: './ManagerRef.yaml'
+            factory:
+              $ref: './FactoryRef.yaml'
+            responsible:
+              $ref: './PersonSummary.yaml'
+            currency:
+              $ref: './Currency.yaml'
+            itemCount:
+              type: integer
+            finalPrice:
+              type: number
+              nullable: true
+              description: '`null` sin ítems.'
+            expiresAt:
+              type: string
+              format: date
+              nullable: true

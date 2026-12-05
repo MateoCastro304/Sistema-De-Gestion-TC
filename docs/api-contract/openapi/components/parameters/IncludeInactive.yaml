@@ -1,0 +1,7 @@
+name: includeInactive
+in: query
+required: false
+description: '`true` incluye los dados de baja.'
+schema:
+  type: boolean
+  default: false

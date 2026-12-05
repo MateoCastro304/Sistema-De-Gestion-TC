@@ -1,9 +1,0 @@
-name: id
-in: path
-required: true
-description: Identificador del recurso. Un valor que no es un entero responde `400`.
-schema:
-  type: integer
-  format: int64
-  minimum: 1
-example: 1

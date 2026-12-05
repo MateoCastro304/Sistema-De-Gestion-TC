@@ -1,0 +1,9 @@
+type: object
+required: [percentage, reason]
+properties:
+  percentage:
+    $ref: './Percentage.yaml'
+  reason:
+    type: string
+    minLength: 1
+    maxLength: 200

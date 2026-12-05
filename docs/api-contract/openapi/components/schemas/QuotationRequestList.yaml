@@ -1,0 +1,39 @@
+allOf:
+  - $ref: './PageMeta.yaml'
+  - type: object
+    required: [items]
+    properties:
+      items:
+        type: array
+        items:
+          type: object
+          required: [id, number, code, status, requestDate, customerReference, description, manager, factory, assignee, documentCounts]
+          properties:
+            id:
+              type: integer
+            number:
+              type: integer
+            code:
+              type: string
+            status:
+              $ref: './QuotationRequestStatus.yaml'
+            requestDate:
+              type: string
+              format: date
+            customerReference:
+              type: string
+              nullable: true
+            description:
+              type: string
+            manager:
+              $ref: './ManagerRef.yaml'
+            factory:
+              $ref: './FactoryRef.yaml'
+            assignee:
+              $ref: './PersonSummary.yaml'
+            documentCounts:
+              type: object
+              description: Cantidad de archivos por `DocumentType`.
+              additionalProperties:
+                type: integer
+              example: { REQUEST_PDF: 1, DRAWING: 2, PATTERN_PHOTO: 0, MODEL_3D: 0 }

@@ -1,0 +1,3 @@
+type: string
+description: Moneda de la cotización.
+enum: [ARS, USD]

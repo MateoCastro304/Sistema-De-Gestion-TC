@@ -1,0 +1,17 @@
+type: object
+required: [paintType, supplierId, liters, pricePerLiter, hoursPerUnit, hourlyRate]
+properties:
+  paintType:
+    type: string
+    maxLength: 100
+  supplierId:
+    type: integer
+    description: Proveedor activo de tipo `PAINT`.
+  liters:
+    $ref: './PositiveAmount.yaml'
+  pricePerLiter:
+    $ref: './PositiveAmount.yaml'
+  hoursPerUnit:
+    $ref: './PositiveAmount.yaml'
+  hourlyRate:
+    $ref: './PositiveAmount.yaml'

@@ -1,0 +1,70 @@
+type: object
+description: |
+  Solo cambia lo que llega; al menos un campo. `type` y `part` no se modifican.
+  Las listas de componentes y `documentIds` son la lista completa que tiene que
+  quedar: un elemento con `id` modifica ese componente, sin `id` es nuevo y el
+  que no figura se elimina.
+minProperties: 1
+properties:
+  description:
+    type: string
+    minLength: 1
+    maxLength: 300
+  quantity:
+    type: integer
+    minimum: 1
+    maximum: 1000000
+  deliveryDays:
+    type: integer
+    minimum: 1
+    maximum: 365
+  documentIds:
+    $ref: './ItemDocumentIds.yaml'
+  material:
+    type: object
+    description: Solo los campos que cambian. No admite `null`.
+    minProperties: 1
+    properties:
+      materialId:
+        type: integer
+      presentation:
+        type: string
+        maxLength: 100
+      unit:
+        $ref: './MeasureUnit.yaml'
+      supplierId:
+        type: integer
+      quantity:
+        $ref: './PositiveAmount.yaml'
+      unitPrice:
+        $ref: './PositiveAmount.yaml'
+  painting:
+    type: object
+    nullable: true
+    description: Crea o modifica la pintura con los campos que llegan. `null` la quita.
+    properties:
+      paintType:
+        type: string
+        maxLength: 100
+      supplierId:
+        type: integer
+      liters:
+        $ref: './PositiveAmount.yaml'
+      pricePerLiter:
+        $ref: './PositiveAmount.yaml'
+      hoursPerUnit:
+        $ref: './PositiveAmount.yaml'
+      hourlyRate:
+        $ref: './PositiveAmount.yaml'
+  ownProcesses:
+    type: array
+    items:
+      $ref: './ItemOwnProcessInput.yaml'
+  outsourcedProcesses:
+    type: array
+    items:
+      $ref: './ItemOutsourcedProcessInput.yaml'
+  spareParts:
+    type: array
+    items:
+      $ref: './ItemSparePartInput.yaml'

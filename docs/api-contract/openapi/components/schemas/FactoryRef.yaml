@@ -1,0 +1,9 @@
+type: object
+required: [id, legalName, code]
+properties:
+  id:
+    type: string
+  legalName:
+    type: string
+  code:
+    type: string

@@ -1,0 +1,3 @@
+type: string
+description: Formato de la vista web.
+enum: [PDF, GLB, IMAGE]

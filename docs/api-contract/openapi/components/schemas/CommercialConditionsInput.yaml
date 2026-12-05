@@ -1,0 +1,28 @@
+type: object
+description: Reemplazo completo. Un descuento que no llega se quita.
+required: [paymentTerms]
+properties:
+  paymentTerms:
+    type: string
+    minLength: 1
+    maxLength: 200
+  generalDiscount:
+    type: object
+    allOf:
+      - $ref: './Discount.yaml'
+    nullable: true
+  itemDiscounts:
+    type: array
+    items:
+      allOf:
+        - $ref: './Discount.yaml'
+        - type: object
+          required: [itemId]
+          properties:
+            itemId:
+              type: integer
+  downPaymentPercentage:
+    type: number
+    allOf:
+      - $ref: './Percentage.yaml'
+    nullable: true

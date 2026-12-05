@@ -1,0 +1,5 @@
+description: '`INVALID_PATH_PARAMETER`.'
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/Error.yaml'

@@ -1,0 +1,29 @@
+parameters:
+  - $ref: '../components/parameters/FactoryId.yaml'
+  - $ref: '../components/parameters/ManagerId.yaml'
+patch:
+  summary: Dar de baja encargado
+  description: 'Rol: `ERP`.'
+  operationId: deactivateManager
+  tags: [Encargados]
+  responses:
+    '204':
+      description: Encargado dado de baja.
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`MANAGER_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`MANAGER_INACTIVE`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

@@ -27,7 +27,7 @@ Diferencias entre documentos detectadas durante la reorganización de la documen
 | DOC-19 | Presentaciones del material: modelo de dominio frente al prototipo V3.1 | Abierta |
 | DOC-20 | Alta de proveedores por el Jefe de Taller: matriz de permisos frente a lo implementado | Abierta |
 | DOC-21 | Formatos de la documentación: HU-13, CU-13 y RNF17 frente al flujo de vistas previas | Decidida en el contrato (D-59) |
-| DOC-22 | Documentación de una solicitud cancelada: HU-13 frente a la subida previa | Decidida en el contrato (D-87) |
+| DOC-22 | Documentación de una solicitud cancelada: HU-13 frente a la subida previa | Resuelta (05/12/2026): la documentación se sube después del alta (D-57, D-87) |
 
 ---
 
@@ -155,4 +155,6 @@ La [matriz de permisos](../dominio/Matriz%20de%20permisos.md) da al JT el alta d
 ### DOC-22 · Documentación de una solicitud cancelada
 
 [HU-13](../dominio/historias-de-usuario/sprint3/hu-13-registrar-solicitud-de-cotizacion.md) (escenario 16) dice que, al cancelar, «no registra la solicitud ni almacena la documentación». Con la subida directa a S3 del flujo de vistas previas, los archivos se guardan antes de confirmar la solicitud. El contrato los trata como archivos sueltos: el cliente los borra al cancelar y el backend elimina a las 24 horas los que queden (D-87).
+
+> **Resuelta el 05/12/2026.** El equipo definió que la solicitud se registra primero y la documentación se sube después, ya asociada a ella: si se cancela antes de confirmar, no se guarda nada y no hay archivos sueltos (D-57 y D-87 del contrato).
 

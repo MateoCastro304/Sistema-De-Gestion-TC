@@ -1,0 +1,17 @@
+type: object
+required: [materialId, presentation, unit, supplierId, quantity, unitPrice]
+properties:
+  materialId:
+    type: integer
+  presentation:
+    type: string
+    maxLength: 100
+  unit:
+    $ref: './MeasureUnit.yaml'
+  supplierId:
+    type: integer
+    description: Proveedor activo de tipo `MATERIAL`.
+  quantity:
+    $ref: './PositiveAmount.yaml'
+  unitPrice:
+    $ref: './PositiveAmount.yaml'

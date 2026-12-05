@@ -1,0 +1,7 @@
+allOf:
+  - $ref: './FileUrl.yaml'
+  - type: object
+    required: [fileName]
+    properties:
+      fileName:
+        type: string

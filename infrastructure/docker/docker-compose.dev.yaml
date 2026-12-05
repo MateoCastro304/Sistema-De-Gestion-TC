@@ -103,9 +103,9 @@ services:
     networks:
       - torneria-network
     volumes:
-      # Dentro del contenedor la ruta sigue siendo /docs/openapi: es la que
-      # espera tooling/openapi (redocly.yaml y package.json).
-      - ../../docs/api-contract/openapi:/docs/openapi:ro
+      # Misma ruta relativa que en el repositorio (desde /app, ../../docs/...):
+      # es la que esperan redocly.yaml y package.json de tooling/openapi.
+      - ../../docs/api-contract/openapi:/docs/api-contract/openapi:ro
       - ../../build:/build
 
   openapi-docs:

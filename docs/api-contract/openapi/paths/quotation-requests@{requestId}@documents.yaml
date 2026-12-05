@@ -1,0 +1,38 @@
+parameters:
+  - $ref: '../components/parameters/RequestId.yaml'
+post:
+  summary: Pedir la subida de un archivo
+  description: 'Rol: `ERP`. Registra el archivo en la solicitud y devuelve una URL firmada de S3 (30 minutos).'
+  operationId: createRequestDocument
+  tags: [Archivos]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/FileUploadRequest.yaml'
+  responses:
+    '201':
+      description: Archivo registrado en `PROCESSING` y URL de subida.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/FileUpload.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`QUOTATION_REQUEST_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`QUOTATION_REQUEST_CLOSED`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

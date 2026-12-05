@@ -1,0 +1,31 @@
+type: object
+description: Archivo de la documentación. Las URLs firmadas se piden cada vez.
+required: [id, type, category, fileName, extension, sizeBytes, status, thumbnailUrl, hasPrintable, partId]
+properties:
+  id:
+    type: string
+    format: uuid
+  type:
+    $ref: './DocumentType.yaml'
+  category:
+    $ref: './FileCategory.yaml'
+  fileName:
+    type: string
+  extension:
+    type: string
+    example: step
+  sizeBytes:
+    type: integer
+  status:
+    $ref: './PreviewStatus.yaml'
+  thumbnailUrl:
+    type: string
+    nullable: true
+    description: URL firmada de la miniatura (1 hora); `null` si `status` no es `READY`.
+  hasPrintable:
+    type: boolean
+    description: '`true` si hay PDF imprimible (modelos 3D).'
+  partId:
+    type: integer
+    nullable: true
+    description: Pieza a la que quedó asociado al vincularlo a un ítem.

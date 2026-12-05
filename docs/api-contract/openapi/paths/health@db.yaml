@@ -1,0 +1,9 @@
+get:
+  summary: Estado del servicio y de la base
+  description: Público. Su cuerpo no forma parte del contrato.
+  operationId: healthDb
+  tags: [Sistema]
+  security: []
+  responses:
+    '200':
+      description: Servicio y base operativos.

@@ -5,6 +5,12 @@
 # when the session had already expired or no token arrived (CU-52, escenario 5;
 # D-09 of docs/api-contract/API_CONTRACT_SPRINT_2.md). Adding a 4XX would
 # document a response that never happens.
-../../docs/openapi/paths/auth@logout.yaml:
+../../docs/api-contract/openapi/paths/auth@logout.yaml:
   operation-4xx-response:
     - '#/post/responses'
+#
+# GET /health/db is public and its body is not part of the contract (D-80 of
+# docs/api-contract/API_CONTRACT_SPRINT_3.md): the contract only fixes the 200.
+../../docs/api-contract/openapi/paths/health@db.yaml:
+  operation-4xx-response:
+    - '#/get/responses'

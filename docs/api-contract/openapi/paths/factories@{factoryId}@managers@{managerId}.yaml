@@ -1,0 +1,63 @@
+parameters:
+  - $ref: '../components/parameters/FactoryId.yaml'
+  - $ref: '../components/parameters/ManagerId.yaml'
+get:
+  summary: Consultar encargado
+  description: 'Rol: `ERP`.'
+  operationId: getManager
+  tags: [Encargados]
+  responses:
+    '200':
+      description: El encargado.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Manager.yaml'
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`MANAGER_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+patch:
+  summary: Modificar encargado
+  description: 'Rol: `ERP`.'
+  operationId: updateManager
+  tags: [Encargados]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/ManagerUpdate.yaml'
+  responses:
+    '200':
+      description: Encargado modificado.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Manager.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`MANAGER_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`MANAGER_MAIL_TAKEN`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

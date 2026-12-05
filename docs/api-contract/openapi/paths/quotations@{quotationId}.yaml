@@ -1,0 +1,88 @@
+parameters:
+  - $ref: '../components/parameters/QuotationId.yaml'
+get:
+  summary: Consultar cotización
+  description: 'Rol: `ERP` o `EC`. Para el `ERP`, los ítems no traen el desglose de costos.'
+  operationId: getQuotation
+  tags: [Cotizaciones]
+  responses:
+    '200':
+      description: La cotización.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Quotation.yaml'
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`QUOTATION_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+patch:
+  summary: Modificar datos generales del borrador
+  description: 'Rol: `EC`.'
+  operationId: updateQuotation
+  tags: [Cotizaciones]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/QuotationUpdate.yaml'
+  responses:
+    '200':
+      description: Cotización modificada.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Quotation.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`QUOTATION_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`QUOTATION_NOT_DRAFT`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+delete:
+  summary: Eliminar borrador
+  description: 'Rol: `EC`. El número no se reutiliza.'
+  operationId: deleteQuotation
+  tags: [Cotizaciones]
+  responses:
+    '204':
+      description: Borrador eliminado.
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`QUOTATION_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`QUOTATION_NOT_DRAFT`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

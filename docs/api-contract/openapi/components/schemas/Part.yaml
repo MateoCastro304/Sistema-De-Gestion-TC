@@ -1,0 +1,25 @@
+type: object
+description: Pieza de una fábrica. Con plano (número, revisión, variante) o sin plano (código interno).
+required: [id, drawingNumber, revision, variant, internalCode, name]
+properties:
+  id:
+    type: integer
+  drawingNumber:
+    type: string
+    nullable: true
+    example: P-450
+  revision:
+    type: string
+    nullable: true
+  variant:
+    type: string
+    nullable: true
+  internalCode:
+    type: string
+    nullable: true
+    example: OXY-0001
+  name:
+    type: string
+  issuedQuotationCount:
+    type: integer
+    description: Solo en las búsquedas de piezas.

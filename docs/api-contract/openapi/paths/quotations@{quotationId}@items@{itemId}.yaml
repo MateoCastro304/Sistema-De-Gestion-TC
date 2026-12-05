@@ -1,0 +1,65 @@
+parameters:
+  - $ref: '../components/parameters/QuotationId.yaml'
+  - $ref: '../components/parameters/ItemId.yaml'
+patch:
+  summary: Modificar ítem
+  description: 'Rol: `EC`. Solo cambia lo que llega; se aplica todo junto o nada.'
+  operationId: updateQuotationItem
+  tags: [Ítems y piezas]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/QuotationItemPatch.yaml'
+  responses:
+    '200':
+      description: La cotización completa.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Quotation.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`QUOTATION_NOT_FOUND` o `QUOTATION_ITEM_NOT_FOUND`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`QUOTATION_NOT_DRAFT` o `FILE_BELONGS_TO_OTHER_PART`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+delete:
+  summary: Eliminar ítem
+  description: 'Rol: `EC`.'
+  operationId: deleteQuotationItem
+  tags: [Ítems y piezas]
+  responses:
+    '204':
+      description: Ítem eliminado.
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`QUOTATION_NOT_FOUND` o `QUOTATION_ITEM_NOT_FOUND`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`QUOTATION_NOT_DRAFT`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

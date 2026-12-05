@@ -1,0 +1,145 @@
+type: object
+description: |
+  Ítem de la cotización. Para el `ERP` no viajan `material`, `ownProcesses`,
+  `outsourcedProcesses`, `painting`, `spareParts` ni `costs`.
+required: [id, position, type, part, description, quantity, deliveryDays, documents, discount, generalDiscountAmount, itemDiscountAmount, grossUnitPrice, grossTotalPrice, unitPrice, totalPrice]
+properties:
+  id:
+    type: integer
+  position:
+    type: integer
+  type:
+    $ref: './ItemType.yaml'
+  part:
+    $ref: './Part.yaml'
+  description:
+    type: string
+  quantity:
+    type: integer
+  deliveryDays:
+    type: integer
+  documents:
+    type: array
+    items:
+      $ref: './File.yaml'
+  material:
+    type: object
+    properties:
+      materialId:
+        type: integer
+      name:
+        type: string
+      quality:
+        type: string
+      presentation:
+        type: string
+      unit:
+        $ref: './MeasureUnit.yaml'
+      supplier:
+        $ref: './SupplierRef.yaml'
+      quantity:
+        type: number
+      unitPrice:
+        type: number
+      cost:
+        type: number
+  ownProcesses:
+    type: array
+    items:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: Número dentro del ítem. No se reutiliza.
+        processTypeId:
+          type: integer
+        processTypeName:
+          type: string
+        description:
+          type: string
+        hoursPerUnit:
+          type: number
+        hourlyRate:
+          type: number
+        costPerUnit:
+          type: number
+  outsourcedProcesses:
+    type: array
+    items:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: Número dentro del ítem. No se reutiliza.
+        name:
+          type: string
+        description:
+          type: string
+        supplier:
+          $ref: './SupplierRef.yaml'
+        totalCost:
+          type: number
+  painting:
+    type: object
+    nullable: true
+    properties:
+      paintType:
+        type: string
+      supplier:
+        $ref: './SupplierRef.yaml'
+      liters:
+        type: number
+      pricePerLiter:
+        type: number
+      supplyCost:
+        type: number
+      hoursPerUnit:
+        type: number
+      hourlyRate:
+        type: number
+      laborCostPerUnit:
+        type: number
+  spareParts:
+    type: array
+    items:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: Número dentro del ítem. No se reutiliza.
+        description:
+          type: string
+        supplier:
+          $ref: './SupplierRef.yaml'
+        quantityPerUnit:
+          type: number
+        unitPrice:
+          type: number
+        costPerUnit:
+          type: number
+  costs:
+    type: object
+    properties:
+      batchCost:
+        type: number
+      unitCost:
+        type: number
+      totalCost:
+        type: number
+  discount:
+    type: object
+    allOf:
+      - $ref: './Discount.yaml'
+    nullable: true
+  generalDiscountAmount:
+    type: number
+  itemDiscountAmount:
+    type: number
+  grossUnitPrice:
+    type: number
+  grossTotalPrice:
+    type: number
+  unitPrice:
+    type: number
+  totalPrice:
+    type: number

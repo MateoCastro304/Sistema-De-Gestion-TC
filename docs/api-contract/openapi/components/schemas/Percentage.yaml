@@ -1,0 +1,6 @@
+type: number
+description: Mayor a 0 y menor a 100, hasta dos decimales.
+exclusiveMinimum: true
+minimum: 0
+exclusiveMaximum: true
+maximum: 100
