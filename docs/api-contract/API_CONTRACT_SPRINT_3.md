@@ -1,0 +1,5893 @@
+# API Contract — Sprint 3
+
+Contrato de la API de Castro Tornería S.R.L. al cierre del **Sprint 3**. A
+diferencia de las versiones anteriores, este documento describe **la API
+completa**: lo que el Sprint 3 agrega, todo el contrato del Sprint 2
+(`API_CONTRACT_SPRINT_2.md`), con lo que el Sprint 3 le cambia, y los endpoints
+del Sprint 1, que hasta ahora solo estaban descriptos en el OpenAPI.
+
+Este documento es la **fuente de verdad** de la API. Ante cualquier diferencia
+con `docs/api-contract/openapi/`, manda este documento.
+
+| Campo            | Valor                                                                                                                         |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Versión          | Sprint 3                                                                                                                      |
+| Fecha            | 05/12/2026                                                                                                                    |
+| Sprint           | DTC Sprint 3 (Jira, proyecto DTC)                                                                                             |
+| Versión anterior | `docs/api-contract/API_CONTRACT_SPRINT_2.md` (15/10/2026), incluida completa en esta                                          |
+| Fuente de verdad | `docs/prototipo/Castro Torneria - Prototipo (un solo archivo) V3.1.html`                                                      |
+| Relacionado      | Historias de `docs/dominio/historias-de-usuario/sprint3/`, `docs/dominio/Matriz de permisos.md` y el resto de `docs/dominio/` |
+| Sprint 1         | Endpoints descriptos a partir de los tests de integración del backend (`backend/test/`), que reflejan lo implementado         |
+
+Cuando una historia de usuario, los documentos de `docs/dominio` y el prototipo
+no coinciden, este contrato **sigue al prototipo** y lo deja asentado en la
+[sección 8](#8-observaciones). Los documentos se usan para lo que el prototipo
+no define (reglas de seguridad, trazabilidad, formatos). Las dudas que el
+prototipo y los documentos no resolvían se definieron con el equipo y también
+figuran en la sección 8.
+
+**Alcance del Sprint 3:** las seis historias del sprint "DTC Sprint 3" en Jira,
+más el ajuste de fábricas que el prototipo incorpora, descripto en
+`docs/dominio/historias-de-usuario/sprint3/fix-fabricas-codigo-condicion-de-pago-y-baja.md`.
+
+| Jira    | CU    | Historia                          | Endpoints                                                                                                                                       |
+| ------- | ----- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| DTC-2   | 13    | Registrar solicitud de cotización | `POST /quotation-requests`, `GET /quotation-assignees`, `GET /quotation-requests`, `GET /quotation-requests/{requestId}`, `GET …/download-url` |
+| DTC-1   | 14    | Registrar cotización              | `POST /quotations`, `GET /quotations/{quotationId}`, `PATCH /quotations/{quotationId}`, `DELETE /quotations/{quotationId}`, `POST …/issue`     |
+| DTC-228 | 14.1  | Registrar ítem de cotización      | `GET /factories/{factoryId}/parts`, `GET …/parts/without-drawing`, `POST`, `PUT` y `DELETE /quotations/{quotationId}/items…`                   |
+| DTC-229 | 14.3  | Aplicar condiciones comerciales   | `PUT /quotations/{quotationId}/commercial-conditions`                                                                                           |
+| DTC-3   | 15    | Consultar cotizaciones            | `GET /quotations`, `GET /quotations/{quotationId}`, `GET /quotation-responsibles`                                                               |
+| DTC-214 | 54    | Cambiar contraseña                | `POST /auth/change-password`                                                                                                                    |
+| —       | 58–61 | Fix de fábricas                   | `POST`, `PATCH` y `GET /factories…`, `PATCH …/deactivate`, `GET /managers`, `POST …/managers/{managerId}/restore`                              |
+
+El detalle de lo que el Sprint 2 había definido (alcance, decisiones D-01 a
+D-53) se conserva en las secciones 7 y 8.
+
+## Tabla de contenidos
+
+- [1. Resumen de Endpoints](#1-resumen-de-endpoints)
+- [2. Enumerados](#2-enumerados)
+- [3. Endpoints](#3-endpoints)
+    - [3.1 Sesión: /auth](#31-sesión-auth)
+    - [3.2 Empleados: /employees](#32-empleados-employees)
+    - [3.3 Usuarios: /users](#33-usuarios-users)
+    - [3.4 Tipos de proceso: /process-types](#34-tipos-de-proceso-process-types)
+    - [3.5 Tipo de cambio: /exchange-rate](#35-tipo-de-cambio-exchange-rate)
+    - [3.6 Materiales: /materials](#36-materiales-materials)
+    - [3.7 Proveedores: /suppliers](#37-proveedores-suppliers)
+    - [3.8 Rubros: /categories](#38-rubros-categories)
+    - [3.9 Fábricas: /factories](#39-fábricas-factories)
+    - [3.10 Encargados: /managers](#310-encargados-managers)
+    - [3.11 Solicitudes de cotización](#311-solicitudes-de-cotización)
+    - [3.12 Cotizaciones](#312-cotizaciones)
+    - [3.13 Ítems y piezas](#313-ítems-y-piezas)
+    - [3.14 Condiciones comerciales](#314-condiciones-comerciales)
+- [4. Información general](#4-información-general)
+- [5. Convenciones de respuestas](#5-convenciones-de-respuestas)
+- [6. Códigos HTTP](#6-códigos-http)
+- [7. Cambios respecto del Sprint 2](#7-cambios-respecto-del-sprint-2)
+- [8. Observaciones](#8-observaciones)
+- [9. Resumen por historia](#9-resumen-por-historia)
+
+---
+
+## 1. Resumen de Endpoints
+
+| Método   | Endpoint                                                             | Autenticación | Rol (lectura / escritura) | Descripción                                   | CU             | Sprint |
+| -------- | -------------------------------------------------------------------- | :-----------: | ------------------------- | --------------------------------------------- | -------------- | :----: |
+| `POST`   | `/auth/login`                                                        |      No       | -                         | Iniciar sesión                                | 53             |   2    |
+| `POST`   | `/auth/refresh`                                                      |   Cookie ¹    | -                         | Renovar el token de acceso                    | 53             |   2    |
+| `POST`   | `/auth/logout`                                                       |   Cookie ¹    | -                         | Cerrar sesión                                 | 52             |   2    |
+| `POST`   | `/auth/change-password`                                              |      Sí       | Cualquiera (US)           | Cambiar la contraseña propia                  | 54             |   3    |
+| `GET`    | `/health/db`                                                         |      No       | -                         | Estado del servicio y de la base              | -              |   1    |
+| `POST`   | `/employees`                                                         |      Sí       | `AS`                      | Registrar empleado                            | 45             |   2    |
+| `GET`    | `/employees`                                                         |      Sí       | `AS`                      | Consultar empleados                           | 47             |   2    |
+| `GET`    | `/employees/{employeeId}`                                            |      Sí       | `AS`                      | Consultar empleado                            | 47             |   2    |
+| `POST`   | `/users`                                                             |      Sí       | `AS`                      | Registrar usuario                             | 05             |   2    |
+| `GET`    | `/users`                                                             |      Sí       | `AS`                      | Consultar usuarios                            | 07             |   2    |
+| `GET`    | `/users/{userId}`                                                    |      Sí       | `AS`                      | Consultar usuario                             | 07             |   2    |
+| `POST`   | `/process-types`                                                     |      Sí       | `AT` o `EC`               | Registrar tipo de proceso                     | 09             |   2    |
+| `GET`    | `/process-types`                                                     |      Sí       | `AT` o `EC`               | Consultar tipos de proceso                    | 11             |   2    |
+| `GET`    | `/process-types/{processTypeId}`                                     |      Sí       | `AT` o `EC`               | Consultar tipo de proceso                     | 11             |   2    |
+| `PATCH`  | `/process-types/{processTypeId}`                                     |      Sí       | `AT` o `EC`               | Modificar tipo de proceso                     | 10             |   2    |
+| `GET`    | `/process-types/{processTypeId}/history`                             |      Sí       | `AT` o `EC`               | Consultar el historial de precios             | 10, 11         |   2    |
+| `GET`    | `/exchange-rate`                                                     |      Sí       | `AT` o `EC`               | Consultar el tipo de cambio actual            | 09, 10, 14     |   2    |
+| `POST`   | `/materials`                                                         |      Sí       | `AT` o `EC`               | Registrar material                            | 37             |   2    |
+| `GET`    | `/materials`                                                         |      Sí       | `AT` o `EC`               | Consultar materiales (`search` nuevo)         | 39, 14.1       |  2 ²   |
+| `GET`    | `/materials/names`                                                   |      Sí       | `AT` o `EC`               | Consultar los nombres de material             | 37, 39         |   2    |
+| `POST`   | `/suppliers`                                                         |      Sí       | `AT` o `EC`               | Registrar proveedor                           | 33             |   1    |
+| `GET`    | `/suppliers`                                                         |      Sí       | `AT` o `EC`               | Consultar proveedores                         | 35             |   1    |
+| `GET`    | `/suppliers/{supplierId}`                                            |      Sí       | `AT` o `EC`               | Consultar proveedor                           | 35             |   1    |
+| `PATCH`  | `/suppliers/{supplierId}`                                            |      Sí       | `AT` o `EC`               | Modificar proveedor                           | 34             |   1    |
+| `DELETE` | `/suppliers/{supplierId}`                                            |      Sí       | `AT` o `EC`               | Dar de baja proveedor                         | 36             |   1    |
+| `POST`   | `/categories`                                                        |      Sí       | `ERP`                     | Registrar rubro                               | 41             |   1    |
+| `GET`    | `/categories`                                                        |      Sí       | `ERP`                     | Consultar rubros                              | 43             |   1    |
+| `GET`    | `/categories/{categoryId}`                                           |      Sí       | `ERP`                     | Consultar rubro                               | 43             |   1    |
+| `PATCH`  | `/categories/{categoryId}`                                           |      Sí       | `ERP`                     | Modificar rubro                               | 42             |   1    |
+| `POST`   | `/categories/{categoryId}/restore`                                   |      Sí       | `ERP`                     | Reactivar rubro                               | 44             |   1    |
+| `DELETE` | `/categories/{categoryId}`                                           |      Sí       | `ERP`                     | Dar de baja rubro                             | 44             |   1    |
+| `POST`   | `/factories`                                                         |      Sí       | `ERP`                     | Registrar fábrica                             | 58             |  1 ²   |
+| `GET`    | `/factories`                                                         |      Sí       | `ERP` o `EC`              | Consultar fábricas                            | 60, 15         |  1 ²   |
+| `GET`    | `/factories/{factoryId}`                                             |      Sí       | `ERP` o `EC`              | Consultar fábrica                             | 60             |  1 ²   |
+| `PATCH`  | `/factories/{factoryId}`                                             |      Sí       | `ERP`                     | Modificar fábrica                             | 59             |  1 ²   |
+| `PATCH`  | `/factories/{factoryId}/deactivate`                                  |      Sí       | `ERP`                     | Dar de baja fábrica (con sus encargados)      | 61             |  1 ²   |
+| `POST`   | `/factories/{factoryId}/managers`                                    |      Sí       | `ERP`                     | Registrar encargado                           | 01             |   1    |
+| `GET`    | `/managers`                                                          |      Sí       | `ERP` o `EC`              | Consultar encargados                          | 03, 13, 15     |  1 ²   |
+| `GET`    | `/factories/{factoryId}/managers/{managerId}`                        |      Sí       | `ERP`                     | Consultar encargado                           | 03             |   1    |
+| `PATCH`  | `/factories/{factoryId}/managers/{managerId}`                        |      Sí       | `ERP`                     | Modificar encargado                           | 02             |   1    |
+| `PATCH`  | `/factories/{factoryId}/managers/{managerId}/deactivate`             |      Sí       | `ERP`                     | Dar de baja encargado                         | 04             |   1    |
+| `POST`   | `/factories/{factoryId}/managers/{managerId}/restore`                |      Sí       | `ERP`                     | Reactivar encargado                           | 04             |   3    |
+| `GET`    | `/factories/{factoryId}/parts`                                       |      Sí       | `EC`                      | Buscar piezas por número de plano             | 14.1           |   3    |
+| `GET`    | `/factories/{factoryId}/parts/without-drawing`                       |      Sí       | `EC`                      | Consultar piezas sin plano                    | 14.1           |   3    |
+| `POST`   | `/quotation-requests`                                                |      Sí       | `ERP`                     | Registrar solicitud de cotización             | 13             |   3    |
+| `GET`    | `/quotation-requests`                                                |      Sí       | `ERP` o `EC`              | Consultar solicitudes                         | 13, 14         |   3    |
+| `GET`    | `/quotation-requests/{requestId}`                                    |      Sí       | `ERP` o `EC`              | Consultar solicitud                           | 13, 14         |   3    |
+| `GET`    | `/quotation-requests/{requestId}/documents/{documentId}/download-url` |     Sí       | `ERP` o `EC`              | URL firmada de un archivo                     | 13, 14         |   3    |
+| `GET`    | `/quotation-assignees`                                               |      Sí       | `ERP` o `EC`              | Nombres de los EC activos                     | 13             |   3    |
+| `POST`   | `/quotations`                                                        |      Sí       | `EC`                      | Crear cotización (borrador)                   | 14             |   3    |
+| `GET`    | `/quotations`                                                        |      Sí       | `ERP` o `EC`              | Consultar cotizaciones                        | 15             |   3    |
+| `GET`    | `/quotations/{quotationId}`                                          |      Sí       | `ERP` o `EC` ³            | Consultar cotización                          | 14, 15         |   3    |
+| `PATCH`  | `/quotations/{quotationId}`                                          |      Sí       | `EC`                      | Modificar datos generales del borrador        | 14             |   3    |
+| `DELETE` | `/quotations/{quotationId}`                                          |      Sí       | `EC`                      | Eliminar borrador                             | 14             |   3    |
+| `POST`   | `/quotations/{quotationId}/issue`                                    |      Sí       | `EC`                      | Emitir cotización                             | 14             |   3    |
+| `GET`    | `/quotation-responsibles`                                            |      Sí       | `ERP` o `EC`              | Nombres de los responsables de cotizaciones   | 15             |   3    |
+| `POST`   | `/quotations/{quotationId}/items`                                    |      Sí       | `EC`                      | Agregar ítem                                  | 14.1           |   3    |
+| `PUT`    | `/quotations/{quotationId}/items/{itemId}`                           |      Sí       | `EC`                      | Modificar ítem                                | 14.1           |   3    |
+| `DELETE` | `/quotations/{quotationId}/items/{itemId}`                           |      Sí       | `EC`                      | Eliminar ítem                                 | 14.1           |   3    |
+| `PUT`    | `/quotations/{quotationId}/commercial-conditions`                    |      Sí       | `EC`                      | Registrar condiciones comerciales             | 14.3           |   3    |
+
+¹ No llevan `Authorization`: la sesión se identifica con la cookie
+`refresh_token` que emite el login (ver [§3.1](#31-sesión-auth)).
+
+² Endpoint de un sprint anterior que el Sprint 3 modifica (ver
+[§7.2](#72-endpoints-de-sprints-anteriores-que-cambian)).
+
+³ El Encargado de Recepción la recibe sin el desglose de costos de los ítems
+(D-65).
+
+En total, **60 endpoints**: 22 del Sprint 1, 18 del Sprint 2 y **20 nuevos del
+Sprint 3**. La columna **Rol** sale de la [matriz de permisos](#permisos-por-rol)
+de la sección 4. "`AT` o `EC`" significa que alcanza con tener uno de los dos.
+
+---
+
+## 2. Enumerados
+
+Valores cerrados del contrato. El backend envía y recibe el código; el rótulo en
+castellano lo pone el cliente al mostrarlo.
+
+### `Role`
+
+| Código | Rótulo                    | Descripción (la que muestra el prototipo al asignar roles)                                                           |
+| ------ | ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `JT`   | Jefe de Taller            | Coordina y supervisa las órdenes de trabajo en el taller. No ve precios ni costos.                                   |
+| `ERP`  | Encargado de Recepción    | Registra las solicitudes de cotización y mantiene clientes, fábricas y rubros.                                       |
+| `EC`   | Encargado de Cotización   | Elabora y administra las cotizaciones solicitadas por los clientes. Incluye los permisos del Administrativo Técnico. |
+| `ER`   | Encargado de Reportes     | Obtiene información estadística y gerencial de la actividad.                                                         |
+| `AT`   | Administrativo Técnico    | Administra los catálogos de materiales, tipos de proceso y proveedores.                                              |
+| `AS`   | Administrador del Sistema | Gestiona empleados y usuarios, y asigna sus roles.                                                                   |
+
+Es un catálogo cerrado (RN44): los roles se corresponden con los actores internos
+del sistema y no se administran. Un usuario puede tener **más de un rol**; sus
+permisos son la suma de los de cada uno.
+
+El orden de la tabla es el del prototipo. Las listas de roles que devuelve la API
+vienen siempre en ese orden, sin importar el orden en que se enviaron.
+
+### `EmployeePosition`
+
+Puesto del empleado.
+
+| Código           | Rótulo         |
+| ---------------- | -------------- |
+| `ADMINISTRATION` | Administración |
+| `WORKSHOP_HEAD`  | Jefe de taller |
+| `HEAD`           | Jefe           |
+| `EMPLOYEE`       | Empleado       |
+
+No confundir con `Role`: el puesto es un dato del empleado; el rol es un permiso
+del usuario (RN44). Un empleado con puesto "Jefe de taller" no tiene el rol `JT`
+salvo que su usuario lo tenga asignado.
+
+### `UserStatus`
+
+Estado de un usuario. Lo calcula el backend; no se envía en ningún cuerpo.
+
+| Código     | Rótulo    | Significado                                                            |
+| ---------- | --------- | ---------------------------------------------------------------------- |
+| `ACTIVE`   | Activo    | Puede iniciar sesión                                                   |
+| `BLOCKED`  | Bloqueado | Tiene un bloqueo temporal vigente por intentos fallidos. Se levanta solo |
+| `INACTIVE` | Inactivo  | Dado de baja (o su empleado fue dado de baja). No puede iniciar sesión |
+
+Si un usuario está dado de baja y además bloqueado, su estado es `INACTIVE`.
+
+El bloqueo es **temporal y automático** (D-06, D-53): no es un dato del usuario sino
+un contador de intentos fallidos con vencimiento, así que se levanta solo al pasar
+el tiempo y no hay nada que desbloquear a mano.
+
+### `SupplierType`
+
+Tipo de proveedor (Sprint 1). Un proveedor tiene **un solo tipo**.
+
+| Código        | Rótulo      | Se elige en el ítem de cotización como proveedor de… |
+| ------------- | ----------- | ---------------------------------------------------- |
+| `MATERIAL`    | Material    | El material                                          |
+| `PROCESS`     | Tercerizado | Un proceso tercerizado                               |
+| `PAINT`       | Pintura     | El insumo de pintura                                 |
+| `REPLACEMENT` | Repuesto    | Un repuesto                                          |
+
+El prototipo permite varios tipos por proveedor; lo implementado admite uno
+solo (ver DOC-07 en `docs/seguimiento/inconsistencias-documentales.md`). Este
+contrato sigue lo implementado.
+
+### `QuotationRequestStatus`
+
+Estado de una solicitud de cotización (RN45, `06-maquinas-de-estado.md` §2). Lo
+calcula el backend; no se envía en ningún cuerpo.
+
+| Código         | Rótulo        | Significado                                                                                         |
+| -------------- | ------------- | --------------------------------------------------------------------------------------------------- |
+| `PENDING`      | Pendiente     | Registrada, sin cotizaciones. Está en la cola del Encargado de Cotización asignado                  |
+| `IN_QUOTATION` | En cotización | Tiene al menos una cotización y la demanda sigue abierta                                            |
+| `CONCLUDED`    | Concretada    | Todas sus cotizaciones están en un estado final y al menos una fue adjudicada. Final                |
+| `DISMISSED`    | Desestimada   | La demanda terminó sin trabajo. Final                                                               |
+
+Solo `PENDING` e `IN_QUOTATION` admiten nuevas cotizaciones. En este sprint no
+hay forma de llegar a `CONCLUDED` (requiere adjudicar, CU-23) ni a `DISMISSED`
+(CU-62): los valores se definen para que los listados no cambien cuando lleguen.
+
+### `QuotationStatus`
+
+Estado de una cotización (RN31, `06-maquinas-de-estado.md` §1). Lo calcula el
+backend.
+
+| Código              | Rótulo             | Significado                                                       |
+| ------------------- | ------------------ | ----------------------------------------------------------------- |
+| `DRAFT`             | Borrador           | Creada, en carga. Se modifica, se elimina y se emite              |
+| `QUOTED`            | Cotizado           | Emitida y vigente                                                 |
+| `EXPIRED`           | Vencido            | Venció sin adjudicarse. Final                                     |
+| `AWARDED`           | Adjudicado         | El cliente aprobó todos los ítems. Final                          |
+| `PARTIALLY_AWARDED` | Adjudicado parcial | El cliente aprobó algunos ítems. Final                            |
+
+En este sprint solo se llega a `DRAFT` y `QUOTED`. El vencimiento (CU-22) y la
+adjudicación (CU-23) son de sprints posteriores.
+
+### `Currency`
+
+Moneda de una cotización (RN28). Se elige al crearla y no cambia.
+
+| Código | Rótulo        |
+| ------ | ------------- |
+| `ARS`  | Pesos (ARS)   |
+| `USD`  | Dólares (USD) |
+
+### `ItemType`
+
+Tipo de ítem de cotización (RN10).
+
+| Código        | Rótulo           |
+| ------------- | ---------------- |
+| `SINGLE_PART` | Pieza individual |
+| `ASSEMBLY`    | Conjunto         |
+| `REPAIR`      | Reparación       |
+
+En este sprint **solo se acepta `SINGLE_PART`**: conjuntos y reparaciones son
+de CU-14.2. Un ítem con otro tipo responde `400 VALIDATION_ERROR`.
+
+### `DocumentType`
+
+Tipo de un archivo de la documentación de una solicitud (HU-13).
+
+| Código          | Rótulo                | Extensiones admitidas         | Cantidad por solicitud |
+| --------------- | --------------------- | ----------------------------- | ---------------------- |
+| `REQUEST_PDF`   | PDF de la solicitud   | `pdf`                         | 0 o 1                  |
+| `DRAWING`       | Planos                | `pdf`, `dwg`, `dxf`           | 0 o más                |
+| `PATTERN_PHOTO` | Fotos de pieza patrón | `jpg`, `jpeg`, `png`          | 0 o más                |
+| `MODEL_3D`      | Diseños 3D            | `step`, `stp`, `sldprt`       | 0 o más                |
+
+Las extensiones se comparan sin distinguir mayúsculas. No hay tope de archivos
+por solicitud; cada archivo pesa como máximo **50 MB** (RNF07).
+
+### `MeasureUnit`
+
+Unidad en la que se cotiza el material de un ítem (RN14).
+
+| Código | Rótulo         | El precio del material es… |
+| ------ | -------------- | -------------------------- |
+| `KG`   | Kilogramo (kg) | Por kilogramo              |
+| `M`    | Metro (m)      | Por metro                  |
+
+La elige el Encargado de Cotización al cargar el material; no se deduce de la
+presentación, que es texto libre (D-62).
+
+### `PartMode`
+
+Cómo se identifica la pieza de un ítem nuevo (HU-14.1, escenarios 1 a 12). Solo
+se usa en el cuerpo de [`POST /quotations/{quotationId}/items`](#post-quotationsquotationiditems).
+
+| Código                | Cuándo                                                                                          | Efecto                                                        |
+| --------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `EXISTING`            | El EC confirma que el ítem corresponde a una pieza de la fábrica (con plano o sin plano)        | El ítem se vincula a esa pieza                                |
+| `NEW`                 | El número de plano no existe en la fábrica                                                      | Se registra una pieza con ese plano y revisión                |
+| `NEW_REVISION`        | El plano existe en la fábrica con otras revisiones y el EC indica "revisión nueva"              | Se registra una pieza distinta con el mismo plano             |
+| `NEW_VARIANT`         | El plano y la revisión existen y el EC indica "variante nueva", describiendo la diferencia      | Se registra una pieza distinta con el mismo plano y revisión  |
+| `NEW_WITHOUT_DRAWING` | La pieza no tiene plano y no está entre las piezas sin plano de la fábrica                      | Se registra una pieza con un código interno nuevo (`OXY-0003`) |
+
+---
+
+## 3. Endpoints
+
+### 3.1 Sesión: /auth
+
+Iniciar, renovar y cerrar sesión (CU-53 y CU-52) y cambiar la contraseña
+(CU-54). Las reglas completas
+(duración, inactividad, bloqueo, revocación) están en [Sesión](#sesión), en la
+sección 4.
+
+La sesión usa **dos tokens**:
+
+| Token         | Dura                         | Dónde viaja                                                                  | Para qué                                              |
+| ------------- | ---------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `accessToken` | **15 minutos**               | En el cuerpo de la respuesta; el cliente lo manda en `Authorization: Bearer` | Autenticar cada petición a la API                     |
+| Refresh token | **7 días**, desde el ingreso | Solo en la cookie `refresh_token` (`HttpOnly`); nunca en el cuerpo           | Pedir un `accessToken` nuevo con `POST /auth/refresh` |
+
+Los 7 días del refresh token son la **duración máxima de la sesión**: pasado ese
+plazo hay que volver a ingresar, aunque se haya usado el sistema sin parar.
+Dentro de esos 7 días, la sesión además se cierra tras **30 minutos sin
+actividad** (RNF08).
+
+La sesión también vive **en el servidor**: cada ingreso registra una sesión en
+la base, con su inicio, su última actividad y, cuando termina, su fin y su
+motivo. Cada petición la verifica, así que cerrar sesión la invalida de verdad
+en el momento, aunque al `accessToken` le queden minutos (CU-52, escenario 3). El
+último acceso de un usuario sale de sus sesiones.
+
+---
+
+#### `POST /auth/login`
+
+Inicia una sesión con el nombre de usuario y la contraseña (CU-53).
+
+**Autenticación requerida:** No.
+
+**Cuerpo de la petición**
+
+```json
+{
+	"username": "wcastro",
+	"password": "Castro1977"
+}
+```
+
+| Campo      | Tipo   | Requerido | Restricciones                                                |
+| ---------- | ------ | :-------: | ------------------------------------------------------------ |
+| `username` | String |    Sí     | No vacío. Se compara sin distinguir mayúsculas de minúsculas |
+| `password` | String |    Sí     | No vacía. Se compara tal cual                                |
+
+**Parámetros de consulta**
+
+No requiere parámetros de consulta.
+
+**Efectos**
+
+- **Ingreso correcto.** Se abre una sesión nueva, el contador de intentos
+  fallidos vuelve a `0` y el inicio de la sesión pasa a ser el "Último acceso"
+  del usuario (`lastAccessAt`).
+- **Datos incorrectos.** Suma un intento fallido. Al **quinto intento fallido
+  consecutivo** desde el mismo usuario y la misma IP, el ingreso se bloquea
+  **temporalmente** (RNF08) y la respuesta ya es la del bloqueo. Cada bloqueo
+  nuevo dura más que el anterior: 90 segundos, 5, 15 y 30 minutos, y 1 hora.
+- **Bloqueo vigente.** Se rechaza con `423` **aunque la contraseña sea
+  correcta**. No suma intentos y no alarga el bloqueo. Termina solo.
+- **Usuario inexistente o dado de baja.** Se rechaza con el mismo mensaje que
+  una contraseña incorrecta y **cuenta como intento fallido**, igual que una
+  contraseña incorrecta: así la respuesta no revela si el usuario existe.
+- **Las sesiones abiertas no se cortan.** El bloqueo frena nuevos ingresos; no
+  cierra las sesiones que el usuario ya tenía abiertas.
+- **Campo vacío.** Se rechaza con `400` antes de intentar autenticar y **no
+  cuenta como intento** (CU-53, escenario 9).
+
+**Cómo lo usa el prototipo**
+
+| Pantalla                             | Respuesta                 | Qué muestra                                                                                    |
+| ------------------------------------ | ------------------------- | ---------------------------------------------------------------------------------------------- |
+| Ingreso, usuario o contraseña vacíos | `400 VALIDATION_ERROR`    | El error debajo de cada campo vacío                                                            |
+| Ingreso, datos incorrectos           | `401 INVALID_CREDENTIALS` | "Usuario o contraseña incorrectos"; conserva el usuario y limpia la contraseña                 |
+| Ingreso, usuario bloqueado           | `423 USER_BLOCKED`        | El mensaje del bloqueo; conserva el usuario y limpia la contraseña                             |
+| Ingreso correcto                     | `200`                     | La primera pantalla que permiten los roles, o "Todavía no hay módulos disponibles para tu rol" |
+
+**Respuestas**
+
+**`200 OK`**
+
+```json
+{
+	"accessToken": "eyJhbGciOi...",
+	"tokenType": "Bearer",
+	"expiresIn": 900,
+	"inactivityTimeoutSeconds": 1800,
+	"sessionExpiresAt": "2026-10-22T12:30:00.000Z",
+	"user": {
+		"id": 1,
+		"username": "wcastro",
+		"employee": {
+			"id": 1,
+			"firstName": "Walter",
+			"lastName": "Castro"
+		},
+		"roles": ["AS"],
+		"status": "ACTIVE",
+		"lastAccessAt": "2026-10-15T12:30:00.000Z",
+		"createdAt": "2026-03-12T12:00:00.000Z"
+	}
+}
+```
+
+Además, la respuesta emite la cookie del refresh token:
+
+```http
+Set-Cookie: refresh_token=<valor opaco>; HttpOnly; Secure; SameSite=Strict; Path=/api/auth; Max-Age=604800
+```
+
+| Campo                      | Tipo              | Descripción                                                                                                                                             |
+| -------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `accessToken`              | String            | Token que el cliente envía en `Authorization: Bearer` en todas las peticiones. Opaco para el cliente                                                    |
+| `tokenType`                | String            | Siempre `Bearer`                                                                                                                                        |
+| `expiresIn`                | Integer           | Segundos de vida del `accessToken`: `900` (15 minutos)                                                                                                  |
+| `inactivityTimeoutSeconds` | Integer           | Tiempo sin actividad tras el que la sesión se cierra, en segundos: `1800` (30 minutos). Permite que el cliente lleve su propio reloj, como el prototipo |
+| `sessionExpiresAt`         | String (ISO 8601) | Fin de la sesión por su duración máxima: el ingreso más 7 días. Es también el vencimiento del refresh token                                             |
+| `user`                     | Object            | El usuario de la sesión, con la misma estructura que [`GET /users/{userId}`](#get-usersuserid)                                                          |
+
+**Sobre la cookie:** el refresh token viaja **solo** en ella, nunca en el
+cuerpo, y `HttpOnly` impide que el código del navegador la lea. `Path=/api/auth`
+hace que el navegador la mande únicamente a los endpoints de sesión, no al
+resto de la API. `Max-Age` son los 7 días. El frontend y la API comparten origen
+(nginx deriva `/api` al backend), por eso alcanza con `SameSite=Strict`.
+
+**Sobre el `accessToken`:** el cliente lo guarda **en memoria**, no en
+`localStorage`: al recargar la página se pierde y se pide uno nuevo con
+[`POST /auth/refresh`](#post-authrefresh), que usa la cookie.
+
+`user.employee` trae el nombre de la persona: es lo que el prototipo muestra en
+el menú de usuario y en "Hola, Walter". `user.roles` es lo que el cliente usa
+para armar el menú (ver [Permisos por rol](#permisos-por-rol)).
+
+En esta respuesta `lastAccessAt` es el inicio de la sesión que se acaba de abrir.
+
+**`400 Bad Request`**
+
+```json
+{
+	"statusCode": 400,
+	"error": "Bad Request",
+	"code": "VALIDATION_ERROR",
+	"message": "Los datos enviados no son válidos.",
+	"path": "/api/auth/login",
+	"timestamp": "2026-10-15T12:30:00.000Z",
+	"details": [
+		{ "field": "username", "message": "Ingresá tu nombre de usuario" },
+		{ "field": "password", "message": "Ingresá tu contraseña" }
+	]
+}
+```
+
+**`401 Unauthorized`**
+
+```json
+{
+	"statusCode": 401,
+	"error": "Unauthorized",
+	"code": "INVALID_CREDENTIALS",
+	"message": "Usuario o contraseña incorrectos",
+	"path": "/api/auth/login",
+	"timestamp": "2026-10-15T12:30:00.000Z"
+}
+```
+
+El mensaje es el mismo si el usuario no existe, si la contraseña es incorrecta o
+si el usuario está dado de baja (CU-53, escenarios 2 y 4): no revela cuál de los
+dos datos falló.
+
+**`423 Locked`**
+
+```json
+{
+	"statusCode": 423,
+	"error": "Locked",
+	"code": "USER_BLOCKED",
+	"message": "Demasiados intentos fallidos. Esperá antes de volver a intentar.",
+	"path": "/api/auth/login",
+	"timestamp": "2026-10-15T12:30:00.000Z"
+}
+```
+
+Se responde en el quinto intento fallido consecutivo y en todo intento posterior
+mientras dure el bloqueo, con la contraseña correcta o no. **El bloqueo es
+temporal**: la respuesta trae el encabezado `Retry-After` con los segundos que
+faltan para poder volver a intentar, y pasado ese tiempo el ingreso vuelve a
+funcionar sin que nadie intervenga (D-06, D-53).
+
+```
+Retry-After: 90
+```
+
+Además del bloqueo por usuario e IP hay uno por **solo el usuario** (25 fallos en
+una hora, 15 minutos de espera), para contener los ataques repartidos entre
+varias IP. La respuesta es la misma.
+
+---
+
+#### `POST /auth/refresh`
+
+Entrega un `accessToken` nuevo a partir del refresh token de la cookie
+`refresh_token` (CU-53).
+
+**Autenticación requerida:** la cookie `refresh_token`, no el `accessToken`. El
+`accessToken` puede estar vencido; la sesión se identifica con la cookie. El
+endpoint no recibe cuerpo ni encabezado `Authorization`.
+
+El cliente lo usa en dos momentos:
+
+| Momento                                          | Qué pasa                                                                                                                                                                                |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Una petición responde `401 ACCESS_TOKEN_EXPIRED` | Pide un token nuevo y repite la petición. El usuario no se entera                                                                                                                       |
+| Al cargar o recargar la página                   | Como el `accessToken` vive en memoria, lo pide de nuevo. Si responde `200`, la sesión sigue y el prototipo vuelve a la pantalla en la que estaba; si responde `401`, muestra el ingreso |
+
+**Cuerpo de la petición**
+
+No requiere cuerpo.
+
+**Parámetros de consulta**
+
+No requiere parámetros de consulta.
+
+**Efectos**
+
+- **Rotación.** En cada uso el refresh token se **reemplaza** por uno nuevo, que
+  viaja en la misma cookie, y el anterior queda revocado. El nuevo vence **en el
+  mismo momento** que el original (`sessionExpiresAt`): renovar no estira la
+  sesión más allá de los 7 días desde el ingreso.
+- **Reuso de un refresh revocado.** Si llega un refresh token que ya fue
+  reemplazado, se considera robado y se **cierra la sesión entera**. La única
+  excepción son los 30 segundos siguientes a la rotación, para que dos pestañas
+  que renuevan a la vez no se cierren la sesión entre ellas (D-47).
+- **No cuenta como actividad.** Renovar el token no corre el reloj de
+  inactividad: si no, una pestaña abierta que renueva sola cada 15 minutos
+  mantendría la sesión viva para siempre. Cuenta la actividad del usuario, es
+  decir, las peticiones a la API con el `accessToken` (D-46).
+
+**Respuestas**
+
+**`200 OK`**
+
+```json
+{
+	"accessToken": "eyJhbGciOi...",
+	"tokenType": "Bearer",
+	"expiresIn": 900,
+	"inactivityTimeoutSeconds": 1800,
+	"sessionExpiresAt": "2026-10-22T14:02:00.000Z",
+	"user": {
+		"id": 7,
+		"username": "dcastro",
+		"employee": {
+			"id": 7,
+			"firstName": "Daniel",
+			"lastName": "Castro"
+		},
+		"roles": ["ERP", "EC"],
+		"status": "ACTIVE",
+		"lastAccessAt": "2026-10-15T14:02:00.000Z",
+		"createdAt": "2026-03-12T12:00:00.000Z"
+	}
+}
+```
+
+Además, la respuesta trae la cookie con el refresh token rotado:
+
+```http
+Set-Cookie: refresh_token=<nuevo valor opaco>; HttpOnly; Secure; SameSite=Strict; Path=/api/auth; Max-Age=<segundos hasta sessionExpiresAt>
+```
+
+Misma estructura que la respuesta de `POST /auth/login`. `user` trae los datos
+**vigentes**: si el Administrador cambió los roles del usuario después del
+ingreso, ya vienen los nuevos. `lastAccessAt` sigue siendo el inicio de esta
+sesión.
+
+**`401 Unauthorized`**
+
+La sesión se cerró por 30 minutos de inactividad:
+
+```json
+{
+	"statusCode": 401,
+	"error": "Unauthorized",
+	"code": "SESSION_EXPIRED",
+	"message": "Tu sesión expiró por inactividad",
+	"path": "/api/auth/refresh",
+	"timestamp": "2026-10-15T15:00:00.000Z"
+}
+```
+
+O se cumplieron los 7 días desde el ingreso:
+
+```json
+{
+	"statusCode": 401,
+	"error": "Unauthorized",
+	"code": "SESSION_EXPIRED",
+	"message": "Tu sesión expiró. Volvé a ingresar.",
+	"path": "/api/auth/refresh",
+	"timestamp": "2026-10-22T12:31:00.000Z"
+}
+```
+
+O no hay una sesión válida por cualquier otro motivo: no hay cookie, el refresh
+token no existe, la sesión se cerró con `POST /auth/logout`, se detectó el reuso
+de un refresh revocado, o el usuario quedó inactivo:
+
+```json
+{
+	"statusCode": 401,
+	"error": "Unauthorized",
+	"code": "UNAUTHENTICATED",
+	"message": "La autenticación es requerida.",
+	"path": "/api/auth/refresh",
+	"timestamp": "2026-10-15T15:00:00.000Z"
+}
+```
+
+En todos los casos, la respuesta borra la cookie:
+
+```http
+Set-Cookie: refresh_token=; HttpOnly; Secure; SameSite=Strict; Path=/api/auth; Max-Age=0
+```
+
+y el cliente muestra el ingreso, con "Tu sesión expiró por inactividad" cuando
+el `code` es `SESSION_EXPIRED`.
+
+---
+
+#### `POST /auth/logout`
+
+Cierra la sesión del usuario (CU-52).
+
+**Autenticación requerida:** No (nunca responde `401`). La sesión se identifica
+con la cookie `refresh_token` o, si no llega, con el `accessToken` de
+`Authorization`. Así se puede cerrar sesión aunque el `accessToken` esté vencido.
+
+**Cuerpo de la petición**
+
+No requiere cuerpo.
+
+**Parámetros de consulta**
+
+No requiere parámetros de consulta.
+
+**Efectos**
+
+- La sesión queda cerrada en el servidor, con su fecha y hora de fin y el motivo
+  `MANUAL`. Desde la próxima petición, el `accessToken` de esa sesión responde
+  `401 UNAUTHENTICATED` aunque no hayan pasado sus 15 minutos, y el refresh token
+  deja de servir (CU-52, escenario 3).
+- No afecta otras sesiones del mismo usuario en otros equipos.
+- La confirmación "Se van a perder los datos que no guardaste" es del cliente:
+  la pide antes de llamar a este endpoint.
+
+**Respuestas**
+
+**`204 No Content`**
+
+La respuesta no contiene cuerpo y borra la cookie:
+
+```http
+Set-Cookie: refresh_token=; HttpOnly; Secure; SameSite=Strict; Path=/api/auth; Max-Age=0
+```
+
+Responde `204` **siempre**, también si la sesión ya había expirado, ya estaba
+cerrada o no llegó ningún token: el usuario quería salir y ya está afuera, así
+que no hay error que mostrar (CU-52, escenario 5).
+
+---
+
+#### `POST /auth/change-password`
+
+Cambia la contraseña del usuario de la sesión (CU-54).
+
+**Autenticación requerida:** Sí (`Authorization: Bearer`). Lo puede usar
+cualquier usuario autenticado, tenga el rol que tenga (actor US).
+
+**Cuerpo de la petición**
+
+```json
+{
+	"currentPassword": "Castro1977",
+	"newPassword": "Torno2026x"
+}
+```
+
+| Campo             | Tipo   | Requerido | Restricciones                                                                     |
+| ----------------- | ------ | :-------: | --------------------------------------------------------------------------------- |
+| `currentPassword` | String |    Sí     | "Contraseña actual". No vacía. Se compara tal cual                                |
+| `newPassword`     | String |    Sí     | "Nueva contraseña". Mínimo 8 caracteres, al menos un número (RNF08), máximo 72    |
+
+**Lo que resuelve el cliente, no la API**
+
+- **"Repetir nueva contraseña"** se compara en el formulario. Si no coincide, el
+  cliente muestra "Las contraseñas nuevas no coinciden" y **no llama a la API**
+  (CA-3.3). A la API llega una sola contraseña nueva.
+
+**Orden de las validaciones**
+
+1. Campos vacíos y política de la contraseña nueva → `400 VALIDATION_ERROR`.
+2. Contraseña actual incorrecta → `400 INVALID_CURRENT_PASSWORD`.
+3. Contraseña nueva igual a la actual → `400 PASSWORD_REUSED`.
+
+**Efectos**
+
+- La contraseña se guarda con el mismo hash con sal que en el alta (RNF08). La
+  anterior deja de servir para iniciar sesión (CA-3.1).
+- **Se cierran las demás sesiones abiertas del usuario**, en otros equipos o
+  navegadores, con el motivo `PASSWORD_CHANGED`: desde su petición siguiente
+  responden `401 UNAUTHENTICATED`. **La sesión desde la que se hizo el cambio
+  sigue abierta**, con el mismo `accessToken` y el mismo refresh token (D-55).
+- **Una contraseña actual incorrecta no cuenta como intento fallido** para el
+  bloqueo del ingreso (D-55): ese contador es de `POST /auth/login`.
+- La regla "al menos un número" se aplica solo aquí. `POST /users` mantiene su
+  regla de 8 caracteres como mínimo (D-56).
+
+**Cómo lo usa el prototipo**
+
+"Cambiar contraseña", en el menú de usuario, abre una ventana con "Contraseña
+actual", "Nueva contraseña" y "Repetir nueva contraseña". Los errores se marcan
+debajo de cada campo; al terminar, muestra "Contraseña actualizada. La anterior
+ya no sirve para ingresar."
+
+**Respuestas**
+
+**`204 No Content`**
+
+Sin cuerpo.
+
+**`400 Bad Request`**
+
+Campos vacíos o contraseña nueva que no cumple la política (CA-3.4). El mensaje
+indica qué requisito falta:
+
+```json
+{
+	"statusCode": 400,
+	"error": "Bad Request",
+	"code": "VALIDATION_ERROR",
+	"message": "Los datos enviados no son válidos.",
+	"path": "/api/auth/change-password",
+	"timestamp": "2026-11-20T12:30:00.000Z",
+	"details": [
+		{
+			"field": "newPassword",
+			"message": "La contraseña no cumple con los requisitos establecidos. Falta: al menos un número."
+		}
+	]
+}
+```
+
+| Situación               | `field`           | `message`                                                                                   |
+| ----------------------- | ----------------- | ------------------------------------------------------------------------------------------- |
+| Actual vacía            | `currentPassword` | "Ingresá tu contraseña actual"                                                              |
+| Nueva vacía             | `newPassword`     | "Ingresá la nueva contraseña"                                                               |
+| Nueva fuera de política | `newPassword`     | "La contraseña no cumple con los requisitos establecidos. Falta: mínimo 8 caracteres y al menos un número." (lo que falte) |
+| Nueva de más de 72      | `newPassword`     | "La contraseña admite como máximo 72 caracteres"                                            |
+
+Contraseña actual incorrecta (CA-3.2). La contraseña vigente no cambia:
+
+```json
+{
+	"statusCode": 400,
+	"error": "Bad Request",
+	"code": "INVALID_CURRENT_PASSWORD",
+	"message": "La contraseña actual es incorrecta",
+	"path": "/api/auth/change-password",
+	"timestamp": "2026-11-20T12:30:00.000Z",
+	"details": [
+		{ "field": "currentPassword", "message": "La contraseña actual es incorrecta" }
+	]
+}
+```
+
+Contraseña nueva igual a la actual (CA-3.5):
+
+```json
+{
+	"statusCode": 400,
+	"error": "Bad Request",
+	"code": "PASSWORD_REUSED",
+	"message": "La nueva contraseña tiene que ser distinta de la actual. Elegí otra.",
+	"path": "/api/auth/change-password",
+	"timestamp": "2026-11-20T12:30:00.000Z",
+	"details": [
+		{
+			"field": "newPassword",
+			"message": "La nueva contraseña tiene que ser distinta de la actual. Elegí otra."
+		}
+	]
+}
+```
+
+`INVALID_CURRENT_PASSWORD` es un `400` y no un `401` a propósito: un `401` haría
+que el cliente intente renovar la sesión o la cierre (ver [Sesión](#sesión)), y
+lo que corresponde es marcar el campo.
+
+**`401 Unauthorized`**
+
+`401` de sesión: `ACCESS_TOKEN_EXPIRED`, `SESSION_EXPIRED` o `UNAUTHENTICATED`.
+
+---
+
+### 3.2 Empleados: /employees
+
+**Autenticación requerida:** Sí.
+**Rol requerido:** `AS`.
+
+Personal de la empresa (CU-45 y CU-47). Un empleado puede existir sin usuario:
+no todo el personal del taller usa el sistema.
+
+El recurso empleado tiene la siguiente estructura:
+
+| Campo       | Tipo               | Nulo | Descripción                                             |
+| ----------- | ------------------ | :--: | ------------------------------------------------------- |
+| `id`        | Integer            |  No  | Identificador único                                     |
+| `firstName` | String             |  No  | Nombre                                                  |
+| `lastName`  | String             |  No  | Apellido                                                |
+| `dni`       | String             |  No  | DNI, solo números (7 u 8). Único                        |
+| `position`  | `EmployeePosition` |  No  | Puesto                                                  |
+| `address`   | String \| `null`   |  Sí  | Dirección                                               |
+| `email`     | String \| `null`   |  Sí  | Correo electrónico                                      |
+| `phone`     | String \| `null`   |  Sí  | Teléfono                                                |
+| `active`    | Boolean            |  No  | `false` si fue dado de baja                             |
+| `user`      | Object \| `null`   |  Sí  | Su usuario del sistema, o `null` si no tiene. Ver abajo |
+| `createdAt` | String (ISO 8601)  |  No  | Fecha y hora del alta                                   |
+| `updatedAt` | String (ISO 8601)  |  No  | Fecha y hora de la última modificación                  |
+
+`user` es un resumen del usuario, para las columnas "Usuario" y "Roles" del
+listado y el recuadro "Usuario del sistema" del detalle:
+
+| Campo      | Tipo         | Descripción               |
+| ---------- | ------------ | ------------------------- |
+| `id`       | Integer      | Identificador del usuario |
+| `username` | String       | Nombre de usuario         |
+| `roles`    | `Role[]`     | Roles asignados           |
+| `status`   | `UserStatus` | Estado del usuario        |
+
+**Sobre `active`:** a diferencia de los proveedores del Sprint 1, un empleado
+dado de baja **no desaparece**: el prototipo lo sigue mostrando en el listado,
+en gris y con el estado "Inactivo", cuando se tilda "Incluir dados de baja"
+(D-17). La baja en sí (CU-48) no es de este sprint, así que en la práctica solo
+hay empleados inactivos si se cargaron así en la base.
+
+**Sobre `dni`:** viaja sin puntos. No puede haber dos empleados con el mismo DNI,
+**incluidos los dados de baja** (D-15).
+
+---
+
+#### `POST /employees`
+
+Registra un empleado (CU-45).
+
+También lo usa el formulario de usuario: "+ Registrar empleado" abre el mismo
+formulario en una ventana y, al registrarlo, el empleado queda elegido para el
+usuario nuevo.
+
+**Cuerpo de la petición**
+
+```json
+{
+	"firstName": "Julián",
+	"lastName": "Ferreyra",
+	"dni": "42345678",
+	"position": "EMPLOYEE",
+	"address": null,
+	"email": null,
+	"phone": "+54 351 555-1013"
+}
+```
+
+| Campo       | Tipo               | Requerido | Restricciones                                                     |
+| ----------- | ------------------ | :-------: | ----------------------------------------------------------------- |
+| `firstName` | String             |    Sí     | "Nombre". No vacío. Hasta 100 caracteres                          |
+| `lastName`  | String             |    Sí     | "Apellido". No vacío. Hasta 100 caracteres                        |
+| `dni`       | String             |    Sí     | "DNI". 7 u 8 dígitos, sin puntos. Único entre todos los empleados |
+| `position`  | `EmployeePosition` |    Sí     | "Puesto"                                                          |
+| `address`   | String \| `null`   |    No     | "Dirección". Hasta 200 caracteres                                 |
+| `email`     | String \| `null`   |    No     | "Email". Formato de correo válido. Hasta 120 caracteres           |
+| `phone`     | String \| `null`   |    No     | "Teléfono". Hasta 50 caracteres                                   |
+
+Los textos se guardan sin espacios al principio ni al final. Un campo opcional
+vacío (`""`) se guarda como `null`.
+
+**Efectos del alta**
+
+- El empleado queda **activo** y **sin usuario** (`user` en `null`).
+- No se avisa de un posible homónimo (D-18): lo que identifica a la persona es
+  el DNI.
+
+**Respuestas**
+
+**`201 Created`**
+
+```json
+{
+	"id": 13,
+	"firstName": "Julián",
+	"lastName": "Ferreyra",
+	"dni": "42345678",
+	"position": "EMPLOYEE",
+	"address": null,
+	"email": null,
+	"phone": "+54 351 555-1013",
+	"active": true,
+	"user": null,
+	"createdAt": "2026-10-15T13:05:00.000Z",
+	"updatedAt": "2026-10-15T13:05:00.000Z"
+}
+```
+
+**`400 Bad Request`**
+
+Faltan los obligatorios:
+
+```json
+{
+	"statusCode": 400,
+	"error": "Bad Request",
+	"code": "VALIDATION_ERROR",
+	"message": "Los datos enviados no son válidos.",
+	"path": "/api/employees",
+	"timestamp": "2026-10-15T13:05:00.000Z",
+	"details": [
+		{ "field": "firstName", "message": "Ingresá el nombre" },
+		{ "field": "lastName", "message": "Ingresá el apellido" },
+		{ "field": "dni", "message": "Ingresá el DNI" },
+		{ "field": "position", "message": "Elegí el puesto" }
+	]
+}
+```
+
+Formato inválido:
+
+```json
+{
+	"statusCode": 400,
+	"error": "Bad Request",
+	"code": "VALIDATION_ERROR",
+	"message": "Los datos enviados no son válidos.",
+	"path": "/api/employees",
+	"timestamp": "2026-10-15T13:05:00.000Z",
+	"details": [
+		{ "field": "dni", "message": "El DNI tiene que tener 7 u 8 números" },
+		{ "field": "email", "message": "Revisá el formato del email" }
+	]
+}
+```
+
+**`401 Unauthorized`**
+
+```json
+{
+	"statusCode": 401,
+	"error": "Unauthorized",
+	"code": "UNAUTHENTICATED",
+	"message": "La autenticación es requerida.",
+	"path": "/api/employees",
+	"timestamp": "2026-10-15T13:05:00.000Z"
+}
+```
+
+**`403 Forbidden`**
+
+```json
+{
+	"statusCode": 403,
+	"error": "Forbidden",
+	"code": "FORBIDDEN",
+	"message": "No tenés permisos para realizar esta operación.",
+	"path": "/api/employees",
+	"timestamp": "2026-10-15T13:05:00.000Z"
+}
+```
+
+**`409 Conflict`**
+
+```json
+{
+	"statusCode": 409,
+	"error": "Conflict",
+	"code": "EMPLOYEE_DNI_TAKEN",
+	"message": "Ya existe un empleado con ese DNI",
+	"path": "/api/employees",
+	"timestamp": "2026-10-15T13:05:00.000Z",
+	"details": [
+		{ "field": "dni", "message": "Ya existe un empleado con ese DNI" }
+	]
+}
+```
+
+---
+
+#### `GET /employees`
+
+Obtiene una lista paginada de empleados (CU-47), ordenada por apellido y nombre.
+
+**Parámetros de consulta**
+
+| Parámetro         | Tipo    | Requerido | Valor por defecto | Restricciones        | Descripción                                                                                 |
+| ----------------- | ------- | :-------: | ----------------- | -------------------- | ------------------------------------------------------------------------------------------- |
+| `page`            | Integer |    No     | `1`               | Mayor o igual a `1`  | Número de página                                                                            |
+| `limit`           | Integer |    No     | `20`              | Entre `1` y `100`   | Cantidad máxima de elementos por página                                                     |
+| `search`          | String  |    No     | -                 | Hasta 120 caracteres | Busca en nombre, apellido, DNI y el rótulo del puesto. Sin distinguir mayúsculas ni acentos |
+| `includeInactive` | Boolean |    No     | `false`           | `true` o `false`     | `true` incluye a los empleados dados de baja                                                |
+| `hasUser`         | Boolean |    No     | -                 | `true` o `false`     | `true`: solo los que tienen usuario; `false`: solo los que no tienen                        |
+
+Ejemplo:
+
+```http
+GET /api/employees?page=1&limit=20&search=castro&includeInactive=false
+```
+
+**Cómo lo usa el prototipo**
+
+| Pantalla                                                          | Petición                                                                                        |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Empleados → listado ("Buscar por nombre, apellido, DNI o puesto") | `search` con lo escrito; `includeInactive=true` si está tildado "Incluir dados de baja"         |
+| Empleados → encabezado ("11 empleados activos")                   | `limit=1` sin filtros; el número es `total`                                                     |
+| Nuevo usuario → buscador de empleado                              | `search` con lo escrito, `limit=8`. Los que tienen `user` llevan la etiqueta "Ya tiene usuario" |
+
+El buscador del usuario nuevo muestra solo empleados activos, que es lo que
+devuelve el listado sin `includeInactive`.
+
+**Respuestas**
+
+**`200 OK`**
+
+```json
+{
+	"items": [
+		{
+			"id": 6,
+			"firstName": "Gabriela",
+			"lastName": "Torres",
+			"dni": "28789012",
+			"position": "ADMINISTRATION",
+			"address": null,
+			"email": "gtorres@castrotorneria.com.ar",
+			"phone": null,
+			"active": true,
+			"user": {
+				"id": 6,
+				"username": "gtorres",
+				"roles": ["ER"],
+				"status": "ACTIVE"
+			},
+			"createdAt": "2026-03-12T12:00:00.000Z",
+			"updatedAt": "2026-03-12T12:00:00.000Z"
+		},
+		{
+			"id": 11,
+			"firstName": "Carla",
+			"lastName": "Videla",
+			"dni": "41234567",
+			"position": "EMPLOYEE",
+			"address": null,
+			"email": null,
+			"phone": null,
+			"active": true,
+			"user": null,
+			"createdAt": "2026-03-12T12:00:00.000Z",
+			"updatedAt": "2026-03-12T12:00:00.000Z"
+		}
+	],
+	"total": 11,
+	"page": 1,
+	"limit": 20
+}
+```
+
+Sin resultados, `items` vacío y `total` en `0`: no es un error. El prototipo
+muestra "No hay empleados que coincidan con la búsqueda."
+
+**`400 Bad Request`**
+
+```json
+{
+	"statusCode": 400,
+	"error": "Bad Request",
+	"code": "VALIDATION_ERROR",
+	"message": "Los parámetros de consulta no son válidos.",
+	"path": "/api/employees?page=0",
+	"timestamp": "2026-10-15T13:05:00.000Z",
+	"details": [
+		{
+			"field": "page",
+			"message": "Debe ser un número entero mayor o igual a 1."
+		}
+	]
+}
+```
+
+**`401 Unauthorized`**
+
+`ACCESS_TOKEN_EXPIRED`, `SESSION_EXPIRED` o `UNAUTHENTICATED`, según el estado
+de la sesión (ver [Sesión](#sesión)). Desde acá, el resto de los endpoints lo
+indican como "`401` de sesión".
+
+**`403 Forbidden`**
+
+```json
+{
+	"statusCode": 403,
+	"error": "Forbidden",
+	"code": "FORBIDDEN",
+	"message": "No tenés permisos para realizar esta operación.",
+	"path": "/api/employees",
+	"timestamp": "2026-10-15T13:05:00.000Z"
+}
+```
+
+---
+
+#### `GET /employees/{employeeId}`
+
+Obtiene un empleado (CU-47). Es la pantalla de detalle del empleado, con el
+recuadro "Usuario del sistema".
+
+**Parámetros de ruta**
+
+| Parámetro    | Tipo    | Descripción                      |
+| ------------ | ------- | -------------------------------- |
+| `employeeId` | Integer | Identificador único del empleado |
+
+**Respuestas**
+
+**`200 OK`**
+
+```json
+{
+	"id": 1,
+	"firstName": "Walter",
+	"lastName": "Castro",
+	"dni": "20112233",
+	"position": "HEAD",
+	"address": "Av. Colón 1820, Córdoba",
+	"email": "wcastro@castrotorneria.com.ar",
+	"phone": "+54 351 555-1001",
+	"active": true,
+	"user": {
+		"id": 1,
+		"username": "wcastro",
+		"roles": ["AS"],
+		"status": "ACTIVE"
+	},
+	"createdAt": "2026-03-12T12:00:00.000Z",
+	"updatedAt": "2026-03-12T12:00:00.000Z"
+}
+```
+
+Un empleado dado de baja también se devuelve, con `active` en `false`: el
+prototipo muestra su detalle con el aviso "Este empleado está dado de baja."
+
+Con `user` en `null`, el prototipo muestra "Este empleado todavía no tiene
+usuario." y el enlace "Crear usuario" (que abre el alta de usuario con el
+empleado ya elegido).
+
+**`400 Bad Request`**
+
+```json
+{
+	"statusCode": 400,
+	"error": "Bad Request",
+	"code": "INVALID_PATH_PARAMETER",
+	"message": "El identificador del empleado no es válido.",
+	"path": "/api/employees/abc",
+	"timestamp": "2026-10-15T13:05:00.000Z",
+	"details": [
+		{
+			"field": "employeeId",
+			"message": "Debe ser un número entero válido."
+		}
+	]
+}
+```
+
+**`401 Unauthorized`**
+
+`401` de sesión: `ACCESS_TOKEN_EXPIRED`, `SESSION_EXPIRED` o `UNAUTHENTICATED`.
+
+**`403 Forbidden`**
+
+`FORBIDDEN`, igual que en `GET /employees`.
+
+**`404 Not Found`**
+
+```json
+{
+	"statusCode": 404,
+	"error": "Not Found",
+	"code": "EMPLOYEE_NOT_FOUND",
+	"message": "No se encontró el empleado solicitado.",
+	"path": "/api/employees/99",
+	"timestamp": "2026-10-15T13:05:00.000Z"
+}
+```
+
+---
+
+### 3.3 Usuarios: /users
+
+**Autenticación requerida:** Sí.
+**Rol requerido:** `AS`.
+
+Cuentas de acceso al sistema (CU-05 y CU-07). Cada usuario pertenece a un
+empleado; el nombre de la persona es el del empleado.
+
+El recurso usuario tiene la siguiente estructura:
+
+| Campo          | Tipo                        | Nulo | Descripción                                                           |
+| -------------- | --------------------------- | :--: | --------------------------------------------------------------------- |
+| `id`           | Integer                     |  No  | Identificador único                                                   |
+| `username`     | String                      |  No  | Nombre de usuario. Único                                              |
+| `employee`     | Object                      |  No  | Empleado del usuario: `id`, `firstName` y `lastName`                  |
+| `roles`        | `Role[]`                    |  No  | Al menos uno, sin repetir, en el orden de la tabla de [`Role`](#role) |
+| `status`       | `UserStatus`                |  No  | Activo, bloqueado o inactivo. Calculado                               |
+| `lastAccessAt` | String (ISO 8601) \| `null` |  Sí  | Inicio de su última sesión. `null` si nunca ingresó ("Nunca ingresó") |
+| `createdAt`    | String (ISO 8601)           |  No  | Fecha y hora del alta                                                 |
+
+**La contraseña no se devuelve en ninguna respuesta**, ni en texto plano ni
+cifrada (RNF08). Se guarda con un algoritmo de hash con sal y no se escribe en
+los registros del servidor.
+
+**Sobre `status`:** un usuario dado de baja o bloqueado sigue apareciendo en la
+API, porque el prototipo lo muestra en el listado y en el detalle con su estado.
+Los bloqueados se listan siempre; los inactivos, solo con `includeInactive`.
+
+---
+
+#### `POST /users`
+
+Registra un usuario para un empleado (CU-05).
+
+**Cuerpo de la petición**
+
+```json
+{
+	"employeeId": 9,
+	"username": "mcastro",
+	"password": "Tz8kq4Rmw2",
+	"roles": ["EC", "ER"]
+}
+```
+
+| Campo        | Tipo     | Requerido | Restricciones                                                                                                             |
+| ------------ | -------- | :-------: | ------------------------------------------------------------------------------------------------------------------------- |
+| `employeeId` | Integer  |    Sí     | "Empleado". Un empleado registrado, activo y sin usuario                                                                  |
+| `username`   | String   |    Sí     | "Nombre de usuario". No vacío. Hasta 30 caracteres. Único sin distinguir mayúsculas, incluidos los usuarios dados de baja |
+| `password`   | String   |    Sí     | "Contraseña". Mínimo 8 caracteres, máximo 72                                                                              |
+| `roles`      | `Role[]` |    Sí     | "Permisos". Al menos un rol, sin repetir                                                                                  |
+
+**Lo que resuelve el cliente, no la API**
+
+- **"Repetir contraseña"** se compara en el formulario; a la API llega una sola
+  contraseña (D-24).
+- **"Generar"** arma una contraseña al azar en el navegador.
+- **El nombre de usuario propuesto** (inicial del nombre + apellido, con un
+  número si ya existe: `mcastro`, `mcastro2`) lo arma el cliente al elegir el
+  empleado (D-23). Si choca con uno existente, la API lo rechaza igual con
+  `409 USERNAME_TAKEN`.
+
+**Efectos del alta**
+
+- El usuario queda **activo**, sin intentos fallidos y sin sesiones
+  (`lastAccessAt` en `null`).
+- Puede iniciar sesión de inmediato con esa contraseña. No hay contraseña
+  provisoria ni cambio obligatorio en el primer ingreso (D-25).
+
+**Respuestas**
+
+**`201 Created`**
+
+```json
+{
+	"id": 10,
+	"username": "mcastro",
+	"employee": {
+		"id": 9,
+		"firstName": "Matías",
+		"lastName": "Castro"
+	},
+	"roles": ["EC", "ER"],
+	"status": "ACTIVE",
+	"lastAccessAt": null,
+	"createdAt": "2026-10-15T13:10:00.000Z"
+}
+```
+
+**`400 Bad Request`**
+
+Faltan obligatorios o no cumplen el formato:
+
+```json
+{
+	"statusCode": 400,
+	"error": "Bad Request",
+	"code": "VALIDATION_ERROR",
+	"message": "Los datos enviados no son válidos.",
+	"path": "/api/users",
+	"timestamp": "2026-10-15T13:10:00.000Z",
+	"details": [
+		{ "field": "employeeId", "message": "Elegí el empleado" },
+		{ "field": "username", "message": "Ingresá el nombre de usuario" },
+		{
+			"field": "password",
+			"message": "La contraseña debe tener al menos 8 caracteres"
+		},
+		{ "field": "roles", "message": "Asigná al menos un rol" }
+	]
+}
+```
+
+`employeeId` de un empleado que no existe también es un `400` sobre ese campo
+(D-21): es un dato del formulario a corregir.
+
+```json
+{
+	"statusCode": 400,
+	"error": "Bad Request",
+	"code": "VALIDATION_ERROR",
+	"message": "Los datos enviados no son válidos.",
+	"path": "/api/users",
+	"timestamp": "2026-10-15T13:10:00.000Z",
+	"details": [
+		{
+			"field": "employeeId",
+			"message": "No existe un empleado con ese identificador."
+		}
+	]
+}
+```
+
+**`401 Unauthorized`**
+
+`401` de sesión: `ACCESS_TOKEN_EXPIRED`, `SESSION_EXPIRED` o `UNAUTHENTICATED`.
+
+**`403 Forbidden`**
+
+```json
+{
+	"statusCode": 403,
+	"error": "Forbidden",
+	"code": "FORBIDDEN",
+	"message": "No tenés permisos para realizar esta operación.",
+	"path": "/api/users",
+	"timestamp": "2026-10-15T13:10:00.000Z"
+}
+```
+
+**`409 Conflict`**
+
+Nombre de usuario repetido (CU-05, escenario 3):
+
+```json
+{
+	"statusCode": 409,
+	"error": "Conflict",
+	"code": "USERNAME_TAKEN",
+	"message": "El nombre de usuario ya está en uso",
+	"path": "/api/users",
+	"timestamp": "2026-10-15T13:10:00.000Z",
+	"details": [
+		{
+			"field": "username",
+			"message": "El nombre de usuario ya está en uso"
+		}
+	]
+}
+```
+
+El empleado ya tiene usuario (CU-05, escenario 4):
+
+```json
+{
+	"statusCode": 409,
+	"error": "Conflict",
+	"code": "EMPLOYEE_ALREADY_HAS_USER",
+	"message": "Este empleado ya tiene el usuario «gtorres»",
+	"path": "/api/users",
+	"timestamp": "2026-10-15T13:10:00.000Z",
+	"details": [
+		{
+			"field": "employeeId",
+			"message": "Este empleado ya tiene el usuario «gtorres»"
+		}
+	]
+}
+```
+
+Son dos códigos distintos porque el prototipo los resuelve distinto: el primero
+marca el campo "Nombre de usuario"; el segundo muestra el aviso en el buscador de
+empleado con el enlace al usuario existente.
+
+**`422 Unprocessable Content`**
+
+```json
+{
+	"statusCode": 422,
+	"error": "Unprocessable Content",
+	"code": "EMPLOYEE_INACTIVE",
+	"message": "El empleado está dado de baja: no se le puede crear un usuario.",
+	"path": "/api/users",
+	"timestamp": "2026-10-15T13:10:00.000Z"
+}
+```
+
+---
+
+#### `GET /users`
+
+Obtiene una lista paginada de usuarios (CU-07), ordenada por nombre de usuario.
+
+**Parámetros de consulta**
+
+| Parámetro         | Tipo    | Requerido | Valor por defecto | Restricciones        | Descripción                                                                                                |
+| ----------------- | ------- | :-------: | ----------------- | -------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `page`            | Integer |    No     | `1`               | Mayor o igual a `1`  | Número de página                                                                                           |
+| `limit`           | Integer |    No     | `20`              | Entre `1` y `100`   | Cantidad máxima de elementos por página                                                                    |
+| `search`          | String  |    No     | -                 | Hasta 120 caracteres | Busca en el nombre de usuario y en el nombre y apellido del empleado. Sin distinguir mayúsculas ni acentos |
+| `role`            | `Role`  |    No     | -                 | Rol válido           | Solo los usuarios que tienen ese rol                                                                       |
+| `includeInactive` | Boolean |    No     | `false`           | `true` o `false`     | `true` incluye a los usuarios dados de baja                                                                |
+
+Ejemplo:
+
+```http
+GET /api/users?page=1&limit=20&role=EC
+```
+
+**Cómo lo usa el prototipo**
+
+| Pantalla                                             | Petición                                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------------- |
+| Usuarios → listado ("Buscar por usuario o empleado") | `search` con lo escrito                                                   |
+| Usuarios → filtro "Todos los roles"                  | `role` con el rol elegido; sin el parámetro, todos                        |
+| Usuarios → "Incluir dados de baja"                   | `includeInactive=true`                                                    |
+| Usuarios → encabezado ("8 usuarios activos")         | `limit=1` sin filtros; el número es `total` (cuenta activos y bloqueados) |
+
+**Respuestas**
+
+**`200 OK`**
+
+```json
+{
+	"items": [
+		{
+			"id": 7,
+			"username": "dcastro",
+			"employee": {
+				"id": 7,
+				"firstName": "Daniel",
+				"lastName": "Castro"
+			},
+			"roles": ["ERP", "EC"],
+			"status": "ACTIVE",
+			"lastAccessAt": "2026-10-14T11:02:00.000Z",
+			"createdAt": "2026-03-12T12:00:00.000Z"
+		},
+		{
+			"id": 8,
+			"username": "hfunes",
+			"employee": {
+				"id": 8,
+				"firstName": "Hugo",
+				"lastName": "Funes"
+			},
+			"roles": ["AT"],
+			"status": "BLOCKED",
+			"lastAccessAt": "2026-10-06T11:40:00.000Z",
+			"createdAt": "2026-03-12T12:00:00.000Z"
+		}
+	],
+	"total": 8,
+	"page": 1,
+	"limit": 20
+}
+```
+
+Sin resultados, `items` vacío y `total` en `0`. El prototipo muestra "No se
+encontraron usuarios con ese criterio" y ofrece "+ Nuevo usuario".
+
+**`400 Bad Request`**
+
+```json
+{
+	"statusCode": 400,
+	"error": "Bad Request",
+	"code": "VALIDATION_ERROR",
+	"message": "Los parámetros de consulta no son válidos.",
+	"path": "/api/users?role=XX",
+	"timestamp": "2026-10-15T13:10:00.000Z",
+	"details": [
+		{ "field": "role", "message": "No existe un rol con ese código." }
+	]
+}
+```
+
+**`401 Unauthorized`**
+
+`401` de sesión: `ACCESS_TOKEN_EXPIRED`, `SESSION_EXPIRED` o `UNAUTHENTICATED`.
+
+**`403 Forbidden`**
+
+`FORBIDDEN`, igual que en `POST /users`.
+
+---
+
+#### `GET /users/{userId}`
+
+Obtiene un usuario (CU-07). Es la pantalla de detalle del usuario.
+
+**Parámetros de ruta**
+
+| Parámetro | Tipo    | Descripción                     |
+| --------- | ------- | ------------------------------- |
+| `userId`  | Integer | Identificador único del usuario |
+
+**Respuestas**
+
+**`200 OK`**
+
+```json
+{
+	"id": 8,
+	"username": "hfunes",
+	"employee": {
+		"id": 8,
+		"firstName": "Hugo",
+		"lastName": "Funes"
+	},
+	"roles": ["AT"],
+	"status": "BLOCKED",
+	"lastAccessAt": "2026-10-06T11:40:00.000Z",
+	"createdAt": "2026-03-12T12:00:00.000Z"
+}
+```
+
+Un usuario dado de baja también se devuelve, con `status` en `INACTIVE`. El
+prototipo muestra el aviso que corresponde a cada estado:
+
+| `status`   | Aviso del prototipo                                                                             |
+| ---------- | ----------------------------------------------------------------------------------------------- |
+| `INACTIVE` | "Este usuario está inactivo: no puede ingresar al sistema."                                     |
+| `BLOCKED`  | "Este usuario tiene el ingreso bloqueado por intentos fallidos. Se habilita solo pasado un tiempo." |
+
+**`400 Bad Request`**
+
+```json
+{
+	"statusCode": 400,
+	"error": "Bad Request",
+	"code": "INVALID_PATH_PARAMETER",
+	"message": "El identificador del usuario no es válido.",
+	"path": "/api/users/abc",
+	"timestamp": "2026-10-15T13:10:00.000Z",
+	"details": [
+		{ "field": "userId", "message": "Debe ser un número entero válido." }
+	]
+}
+```
+
+**`401 Unauthorized`**
+
+`401` de sesión: `ACCESS_TOKEN_EXPIRED`, `SESSION_EXPIRED` o `UNAUTHENTICATED`.
+
+**`403 Forbidden`**
+
+`FORBIDDEN`.
+
+**`404 Not Found`**
+
+```json
+{
+	"statusCode": 404,
+	"error": "Not Found",
+	"code": "USER_NOT_FOUND",
+	"message": "No se encontró el usuario solicitado.",
+	"path": "/api/users/99",
+	"timestamp": "2026-10-15T13:10:00.000Z"
+}
+```
+
+---
+
+### 3.4 Tipos de proceso: /process-types
+
+**Autenticación requerida:** Sí.
+**Rol requerido:** `AT` o `EC`, para la lectura y para la escritura.
+
+Procesos propios del taller con su precio por hora (CU-09, CU-10 y CU-11). El
+Encargado de Cotización los elige al cargar los procesos propios de un ítem y el
+sistema le propone el costo hora en la moneda de la cotización (CU-14.1, ver
+[3.13](#313-ítems-y-piezas)).
+
+El recurso tipo de proceso tiene la siguiente estructura:
+
+| Campo           | Tipo              | Nulo | Descripción                                                                                           |
+| --------------- | ----------------- | :--: | ----------------------------------------------------------------------------------------------------- |
+| `id`            | Integer           |  No  | Identificador único. No cambia nunca, aunque se renombre el tipo                                      |
+| `name`          | String            |  No  | Nombre: "Mecanizado Torno CNC". Único                                                                 |
+| `description`   | String \| `null`  |  Sí  | Qué incluye el proceso                                                                                |
+| `hourlyRateArs` | Number            |  No  | Precio hora en pesos. Mayor a 0, hasta dos decimales                                                  |
+| `hourlyRateUsd` | Number            |  No  | Precio hora en dólares. Mayor a 0, hasta dos decimales                                                |
+| `exchangeRate`  | Number            |  No  | Tipo de cambio (pesos por dólar) con el que se vincularon los dos precios la última vez que cambiaron |
+| `createdAt`     | String (ISO 8601) |  No  | Fecha y hora del alta ("Alta")                                                                        |
+| `updatedAt`     | String (ISO 8601) |  No  | Fecha y hora del último cambio; igual a `createdAt` si nunca cambió ("Última actualización")          |
+
+**Sobre los precios:** cada tipo de proceso tiene su precio hora en pesos y en
+dólares (RN16). En el formulario los dos están **vinculados por el tipo de
+cambio**:
+
+| Cuando el usuario cambia… | El formulario recalcula…                                        |
+| ------------------------- | --------------------------------------------------------------- |
+| El precio en pesos        | Dólares = pesos ÷ tipo de cambio                                |
+| El precio en dólares      | Pesos = dólares × tipo de cambio                                |
+| El tipo de cambio         | Dólares = pesos ÷ tipo de cambio (los pesos se mantienen, RN18) |
+
+Todos los resultados se redondean a dos decimales. **El cálculo lo hace el
+cliente**: la API recibe los dos precios y el tipo de cambio, y guarda los
+precios tal como llegan, sin recalcularlos (D-29). Así lo que el usuario vio en
+pantalla es exactamente lo que queda guardado.
+
+`exchangeRate` es el tipo de cambio de la última modificación de precios (D-52):
+coincide con el `exchangeRate` del registro más reciente del historial, si lo
+hay, o con el del alta.
+
+**Sobre `name`:** no puede haber dos tipos de proceso con el mismo nombre, sin
+distinguir mayúsculas, acentos ni espacios repetidos: "mecanizado torno manual"
+choca con "Mecanizado Torno Manual" (D-34).
+
+**Sobre `updatedAt`:** es la columna "Última actualización" del listado. Cambia
+con cualquier modificación (nombre, descripción o precios). Como el historial
+solo registra cambios de precio, `updatedAt` coincide con el registro más
+reciente del historial únicamente si la última modificación fue de precio.
+
+**Sobre las cotizaciones:** modificar un precio no toca las cotizaciones ya
+cargadas: cada una conserva el costo hora con el que se cotizó (RN17).
+
+---
+
+#### `POST /process-types`
+
+Registra un tipo de proceso (CU-09).
+
+**Cuerpo de la petición**
+
+```json
+{
+	"name": "Mecanizado Torno CNC 5 ejes",
+	"description": null,
+	"hourlyRateArs": 3100,
+	"hourlyRateUsd": 2.24,
+	"exchangeRate": 1385.5
+}
+```
+
+| Campo           | Tipo             | Requerido | Restricciones                                                |
+| --------------- | ---------------- | :-------: | ------------------------------------------------------------ |
+| `name`          | String           |    Sí     | "Nombre". No vacío. Hasta 100 caracteres. Único (ver arriba) |
+| `description`   | String \| `null` |    No     | "Descripción". Hasta 500 caracteres                          |
+| `hourlyRateArs` | Number           |    Sí     | "Precio hora en pesos". Mayor a 0. Hasta dos decimales       |
+| `hourlyRateUsd` | Number           |    Sí     | "Precio hora en dólares". Mayor a 0. Hasta dos decimales     |
+| `exchangeRate`  | Number           |    Sí     | "Tipo de cambio (USD → ARS)". Mayor a 0. Hasta dos decimales |
+
+El formulario precarga `exchangeRate` con [`GET /exchange-rate`](#get-exchange-rate);
+el usuario lo puede cambiar.
+
+**Efectos del alta**
+
+- El tipo de proceso queda disponible en el catálogo con `createdAt` y
+  `updatedAt` iguales.
+- **El alta no genera registros en el historial**: el historial empieza con la
+  primera modificación (en el prototipo, "Todavía no hubo cambios en este tipo
+  de proceso").
+
+**Respuestas**
+
+**`201 Created`**
+
+```json
+{
+	"id": 8,
+	"name": "Mecanizado Torno CNC 5 ejes",
+	"description": null,
+	"hourlyRateArs": 3100,
+	"hourlyRateUsd": 2.24,
+	"exchangeRate": 1385.5,
+	"createdAt": "2026-10-15T13:20:00.000Z",
+	"updatedAt": "2026-10-15T13:20:00.000Z"
+}
+```
+
+**`400 Bad Request`**
+
+Faltan los obligatorios:
+
+```json
+{
+	"statusCode": 400,
+	"error": "Bad Request",
+	"code": "VALIDATION_ERROR",
+	"message": "Los datos enviados no son válidos.",
+	"path": "/api/process-types",
+	"timestamp": "2026-10-15T13:20:00.000Z",
+	"details": [
+		{ "field": "name", "message": "Ingresá el nombre del tipo de proceso" },
+		{
+			"field": "hourlyRateArs",
+			"message": "Ingresá el precio hora en pesos"
+		},
+		{
+			"field": "hourlyRateUsd",
+			"message": "Ingresá el precio hora en dólares"
+		},
+		{
+			"field": "exchangeRate",
+			"message": "Ingresá un tipo de cambio mayor a 0, con hasta dos decimales"
+		}
+	]
+}
+```
+
+Precios inválidos (CU-09, escenario 3):
+
+```json
+{
+	"statusCode": 400,
+	"error": "Bad Request",
+	"code": "VALIDATION_ERROR",
+	"message": "Los datos enviados no son válidos.",
+	"path": "/api/process-types",
+	"timestamp": "2026-10-15T13:20:00.000Z",
+	"details": [
+		{
+			"field": "hourlyRateArs",
+			"message": "El precio hora en pesos tiene que ser un número mayor a 0"
+		},
+		{
+			"field": "hourlyRateUsd",
+			"message": "El precio hora en dólares admite como máximo dos decimales"
+		}
+	]
+}
+```
+
+**`401 Unauthorized`**
+
+`401` de sesión: `ACCESS_TOKEN_EXPIRED`, `SESSION_EXPIRED` o `UNAUTHENTICATED`.
+
+**`403 Forbidden`**
+
+```json
+{
+	"statusCode": 403,
+	"error": "Forbidden",
+	"code": "FORBIDDEN",
+	"message": "No tenés permisos para realizar esta operación.",
+	"path": "/api/process-types",
+	"timestamp": "2026-10-15T13:20:00.000Z"
+}
+```
+
+**`409 Conflict`**
+
+```json
+{
+	"statusCode": 409,
+	"error": "Conflict",
+	"code": "PROCESS_TYPE_NAME_TAKEN",
+	"message": "Ya existe un tipo de proceso con ese nombre",
+	"path": "/api/process-types",
+	"timestamp": "2026-10-15T13:20:00.000Z",
+	"details": [
+		{
+			"field": "name",
+			"message": "Ya existe un tipo de proceso con ese nombre"
+		}
+	]
+}
+```
+
+---
+
+#### `GET /process-types`
+
+Obtiene una lista paginada de tipos de proceso (CU-11), ordenada por nombre.
+
+**Parámetros de consulta**
+
+| Parámetro | Tipo    | Requerido | Valor por defecto | Restricciones        | Descripción                                                               |
+| --------- | ------- | :-------: | ----------------- | -------------------- | ------------------------------------------------------------------------- |
+| `page`    | Integer |    No     | `1`               | Mayor o igual a `1`  | Número de página                                                          |
+| `limit`   | Integer |    No     | `20`              | Entre `1` y `100`   | Cantidad máxima de elementos por página                                   |
+| `search`  | String  |    No     | -                 | Hasta 120 caracteres | Tipos cuyo nombre contiene el texto. Sin distinguir mayúsculas ni acentos |
+
+Ejemplo:
+
+```http
+GET /api/process-types?page=1&limit=20&search=torno
+```
+
+**Cómo lo usa el prototipo**
+
+| Pantalla                                                         | Petición                                    |
+| ---------------------------------------------------------------- | ------------------------------------------- |
+| Tipos de proceso → listado ("Buscar por nombre")                 | `search` con lo escrito                     |
+| Tipos de proceso → encabezado ("7 tipos de proceso registrados") | `limit=1` sin filtros; el número es `total` |
+
+Columnas del listado: nombre y descripción, "Precio hora en pesos", "Precio hora
+en dólares" y "Última actualización" (`updatedAt`).
+
+**Respuestas**
+
+**`200 OK`**
+
+```json
+{
+	"items": [
+		{
+			"id": 7,
+			"name": "Armado / Desarmado",
+			"description": "Desarme, inspección y rearmado en trabajos de reparación.",
+			"hourlyRateArs": 1180,
+			"hourlyRateUsd": 0.85,
+			"exchangeRate": 1385.5,
+			"createdAt": "2026-06-02T11:34:00.000Z",
+			"updatedAt": "2026-06-02T11:34:00.000Z"
+		},
+		{
+			"id": 2,
+			"name": "Mecanizado Torno CNC",
+			"description": "Torneado por control numérico para series y piezas de precisión.",
+			"hourlyRateArs": 2547,
+			"hourlyRateUsd": 1.85,
+			"exchangeRate": 1376.76,
+			"createdAt": "2026-03-12T12:14:00.000Z",
+			"updatedAt": "2026-10-01T13:24:00.000Z"
+		}
+	],
+	"total": 7,
+	"page": 1,
+	"limit": 20
+}
+```
+
+Sin resultados, `items` vacío y `total` en `0`. El prototipo muestra "No se
+encontraron tipos de proceso con ese criterio" y ofrece "+ Nuevo tipo de
+proceso".
+
+**`400 Bad Request`**
+
+`VALIDATION_ERROR` sobre `page` o `limit`, igual que en `GET /employees`.
+
+**`401 Unauthorized`**
+
+`401` de sesión: `ACCESS_TOKEN_EXPIRED`, `SESSION_EXPIRED` o `UNAUTHENTICATED`.
+
+**`403 Forbidden`**
+
+`FORBIDDEN`. Lo reciben también el Jefe de Taller, el Encargado de Recepción y el
+Encargado de Reportes: el precio hora es información interna (D-13).
+
+---
+
+#### `GET /process-types/{processTypeId}`
+
+Obtiene un tipo de proceso (CU-11). Es el bloque "Datos del tipo de proceso" y
+el recuadro "Registro" del detalle; el historial se pide aparte con
+[`GET /process-types/{processTypeId}/history`](#get-process-typesprocesstypeidhistory).
+
+**Parámetros de ruta**
+
+| Parámetro       | Tipo    | Descripción                             |
+| --------------- | ------- | --------------------------------------- |
+| `processTypeId` | Integer | Identificador único del tipo de proceso |
+
+**Respuestas**
+
+**`200 OK`**
+
+```json
+{
+	"id": 1,
+	"name": "Mecanizado Torno Manual",
+	"description": "Torneado convencional: cilindrado, refrentado, roscado y ranurado.",
+	"hourlyRateArs": 1557,
+	"hourlyRateUsd": 1.13,
+	"exchangeRate": 1377.88,
+	"createdAt": "2026-03-12T12:10:00.000Z",
+	"updatedAt": "2026-10-01T13:22:00.000Z"
+}
+```
+
+**`400 Bad Request`**
+
+```json
+{
+	"statusCode": 400,
+	"error": "Bad Request",
+	"code": "INVALID_PATH_PARAMETER",
+	"message": "El identificador del tipo de proceso no es válido.",
+	"path": "/api/process-types/abc",
+	"timestamp": "2026-10-15T13:20:00.000Z",
+	"details": [
+		{
+			"field": "processTypeId",
+			"message": "Debe ser un número entero válido."
+		}
+	]
+}
+```
+
+**`401 Unauthorized`**
+
+`401` de sesión: `ACCESS_TOKEN_EXPIRED`, `SESSION_EXPIRED` o `UNAUTHENTICATED`.
+
+**`403 Forbidden`**
+
+`FORBIDDEN`.
+
+**`404 Not Found`**
+
+```json
+{
+	"statusCode": 404,
+	"error": "Not Found",
+	"code": "PROCESS_TYPE_NOT_FOUND",
+	"message": "No se encontró el tipo de proceso solicitado.",
+	"path": "/api/process-types/99",
+	"timestamp": "2026-10-15T13:20:00.000Z"
+}
+```
+
+---
+
+#### `PATCH /process-types/{processTypeId}`
+
+Modifica un tipo de proceso (CU-10).
+
+**Parámetros de ruta**
+
+| Parámetro       | Tipo    | Descripción                             |
+| --------------- | ------- | --------------------------------------- |
+| `processTypeId` | Integer | Identificador único del tipo de proceso |
+
+**Cuerpo de la petición**
+
+Todos los campos son opcionales, pero tiene que llegar al menos uno. Mismas
+restricciones que en el alta.
+
+Actualización por variación del dólar (CU-10, escenario 1): el usuario cambia el
+tipo de cambio, los pesos se mantienen y los dólares se recalculan.
+
+```json
+{
+	"hourlyRateUsd": 1.12,
+	"exchangeRate": 1390
+}
+```
+
+| Campo           | Tipo             | Descripción                                                                                             |
+| --------------- | ---------------- | ------------------------------------------------------------------------------------------------------- |
+| `name`          | String           | Nuevo nombre                                                                                            |
+| `description`   | String \| `null` | Nueva descripción. `null` o `""` la borra                                                               |
+| `hourlyRateArs` | Number           | Nuevo precio hora en pesos                                                                              |
+| `hourlyRateUsd` | Number           | Nuevo precio hora en dólares                                                                            |
+| `exchangeRate`  | Number           | Tipo de cambio con el que se calcularon los precios. **Obligatorio si llega alguno de los dos precios** |
+
+**Efectos de la modificación**
+
+- Si cambió **alguno de los dos precios hora** (`hourlyRateArs` o
+  `hourlyRateUsd`), se agrega **un** registro al historial de precios con el
+  precio hora en dólares anterior y el nuevo, el tipo de cambio usado, el
+  usuario de la sesión y la fecha y hora (RNF10). Es lo que muestra la tabla
+  "Historial de precios" del prototipo: fecha y hora, usuario, valor anterior
+  (US$), valor nuevo (US$) y tipo de cambio (D-32).
+- Cambiar solo el nombre o la descripción **no genera registro**: el historial
+  es de precios.
+- **El tipo de cambio solo se guarda junto con un cambio de precio** (D-52): es
+  el que vincula los dos precios. Si llega `exchangeRate` y ninguno de los dos
+  precios cambia, se ignora: no genera registro ni modifica el `exchangeRate`
+  guardado.
+- Un campo que llega con el mismo valor que ya tenía no cuenta como cambio.
+- `updatedAt` pasa a ser la fecha y hora de la modificación.
+- **Sin cambios** (CU-10, escenario 6): si ningún campo cambió, la respuesta es
+  `200` con el tipo de proceso tal como estaba, sin registros nuevos en el
+  historial y sin tocar `updatedAt` (D-31). El cliente igual compara antes de
+  enviar y muestra "No hay cambios para guardar" sin llamar a la API.
+
+**Cómo lo usa el prototipo**
+
+"Modificar" abre el formulario con los valores actuales y el tipo de cambio de
+[`GET /exchange-rate`](#get-exchange-rate). Al guardar, el prototipo muestra el
+modal "Confirmar cambios" con cada campo modificado como "anterior → nuevo",
+armado por el cliente con los valores que ya tiene; recién al confirmar se envía
+el `PATCH` con los campos que cambiaron.
+
+**Respuestas**
+
+**`200 OK`**
+
+```json
+{
+	"id": 1,
+	"name": "Mecanizado Torno Manual",
+	"description": "Torneado convencional: cilindrado, refrentado, roscado y ranurado.",
+	"hourlyRateArs": 1557,
+	"hourlyRateUsd": 1.12,
+	"exchangeRate": 1390,
+	"createdAt": "2026-03-12T12:10:00.000Z",
+	"updatedAt": "2026-10-15T13:30:00.000Z"
+}
+```
+
+**`400 Bad Request`**
+
+```json
+{
+	"statusCode": 400,
+	"error": "Bad Request",
+	"code": "VALIDATION_ERROR",
+	"message": "Los datos enviados no son válidos.",
+	"path": "/api/process-types/1",
+	"timestamp": "2026-10-15T13:30:00.000Z",
+	"details": [
+		{
+			"field": "exchangeRate",
+			"message": "Ingresá un tipo de cambio mayor a 0, con hasta dos decimales"
+		}
+	]
+}
+```
+
+Un cuerpo vacío (`{}`) también es `400 VALIDATION_ERROR`, con el mensaje "Enviá
+al menos un campo para modificar."
+
+**`401 Unauthorized`**
+
+`401` de sesión: `ACCESS_TOKEN_EXPIRED`, `SESSION_EXPIRED` o `UNAUTHENTICATED`.
+
+**`403 Forbidden`**
+
+`FORBIDDEN`.
+
+**`404 Not Found`**
+
+`PROCESS_TYPE_NOT_FOUND`, igual que en `GET /process-types/{processTypeId}`.
+
+**`409 Conflict`**
+
+`PROCESS_TYPE_NAME_TAKEN`, igual que en el alta, cuando el nombre nuevo ya es de
+**otro** tipo de proceso (CU-10, escenario 5).
+
+---
+
+#### `GET /process-types/{processTypeId}/history`
+
+Obtiene el historial de precios de un tipo de proceso, **del más reciente al más
+antiguo** (CU-10, escenario 4). Es la tabla "Historial de precios" del detalle.
+Solo tiene registros de las modificaciones que cambiaron algún precio hora.
+
+El historial no se puede modificar ni borrar por ningún rol (RNF10): no existe
+ningún endpoint de escritura sobre él.
+
+**Parámetros de ruta**
+
+| Parámetro       | Tipo    | Descripción                             |
+| --------------- | ------- | --------------------------------------- |
+| `processTypeId` | Integer | Identificador único del tipo de proceso |
+
+**Parámetros de consulta**
+
+No requiere parámetros de consulta. La lista **no se pagina** (D-32): un tipo de
+proceso cambia unas pocas veces al año y el prototipo la muestra completa, sin
+paginador.
+
+**Respuestas**
+
+**`200 OK`**
+
+```json
+{
+	"items": [
+		{
+			"id": 14,
+			"changedAt": "2026-10-01T13:22:00.000Z",
+			"changedBy": {
+				"id": 4,
+				"username": "lbenitez"
+			},
+			"exchangeRate": 1377.88,
+			"previousValueUsd": 1.21,
+			"newValueUsd": 1.13
+		},
+		{
+			"id": 6,
+			"changedAt": "2026-07-04T14:05:00.000Z",
+			"changedBy": {
+				"id": 3,
+				"username": "fpaz"
+			},
+			"exchangeRate": 1287.5,
+			"previousValueUsd": 1.1,
+			"newValueUsd": 1.21
+		}
+	]
+}
+```
+
+| Campo              | Tipo              | Descripción                                                             |
+| ------------------ | ----------------- | ----------------------------------------------------------------------- |
+| `id`               | Integer           | Identificador del registro                                              |
+| `changedAt`        | String (ISO 8601) | "Fecha y hora"                                                          |
+| `changedBy`        | Object            | "Usuario": `id` y `username` del usuario que hizo el cambio             |
+| `exchangeRate`     | Number            | "Tipo de cambio": pesos por dólar con el que se calculó el precio nuevo |
+| `previousValueUsd` | Number            | "Valor anterior (US$)": precio hora en dólares antes del cambio         |
+| `newValueUsd`      | Number            | "Valor nuevo (US$)": precio hora en dólares después del cambio          |
+
+El ejemplo es el historial del tipo de proceso `1` ("Mecanizado Torno Manual"):
+el registro más reciente coincide con su `hourlyRateUsd` (`1.13`), su
+`exchangeRate` (`1377.88`) y su `updatedAt`.
+
+Los dos valores van **siempre en dólares**: son las columnas "Valor anterior
+(US$)" y "Valor nuevo (US$)" de la tabla del detalle (D-32).
+
+Un tipo de proceso sin cambios devuelve `items` vacío. El prototipo muestra
+"Todavía no hubo cambios en este tipo de proceso."
+
+**`400 Bad Request`**
+
+`INVALID_PATH_PARAMETER`, igual que en `GET /process-types/{processTypeId}`.
+
+**`401 Unauthorized`**
+
+`401` de sesión: `ACCESS_TOKEN_EXPIRED`, `SESSION_EXPIRED` o `UNAUTHENTICATED`.
+
+**`403 Forbidden`**
+
+`FORBIDDEN`.
+
+**`404 Not Found`**
+
+`PROCESS_TYPE_NOT_FOUND`.
+
+---
+
+### 3.5 Tipo de cambio: /exchange-rate
+
+**Autenticación requerida:** Sí.
+**Rol requerido:** `AT` o `EC`.
+
+El formulario de tipo de proceso precarga el tipo de cambio "con la cotización
+del backend" y muestra cuándo se actualizó ("Cotización actualizada al
+15/10/2026 09:30"). Si el usuario lo cambia, el formulario avisa "Valor
+modificado" y ofrece "↺ Restablecer cotización actual", que vuelve a este valor.
+
+---
+
+#### `GET /exchange-rate`
+
+Devuelve la cotización actual del dólar en pesos.
+
+**Parámetros de consulta**
+
+No requiere parámetros de consulta.
+
+**Respuestas**
+
+**`200 OK`**
+
+```json
+{
+	"rate": 1385.5,
+	"updatedAt": "2026-10-15T12:30:00.000Z"
+}
+```
+
+| Campo       | Tipo              | Descripción                                                       |
+| ----------- | ----------------- | ----------------------------------------------------------------- |
+| `rate`      | Number            | Pesos por dólar, con dos decimales                                |
+| `updatedAt` | String (ISO 8601) | Momento de la cotización. Es el "actualizada al …" del formulario |
+
+La cotización sale de una **API externa gratuita** (D-48). Cuál se usa y cada
+cuánto se renueva son detalles de implementación: el contrato fija solo la forma
+de la respuesta, así que cambiar de proveedor no cambia el endpoint.
+
+**`401 Unauthorized`**
+
+`401` de sesión: `ACCESS_TOKEN_EXPIRED`, `SESSION_EXPIRED` o `UNAUTHENTICATED`.
+
+**`403 Forbidden`**
+
+`FORBIDDEN`.
+
+**`502 Bad Gateway`**
+
+```json
+{
+	"statusCode": 502,
+	"error": "Bad Gateway",
+	"code": "EXCHANGE_RATE_UNAVAILABLE",
+	"message": "No se pudo obtener la cotización del dólar. Ingresá el tipo de cambio a mano.",
+	"path": "/api/exchange-rate",
+	"timestamp": "2026-10-15T13:20:00.000Z"
+}
+```
+
+Solo si el backend nunca pudo obtener una cotización. Si tiene una anterior,
+responde `200` con ella y su `updatedAt` real, que el formulario muestra. Ante
+el `502` el formulario deja el campo vacío para que el usuario lo complete: el
+alta y la modificación de tipos de proceso no dependen de este endpoint.
+
+---
+
+### 3.6 Materiales: /materials
+
+**Autenticación requerida:** Sí.
+**Rol requerido:** `AT` o `EC`.
+
+Catálogo de materiales (CU-37 y CU-39). Un material se identifica por su
+**nombre y su calidad**: "Acero 1010" y "Acero 1045" son dos materiales
+distintos, porque se cotizan a precios distintos. El catálogo no guarda precio,
+proveedor ni presentación: eso se elige al cotizar (Modelo de Dominio V1.1).
+
+El recurso material tiene la siguiente estructura:
+
+| Campo       | Tipo              | Nulo | Descripción                           |
+| ----------- | ----------------- | :--: | ------------------------------------- |
+| `id`        | Integer           |  No  | Identificador único                   |
+| `name`      | String            |  No  | Material: "Acero", "Bronce", "Nylon"  |
+| `quality`   | String            |  No  | Calidad: "1045", "SAE 65", "AISI 304" |
+| `createdAt` | String (ISO 8601) |  No  | Fecha y hora del alta                 |
+
+**Sobre la unicidad:** la combinación de nombre y calidad no se repite, sin
+distinguir mayúsculas, acentos ni espacios repetidos (D-36).
+
+**Sobre `name`:** el formulario ofrece los nombres que ya existen y permite
+escribir uno nuevo. Si el nombre que llega coincide con uno existente (con el
+mismo criterio de comparación), **se guarda con la grafía del existente**: un
+"acero" escrito a mano queda como "Acero" y no abre un nombre nuevo en el filtro
+(D-37).
+
+---
+
+#### `POST /materials`
+
+Registra un material (CU-37). Es la ventana "Nuevo material" del listado.
+
+**Cuerpo de la petición**
+
+```json
+{
+	"name": "Acero",
+	"quality": "4140"
+}
+```
+
+| Campo     | Tipo   | Requerido | Restricciones                             |
+| --------- | ------ | :-------: | ----------------------------------------- |
+| `name`    | String |    Sí     | "Material". No vacío. Hasta 60 caracteres |
+| `quality` | String |    Sí     | "Calidad". No vacío. Hasta 60 caracteres  |
+
+**Respuestas**
+
+**`201 Created`**
+
+```json
+{
+	"id": 14,
+	"name": "Acero",
+	"quality": "4140",
+	"createdAt": "2026-10-15T13:40:00.000Z"
+}
+```
+
+**`400 Bad Request`**
+
+```json
+{
+	"statusCode": 400,
+	"error": "Bad Request",
+	"code": "VALIDATION_ERROR",
+	"message": "Los datos enviados no son válidos.",
+	"path": "/api/materials",
+	"timestamp": "2026-10-15T13:40:00.000Z",
+	"details": [
+		{ "field": "name", "message": "Ingresá el material" },
+		{ "field": "quality", "message": "Ingresá la calidad" }
+	]
+}
+```
+
+**`401 Unauthorized`**
+
+`401` de sesión: `ACCESS_TOKEN_EXPIRED`, `SESSION_EXPIRED` o `UNAUTHENTICATED`.
+
+**`403 Forbidden`**
+
+```json
+{
+	"statusCode": 403,
+	"error": "Forbidden",
+	"code": "FORBIDDEN",
+	"message": "No tenés permisos para realizar esta operación.",
+	"path": "/api/materials",
+	"timestamp": "2026-10-15T13:40:00.000Z"
+}
+```
+
+**`409 Conflict`**
+
+```json
+{
+	"statusCode": 409,
+	"error": "Conflict",
+	"code": "MATERIAL_ALREADY_EXISTS",
+	"message": "Ya existe un material registrado con ese nombre y calidad",
+	"path": "/api/materials",
+	"timestamp": "2026-10-15T13:40:00.000Z",
+	"details": [
+		{
+			"field": "quality",
+			"message": "Ya existe un material registrado con ese nombre y calidad"
+		}
+	]
+}
+```
+
+El error va sobre `quality` porque así lo marca el prototipo: el nombre puede
+repetirse, lo que no se repite es la calidad dentro de ese nombre.
+
+---
+
+#### `GET /materials`
+
+Obtiene una lista paginada de materiales (CU-39), ordenada por nombre y, dentro
+de cada nombre, por calidad (con orden natural de los números: "SAE 62" antes
+que "SAE 65", "1010" antes que "1045").
+
+**Parámetros de consulta**
+
+| Parámetro | Tipo    | Requerido | Valor por defecto | Restricciones       | Descripción                                                                                   |
+| --------- | ------- | :-------: | ----------------- | ------------------- | --------------------------------------------------------------------------------------------- |
+| `page`    | Integer |    No     | `1`               | Mayor o igual a `1` | Número de página                                                                              |
+| `limit`   | Integer |    No     | `20`              | Entre `1` y `100`  | Cantidad máxima de elementos por página                                                       |
+| `name`    | String  |    No     | -                 | Hasta 60 caracteres | Solo los materiales con ese nombre. Coincidencia exacta, sin distinguir mayúsculas ni acentos |
+| `quality` | String  |    No     | -                 | Hasta 60 caracteres | Materiales cuya calidad contiene el texto. Sin distinguir mayúsculas ni acentos               |
+| `search`  | String  |    No     | -                 | Hasta 120 caracteres | **(Sprint 3)** Materiales cuyo nombre y calidad, unidos por un espacio ("Acero 1045"), contienen el texto. Sin distinguir mayúsculas ni acentos |
+
+Ejemplo:
+
+```http
+GET /api/materials?page=1&limit=20&name=Acero&quality=10
+```
+
+**Cómo lo usa el prototipo**
+
+| Pantalla                                              | Petición                                                |
+| ----------------------------------------------------- | ------------------------------------------------------- |
+| Materiales → filtro "Todos los materiales"            | `name` con el material elegido; sin el parámetro, todos |
+| Materiales → buscador ("Buscar por calidad")          | `quality` con lo escrito                                |
+| Materiales → encabezado ("13 materiales registrados") | `limit=1` sin filtros; el número es `total`             |
+| Ítem de cotización → "Seleccionar material" (Sprint 3) | `search` con lo escrito, `limit=100`                   |
+
+Columnas del listado: "Material" y "Calidad". El listado no tiene detalle ni
+acciones por fila.
+
+**Respuestas**
+
+**`200 OK`**
+
+```json
+{
+	"items": [
+		{
+			"id": 1,
+			"name": "Acero",
+			"quality": "1010",
+			"createdAt": "2026-03-12T12:00:00.000Z"
+		},
+		{
+			"id": 2,
+			"name": "Acero",
+			"quality": "1045",
+			"createdAt": "2026-03-12T12:00:00.000Z"
+		}
+	],
+	"total": 2,
+	"page": 1,
+	"limit": 20
+}
+```
+
+Sin resultados, `items` vacío y `total` en `0`. El prototipo muestra "No se
+encontraron materiales con ese criterio" y ofrece "+ Nuevo material".
+
+**`400 Bad Request`**
+
+`VALIDATION_ERROR` sobre `page` o `limit`, igual que en `GET /employees`.
+
+**`401 Unauthorized`**
+
+`401` de sesión: `ACCESS_TOKEN_EXPIRED`, `SESSION_EXPIRED` o `UNAUTHENTICATED`.
+
+**`403 Forbidden`**
+
+`FORBIDDEN`.
+
+---
+
+#### `GET /materials/names`
+
+Devuelve los nombres de material distintos, en orden alfabético.
+
+Lo usan dos lugares del prototipo: el filtro "Todos los materiales" del listado y
+el campo "Material" de la ventana "Nuevo material" ("Elegí uno de la lista o
+escribí uno nuevo").
+
+**Parámetros de consulta**
+
+No requiere parámetros de consulta. La lista **no se pagina** (D-38): son unas
+decenas de nombres como mucho.
+
+**Respuestas**
+
+**`200 OK`**
+
+```json
+{
+	"items": [
+		"Acero",
+		"Acero inoxidable",
+		"Aluminio",
+		"Bronce",
+		"Fundición gris",
+		"Nylon",
+		"POM",
+		"Teflón"
+	]
+}
+```
+
+**`401 Unauthorized`**
+
+`401` de sesión: `ACCESS_TOKEN_EXPIRED`, `SESSION_EXPIRED` o `UNAUTHENTICATED`.
+
+**`403 Forbidden`**
+
+`FORBIDDEN`.
+
+---
+
+### 3.7 Proveedores: /suppliers
+
+**Autenticación requerida:** Sí.
+**Rol requerido:** `AT` o `EC`, para la lectura y para la escritura.
+
+Proveedores de material, servicios tercerizados, pintura y repuestos (CU-33 a
+CU-36, Sprint 1). En el Sprint 3 el Encargado de Cotización los elige en cada
+componente de un ítem y puede dar de alta uno nuevo sin salir del ítem
+([3.13](#313-ítems-y-piezas)).
+
+Esta sección describe lo implementado en el Sprint 1 tal como lo verifican los
+tests de integración del backend (`backend/test/modules/supplier/`), con las
+convenciones de error del Sprint 2 (D-78).
+
+El recurso proveedor tiene la siguiente estructura:
+
+| Campo          | Tipo              | Se omite si está vacío | Descripción                                                  |
+| -------------- | ----------------- | :--------------------: | ------------------------------------------------------------ |
+| `id`           | Integer           |           No           | Identificador único                                          |
+| `legalName`    | String            |           No           | Razón social                                                 |
+| `supplierType` | `SupplierType`    |           No           | Tipo de proveedor. Uno solo y no se modifica                 |
+| `cuit`         | String            |           Sí           | CUIT con guiones (`30-70987654-3`), aunque se guarde sin ellos |
+| `contactName`  | String            |           Sí           | Persona de contacto                                          |
+| `contactEmail` | String            |           Sí           | Email de contacto                                            |
+| `contactPhone` | String            |           Sí           | Teléfono de contacto                                         |
+| `address`      | String            |           Sí           | Dirección                                                    |
+| `observation`  | String            |           Sí           | Observaciones                                                |
+| `active`       | Boolean           |           No           | Siempre `true`: un proveedor dado de baja no se devuelve     |
+| `createdAt`    | String (ISO 8601) |           No           | Fecha y hora del alta                                        |
+| `updatedAt`    | String (ISO 8601) |           No           | Fecha y hora de la última modificación                       |
+
+**Sobre los opcionales:** a diferencia del resto de la API, un opcional vacío
+**no viaja como `null`: se omite** del cuerpo. Es como responde lo implementado.
+
+**Sobre la baja:** es lógica (la fila se conserva para los registros que la
+referencian) pero, desde afuera, el proveedor deja de existir: no aparece en el
+listado, su `GET` responde `404`, su razón social y su CUIT quedan libres y **no
+hay reactivación**.
+
+**Sobre la unicidad:** la razón social (sin distinguir mayúsculas) y el CUIT no
+se repiten **entre los proveedores activos**.
+
+---
+
+#### `POST /suppliers`
+
+Registra un proveedor (CU-33).
+
+También lo usa la carga de un ítem de cotización: "+ Nuevo proveedor" registra
+un proveedor con solo la razón social y, opcionalmente, el CUIT, con el tipo que
+corresponde al paso del ítem en el que se está (material → `MATERIAL`,
+tercerizado → `PROCESS`, pintura → `PAINT`, repuesto → `REPLACEMENT`). Ver
+[3.13](#313-ítems-y-piezas).
+
+**Cuerpo de la petición**
+
+```json
+{
+	"legalName": "Aceros del Sur S.A.",
+	"supplierType": "MATERIAL",
+	"cuit": "30-70987656-9",
+	"contactName": "Diego Fernández",
+	"contactEmail": "ventas@acerosdelsur.com",
+	"contactPhone": "+54 9 351 444-5678",
+	"address": "Av. Circunvalación 4500, Córdoba",
+	"observation": "Entrega los martes"
+}
+```
+
+| Campo          | Tipo           | Requerido | Restricciones                                                                     |
+| -------------- | -------------- | :-------: | --------------------------------------------------------------------------------- |
+| `legalName`    | String         |    Sí     | "Razón social". No vacía. Hasta 80 caracteres. Única entre los activos            |
+| `supplierType` | `SupplierType` |    Sí     | "Tipo"                                                                            |
+| `cuit`         | String         |    No     | "CUIT". Formato `XX-XXXXXXXX-X` con dígito verificador válido. Único entre los activos |
+| `contactName`  | String         |    No     | "Persona de contacto"                                                             |
+| `contactEmail` | String         |    No     | "Email". Formato de correo válido                                                 |
+| `contactPhone` | String         |    No     | "Teléfono"                                                                        |
+| `address`      | String         |    No     | "Dirección"                                                                       |
+| `observation`  | String         |    No     | "Observaciones"                                                                   |
+
+Solo `legalName` y `supplierType` son obligatorios.
+
+**Respuestas**
+
+**`201 Created`**
+
+```json
+{
+	"id": 13,
+	"legalName": "Aceros del Sur S.A.",
+	"supplierType": "MATERIAL",
+	"cuit": "30-70987656-9",
+	"contactName": "Diego Fernández",
+	"contactEmail": "ventas@acerosdelsur.com",
+	"contactPhone": "+54 9 351 444-5678",
+	"address": "Av. Circunvalación 4500, Córdoba",
+	"observation": "Entrega los martes",
+	"active": true,
+	"createdAt": "2026-11-20T12:30:00.000Z",
+	"updatedAt": "2026-11-20T12:30:00.000Z"
+}
+```
+
+**`400 Bad Request`**
+
+`VALIDATION_ERROR` con `details`: falta `legalName` o `supplierType`, la razón
+social supera los 80 caracteres, el tipo no existe, el CUIT no tiene el formato o
+su dígito verificador es inválido, el email no tiene formato válido, o llega un
+campo que el endpoint no declara.
+
+**`401 Unauthorized`** · **`403 Forbidden`**
+
+`401` de sesión y `FORBIDDEN`.
+
+**`409 Conflict`**
+
+`SUPPLIER_LEGAL_NAME_TAKEN` (sobre `legalName`) o `SUPPLIER_CUIT_TAKEN` (sobre
+`cuit`), con `details`.
+
+---
+
+#### `GET /suppliers`
+
+Obtiene una lista paginada de proveedores activos (CU-35).
+
+**Parámetros de consulta**
+
+| Parámetro | Tipo           | Requerido | Valor por defecto | Restricciones       | Descripción                                                                                        |
+| --------- | -------------- | :-------: | ----------------- | ------------------- | -------------------------------------------------------------------------------------------------- |
+| `page`    | Integer        |    No     | `1`               | Mayor o igual a `1` | Número de página                                                                                   |
+| `limit`   | Integer        |    No     | `20`              | Entre `1` y `100`   | Cantidad máxima de elementos por página                                                            |
+| `search`  | String         |    No     | -                 | -                   | Busca en razón social, persona de contacto y CUIT (con o sin guiones). Sin distinguir mayúsculas. Un texto en blanco se ignora |
+| `type`    | `SupplierType` |    No     | -                 | Tipo válido         | Solo los proveedores de ese tipo                                                                   |
+
+**Cómo lo usa el prototipo**
+
+| Pantalla                                         | Petición                                       |
+| ------------------------------------------------ | ---------------------------------------------- |
+| Proveedores → listado                            | `search` con lo escrito                        |
+| Ítem de cotización → selector "Proveedor" de cada componente | `type` según el paso (`MATERIAL`, `PROCESS`, `PAINT` o `REPLACEMENT`), `limit=100` |
+
+**Respuestas**
+
+**`200 OK`**: `{ items, total, page, limit }` con el recurso proveedor.
+
+**`400 Bad Request`**: `VALIDATION_ERROR` sobre `page`, `limit` o `type`.
+
+**`401 Unauthorized`** · **`403 Forbidden`**: `401` de sesión y `FORBIDDEN`.
+
+---
+
+#### `GET /suppliers/{supplierId}`
+
+Obtiene un proveedor activo (CU-35).
+
+**Respuestas**
+
+**`200 OK`**: el recurso proveedor.
+
+**`400 Bad Request`**: `INVALID_PATH_PARAMETER`.
+
+**`401`** · **`403`**: de sesión y `FORBIDDEN`.
+
+**`404 Not Found`**: `SUPPLIER_NOT_FOUND`, también si está dado de baja.
+
+---
+
+#### `PATCH /suppliers/{supplierId}`
+
+Modifica un proveedor activo (CU-34).
+
+**Cuerpo de la petición**
+
+Cualquiera de los campos del alta, salvo `supplierType`, con las mismas
+restricciones. Un opcional enviado en `null` se borra.
+
+- `supplierType` **no se modifica**: si llega, responde `400 VALIDATION_ERROR`.
+- `active` **no se acepta**: no hay reactivación por este medio; si llega,
+  responde `400 VALIDATION_ERROR`.
+
+**Respuestas**
+
+**`200 OK`**: el recurso proveedor modificado.
+
+**`400 Bad Request`**: `VALIDATION_ERROR` o `INVALID_PATH_PARAMETER`.
+
+**`401`** · **`403`**: de sesión y `FORBIDDEN`.
+
+**`404 Not Found`**: `SUPPLIER_NOT_FOUND`, también si está dado de baja.
+
+**`409 Conflict`**: `SUPPLIER_LEGAL_NAME_TAKEN` o `SUPPLIER_CUIT_TAKEN` cuando el
+valor ya es de **otro proveedor activo** (el de uno dado de baja se puede tomar).
+
+---
+
+#### `DELETE /suppliers/{supplierId}`
+
+Da de baja un proveedor (CU-36). La baja es lógica: la fila se conserva.
+
+**Respuestas**
+
+**`204 No Content`**: sin cuerpo.
+
+**`400 Bad Request`**: `INVALID_PATH_PARAMETER`.
+
+**`401`** · **`403`**: de sesión y `FORBIDDEN`.
+
+**`404 Not Found`**: `SUPPLIER_NOT_FOUND`, también si ya estaba dado de baja.
+
+---
+
+### 3.8 Rubros: /categories
+
+**Autenticación requerida:** Sí.
+**Rol requerido:** `ERP`, para la lectura y para la escritura.
+
+Rubros para clasificar las fábricas (CU-41 a CU-44, Sprint 1). Descripto a partir
+de `backend/test/modules/customers/categories.int.spec.ts`.
+
+El recurso rubro tiene la siguiente estructura:
+
+| Campo       | Tipo              | Nulo | Descripción                            |
+| ----------- | ----------------- | :--: | -------------------------------------- |
+| `id`        | Integer           |  No  | Identificador único                    |
+| `name`      | String            |  No  | Nombre                                 |
+| `active`    | Boolean           |  No  | `false` si fue dado de baja            |
+| `createdAt` | String (ISO 8601) |  No  | Fecha y hora del alta                  |
+| `updatedAt` | String (ISO 8601) |  No  | Fecha y hora de la última modificación |
+
+---
+
+#### `POST /categories`
+
+Registra un rubro (CU-41).
+
+**Cuerpo de la petición**
+
+```json
+{ "name": "Metalúrgica" }
+```
+
+| Campo  | Tipo   | Requerido | Restricciones                                |
+| ------ | ------ | :-------: | -------------------------------------------- |
+| `name` | String |    Sí     | "Nombre". No vacío. Único entre los activos  |
+
+**Efectos:** si existe un rubro **dado de baja** con el mismo nombre, **se
+reactiva** en lugar de crear uno nuevo: la respuesta es `201` con el `id` del
+rubro existente y `active: true`.
+
+**Respuestas**
+
+**`201 Created`**: el recurso rubro.
+
+**`400 Bad Request`**: `VALIDATION_ERROR` sobre `name`.
+
+**`401`** · **`403`**: de sesión y `FORBIDDEN`.
+
+**`409 Conflict`**: `CATEGORY_NAME_TAKEN`, con `details` sobre `name`.
+
+---
+
+#### `GET /categories`
+
+Obtiene una lista paginada de rubros (CU-43).
+
+**Parámetros de consulta**
+
+| Parámetro | Tipo    | Requerido | Valor por defecto | Restricciones       | Descripción                                                         |
+| --------- | ------- | :-------: | ----------------- | ------------------- | ------------------------------------------------------------------- |
+| `page`    | Integer |    No     | `1`               | Mayor o igual a `1` | Número de página                                                    |
+| `limit`   | Integer |    No     | `20`              | Entre `1` y `100`   | Cantidad máxima de elementos por página                             |
+| `active`  | Boolean |    No     | `true`            | `true` o `false`    | `true`: solo los activos; `false`: **solo** los dados de baja       |
+
+**Respuestas**
+
+**`200 OK`**: `{ items, total, page, limit }` con el recurso rubro.
+
+**`400 Bad Request`**: `VALIDATION_ERROR` sobre `page`, `limit` o `active`.
+
+**`401`** · **`403`**: de sesión y `FORBIDDEN`.
+
+---
+
+#### `GET /categories/{categoryId}`
+
+Obtiene un rubro (CU-43).
+
+**`200 OK`** con el recurso rubro · **`400`** `INVALID_PATH_PARAMETER` ·
+**`401`** · **`403`** · **`404`** `CATEGORY_NOT_FOUND`.
+
+---
+
+#### `PATCH /categories/{categoryId}`
+
+Modifica el nombre de un rubro (CU-42).
+
+**Cuerpo de la petición:** `{ "name": "Autopartes" }`, con las restricciones del
+alta.
+
+**`200 OK`** con el recurso rubro · **`400`** `VALIDATION_ERROR` o
+`INVALID_PATH_PARAMETER` · **`401`** · **`403`** · **`404`** `CATEGORY_NOT_FOUND`
+· **`409`** `CATEGORY_NAME_TAKEN` (nombre de **cualquier** otro rubro) o
+`CATEGORY_INACTIVE` (el rubro está dado de baja: hay que restaurarlo antes).
+
+---
+
+#### `POST /categories/{categoryId}/restore`
+
+Reactiva un rubro dado de baja (CU-44).
+
+**Cuerpo de la petición:** no requiere cuerpo.
+
+**`200 OK`** con el recurso rubro, `active: true` · **`400`**
+`INVALID_PATH_PARAMETER` · **`401`** · **`403`** · **`404`** `CATEGORY_NOT_FOUND`.
+
+---
+
+#### `DELETE /categories/{categoryId}`
+
+Da de baja un rubro (CU-44). La baja es lógica: el registro se conserva.
+
+**`204 No Content`** · **`400`** `INVALID_PATH_PARAMETER` · **`401`** · **`403`**
+· **`404`** `CATEGORY_NOT_FOUND`.
+
+**`409 Conflict`**: `CATEGORY_HAS_ACTIVE_FACTORIES`, si alguna fábrica activa lo
+tiene asignado. No lleva `details`; el cuerpo agrega `factories`, la lista de esas
+fábricas (`id` y `name`):
+
+```json
+{
+	"statusCode": 409,
+	"error": "Conflict",
+	"code": "CATEGORY_HAS_ACTIVE_FACTORIES",
+	"message": "No se puede dar de baja el rubro: tiene fábricas activas.",
+	"path": "/api/categories/2",
+	"timestamp": "2026-11-20T12:30:00.000Z",
+	"factories": [{ "id": "3", "name": "Fundición Norte" }]
+}
+```
+
+---
+
+### 3.9 Fábricas: /factories
+
+**Autenticación requerida:** Sí.
+**Rol requerido:** lectura (`GET`) `ERP` o `EC`; escritura `ERP`.
+
+Fábricas cliente (CU-58 a CU-61). Esta sección parte de lo implementado en el
+Sprint 1 (`backend/test/modules/customers/factories.int.spec.ts`) y le aplica el
+**ajuste de fábricas del Sprint 3**, descripto en
+`docs/dominio/historias-de-usuario/sprint3/fix-fabricas-codigo-condicion-de-pago-y-baja.md`
+a partir del prototipo V3.1: código de fábrica, condición de pago, CUIT opcional
+y modificable, baja en cascada con sus encargados y consulta de las dadas de baja.
+Lo que cambia respecto de lo implementado está marcado **(Sprint 3)**.
+
+El Encargado de Cotización tiene lectura para filtrar la consulta de
+cotizaciones por fábrica (HU-15) (D-67).
+
+El recurso fábrica tiene la siguiente estructura:
+
+| Campo                | Tipo             | Nulo | Descripción                                                                                   |
+| -------------------- | ---------------- | :--: | --------------------------------------------------------------------------------------------- |
+| `id`                 | String           |  No  | Identificador único: un entero que viaja como texto (`"3"`), como en lo implementado (D-79)   |
+| `legalName`          | String           |  No  | "Nombre" de la fábrica                                                                        |
+| `code`               | String           |  No  | **(Sprint 3)** Código de 3 caracteres en mayúsculas (`OXY`). Único, no se modifica ni se reutiliza (RN01) |
+| `cuit`               | String \| `null` |  Sí  | CUIT, 11 dígitos sin guiones (`30712345671`). **(Sprint 3)** Opcional                          |
+| `categoryId`         | String           |  No  | Rubro, como texto (`"2"`)                                                                     |
+| `address`            | String \| `null` |  Sí  | Dirección                                                                                     |
+| `paymentTerms`       | String \| `null` |  Sí  | **(Sprint 3)** Condición de pago, texto libre (RN02). Se sugiere en las condiciones comerciales de sus cotizaciones |
+| `active`             | Boolean          |  No  | **(Sprint 3)** `false` si fue dada de baja                                                    |
+| `activeManagerCount` | Integer          |  No  | **(Sprint 3)** Cantidad de encargados activos. Es la columna "Encargados" del listado         |
+
+---
+
+#### `POST /factories`
+
+Registra una fábrica (CU-58).
+
+Lo usan dos pantallas: "+ Nueva fábrica" del listado de fábricas y "+ Nuevo
+cliente" del alta de solicitud de cotización (HU-13, escenario 13), que registra
+la fábrica y enseguida su encargado con
+[`POST /factories/{factoryId}/managers`](#post-factoriesfactoryidmanagers).
+
+**Cuerpo de la petición**
+
+```json
+{
+	"legalName": "Metalúrgica San Justo",
+	"code": "msj",
+	"cuit": "30-71555999-4",
+	"categoryId": 2,
+	"address": "Bv. Los Granaderos 2350, Córdoba",
+	"paymentTerms": "30 días fecha factura"
+}
+```
+
+| Campo          | Tipo             | Requerido | Restricciones                                                                                                              |
+| -------------- | ---------------- | :-------: | -------------------------------------------------------------------------------------------------------------------------- |
+| `legalName`    | String           |    Sí     | "Nombre". No vacío. Hasta 100 caracteres. Único entre las activas                                                          |
+| `code`         | String           |    Sí     | **(Sprint 3)** "Código". Exactamente 3 letras o números (`^[A-Za-z0-9]{3}$`). Se guarda en mayúsculas. Único sin distinguir mayúsculas entre **todas** las fábricas, incluidas las dadas de baja |
+| `cuit`         | String \| `null` |    No     | "CUIT". **(Sprint 3)** Opcional. Formato `XX-XXXXXXXX-X` con dígito verificador válido. Único entre **todas** las fábricas (D-81) |
+| `categoryId`   | Integer          |    Sí     | "Rubro". Un rubro activo                                                                                                   |
+| `address`      | String \| `null` |    No     | "Dirección". Hasta 200 caracteres                                                                                          |
+| `paymentTerms` | String \| `null` |    No     | **(Sprint 3)** "Condición de pago". Hasta 200 caracteres                                                                   |
+
+**Efectos del alta:** la fábrica queda **activa** y sin encargados.
+
+**Respuestas**
+
+**`201 Created`**
+
+```json
+{
+	"id": "11",
+	"legalName": "Metalúrgica San Justo",
+	"code": "MSJ",
+	"cuit": "30715559994",
+	"categoryId": "2",
+	"address": "Bv. Los Granaderos 2350, Córdoba",
+	"paymentTerms": "30 días fecha factura",
+	"active": true,
+	"activeManagerCount": 0
+}
+```
+
+**`400 Bad Request`**
+
+`VALIDATION_ERROR` con `details`:
+
+| Situación               | `field`      | `message`                                                                                                   |
+| ----------------------- | ------------ | ----------------------------------------------------------------------------------------------------------- |
+| Falta el nombre         | `legalName`  | "Ingresá el nombre de la fábrica"                                                                           |
+| Falta el código         | `code`       | "El código es obligatorio"                                                                                  |
+| Código con otro formato | `code`       | "Formato inválido: el código tiene exactamente 3 caracteres, letras, números o ambos (por ejemplo, OXY, 123 o A1B)" |
+| CUIT con otro formato   | `cuit`       | "El formato debe ser XX-XXXXXXXX-X"                                                                         |
+| Falta el rubro          | `categoryId` | "Elegí el rubro"                                                                                            |
+
+**`401`** · **`403`**: de sesión y `FORBIDDEN`.
+
+**`409 Conflict`**
+
+`FACTORY_CODE_TAKEN` **(Sprint 3)**, `FACTORY_CUIT_TAKEN` o `FACTORY_NAME_TAKEN`,
+con `details` sobre el campo:
+
+```json
+{
+	"statusCode": 409,
+	"error": "Conflict",
+	"code": "FACTORY_CODE_TAKEN",
+	"message": "El código ya está en uso",
+	"path": "/api/factories",
+	"timestamp": "2026-11-20T12:30:00.000Z",
+	"details": [{ "field": "code", "message": "El código ya está en uso" }]
+}
+```
+
+El mensaje de `FACTORY_CUIT_TAKEN` es "Ya existe una fábrica registrada con ese
+CUIT XX-XXXXXXXX-X."
+
+---
+
+#### `GET /factories`
+
+Obtiene una lista paginada de fábricas (CU-60), ordenada por nombre.
+
+**Parámetros de consulta** (todos salvo `page` y `limit` son **(Sprint 3)**)
+
+| Parámetro         | Tipo    | Requerido | Valor por defecto | Restricciones        | Descripción                                                                         |
+| ----------------- | ------- | :-------: | ----------------- | -------------------- | ----------------------------------------------------------------------------------- |
+| `page`            | Integer |    No     | `1`               | Mayor o igual a `1`  | Número de página                                                                    |
+| `limit`           | Integer |    No     | `20`              | Entre `1` y `100`    | Cantidad máxima de elementos por página                                             |
+| `search`          | String  |    No     | -                 | Hasta 120 caracteres | Busca en nombre, código y CUIT. Sin distinguir mayúsculas ni acentos                |
+| `categoryId`      | Integer |    No     | -                 | -                    | Solo las fábricas de ese rubro                                                      |
+| `includeInactive` | Boolean |    No     | `false`           | `true` o `false`     | `true` incluye a las fábricas dadas de baja                                         |
+
+**Cómo lo usa el prototipo**
+
+| Pantalla                                                       | Petición                                                    |
+| -------------------------------------------------------------- | ----------------------------------------------------------- |
+| Fábricas → listado ("Buscar por nombre, código o CUIT")        | `search`; `categoryId` con el rubro elegido                 |
+| Fábricas → "Incluir dadas de baja"                             | `includeInactive=true`                                      |
+| Fábricas → encabezado ("9 fábricas activas")                   | `limit=1` sin filtros; el número es `total`                 |
+| Encargados → "Agregar encargado" y "+ Nuevo cliente" → "Fábrica" | Sin `includeInactive`: solo activas, `limit=100`          |
+| Cotizaciones → filtro "Fábrica" (ERP y EC)                     | `includeInactive=true`, `limit=100`                         |
+
+**Respuestas**
+
+**`200 OK`**: `{ items, total, page, limit }` con el recurso fábrica. Una fábrica
+dada de baja se muestra en gris, con la etiqueta "Dada de baja".
+
+**`400`** `VALIDATION_ERROR` · **`401`** · **`403`**.
+
+---
+
+#### `GET /factories/{factoryId}`
+
+Obtiene una fábrica (CU-60), también si está dada de baja **(Sprint 3)**.
+
+En el detalle, el prototipo muestra los datos de la fábrica y sus encargados
+(con [`GET /managers?factoryId=…`](#get-managers)). Si está dada de baja, muestra
+"Esta fábrica está dada de baja, igual que sus encargados. Su código OXY no se
+puede volver a usar." y no ofrece ninguna acción.
+
+**`200 OK`** con el recurso fábrica · **`400`** `INVALID_PATH_PARAMETER` ·
+**`401`** · **`403`** · **`404`** `FACTORY_NOT_FOUND`.
+
+---
+
+#### `PATCH /factories/{factoryId}`
+
+Modifica una fábrica activa (CU-59).
+
+**Cuerpo de la petición**
+
+Cualquiera de estos campos, con las restricciones del alta: `legalName`,
+`cuit` **(Sprint 3: ahora modificable; `null` lo borra)**, `categoryId`,
+`address` y `paymentTerms` **(Sprint 3)**. Tiene que llegar al menos uno.
+
+- `code` **no se modifica** (RN01): si llega, responde `400 VALIDATION_ERROR`.
+
+**Respuestas**
+
+**`200 OK`**: el recurso fábrica modificado.
+
+**`400 Bad Request`**: `VALIDATION_ERROR` o `INVALID_PATH_PARAMETER`.
+
+**`401`** · **`403`**: de sesión y `FORBIDDEN`.
+
+**`404 Not Found`**: `FACTORY_NOT_FOUND`.
+
+**`409 Conflict`**: `FACTORY_CUIT_TAKEN` o `FACTORY_NAME_TAKEN` (con `details`), o
+`FACTORY_INACTIVE` **(Sprint 3)**: una fábrica dada de baja no se modifica.
+
+---
+
+#### `PATCH /factories/{factoryId}/deactivate`
+
+Da de baja una fábrica (CU-61). La baja es lógica: el registro se conserva.
+
+**Cuerpo de la petición:** no requiere cuerpo.
+
+**Efectos** **(Sprint 3)**
+
+- La fábrica queda `active: false` y **todos sus encargados activos se dan de
+  baja en la misma operación** (RN01, HU-04 escenario 2). Antes, la baja se
+  rechazaba si tenía encargados activos (`FACTORY_HAS_ACTIVE_MANAGERS`, que deja
+  de existir).
+- Su código **no se vuelve a usar**.
+- Sus encargados dejan de ofrecerse al registrar una solicitud y **no se pueden
+  reactivar** mientras la fábrica esté dada de baja.
+- No hay reactivación de fábricas.
+
+**Cómo lo usa el prototipo**
+
+"Dar de baja" abre la confirmación "¿Seguro que querés dar de baja EDASA? Su
+código EDA no se va a poder volver a usar.", con la lista de encargados activos
+y el aviso "También se dan de baja sus 2 encargados (los de la lista)". El
+cliente arma la lista con [`GET /managers?factoryId=…`](#get-managers).
+
+**Respuestas**
+
+**`204 No Content`**: sin cuerpo.
+
+**`400`** `INVALID_PATH_PARAMETER` · **`401`** · **`403`** · **`404`**
+`FACTORY_NOT_FOUND`.
+
+**`409 Conflict`**: `FACTORY_INACTIVE`, si ya estaba dada de baja.
+
+---
+
+### 3.10 Encargados: /managers
+
+**Autenticación requerida:** Sí.
+**Rol requerido:** `ERP`; `GET /managers` también `EC` **(Sprint 3)**.
+
+Encargados cliente: las personas de cada fábrica que piden cotizaciones (CU-01 a
+CU-04). Descripto a partir de `backend/test/modules/customers/managers.int.spec.ts`
+y del ajuste de fábricas del Sprint 3.
+
+Un encargado pertenece a una fábrica y su identificador es **por fábrica**: se
+identifica con el par `factoryId` + `id`.
+
+El recurso encargado tiene la siguiente estructura:
+
+| Campo       | Tipo             | Nulo | Descripción                                                                           |
+| ----------- | ---------------- | :--: | ------------------------------------------------------------------------------------- |
+| `id`        | String           |  No  | Identificador dentro de su fábrica, como texto (`"2"`)                                |
+| `factoryId` | String           |  No  | Fábrica a la que pertenece, como texto                                                |
+| `firstName` | String           |  No  | Nombre                                                                                |
+| `lastName`  | String           |  No  | Apellido                                                                              |
+| `mail`      | String \| `null` |  Sí  | Email                                                                                 |
+| `phone`     | String \| `null` |  Sí  | Teléfono                                                                              |
+| `isActive`  | Boolean          |  No  | `false` si fue dado de baja (así se llama en lo implementado; el resto de la API usa `active`) |
+| `factory`   | Object           |  No  | **(Sprint 3)** Resumen de su fábrica: `id`, `legalName`, `code` y `active`. Solo en `GET /managers` |
+
+---
+
+#### `POST /factories/{factoryId}/managers`
+
+Registra un encargado en una fábrica activa (CU-01).
+
+**Cuerpo de la petición**
+
+```json
+{
+	"firstName": "Laura",
+	"lastName": "Gómez",
+	"phone": "+54 351 555-0001",
+	"mail": "compras@edasa.com"
+}
+```
+
+| Campo       | Tipo             | Requerido | Restricciones                                                         |
+| ----------- | ---------------- | :-------: | --------------------------------------------------------------------- |
+| `firstName` | String           |    Sí     | "Nombre". No vacío                                                    |
+| `lastName`  | String           |    Sí     | "Apellido". No vacío                                                  |
+| `mail`      | String \| `null` |    No¹    | "Email". Formato válido. Único entre los encargados activos de la fábrica |
+| `phone`     | String \| `null` |    No¹    | "Teléfono"                                                            |
+
+¹ Tiene que llegar **al menos uno de los dos** (HU-01, escenario 3). El prototipo
+pide el email como obligatorio; lo implementado sigue la HU (ver §8).
+
+**Respuestas**
+
+**`201 Created`**: el recurso encargado, con `isActive: true`.
+
+**`400`** `VALIDATION_ERROR` (nombre vacío, email con formato inválido, o sin
+email ni teléfono) · **`401`** · **`403`**.
+
+**`404 Not Found`**: `FACTORY_NOT_FOUND`.
+
+**`409 Conflict`**: `MANAGER_MAIL_TAKEN` (con `details` sobre `mail`), o
+`FACTORY_INACTIVE`, si la fábrica está dada de baja.
+
+---
+
+#### `GET /managers`
+
+Obtiene una lista paginada de encargados de todas las fábricas (CU-03), ordenada
+por nombre y apellido.
+
+**Parámetros de consulta** (todos salvo `page` y `limit` son **(Sprint 3)**)
+
+| Parámetro         | Tipo    | Requerido | Valor por defecto | Restricciones        | Descripción                                                                                              |
+| ----------------- | ------- | :-------: | ----------------- | -------------------- | -------------------------------------------------------------------------------------------------------- |
+| `page`            | Integer |    No     | `1`               | Mayor o igual a `1`  | Número de página                                                                                         |
+| `limit`           | Integer |    No     | `20`              | Entre `1` y `100`    | Cantidad máxima de elementos por página                                                                  |
+| `search`          | String  |    No     | -                 | Hasta 120 caracteres | Busca en nombre, apellido, email y nombre de la fábrica. Sin distinguir mayúsculas ni acentos            |
+| `factoryId`       | Integer |    No     | -                 | -                    | Solo los encargados de esa fábrica                                                                       |
+| `includeInactive` | Boolean |    No     | `false`           | `true` o `false`     | `true` incluye a los encargados dados de baja                                                            |
+
+Sin `includeInactive`, el listado trae **solo encargados activos de fábricas
+activas**: como la baja de una fábrica da de baja a sus encargados y estos no se
+reactivan mientras la fábrica siga de baja, un encargado activo siempre es de
+una fábrica activa.
+
+**Cómo lo usa el prototipo**
+
+| Pantalla                                                                 | Petición                                                    |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| Encargados → listado ("Buscar por nombre, apellido, mail o fábrica")     | `search`; `includeInactive=true` si está tildado            |
+| Detalle de fábrica → encargados ("Incluir dados de baja")                | `factoryId`; `includeInactive=true` si está tildado         |
+| Nueva solicitud → buscador "Encargado cliente" (HU-13, escenario 4)      | `search` con lo escrito, `limit=8`, sin `includeInactive`   |
+| Cotizaciones → filtro "Cliente" (ERP y EC)                               | `search` con lo escrito, `includeInactive=true`             |
+
+**Respuestas**
+
+**`200 OK`**
+
+```json
+{
+	"items": [
+		{
+			"id": "1",
+			"factoryId": "1",
+			"firstName": "Laura",
+			"lastName": "Gómez",
+			"mail": "compras@edasa.com",
+			"phone": "+54 351 555-0001",
+			"isActive": true,
+			"factory": { "id": "1", "legalName": "EDASA", "code": "EDA", "active": true }
+		}
+	],
+	"total": 9,
+	"page": 1,
+	"limit": 20
+}
+```
+
+**`400`** `VALIDATION_ERROR` · **`401`** · **`403`**.
+
+---
+
+#### `GET /factories/{factoryId}/managers/{managerId}`
+
+Obtiene un encargado (CU-03), también si está dado de baja.
+
+**`200 OK`** con el recurso encargado · **`400`** `INVALID_PATH_PARAMETER` ·
+**`401`** · **`403`** · **`404`** `MANAGER_NOT_FOUND`.
+
+---
+
+#### `PATCH /factories/{factoryId}/managers/{managerId}`
+
+Modifica un encargado (CU-02). La fábrica no se cambia.
+
+**Cuerpo de la petición:** cualquiera de `firstName`, `lastName`, `mail` y
+`phone`, con las restricciones del alta.
+
+**`200 OK`** con el recurso encargado · **`400`** `VALIDATION_ERROR` ·
+**`401`** · **`403`** · **`404`** `MANAGER_NOT_FOUND` · **`409`**
+`MANAGER_MAIL_TAKEN`, si el email es de otro encargado activo de la fábrica.
+
+---
+
+#### `PATCH /factories/{factoryId}/managers/{managerId}/deactivate`
+
+Da de baja un encargado (CU-04). La baja es lógica: conserva su historial y las
+solicitudes que lo referencian.
+
+**`204 No Content`** · **`400`** `INVALID_PATH_PARAMETER` · **`401`** ·
+**`403`** · **`404`** `MANAGER_NOT_FOUND` · **`409`** `MANAGER_INACTIVE`, si ya
+estaba dado de baja.
+
+---
+
+#### `POST /factories/{factoryId}/managers/{managerId}/restore`
+
+**(Sprint 3)** Reactiva un encargado dado de baja. Es la acción "Reactivar" del
+listado y del detalle de encargados.
+
+**Cuerpo de la petición:** no requiere cuerpo.
+
+**Efectos:** el encargado vuelve a `isActive: true`. Si ya estaba activo,
+responde `200` sin cambios.
+
+**Respuestas**
+
+**`200 OK`**: el recurso encargado.
+
+**`400`** `INVALID_PATH_PARAMETER` · **`401`** · **`403`** · **`404`**
+`MANAGER_NOT_FOUND`.
+
+**`409 Conflict`**
+
+- `FACTORY_INACTIVE`: su fábrica está dada de baja. El prototipo muestra "Este
+  encargado está inactivo porque su fábrica fue dada de baja: no se puede
+  reactivar." y no ofrece la acción.
+- `MANAGER_MAIL_TAKEN`: mientras estuvo de baja, otro encargado activo de la
+  fábrica tomó su email.
+
+---
+
+### 3.11 Solicitudes de cotización
+
+**Autenticación requerida:** Sí.
+**Rol requerido:** lectura `ERP` o `EC`; alta `ERP`.
+
+Pedidos de cotización que llegan por mail o WhatsApp (CU-13, RN03, RN45, RN48).
+Una solicitud identifica al encargado cliente que la pidió, se asigna a un
+Encargado de Cotización y guarda la documentación técnica del pedido. **Al
+registrarse no se crea ninguna cotización**: la primera la crea un Encargado de
+Cotización con [`POST /quotations`](#post-quotations).
+
+No hay una historia de consulta de solicitudes, pero el prototipo tiene listado y
+detalle: el ERP los usa después del alta y el EC los necesita para cotizar (CU-14,
+paso 2). La lectura se habilita a los dos, como indica la nota de la
+[matriz de permisos](../dominio/Matriz%20de%20permisos.md).
+
+El recurso solicitud tiene la siguiente estructura:
+
+| Campo               | Tipo                           | Nulo | Descripción                                                                                                   |
+| ------------------- | ------------------------------ | :--: | ------------------------------------------------------------------------------------------------------------- |
+| `id`                | Integer                        |  No  | Identificador único                                                                                           |
+| `number`            | Integer                        |  No  | Número correlativo, empieza en `1` (D-60)                                                                     |
+| `code`              | String                         |  No  | Número para mostrar: `COT-` + `number` (`COT-123`)                                                            |
+| `status`            | `QuotationRequestStatus`       |  No  | Estado, calculado a partir de sus cotizaciones                                                                |
+| `requestDate`       | String (fecha)                 |  No  | "Fecha de solicitud", `AAAA-MM-DD` (ver [Formato de intercambio](#formato-de-intercambio))                    |
+| `customerReference` | String \| `null`               |  Sí  | "N.º de pedido o nota del cliente". `null`: "Sin número"                                                      |
+| `description`       | String                         |  No  | "Descripción del trabajo solicitado"                                                                          |
+| `manager`           | Object                         |  No  | Encargado cliente solicitante: `factoryId`, `id`, `firstName`, `lastName`, `mail`, `phone` y `active`          |
+| `factory`           | Object                         |  No  | Su fábrica: `id`, `legalName`, `code`, `cuit`, `categoryName`, `paymentTerms` y `active`                       |
+| `assignee`          | Object                         |  No  | Encargado de Cotización asignado: `id`, `firstName` y `lastName` (los de su empleado)                          |
+| `documents`         | Object[]                       |  No  | Documentación adjunta, puede estar vacía. Ver abajo                                                           |
+| `quotations`        | Object[]                       |  No  | Sus cotizaciones, por número de orden. Ver abajo                                                              |
+| `dismissal`         | Object \| `null`               |  Sí  | Si fue desestimada: `date`, `reason` y `by` (`id`, `firstName`, `lastName`). Siempre `null` en este sprint     |
+| `createdAt`         | String (ISO 8601)              |  No  | Fecha y hora del registro                                                                                     |
+
+`manager` y `factory` traen los **datos vigentes** del encargado y de la fábrica,
+no los del momento del registro: son el recuadro "Cliente" del detalle.
+`factory.categoryName` es el nombre del rubro, que el EC no puede consultar en
+`/categories`.
+
+Cada elemento de `documents`:
+
+| Campo       | Tipo              | Descripción                                              |
+| ----------- | ----------------- | -------------------------------------------------------- |
+| `id`        | Integer           | Identificador del archivo                                |
+| `type`      | `DocumentType`    | Grupo: PDF de la solicitud, plano, foto o diseño 3D      |
+| `fileName`  | String            | Nombre original del archivo, con su extensión            |
+| `extension` | String            | Extensión en minúsculas (`pdf`, `dwg`, `png`)            |
+| `sizeBytes` | Integer           | Tamaño en bytes                                          |
+
+Cada elemento de `quotations` es el resumen que muestra el detalle de la
+solicitud ("Responsable: Daniel Castro · 1 ítem · $ 218.262,00 · vence
+26/11/2026"):
+
+| Campo         | Tipo                     | Nulo | Descripción                                                       |
+| ------------- | ------------------------ | :--: | ----------------------------------------------------------------- |
+| `id`          | Integer                  |  No  | Identificador de la cotización                                    |
+| `code`        | String                   |  No  | `COT-120-1`                                                       |
+| `status`      | `QuotationStatus`        |  No  | Estado                                                            |
+| `responsible` | Object                   |  No  | `id`, `firstName` y `lastName`                                    |
+| `itemCount`   | Integer                  |  No  | Cantidad de ítems                                                 |
+| `currency`    | `Currency`               |  No  | Moneda                                                            |
+| `finalPrice`  | Number \| `null`         |  Sí  | Precio final; `null` si no tiene ítems ("sin precio")             |
+| `expiresAt`   | String (fecha) \| `null` |  Sí  | Vencimiento de la oferta; `null` hasta que se emite               |
+
+**Sobre el estado:** lo calcula el backend a partir de las cotizaciones (RN45):
+sin cotizaciones es `PENDING`; con alguna, `IN_QUOTATION`, salvo que todas estén
+en un estado final y al menos una adjudicada (`CONCLUDED`). Pasa de `PENDING` a
+`IN_QUOTATION` al crearse su primera cotización y vuelve a `PENDING` si se
+elimina su único borrador.
+
+**Sobre los archivos:** se guardan en S3 tal como llegaron, sin alterarlos
+(RNF17). La API nunca devuelve el contenido: entrega una URL firmada para
+descargarlo o verlo (ver
+[`GET …/download-url`](#get-quotation-requestsrequestiddocumentsdocumentiddownload-url)).
+
+---
+
+#### `POST /quotation-requests`
+
+Registra una solicitud de cotización con su documentación (CU-13).
+
+**Rol requerido:** `ERP`.
+
+**Formato:** `multipart/form-data`, en **una sola petición** con los datos y los
+archivos (D-57). Es la única petición de la API que no es JSON.
+
+**Partes de la petición**
+
+| Parte               | Tipo             | Requerido | Restricciones                                                                                                   |
+| ------------------- | ---------------- | :-------: | --------------------------------------------------------------------------------------------------------------- |
+| `factoryId`         | Texto (entero)   |    Sí     | Fábrica del encargado solicitante                                                                               |
+| `managerId`         | Texto (entero)   |    Sí     | "Encargado cliente". Un encargado activo de esa fábrica (y, por lo tanto, de una fábrica activa)                |
+| `requestDate`       | Texto (fecha)    |    Sí     | "Fecha de solicitud". `AAAA-MM-DD`. No posterior a la fecha del día en Córdoba                                   |
+| `customerReference` | Texto            |    No     | "N.º de pedido o nota del cliente". Hasta 60 caracteres. Vacío se guarda como `null`                            |
+| `description`       | Texto            |    Sí     | "Descripción del trabajo solicitado". No vacía. Hasta 1000 caracteres                                           |
+| `assigneeId`        | Texto (entero)   |    Sí     | "Encargado de cotización asignado". Un usuario activo con rol `EC` (ver [`GET /quotation-assignees`](#get-quotation-assignees)) |
+| `requestPdf`        | Archivo          |    No     | "PDF de la solicitud". Como máximo **uno**. `pdf`                                                               |
+| `drawings`          | Archivo (varios) |    No     | "Planos". `pdf`, `dwg` o `dxf`                                                                                  |
+| `patternPhotos`     | Archivo (varios) |    No     | "Fotos de pieza patrón". `jpg`, `jpeg` o `png`                                                                  |
+| `models3d`          | Archivo (varios) |    No     | "Diseños 3D". `step`, `stp` o `sldprt`                                                                          |
+
+Cada archivo pesa como máximo **50 MB** (RNF07). No hay tope de cantidad de
+archivos (D-59). La parte en la que llega un archivo define su `DocumentType`
+(`REQUEST_PDF`, `DRAWING`, `PATTERN_PHOTO` o `MODEL_3D`). La extensión se toma
+del nombre del archivo y se compara sin distinguir mayúsculas.
+
+El encargado se identifica con el par `factoryId` + `managerId` porque su
+identificador es por fábrica ([3.10](#310-encargados-managers)). La fábrica de la
+solicitud es la del encargado: "al elegirlo se recupera su fábrica".
+
+Ejemplo (las partes de archivo, abreviadas):
+
+```http
+POST /api/quotation-requests
+Content-Type: multipart/form-data; boundary=----castro
+
+------castro
+Content-Disposition: form-data; name="factoryId"
+
+1
+------castro
+Content-Disposition: form-data; name="managerId"
+
+1
+------castro
+Content-Disposition: form-data; name="requestDate"
+
+2026-11-19
+------castro
+Content-Disposition: form-data; name="customerReference"
+
+4512
+------castro
+Content-Disposition: form-data; name="description"
+
+Eje de transmisión para la línea de envasado, según plano EDA-PL-1043.
+------castro
+Content-Disposition: form-data; name="assigneeId"
+
+3
+------castro
+Content-Disposition: form-data; name="requestPdf"; filename="Pedido 4512.pdf"
+Content-Type: application/pdf
+
+<bytes>
+------castro
+Content-Disposition: form-data; name="drawings"; filename="EDA-PL-1043 Eje transmisión.pdf"
+Content-Type: application/pdf
+
+<bytes>
+------castro
+Content-Disposition: form-data; name="drawings"; filename="EDA-PL-1043 Eje transmisión.dwg"
+Content-Type: application/octet-stream
+
+<bytes>
+------castro--
+```
+
+**Lo que resuelve el cliente, no la API**
+
+- **La fecha propuesta** (la del día) la pone el formulario.
+- **La validación previa de los archivos:** el prototipo rechaza en el momento un
+  archivo con otro formato o de más de 50 MB y conserva los demás datos y los
+  archivos válidos (HU-13, escenarios 9 y 10). La API valida igual y rechaza la
+  petición entera.
+- **La confirmación** con el resumen ("Confirmar solicitud") y la cancelación
+  con "Se van a perder los datos y los archivos cargados" (escenario 16): no
+  llaman a la API.
+- **Sin Encargados de Cotización activos** (escenario 3): si
+  [`GET /quotation-assignees`](#get-quotation-assignees) devuelve una lista
+  vacía, el formulario muestra "No hay ningún usuario activo con rol Encargado de
+  Cotización: no es posible asignar la solicitud, así que no se puede registrar."
+  y solo ofrece "Salir sin registrar".
+- **"+ Nuevo cliente"** (escenarios 13 y 14): registra la fábrica con
+  [`POST /factories`](#post-factories) y el encargado con
+  [`POST /factories/{factoryId}/managers`](#post-factoriesfactoryidmanagers), y
+  vuelve al formulario con el encargado elegido. Son dos peticiones: si la
+  segunda falla, la fábrica queda registrada y el ERP puede reintentar con
+  "Encargado nuevo de una fábrica existente".
+
+**Efectos del alta**
+
+- La solicitud queda en `PENDING`, asignada al EC elegido, y entra en su cola de
+  trabajo. **No se crea ninguna cotización.**
+- Recibe el **número correlativo** siguiente (`COT-1`, `COT-2`, …). Dos altas
+  simultáneas reciben números distintos (escenario 17): el número se asigna en la
+  misma transacción, con un contador atómico.
+- **Todo o nada:** si algún dato o algún archivo es inválido, no se registra la
+  solicitud ni se guarda ningún archivo. Si falla el guardado en la base después
+  de subir los archivos a S3, los archivos se borran.
+
+**Respuestas**
+
+**`201 Created`**
+
+```json
+{
+	"id": 123,
+	"number": 123,
+	"code": "COT-123",
+	"status": "PENDING",
+	"requestDate": "2026-11-19",
+	"customerReference": "4512",
+	"description": "Eje de transmisión para la línea de envasado, según plano EDA-PL-1043.",
+	"manager": {
+		"factoryId": "1",
+		"id": "1",
+		"firstName": "Laura",
+		"lastName": "Gómez",
+		"mail": "compras@edasa.com",
+		"phone": "+54 351 555-0001",
+		"active": true
+	},
+	"factory": {
+		"id": "1",
+		"legalName": "EDASA",
+		"code": "EDA",
+		"cuit": "30712345671",
+		"categoryName": "Autopartes",
+		"paymentTerms": "30 días fecha factura",
+		"active": true
+	},
+	"assignee": { "id": 3, "firstName": "Federico", "lastName": "Paz" },
+	"documents": [
+		{ "id": 301, "type": "REQUEST_PDF", "fileName": "Pedido 4512.pdf", "extension": "pdf", "sizeBytes": 245760 },
+		{ "id": 302, "type": "DRAWING", "fileName": "EDA-PL-1043 Eje transmisión.pdf", "extension": "pdf", "sizeBytes": 1863680 },
+		{ "id": 303, "type": "DRAWING", "fileName": "EDA-PL-1043 Eje transmisión.dwg", "extension": "dwg", "sizeBytes": 624640 }
+	],
+	"quotations": [],
+	"dismissal": null,
+	"createdAt": "2026-11-20T12:41:00.000Z"
+}
+```
+
+El prototipo muestra "Solicitud registrada correctamente. Número: COT-123." y abre
+el detalle.
+
+**`400 Bad Request`**
+
+`VALIDATION_ERROR` con `details`, uno por campo o por archivo. Para los archivos,
+`field` es el nombre de la parte y el mensaje nombra el archivo rechazado:
+
+```json
+{
+	"statusCode": 400,
+	"error": "Bad Request",
+	"code": "VALIDATION_ERROR",
+	"message": "Los datos enviados no son válidos.",
+	"path": "/api/quotation-requests",
+	"timestamp": "2026-11-20T12:41:00.000Z",
+	"details": [
+		{ "field": "requestDate", "message": "La fecha de solicitud no puede ser futura" },
+		{
+			"field": "drawings",
+			"message": "El archivo «plano.doc» no tiene un formato permitido. Formatos admitidos: PDF, AutoCAD (DWG o DXF)."
+		},
+		{
+			"field": "models3d",
+			"message": "«brida.step» supera el tamaño máximo permitido: 50 MB por archivo."
+		}
+	]
+}
+```
+
+| Situación                                 | `field`             | `message`                                                                      |
+| ----------------------------------------- | ------------------- | ------------------------------------------------------------------------------ |
+| Falta el encargado                        | `managerId`         | "Elegí el encargado cliente solicitante"                                       |
+| Encargado inexistente en esa fábrica      | `managerId`         | "No existe un encargado con ese identificador en la fábrica."                  |
+| Falta la fecha                            | `requestDate`       | "Ingresá la fecha de solicitud"                                                |
+| Fecha futura (escenario 12)               | `requestDate`       | "La fecha de solicitud no puede ser futura"                                    |
+| Falta la descripción                      | `description`       | "Describí el trabajo solicitado"                                               |
+| Falta el Encargado de Cotización          | `assigneeId`        | "Elegí el Encargado de Cotización al que se asigna"                            |
+| Más de un PDF de la solicitud             | `requestPdf`        | "Se admite un solo PDF de la solicitud."                                       |
+| Formato no permitido (escenario 9)        | la parte            | "El archivo «x» no tiene un formato permitido. Formatos admitidos: …"          |
+| Archivo de más de 50 MB (escenario 10)    | la parte            | "«x» supera el tamaño máximo permitido: 50 MB por archivo."                    |
+
+**`401 Unauthorized`** · **`403 Forbidden`**
+
+`401` de sesión y `FORBIDDEN` (cualquier rol que no sea `ERP`, incluido el `EC`).
+
+**`422 Unprocessable Content`**
+
+El encargado está dado de baja o es de una fábrica dada de baja (escenario 4):
+
+```json
+{
+	"statusCode": 422,
+	"error": "Unprocessable Content",
+	"code": "REQUESTER_INACTIVE",
+	"message": "El encargado cliente está dado de baja o pertenece a una fábrica dada de baja.",
+	"path": "/api/quotation-requests",
+	"timestamp": "2026-11-20T12:41:00.000Z"
+}
+```
+
+El usuario asignado no es un Encargado de Cotización activo (escenarios 2 y 3):
+
+```json
+{
+	"statusCode": 422,
+	"error": "Unprocessable Content",
+	"code": "ASSIGNEE_NOT_AVAILABLE",
+	"message": "El usuario elegido no es un Encargado de Cotización activo. Elegí otro.",
+	"path": "/api/quotation-requests",
+	"timestamp": "2026-11-20T12:41:00.000Z"
+}
+```
+
+---
+
+#### `GET /quotation-requests`
+
+Obtiene una lista paginada de solicitudes, de la más reciente a la más antigua
+(por número, descendente).
+
+**Rol requerido:** `ERP` o `EC`.
+
+**Parámetros de consulta**
+
+| Parámetro | Tipo                     | Requerido | Valor por defecto | Restricciones        | Descripción                                                                                                       |
+| --------- | ------------------------ | :-------: | ----------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `page`    | Integer                  |    No     | `1`               | Mayor o igual a `1`  | Número de página                                                                                                  |
+| `limit`   | Integer                  |    No     | `20`              | Entre `1` y `100`    | Cantidad máxima de elementos por página                                                                           |
+| `search`  | String                   |    No     | -                 | Hasta 120 caracteres | Busca en el código (`COT-123`), nombre y apellido del encargado, nombre de la fábrica, N.º de pedido y descripción. Sin distinguir mayúsculas ni acentos |
+
+**Cómo lo usa el prototipo**
+
+| Pantalla                                                                          | Petición                                    |
+| --------------------------------------------------------------------------------- | ------------------------------------------- |
+| Solicitudes → listado ("Buscar por cliente, fábrica, N.º de pedido o descripción") | `search` con lo escrito                     |
+| Solicitudes → encabezado ("10 solicitudes registradas")                           | `limit=1` sin filtros; el número es `total` |
+
+Columnas del listado: "N.º", "Cliente" (encargado y fábrica), "Descripción",
+"Fecha", "Estado" y "Asignada a". En el celular, cada tarjeta muestra además la
+cantidad de archivos de cada grupo.
+
+**Respuestas**
+
+**`200 OK`**
+
+```json
+{
+	"items": [
+		{
+			"id": 123,
+			"number": 123,
+			"code": "COT-123",
+			"status": "PENDING",
+			"requestDate": "2026-11-19",
+			"customerReference": "4512",
+			"description": "Eje de transmisión para la línea de envasado, según plano EDA-PL-1043.",
+			"manager": { "factoryId": "1", "id": "1", "firstName": "Laura", "lastName": "Gómez" },
+			"factory": { "id": "1", "legalName": "EDASA", "code": "EDA" },
+			"assignee": { "id": 3, "firstName": "Federico", "lastName": "Paz" },
+			"documentCounts": { "REQUEST_PDF": 1, "DRAWING": 2, "PATTERN_PHOTO": 0, "MODEL_3D": 0 }
+		}
+	],
+	"total": 10,
+	"page": 1,
+	"limit": 20
+}
+```
+
+Cada elemento es un resumen: `manager`, `factory` y `assignee` traen solo los
+datos que muestra el listado, y en lugar de `documents` viene `documentCounts`,
+la cantidad de archivos por `DocumentType`. Sin resultados, `items` vacío y
+`total` en `0`.
+
+**`400`** `VALIDATION_ERROR` · **`401`** · **`403`**.
+
+---
+
+#### `GET /quotation-requests/{requestId}`
+
+Obtiene una solicitud con su documentación y sus cotizaciones.
+
+**Rol requerido:** `ERP` o `EC`.
+
+**Cómo lo usa el prototipo**
+
+- **Detalle de la solicitud:** datos de la solicitud, recuadro "Cliente", PDF de
+  la solicitud, documentación por grupo (con miniaturas de las fotos) y
+  cotizaciones. Al EC, si la solicitud está en `PENDING` o `IN_QUOTATION`, le
+  ofrece "Cotizar" (sin cotizaciones) o "Nueva cotización". Al ERP, ninguna
+  acción.
+- **Cotizar** (CU-14, escenarios 2 y 3): los datos de la solicitud y la lista de
+  documentos junto a los datos generales. Si `customerReference` es `null` y
+  `documents` está vacío: "La solicitud no tiene número de pedido ni
+  documentación adjunta. Podés cargar los datos generales igual."
+- **Carga de un ítem:** los archivos que se pueden vincular al ítem.
+
+**Respuestas**
+
+**`200 OK`**: el recurso solicitud, como en el alta.
+
+**`400`** `INVALID_PATH_PARAMETER` · **`401`** · **`403`**.
+
+**`404 Not Found`**: `QUOTATION_REQUEST_NOT_FOUND`.
+
+---
+
+#### `GET /quotation-requests/{requestId}/documents/{documentId}/download-url`
+
+Devuelve una **URL firmada de S3** para descargar o ver un archivo de la
+solicitud (D-58).
+
+**Rol requerido:** `ERP` o `EC`.
+
+**Parámetros de consulta**
+
+| Parámetro     | Tipo   | Requerido | Valor por defecto | Restricciones              | Descripción                                                                                   |
+| ------------- | ------ | :-------: | ----------------- | -------------------------- | --------------------------------------------------------------------------------------------- |
+| `disposition` | String | No        | `attachment`      | `attachment` o `inline`    | `inline`: para ver el PDF o la foto en el navegador (visor, miniaturas). `attachment`: descarga |
+
+**Respuestas**
+
+**`200 OK`**
+
+```json
+{
+	"url": "https://<bucket>.s3.amazonaws.com/quotation-requests/123/302?X-Amz-Expires=300&X-Amz-Signature=…",
+	"expiresAt": "2026-11-20T12:46:00.000Z",
+	"fileName": "EDA-PL-1043 Eje transmisión.pdf"
+}
+```
+
+| Campo       | Tipo              | Descripción                                                                                       |
+| ----------- | ----------------- | ------------------------------------------------------------------------------------------------- |
+| `url`       | String            | URL firmada. El navegador la usa directo, **sin** `Authorization`. Descarga el archivo tal como se subió, con su nombre original |
+| `expiresAt` | String (ISO 8601) | Vencimiento de la URL: **5 minutos** después de pedirla. Vencida, hay que pedir otra             |
+| `fileName`  | String            | Nombre original del archivo                                                                       |
+
+El cliente pide la URL en el momento de usarla ("Ver", "Descargar", "Imprimir" o
+al mostrar las miniaturas), no la guarda.
+
+**`400`** `INVALID_PATH_PARAMETER` o `VALIDATION_ERROR` (sobre `disposition`) ·
+**`401`** · **`403`**.
+
+**`404 Not Found`**: `QUOTATION_REQUEST_NOT_FOUND`, o `DOCUMENT_NOT_FOUND` si el
+archivo no existe o no es de esa solicitud.
+
+---
+
+#### `GET /quotation-assignees`
+
+Devuelve los **nombres** de los Encargados de Cotización activos, para asignar
+una solicitud (HU-13, escenarios 2 y 3).
+
+**Rol requerido:** `ERP` o `EC` (D-66). Es un endpoint propio para que el ERP no
+necesite leer `/users`, que expone datos de acceso de todos los usuarios.
+
+**Parámetros de consulta:** no requiere. La lista **no se pagina**.
+
+**Respuestas**
+
+**`200 OK`**
+
+```json
+{
+	"items": [
+		{ "id": 7, "firstName": "Daniel", "lastName": "Castro" },
+		{ "id": 3, "firstName": "Federico", "lastName": "Paz" }
+	]
+}
+```
+
+Solo usuarios **activos** (no dados de baja) con el rol `EC`, ordenados por
+nombre y apellido de su empleado. Un usuario bloqueado temporalmente por intentos
+fallidos sigue activo y aparece. El desplegable muestra "Daniel Castro"; el
+prototipo agrega el nombre de usuario ("Daniel Castro (dcastro)"), pero la API
+devuelve solo el nombre y el apellido (D-66). Con
+`items` vacío, el alta de solicitud no se puede completar.
+
+**`401`** · **`403`**.
+
+---
+
+### 3.12 Cotizaciones
+
+**Autenticación requerida:** Sí.
+**Rol requerido:** lectura `ERP` o `EC`; escritura `EC`.
+
+Ofertas formales de una solicitud (CU-14, CU-15, RN04, RN05, RN25, RN28,
+RN29, RN31, RN48). Una solicitud puede tener varias cotizaciones; cada una tiene
+su número (`COT-123-1`), su moneda, su valor del dólar, sus ítems
+([3.13](#313-ítems-y-piezas)) y sus condiciones comerciales
+([3.14](#314-condiciones-comerciales)).
+
+**Ciclo en este sprint:** se crea en `DRAFT` con los datos generales, se le
+cargan ítems y condiciones comerciales, y se emite (`QUOTED`). Mientras está en
+`DRAFT` se modifica y se elimina, y los cambios **no** van a un historial
+(RN32). Modificar una cotización emitida (CU-18), vencerla (CU-22) y adjudicarla
+(CU-23) son de sprints posteriores.
+
+**Quién opera un borrador:** cualquier usuario con rol `EC`, sea o no el
+responsable de la cotización o el asignado a la solicitud (D-73).
+
+El recurso cotización tiene la siguiente estructura:
+
+| Campo                  | Tipo                     | Nulo | Descripción                                                                                                         |
+| ---------------------- | ------------------------ | :--: | ------------------------------------------------------------------------------------------------------------------- |
+| `id`                   | Integer                  |  No  | Identificador único                                                                                                 |
+| `code`                 | String                   |  No  | Número de la cotización: número de la solicitud + número de orden (`COT-120-1`) (RN04)                              |
+| `sequence`             | Integer                  |  No  | Número de orden dentro de la solicitud (`1`). Nunca se reutiliza                                                    |
+| `status`               | `QuotationStatus`        |  No  | Estado                                                                                                              |
+| `request`              | Object                   |  No  | Su solicitud, ver abajo                                                                                             |
+| `responsible`          | Object                   |  No  | Responsable: el EC que la creó (`id`, `firstName`, `lastName`). Puede no ser el asignado a la solicitud (RN48)      |
+| `currency`             | `Currency`               |  No  | Moneda. No cambia después de crearla                                                                                |
+| `exchangeRate`         | Number                   |  No  | "Valor del dólar": pesos por dólar, con dos decimales. Se conserva al emitir                                        |
+| `validityDays`         | Integer                  |  No  | "Plazo de validez", en días hábiles                                                                                 |
+| `notes`                | String \| `null`         |  Sí  | "Observaciones". Se imprimen en el informe (CU-20)                                                                  |
+| `createdAt`            | String (ISO 8601)        |  No  | Fecha y hora de creación ("Creada")                                                                                 |
+| `quotedAt`             | String (fecha) \| `null` |  Sí  | "Fecha de cotización": la de emisión. `null` en `DRAFT` ("Se registra al emitir")                                   |
+| `expiresAt`            | String (fecha) \| `null` |  Sí  | "Vencimiento de la oferta". `null` en `DRAFT` ("Se calcula al emitir")                                              |
+| `projectedExpiresAt`   | String (fecha) \| `null` |  Sí  | Solo en `DRAFT`: el vencimiento si se emitiera hoy ("Si se emite hoy, vence el …"). `null` en los demás estados     |
+| `items`                | Object[]                 |  No  | Ítems, en su orden. Ver [3.13](#313-ítems-y-piezas). Puede estar vacía en `DRAFT`                                   |
+| `commercialConditions` | Object \| `null`         |  Sí  | Condiciones comerciales; `null` si todavía no se registraron. Ver [3.14](#314-condiciones-comerciales)              |
+| `totals`               | Object                   |  No  | Totales, ver abajo                                                                                                  |
+
+`request` es el resumen de la solicitud que el prototipo muestra junto a la
+cotización:
+
+| Campo               | Tipo                     | Descripción                                                                          |
+| ------------------- | ------------------------ | ------------------------------------------------------------------------------------ |
+| `id`, `code`        | Integer, String          | Solicitud (`COT-120`)                                                                |
+| `status`            | `QuotationRequestStatus` | Estado de la solicitud                                                               |
+| `requestDate`       | String (fecha)           | Fecha de solicitud                                                                   |
+| `customerReference` | String \| `null`         | N.º de pedido del cliente                                                            |
+| `description`       | String                   | Descripción del trabajo                                                              |
+| `manager`           | Object                   | Encargado cliente: `factoryId`, `id`, `firstName`, `lastName`                        |
+| `factory`           | Object                   | Fábrica: `id`, `legalName`, `code` y `paymentTerms` (la condición de pago a sugerir) |
+| `assignee`          | Object                   | EC asignado a la solicitud: `id`, `firstName`, `lastName`                            |
+
+La documentación de la solicitud se pide con
+[`GET /quotation-requests/{requestId}`](#get-quotation-requestsrequestid).
+
+`totals`:
+
+| Campo               | Tipo             | Descripción                                                                                       |
+| ------------------- | ---------------- | ------------------------------------------------------------------------------------------------- |
+| `subtotal`          | Number           | Suma de los precios totales de los ítems **sin** descuentos                                      |
+| `discountTotal`     | Number           | `subtotal − finalPrice`: lo que restan los descuentos                                             |
+| `finalPrice`        | Number           | Precio final: suma de los precios totales de los ítems con descuentos (RN25). `0` sin ítems       |
+| `downPaymentAmount` | Number \| `null` | Monto de la seña (RN27); `null` si no hay seña                                                    |
+
+**Información según el rol (RN42, D-65).** El Encargado de Cotización recibe la
+cotización completa, con el **desglose de costos** de cada ítem: material,
+procesos propios, procesos tercerizados, pintura, repuestos y costos de lote, por
+unidad y total. **El Encargado de Recepción no lo recibe:** para él, cada ítem
+trae solo la pieza, la descripción, la cantidad, el plazo, los archivos
+vinculados, el descuento y los precios, y los campos del desglose **no viajan en
+la respuesta** (no llegan en `null`: no están). El detalle de cada caso está en
+[3.13](#313-ítems-y-piezas). Datos generales, condiciones comerciales y totales
+son iguales para los dos.
+
+**Sobre la numeración:** el número de orden se asigna al crear la cotización: el
+siguiente al último **asignado** en la solicitud, aunque esa cotización se haya
+eliminado (HU-14, escenario 8). Dos creaciones simultáneas sobre la misma
+solicitud reciben números distintos (escenario 9).
+
+---
+
+#### `POST /quotations`
+
+Crea una cotización en `DRAFT` para una solicitud, con sus datos generales
+(CU-14, pasos 1 a 6).
+
+**Rol requerido:** `EC`.
+
+**Cuerpo de la petición**
+
+```json
+{
+	"requestId": 123,
+	"currency": "ARS",
+	"exchangeRate": 1385.5,
+	"validityDays": 7,
+	"notes": null
+}
+```
+
+| Campo          | Tipo             | Requerido | Restricciones                                                                                   |
+| -------------- | ---------------- | :-------: | ----------------------------------------------------------------------------------------------- |
+| `requestId`    | Integer          |    Sí     | Solicitud existente, en `PENDING` o `IN_QUOTATION`                                              |
+| `currency`     | `Currency`       |    Sí     | "Moneda"                                                                                        |
+| `exchangeRate` | Number           |    Sí     | "Valor del dólar". Mayor a 0, hasta dos decimales                                               |
+| `validityDays` | Integer          |    Sí     | "Plazo de validez". Entero mayor a 0, hasta 365                                                 |
+| `notes`        | String \| `null` |    No     | "Observaciones". Hasta 1000 caracteres                                                          |
+
+**Lo que resuelve el cliente, no la API**
+
+- **El valor del dólar propuesto** sale de [`GET /exchange-rate`](#get-exchange-rate)
+  (HU-14, escenario 4). Si responde `502`, el campo queda vacío para que el EC lo
+  ingrese (escenario 5): "No se pudo obtener el valor del dólar de la API
+  externa: ingresalo manualmente."
+- **El plazo de validez propuesto** (7 días hábiles) es un **valor fijo del
+  frontend** (D-61). La API no lo expone ni lo impone.
+- **El aviso de responsable distinto** (escenario 6): si el usuario de la sesión
+  no es el `assignee` de la solicitud, el formulario avisa "La solicitud está
+  asignada a Federico Paz. Si la cotizás vos, quedás como responsable de la
+  cotización y la solicitud sigue asignada a Federico Paz."
+- **Cancelar** antes de confirmar no llama a la API (escenario 12).
+
+**Efectos**
+
+- Se crea la cotización en `DRAFT`, sin ítems ni condiciones, con el usuario de
+  la sesión como `responsible` y el número de orden siguiente (`COT-123-1`,
+  `COT-123-2`, …).
+- Si la solicitud estaba en `PENDING`, pasa a `IN_QUOTATION` (escenario 1); si ya
+  estaba en `IN_QUOTATION`, sigue igual (escenario 7). La solicitud **sigue
+  asignada** al mismo EC (escenario 6).
+
+**Respuestas**
+
+**`201 Created`**: el recurso cotización. El prototipo abre la carga del borrador
+y muestra "Cotización COT-123-1 creada en Borrador. La solicitud pasó a En
+cotización."
+
+**`400 Bad Request`**
+
+`VALIDATION_ERROR` con `details` (escenario 11):
+
+| Situación                        | `field`        | `message`                                                                        |
+| -------------------------------- | -------------- | -------------------------------------------------------------------------------- |
+| Falta la moneda                  | `currency`     | "Elegí la moneda de la cotización"                                               |
+| Falta el valor del dólar         | `exchangeRate` | "Ingresá el valor del dólar"                                                     |
+| Valor del dólar ≤ 0 o 3 decimales | `exchangeRate` | "El valor del dólar tiene que ser un número mayor a 0 (hasta dos decimales)"     |
+| Falta el plazo de validez        | `validityDays` | "Ingresá el plazo de validez"                                                    |
+| Plazo no entero o ≤ 0            | `validityDays` | "El plazo de validez tiene que ser un número entero de días hábiles mayor a 0"   |
+| Solicitud inexistente            | `requestId`    | "No existe una solicitud con ese identificador."                                 |
+
+**`401`** · **`403`**: `401` de sesión y `FORBIDDEN` (cualquier rol sin `EC`).
+
+**`409 Conflict`**
+
+La solicitud está en `CONCLUDED` o `DISMISSED` (escenario 10):
+
+```json
+{
+	"statusCode": 409,
+	"error": "Conflict",
+	"code": "QUOTATION_REQUEST_CLOSED",
+	"message": "La solicitud está cerrada: no admite nuevas cotizaciones.",
+	"path": "/api/quotations",
+	"timestamp": "2026-11-20T12:50:00.000Z"
+}
+```
+
+---
+
+#### `GET /quotations`
+
+Consulta las cotizaciones (CU-15), **incluidos los borradores**, ordenadas por
+fecha de solicitud de la más reciente a la más antigua; a igual fecha, por número
+de solicitud y número de orden, descendentes.
+
+**Rol requerido:** `ERP` o `EC`.
+
+**Parámetros de consulta**
+
+| Parámetro         | Tipo              | Requerido | Valor por defecto | Restricciones                  | Descripción                                                                                                                        |
+| ----------------- | ----------------- | :-------: | ----------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `page`            | Integer           |    No     | `1`               | Mayor o igual a `1`            | Número de página                                                                                                                   |
+| `limit`           | Integer           |    No     | `20`              | Entre `1` y `100`              | Cantidad máxima de elementos por página                                                                                            |
+| `factoryId`       | Integer           |    No     | -                 | -                              | "Fábrica": solo las cotizaciones de solicitudes de esa fábrica (escenario 3)                                                       |
+| `managerId`       | Integer           |    No     | -                 | Requiere `factoryId`           | "Cliente": solo las de solicitudes de ese encargado (escenario 2). El encargado se identifica con `factoryId` + `managerId`        |
+| `drawing`         | String            |    No     | -                 | Hasta 60 caracteres            | "N.º de plano o código interno": las que tienen al menos un ítem cuya pieza tiene un número de plano o un código interno que **contiene** el texto, en cualquier revisión o variante, sin distinguir mayúsculas, espacios ni guiones (escenarios 4 y 5) |
+| `status`          | `QuotationStatus` |    No     | -                 | Estado válido                  | "Estado" (escenario 6)                                                                                                             |
+| `responsibleId`   | Integer           |    No     | -                 | -                              | "Responsable": el usuario que creó la cotización, no el asignado a la solicitud (escenario 7)                                     |
+| `search`          | String            |    No     | -                 | Hasta 120 caracteres           | "Descripción": la descripción del trabajo de la solicitud **contiene** el texto, sin distinguir mayúsculas ni acentos (escenario 8) |
+| `requestDateFrom` | String (fecha)    |    No     | -                 | `AAAA-MM-DD`                   | "Fecha de solicitud desde", inclusive (escenario 9)                                                                                |
+| `requestDateTo`   | String (fecha)    |    No     | -                 | `AAAA-MM-DD`, no anterior a `requestDateFrom` | "Hasta", inclusive                                                                                                  |
+
+Los filtros se combinan (escenario 11). Ejemplo:
+
+```http
+GET /api/quotations?factoryId=2&status=QUOTED&drawing=p45&requestDateFrom=2026-11-01&requestDateTo=2026-11-30
+```
+
+**Cómo lo usa el prototipo**
+
+| Filtro                     | Opciones                                                                                                                |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| "Cliente"                  | Buscador con [`GET /managers?includeInactive=true&search=…`](#get-managers); envía `factoryId` y `managerId` del elegido |
+| "Fábrica"                  | [`GET /factories?includeInactive=true&limit=100`](#get-factories)                                                        |
+| "Estado"                   | Los cinco valores de `QuotationStatus`                                                                                  |
+| "Responsable"              | [`GET /quotation-responsibles`](#get-quotation-responsibles)                                                            |
+| "N.º de plano", "Descripción", "Desde", "Hasta" | Texto y fechas                                                                                     |
+
+Columnas: número, fábrica y encargado, fecha de solicitud, estado, responsable,
+moneda, precio final y vencimiento (escenario 1). Sin resultados (escenario 12):
+"No hay cotizaciones para esos filtros." con "Limpiar filtros".
+
+**Respuestas**
+
+**`200 OK`**
+
+```json
+{
+	"items": [
+		{
+			"id": 2,
+			"code": "COT-120-1",
+			"status": "QUOTED",
+			"request": { "id": 120, "code": "COT-120", "requestDate": "2026-11-10", "description": "Bridas ciegas de 4\" para cabezal de pozo (plano P-450 rev. B) y tapas de inspección sin plano." },
+			"manager": { "factoryId": "2", "id": "1", "firstName": "Martín", "lastName": "Pérez" },
+			"factory": { "id": "2", "legalName": "OxyCAM", "code": "OXY" },
+			"responsible": { "id": 7, "firstName": "Daniel", "lastName": "Castro" },
+			"currency": "ARS",
+			"itemCount": 1,
+			"finalPrice": 218262,
+			"expiresAt": "2026-11-26"
+		},
+		{
+			"id": 3,
+			"code": "COT-120-2",
+			"status": "DRAFT",
+			"request": { "id": 120, "code": "COT-120", "requestDate": "2026-11-10", "description": "Bridas ciegas de 4\" para cabezal de pozo (plano P-450 rev. B) y tapas de inspección sin plano." },
+			"manager": { "factoryId": "2", "id": "1", "firstName": "Martín", "lastName": "Pérez" },
+			"factory": { "id": "2", "legalName": "OxyCAM", "code": "OXY" },
+			"responsible": { "id": 3, "firstName": "Federico", "lastName": "Paz" },
+			"currency": "ARS",
+			"itemCount": 1,
+			"finalPrice": 66360,
+			"expiresAt": null
+		}
+	],
+	"total": 7,
+	"page": 1,
+	"limit": 20
+}
+```
+
+`finalPrice` es `null` si la cotización no tiene ítems (el prototipo muestra "Sin
+ítems"); en un borrador es el precio con lo cargado hasta el momento.
+
+**`400 Bad Request`**
+
+`VALIDATION_ERROR` sobre los parámetros. El rango de fechas invertido (escenario
+10) no busca:
+
+```json
+{
+	"statusCode": 400,
+	"error": "Bad Request",
+	"code": "VALIDATION_ERROR",
+	"message": "Los parámetros de consulta no son válidos.",
+	"path": "/api/quotations?requestDateFrom=2026-11-30&requestDateTo=2026-11-15",
+	"timestamp": "2026-11-20T12:50:00.000Z",
+	"details": [
+		{
+			"field": "requestDateTo",
+			"message": "El rango de fechas es inválido: la fecha «desde» es posterior a la fecha «hasta»."
+		}
+	]
+}
+```
+
+`managerId` sin `factoryId` también es `VALIDATION_ERROR`.
+
+**`401`** · **`403`**: `401` de sesión y `FORBIDDEN` (escenario 17: el Jefe de
+Taller y el resto de los roles sin `ERP` ni `EC`).
+
+---
+
+#### `GET /quotations/{quotationId}`
+
+Obtiene una cotización (CU-15, escenario 13; CU-14, escenario 13).
+
+**Rol requerido:** `ERP` o `EC`. El contenido de los ítems depende del rol (ver
+[Información según el rol](#312-cotizaciones)).
+
+**Cómo lo usa el prototipo**
+
+- **Detalle en solo lectura** (los dos roles): datos generales, ítems con sus
+  precios, condiciones comerciales, totales, estado, fechas y la solicitud. Al
+  EC, cada ítem tiene además "Desglose".
+- **"Retomar"** (escenario 14): solo para el `EC` y solo si `status` es `DRAFT`.
+  Pasa a la carga del borrador con lo registrado; no llama a otro endpoint. El
+  `ERP` no la ve (escenario 16) y no se ofrece en ningún otro estado (escenario
+  15).
+- **Avisos por estado:** "Borrador en carga: solo lo puede retomar un Encargado
+  de Cotización." para el `ERP`; en `EXPIRED`, `AWARDED` y
+  `PARTIALLY_AWARDED`, el aviso de estado final.
+
+**Respuestas**
+
+**`200 OK`**
+
+Para un usuario con rol `EC`:
+
+```json
+{
+	"id": 2,
+	"code": "COT-120-1",
+	"sequence": 1,
+	"status": "QUOTED",
+	"request": {
+		"id": 120,
+		"code": "COT-120",
+		"status": "IN_QUOTATION",
+		"requestDate": "2026-11-10",
+		"customerReference": "OC-2026-125",
+		"description": "Bridas ciegas de 4\" para cabezal de pozo (plano P-450 rev. B) y tapas de inspección sin plano.",
+		"manager": { "factoryId": "2", "id": "1", "firstName": "Martín", "lastName": "Pérez" },
+		"factory": { "id": "2", "legalName": "OxyCAM", "code": "OXY", "paymentTerms": "Cheque a 60 días" },
+		"assignee": { "id": 3, "firstName": "Federico", "lastName": "Paz" }
+	},
+	"responsible": { "id": 7, "firstName": "Daniel", "lastName": "Castro" },
+	"currency": "ARS",
+	"exchangeRate": 1380,
+	"validityDays": 10,
+	"notes": null,
+	"createdAt": "2026-11-11T13:05:00.000Z",
+	"quotedAt": "2026-11-12",
+	"expiresAt": "2026-11-26",
+	"projectedExpiresAt": null,
+	"items": [
+		{
+			"id": 2,
+			"position": 1,
+			"type": "SINGLE_PART",
+			"part": { "id": 2, "drawingNumber": "P-450", "revision": "B", "variant": null, "internalCode": null, "name": "Brida ciega 4\"" },
+			"description": "Brida ciega 4\" galvanizada",
+			"quantity": 4,
+			"deliveryDays": 20,
+			"documentIds": [1201, 1203],
+			"material": {
+				"materialId": 2,
+				"name": "Acero",
+				"quality": "1045",
+				"presentation": "Chapa",
+				"unit": "KG",
+				"supplier": { "id": 9, "legalName": "Hierros Ferreyra" },
+				"quantity": 48,
+				"unitPrice": 2900,
+				"cost": 139200
+			},
+			"ownProcesses": [
+				{ "processTypeId": 2, "processTypeName": "Mecanizado Torno CNC", "description": "Torneado de caras y centrado", "hoursPerUnit": 1.5, "hourlyRate": 2547, "costPerUnit": 3820.5 },
+				{ "processTypeId": 3, "processTypeName": "Fresado", "description": "Perforado de agujeros", "hoursPerUnit": 0.5, "hourlyRate": 1890, "costPerUnit": 945 }
+			],
+			"outsourcedProcesses": [
+				{ "name": "Galvanizado", "description": "Galvanizado en caliente", "supplier": { "id": 12, "legalName": "Cromados San Vicente" }, "totalCost": 60000 }
+			],
+			"painting": null,
+			"spareParts": [],
+			"costs": { "batchCost": 199200, "unitCost": 4765.5, "totalCost": 218262 },
+			"discount": null,
+			"grossUnitPrice": 54565.5,
+			"grossTotalPrice": 218262,
+			"unitPrice": 54565.5,
+			"totalPrice": 218262
+		}
+	],
+	"commercialConditions": {
+		"paymentTerms": "Cheque a 60 días",
+		"generalDiscount": null,
+		"downPaymentPercentage": 30
+	},
+	"totals": {
+		"subtotal": 218262,
+		"discountTotal": 0,
+		"finalPrice": 218262,
+		"downPaymentAmount": 65478.6
+	}
+}
+```
+
+Para un usuario con rol `ERP` (sin `EC`), el mismo ítem llega así:
+
+```json
+{
+	"id": 2,
+	"position": 1,
+	"type": "SINGLE_PART",
+	"part": { "id": 2, "drawingNumber": "P-450", "revision": "B", "variant": null, "internalCode": null, "name": "Brida ciega 4\"" },
+	"description": "Brida ciega 4\" galvanizada",
+	"quantity": 4,
+	"deliveryDays": 20,
+	"documentIds": [1201, 1203],
+	"discount": null,
+	"grossUnitPrice": 54565.5,
+	"grossTotalPrice": 218262,
+	"unitPrice": 54565.5,
+	"totalPrice": 218262
+}
+```
+
+Un usuario con los dos roles recibe la versión del `EC`.
+
+**`400`** `INVALID_PATH_PARAMETER` · **`401`** · **`403`**.
+
+**`404 Not Found`**: `QUOTATION_NOT_FOUND`.
+
+---
+
+#### `PATCH /quotations/{quotationId}`
+
+Modifica los datos generales de un borrador (CU-14, A4; HU-14, escenario 14).
+
+**Rol requerido:** `EC`.
+
+**Cuerpo de la petición**
+
+Cualquiera de `exchangeRate`, `validityDays` y `notes`, con las restricciones de
+la creación. Tiene que llegar al menos uno.
+
+- `currency` **no se modifica**: si llega, responde `400 VALIDATION_ERROR` ("La
+  moneda no se puede modificar").
+
+**Efectos**
+
+- Se actualizan los datos sin crear otra cotización: el número no cambia.
+- **No se registra en ningún historial** (RN32).
+- Cambiar el valor del dólar **no recalcula** los costos ni los precios de los
+  ítems: los importes se cargan en la moneda de la cotización y el valor del
+  dólar es informativo (RN28).
+
+**Respuestas**
+
+**`200 OK`**: el recurso cotización. El prototipo muestra "Datos generales
+actualizados. La cotización sigue siendo COT-123-1."
+
+**`400`** `VALIDATION_ERROR` (también con el cuerpo vacío) o
+`INVALID_PATH_PARAMETER` · **`401`** · **`403`** · **`404`**
+`QUOTATION_NOT_FOUND`.
+
+**`409 Conflict`**: `QUOTATION_NOT_DRAFT`, si no está en `DRAFT`:
+
+```json
+{
+	"statusCode": 409,
+	"error": "Conflict",
+	"code": "QUOTATION_NOT_DRAFT",
+	"message": "La cotización ya fue emitida: solo se modifica un borrador.",
+	"path": "/api/quotations/2",
+	"timestamp": "2026-11-20T12:55:00.000Z"
+}
+```
+
+---
+
+#### `DELETE /quotations/{quotationId}`
+
+Elimina un borrador (CU-14, A10; HU-14, escenarios 16 a 18 y 24).
+
+**Rol requerido:** `EC`.
+
+**Efectos**
+
+- La cotización deja de existir con sus ítems, sus condiciones comerciales y sus
+  vínculos con los archivos de la solicitud (los archivos se conservan).
+- Las piezas que solo figuraban en sus ítems **se eliminan** (RN47).
+- **Su número no se reutiliza** (escenario 8).
+- Si era la única cotización de la solicitud, la solicitud vuelve a `PENDING`
+  (escenario 16); si no, sigue en `IN_QUOTATION` (escenario 17).
+
+La confirmación ("¿Seguro que querés eliminar el borrador COT-123-1? Se eliminan
+también sus ítems y el número no se vuelve a usar.") es del cliente (escenario
+18).
+
+**Respuestas**
+
+**`204 No Content`**: sin cuerpo.
+
+**`400`** `INVALID_PATH_PARAMETER` · **`401`** · **`403`** · **`404`**
+`QUOTATION_NOT_FOUND`.
+
+**`409 Conflict`**: `QUOTATION_NOT_DRAFT`, si no está en `DRAFT` (escenario 24:
+"solo se eliminan borradores").
+
+---
+
+#### `POST /quotations/{quotationId}/issue`
+
+Emite un borrador: pasa a `QUOTED` (CU-14, pasos 13 a 15; HU-14, escenarios 19 a
+23).
+
+**Rol requerido:** `EC`.
+
+**Cuerpo de la petición:** no requiere cuerpo.
+
+**Efectos**
+
+- `quotedAt` pasa a ser la **fecha del día** en Córdoba.
+- Se conserva el `exchangeRate` cargado en el borrador.
+- Se recalculan los precios de los ítems y el precio final con los datos
+  vigentes (RN25), igual que al guardar.
+- `expiresAt` = `quotedAt` + `validityDays` **días hábiles**: lunes a viernes, sin
+  considerar feriados (un feriado que cae de lunes a viernes cuenta como hábil)
+  (RN29, escenario 20). Ejemplo: emitida el viernes 20/11/2026 con 7 días
+  hábiles, vence el martes 01/12/2026 (escenario 19).
+- `status` pasa a `QUOTED`. Desde ahí corre el plazo de validez.
+
+El resumen previo ("Emitir cotización", con "Volver" y "Confirmar emisión") lo
+arma el cliente con la cotización que ya tiene; si el EC no confirma, no llama a
+la API (escenario 23).
+
+**Respuestas**
+
+**`200 OK`**: el recurso cotización, en `QUOTED`. El prototipo muestra "COT-123-1
+emitida: pasó a Cotizado y vence el martes 01/12/2026."
+
+**`400`** `INVALID_PATH_PARAMETER` · **`401`** · **`403`** · **`404`**
+`QUOTATION_NOT_FOUND`.
+
+**`409 Conflict`**: `QUOTATION_NOT_DRAFT`.
+
+**`422 Unprocessable Content`**
+
+Sin ítems (escenario 21):
+
+```json
+{
+	"statusCode": 422,
+	"error": "Unprocessable Content",
+	"code": "QUOTATION_WITHOUT_ITEMS",
+	"message": "La cotización no tiene ítems. Agregá al menos uno para poder emitirla.",
+	"path": "/api/quotations/1/issue",
+	"timestamp": "2026-11-20T13:00:00.000Z"
+}
+```
+
+Sin condición de pago (escenario 22):
+
+```json
+{
+	"statusCode": 422,
+	"error": "Unprocessable Content",
+	"code": "PAYMENT_TERMS_REQUIRED",
+	"message": "Registrá la condición de pago en las condiciones comerciales antes de emitir la cotización.",
+	"path": "/api/quotations/1/issue",
+	"timestamp": "2026-11-20T13:00:00.000Z"
+}
+```
+
+Si faltan las dos cosas, responde `QUOTATION_WITHOUT_ITEMS`.
+
+---
+
+#### `GET /quotation-responsibles`
+
+Devuelve los **nombres** de los usuarios que son responsables de al menos una
+cotización, para el filtro "Responsable" de la consulta (HU-15, escenario 7).
+
+**Rol requerido:** `ERP` o `EC` (D-66).
+
+**Parámetros de consulta:** no requiere. La lista **no se pagina**.
+
+**Respuestas**
+
+**`200 OK`**
+
+```json
+{
+	"items": [
+		{ "id": 7, "firstName": "Daniel", "lastName": "Castro" },
+		{ "id": 3, "firstName": "Federico", "lastName": "Paz" }
+	]
+}
+```
+
+Incluye a los usuarios que hoy están dados de baja o ya no tienen el rol `EC`,
+si crearon alguna cotización: el filtro tiene que poder encontrarlas. Ordenados
+por nombre y apellido.
+
+**`401`** · **`403`**.
+
+---
+
+### 3.13 Ítems y piezas
+
+**Autenticación requerida:** Sí.
+**Rol requerido:** `EC`. La lectura de los ítems viene dentro de
+[`GET /quotations/{quotationId}`](#get-quotationsquotationid), también para el `ERP`.
+
+Cada ítem de una cotización es una pieza a fabricar, con su cantidad, su plazo de
+entrega y sus costos: material, procesos propios, procesos tercerizados, pintura
+y repuestos (CU-14.1, RN06, RN07, RN12 a RN25, RN47). En este sprint solo hay
+ítems de tipo **pieza individual**; conjuntos y reparaciones son de CU-14.2.
+
+Los ítems se cargan, modifican y eliminan **solo en una cotización en `DRAFT`**.
+
+#### La pieza
+
+Una pieza pertenece a una fábrica y se identifica por su **número de plano, su
+revisión y su variante**, o por su **código interno** si no tiene plano (RN06,
+RN07). La pieza **no se registra sola**: se registra junto con el primer ítem
+que la usa, y se elimina con el último ítem que la usaba (RN47).
+
+El recurso pieza:
+
+| Campo                  | Tipo             | Nulo | Descripción                                                                                                                       |
+| ---------------------- | ---------------- | :--: | --------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                   | Integer          |  No  | Identificador único                                                                                                               |
+| `drawingNumber`        | String \| `null` |  Sí  | Número de plano, tal como se ingresó (`P-450`). `null` en una pieza sin plano                                                     |
+| `revision`             | String \| `null` |  Sí  | Revisión, en el formato del plano (`A`, `B`, `1.2`). `null` si el plano no la indica                                              |
+| `variant`              | String \| `null` |  Sí  | En qué se diferencia de la otra pieza con el mismo plano y revisión. `null` si no es variante                                     |
+| `internalCode`         | String \| `null` |  Sí  | Código interno de una pieza sin plano: código de la fábrica + correlativo de 4 dígitos por fábrica (`OXY-0001`). `null` si tiene plano |
+| `name`                 | String           |  No  | "Nombre de la pieza" (`Brida ciega 4"`)                                                                                           |
+| `issuedQuotationCount` | Integer          |  No  | Solo en las búsquedas de piezas: cantidad de cotizaciones **emitidas** (que no están en `DRAFT`) con algún ítem de esta pieza (HU-14.1, escenarios 5 y 6) |
+
+**Comparación de números de plano:** se pasan a minúsculas y se quitan los
+acentos, los espacios y los guiones: "p450", "P 450" y "P-450 " son el mismo
+plano (escenario 4). La revisión y la variante se comparan igual. Lo usan la
+búsqueda de piezas, la unicidad de la pieza y el filtro `drawing` de
+[`GET /quotations`](#get-quotations).
+
+**Unicidad:** dentro de una fábrica no se repiten plano + revisión + variante, ni
+el código interno. Un mismo plano de **otra fábrica** es otra pieza
+(escenario 10).
+
+**Foto de la pieza sin plano:** HU-14.1 (escenario 11) muestra la foto de las
+piezas sin plano. De dónde sale está pendiente de definir (punto abierto P-02):
+en este contrato la pieza no tiene foto.
+
+---
+
+#### `GET /factories/{factoryId}/parts`
+
+Busca las piezas de una fábrica con un número de plano (HU-14.1, escenarios 4 a
+10). Es el paso "Pieza" de la carga del ítem: el cliente usa la fábrica de la
+solicitud (`request.factory.id` de la cotización).
+
+**Rol requerido:** `EC`.
+
+**Parámetros de consulta**
+
+| Parámetro       | Tipo   | Requerido | Restricciones       | Descripción                                                       |
+| --------------- | ------ | :-------: | ------------------- | ----------------------------------------------------------------- |
+| `drawingNumber` | String |    Sí     | Hasta 60 caracteres | Número de plano, con la comparación de arriba                     |
+| `revision`      | String |    No     | Hasta 20 caracteres | Revisión. Sin el parámetro, o vacío, busca la pieza sin revisión  |
+
+**Respuestas**
+
+**`200 OK`**
+
+```json
+{
+	"exactMatches": [
+		{ "id": 2, "drawingNumber": "P-450", "revision": "B", "variant": null, "internalCode": null, "name": "Brida ciega 4\"", "issuedQuotationCount": 2 }
+	],
+	"otherVersions": [
+		{ "id": 1, "drawingNumber": "P-450", "revision": "A", "variant": null, "internalCode": null, "name": "Brida ciega 4\"", "issuedQuotationCount": 1 }
+	]
+}
+```
+
+| Campo           | Descripción                                                                |
+| --------------- | -------------------------------------------------------------------------- |
+| `exactMatches`  | Piezas con ese plano **y esa revisión** (la pieza y sus variantes)         |
+| `otherVersions` | Piezas con ese plano y **otra revisión**                                   |
+
+Cómo decide el cliente, con el `mode` que después envía en el alta del ítem
+([`PartMode`](#partmode)):
+
+| Resultado                     | Pantalla                                                                                                                 | `mode` posible             |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
+| Las dos listas vacías         | "Pieza nueva": pide el nombre                                                                                            | `NEW`                      |
+| `exactMatches` con piezas     | Muestra cada una con su nombre y "2 cotizaciones emitidas anteriores"; el EC confirma una o elige "variante nueva"       | `EXISTING` o `NEW_VARIANT` |
+| Solo `otherVersions`          | Muestra las revisiones y variantes existentes; el EC confirma "revisión nueva"                                           | `NEW_REVISION`             |
+
+**`400`** `VALIDATION_ERROR` (falta `drawingNumber`) o `INVALID_PATH_PARAMETER`
+· **`401`** · **`403`** · **`404`** `FACTORY_NOT_FOUND`.
+
+---
+
+#### `GET /factories/{factoryId}/parts/without-drawing`
+
+Lista las piezas sin plano de una fábrica (HU-14.1, escenarios 11 y 12).
+
+**Rol requerido:** `EC`.
+
+**Parámetros de consulta:** no requiere. La lista **no se pagina**.
+
+**Respuestas**
+
+**`200 OK`**
+
+```json
+{
+	"items": [
+		{ "id": 4, "drawingNumber": null, "revision": null, "variant": null, "internalCode": "OXY-0001", "name": "Buje de bronce", "issuedQuotationCount": 1 },
+		{ "id": 5, "drawingNumber": null, "revision": null, "variant": null, "internalCode": "OXY-0002", "name": "Tapa de inspección", "issuedQuotationCount": 0 }
+	],
+	"nextInternalCode": "OXY-0003"
+}
+```
+
+`items` va ordenada por código interno. `nextInternalCode` es el código que
+recibiría una pieza sin plano nueva **si se registrara ahora**: el prototipo lo
+muestra en "Pieza nueva sin plano". Es informativo: el código definitivo se asigna
+al confirmar el ítem y puede ser otro si en el medio se registró otra pieza sin
+plano de la fábrica.
+
+**`400`** `INVALID_PATH_PARAMETER` · **`401`** · **`403`** · **`404`**
+`FACTORY_NOT_FOUND`.
+
+---
+
+#### El recurso ítem
+
+Viene en `items` de la cotización. Para el `EC`:
+
+| Campo                 | Tipo             | Nulo | Descripción                                                                                  |
+| --------------------- | ---------------- | :--: | -------------------------------------------------------------------------------------------- |
+| `id`                  | Integer          |  No  | Identificador único                                                                          |
+| `position`            | Integer          |  No  | Número del ítem en la cotización (`1`, `2`, …). Se renumera al eliminar uno                  |
+| `type`                | `ItemType`       |  No  | Siempre `SINGLE_PART` en este sprint                                                         |
+| `part`                | Object           |  No  | La pieza (sin `issuedQuotationCount`)                                                        |
+| `description`         | String           |  No  | "Descripción del ítem"                                                                       |
+| `quantity`            | Integer          |  No  | "Cantidad", en unidades                                                                      |
+| `deliveryDays`        | Integer          |  No  | "Plazo de entrega", en días hábiles                                                          |
+| `documentIds`         | Integer[]        |  No  | Archivos de la solicitud vinculados al ítem, sin archivo principal (RN47). Puede estar vacía |
+| `material`            | Object           |  No  | El material (uno solo, obligatorio en una pieza individual). Ver abajo                       |
+| `ownProcesses`        | Object[]         |  No  | Procesos propios. Puede estar vacía                                                          |
+| `outsourcedProcesses` | Object[]         |  No  | Procesos tercerizados. Puede estar vacía                                                     |
+| `painting`            | Object \| `null` |  Sí  | Pintura (como máximo una). `null` si no lleva                                                |
+| `spareParts`          | Object[]         |  No  | Repuestos. Puede estar vacía                                                                 |
+| `costs`               | Object           |  No  | `batchCost` (costo de lote), `unitCost` (costo por unidad) y `totalCost` (costo total)       |
+| `discount`            | Object \| `null` |  Sí  | Descuento del ítem: `percentage` y `reason` ([3.14](#314-condiciones-comerciales))           |
+| `grossUnitPrice`      | Number           |  No  | Precio unitario **sin** descuentos                                                           |
+| `grossTotalPrice`     | Number           |  No  | Precio total sin descuentos                                                                  |
+| `unitPrice`           | Number           |  No  | Precio unitario con el descuento general y el del ítem                                       |
+| `totalPrice`          | Number           |  No  | Precio total con descuentos: `unitPrice × quantity`                                          |
+
+Para el `ERP` (D-65) **no viajan** `material`, `ownProcesses`,
+`outsourcedProcesses`, `painting`, `spareParts` ni `costs`.
+
+`material`:
+
+| Campo          | Tipo          | Descripción                                                    |
+| -------------- | ------------- | -------------------------------------------------------------- |
+| `materialId`   | Integer       | Material del catálogo                                          |
+| `name`         | String        | Nombre del material (`Acero`)                                  |
+| `quality`      | String        | Calidad (`1045`)                                               |
+| `presentation` | String        | "Presentación", texto libre (`Barra redonda Ø 2"`) (D-62)      |
+| `unit`         | `MeasureUnit` | "Unidad de medida": en qué se expresan la cantidad y el precio |
+| `supplier`     | Object        | Proveedor: `id` y `legalName`                                  |
+| `quantity`     | Number        | "Cantidad" para todo el lote, en kg o en metros                |
+| `unitPrice`    | Number        | "Precio por kilogramo" o "Precio por metro"                    |
+| `cost`         | Number        | `quantity × unitPrice` (costo de lote)                         |
+
+Cada elemento de `ownProcesses`:
+
+| Campo             | Tipo    | Descripción                                                                                                         |
+| ----------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
+| `processTypeId`   | Integer | Tipo de proceso del catálogo                                                                                        |
+| `processTypeName` | String  | Su nombre                                                                                                           |
+| `description`     | String  | "Descripción"                                                                                                       |
+| `hoursPerUnit`    | Number  | "Horas por unidad", con el tiempo de preparación del lote prorrateado (RN16)                                        |
+| `hourlyRate`      | Number  | "Costo hora" usado en esta cotización. Se propone el del catálogo y se puede cambiar solo para la cotización (RN17) |
+| `costPerUnit`     | Number  | `hoursPerUnit × hourlyRate` (costo por unidad)                                                                      |
+
+Cada elemento de `outsourcedProcesses`: `name` ("Nombre": Galvanizado),
+`description`, `supplier` (`id`, `legalName`) y `totalCost` ("Costo total" del
+servicio para todo el lote).
+
+`painting`: `paintType` ("Tipo de pintura"), `supplier`, `liters` ("Litros" para
+el lote), `pricePerLiter`, `supplyCost` (`liters × pricePerLiter`, costo de
+lote), `hoursPerUnit` (horas de pintado por unidad), `hourlyRate` ("Precio hora")
+y `laborCostPerUnit` (`hoursPerUnit × hourlyRate`, costo por unidad).
+
+Cada elemento de `spareParts`: `description`, `supplier`, `quantityPerUnit`
+("Cantidad por unidad": por cada pieza), `unitPrice` ("Precio unitario") y
+`costPerUnit` (`quantityPerUnit × unitPrice`).
+
+---
+
+#### Cálculo de costos y precios
+
+El backend calcula y guarda los costos y los precios cada vez que cambia un ítem
+o las condiciones comerciales (RN23 a RN27). El cliente puede mostrar una vista
+previa con las mismas fórmulas, pero **los importes que valen son los de la
+respuesta**.
+
+Cada resultado intermedio se **redondea a dos decimales** (mitad hacia arriba),
+en este orden (D-71):
+
+```
+costo material         = r2(material.quantity × material.unitPrice)
+costo proceso propio   = r2(hoursPerUnit × hourlyRate)                 (cada uno)
+costo repuesto         = r2(quantityPerUnit × unitPrice)               (cada uno)
+insumo de pintura      = r2(liters × pricePerLiter)
+mano de obra pintura   = r2(hoursPerUnit × hourlyRate)
+
+batchCost   (lote)       = r2(costo material + Σ totalCost tercerizados + insumo de pintura)
+unitCost    (por unidad) = r2(Σ costos procesos propios + mano de obra pintura + Σ costos repuestos)
+totalCost                = r2(batchCost + quantity × unitCost)
+
+con descuento general  = r2(totalCost × (1 − general / 100))            (si hay)
+con descuento del ítem = r2(anterior × (1 − delÍtem / 100))            (si hay)
+unitPrice              = r2(con descuentos / quantity)
+totalPrice             = r2(unitPrice × quantity)
+
+grossUnitPrice         = r2(totalCost / quantity)
+grossTotalPrice        = r2(grossUnitPrice × quantity)
+```
+
+No se aplica margen: el costo total es el precio (RN24). La diferencia de
+centavos del redondeo se absorbe en el total del ítem (RN25).
+
+Ejemplos de HU-14.1:
+
+| Escenario | Datos                                                                                                | Resultado                                                                 |
+| --------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| 24        | 5 unidades; material 10.000 y galvanizado 5.000 (lote); torneado 0,5 h × 20.000 (por unidad)         | `totalCost` 15.000 + 5 × 10.000 = **65.000**; `unitPrice` **13.000,00**   |
+| 25        | 5 unidades; pintura 2 L × 8.000 (lote); pintado 0,5 h × 1.000 y 2 repuestos × 1.000 (por unidad)     | 16.000 + 5 × (500 + 2.000) = **28.500**                                   |
+| 26        | `totalCost` 100.000, cantidad 3                                                                      | `unitPrice` **33.333,33**; `totalPrice` **99.999,99**                     |
+| 29        | El ítem del escenario 24 pasa a 10 unidades                                                          | 15.000 + 10 × 10.000 = **115.000**: el lote no se recalcula               |
+
+---
+
+#### `POST /quotations/{quotationId}/items`
+
+Agrega un ítem a un borrador y registra la pieza si es nueva (CU-14.1).
+
+**Rol requerido:** `EC`.
+
+**Cuerpo de la petición**
+
+Ejemplo: pieza nueva con plano (escenario 1), con todos los componentes.
+
+```json
+{
+	"type": "SINGLE_PART",
+	"part": {
+		"mode": "NEW",
+		"drawingNumber": "EDA-PL-1043",
+		"revision": null,
+		"name": "Eje de transmisión"
+	},
+	"description": "Eje de transmisión Ø 40 × 320 mm",
+	"quantity": 5,
+	"deliveryDays": 15,
+	"documentIds": [302, 303],
+	"material": {
+		"materialId": 2,
+		"presentation": "Barra redonda Ø 2\"",
+		"unit": "KG",
+		"supplierId": 9,
+		"quantity": 12,
+		"unitPrice": 2900
+	},
+	"ownProcesses": [
+		{ "processTypeId": 2, "description": "Torneado de caras y centrado", "hoursPerUnit": 0.5, "hourlyRate": 2547 }
+	],
+	"outsourcedProcesses": [
+		{ "name": "Tratamiento térmico", "description": "Templado y revenido", "supplierId": 10, "totalCost": 15000 }
+	],
+	"painting": {
+		"paintType": "Epoxi gris RAL 7035",
+		"supplierId": 6,
+		"liters": 2,
+		"pricePerLiter": 8000,
+		"hoursPerUnit": 0.5,
+		"hourlyRate": 1000
+	},
+	"spareParts": [
+		{ "description": "Rodamiento 6205 2RS", "supplierId": 8, "quantityPerUnit": 2, "unitPrice": 1000 }
+	]
+}
+```
+
+Resultado de ese ítem: `batchCost` 34.800 + 15.000 + 16.000 = **65.800**;
+`unitCost` 1.273,50 + 500 + 2.000 = **3.773,50**; `totalCost` 65.800 + 5 ×
+3.773,50 = **84.667,50**; `unitPrice` **16.933,50**.
+
+| Campo                 | Tipo             | Requerido | Restricciones                                                                                          |
+| --------------------- | ---------------- | :-------: | ------------------------------------------------------------------------------------------------------ |
+| `type`                | `ItemType`       |    Sí     | Solo `SINGLE_PART` en este sprint                                                                      |
+| `part`                | Object           |    Sí     | Identificación de la pieza, según `mode` (ver abajo)                                                   |
+| `description`         | String           |    Sí     | "Descripción del ítem". No vacía. Hasta 300 caracteres                                                 |
+| `quantity`            | Integer          |    Sí     | "Cantidad". Entero mayor a 0, hasta 1.000.000                                                          |
+| `deliveryDays`        | Integer          |    Sí     | "Plazo de entrega" en días hábiles. Entero mayor a 0, hasta 365                                        |
+| `documentIds`         | Integer[]        |    No     | Archivos de **la solicitud de esta cotización**, de cualquier grupo. Sin el campo o vacío: sin archivos (escenario 2) |
+| `material`            | Object           |    Sí     | Obligatorio en una pieza individual (escenario 15). Uno solo (escenario 16)                            |
+| `ownProcesses`        | Object[]         |    No     | Procesos propios                                                                                       |
+| `outsourcedProcesses` | Object[]         |    No     | Procesos tercerizados                                                                                  |
+| `painting`            | Object \| `null` |    No     | Pintura                                                                                                |
+| `spareParts`          | Object[]         |    No     | Repuestos                                                                                              |
+
+`part`, según `mode`:
+
+| `mode`                | Campos                                                    | Reglas                                                                                                                   |
+| --------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `EXISTING`            | `partId`                                                  | Una pieza de la fábrica de la solicitud (escenarios 5 y 11)                                                              |
+| `NEW`                 | `drawingNumber`, `revision` (opcional), `name`            | Ninguna pieza de la fábrica tiene ese plano (escenarios 1 y 3)                                                           |
+| `NEW_REVISION`        | `drawingNumber`, `revision` (opcional), `name`            | Ninguna pieza de la fábrica tiene ese plano **y esa revisión** (escenario 7). Si el plano no existía, equivale a `NEW`   |
+| `NEW_VARIANT`         | `drawingNumber`, `revision` (opcional), `variant`, `name` | Existe una pieza con ese plano y revisión; la variante describe la diferencia y es obligatoria (escenarios 8 y 9)        |
+| `NEW_WITHOUT_DRAWING` | `name`                                                    | Se le asigna el código interno siguiente de la fábrica (escenario 12)                                                    |
+
+`drawingNumber` hasta 60 caracteres, `revision` hasta 20, `variant` hasta 500 y
+`name` hasta 120. En `EXISTING` no se envía el nombre: el formulario precarga la
+descripción del ítem con el de la pieza (escenario 5).
+
+Componentes. Todos los números, **mayores a 0 y con hasta dos decimales**
+(escenario 19); todos los campos, obligatorios en cada elemento (escenario 18):
+
+| Componente              | Campos                                                                                         | Proveedor de tipo |
+| ----------------------- | ---------------------------------------------------------------------------------------------- | ----------------- |
+| `material`              | `materialId`, `presentation` (hasta 100), `unit`, `supplierId`, `quantity`, `unitPrice`        | `MATERIAL`        |
+| `ownProcesses[]`        | `processTypeId`, `description` (hasta 300), `hoursPerUnit`, `hourlyRate`                       | -                 |
+| `outsourcedProcesses[]` | `name` (hasta 100), `description` (hasta 300), `supplierId`, `totalCost`                       | `PROCESS`         |
+| `painting`              | `paintType` (hasta 100), `supplierId`, `liters`, `pricePerLiter`, `hoursPerUnit`, `hourlyRate` | `PAINT`           |
+| `spareParts[]`          | `description` (hasta 200), `supplierId`, `quantityPerUnit`, `unitPrice`                        | `REPLACEMENT`     |
+
+Los importes se cargan **en la moneda de la cotización** (RN28). Los
+identificadores (`materialId`, `processTypeId`, `supplierId`) tienen que ser de
+registros existentes; los proveedores, además, activos y del tipo de la tabla.
+
+**Lo que resuelve el cliente, no la API**
+
+- **La búsqueda de la pieza:** [`GET /factories/{factoryId}/parts`](#get-factoriesfactoryidparts)
+  y [`…/parts/without-drawing`](#get-factoriesfactoryidpartswithout-drawing).
+- **Los selectores:** material con [`GET /materials?search=…`](#get-materials),
+  tipos de proceso con [`GET /process-types?limit=100`](#get-process-types) y
+  proveedores con [`GET /suppliers?type=…&limit=100`](#get-suppliers), con el
+  tipo del paso en que está el EC.
+- **El costo hora propuesto** (escenario 20): al elegir el tipo de proceso, el
+  formulario completa `hourlyRate` con el `hourlyRateArs` o el `hourlyRateUsd`
+  del tipo, según la moneda de la cotización. Si el EC lo cambia, el valor nuevo
+  vale solo para este ítem y el catálogo no cambia (escenario 21).
+- **Las altas durante la carga** (escenario 27), sin perder lo cargado:
+  - material: [`POST /materials`](#post-materials). Desde el ítem **no** se
+    modifican materiales: CU-38 no es de este sprint (D-64);
+  - proveedor: [`POST /suppliers`](#post-suppliers) con `legalName`, `cuit`
+    opcional y el `supplierType` del paso (D-64);
+  - tipo de proceso: [`POST /process-types`](#post-process-types) con el nombre
+    y el precio hora en pesos; el formulario calcula el precio en dólares con el
+    tipo de cambio de [`GET /exchange-rate`](#get-exchange-rate) y lo envía junto
+    con ese `exchangeRate` (D-64).
+- **La consulta obligatoria de tercerizaciones** (RN21, escenario 23): al pasar
+  de "Repuestos" a "Costos", el formulario pregunta "¿El ítem requiere
+  tratamiento térmico, tratamiento superficial u otra tercerización que todavía
+  no cargaste?". Es de la interfaz: la API no recibe la respuesta.
+- **Cancelar** un ítem nuevo no llama a la API: no se registran el ítem ni la
+  pieza (escenario 30).
+
+**Efectos**
+
+- Si `mode` no es `EXISTING`, **se registra la pieza** en la fábrica de la
+  solicitud, en la misma operación que el ítem.
+- Se calculan los costos y los precios del ítem, aplicando las condiciones
+  comerciales que la cotización ya tenga (el descuento general alcanza al ítem
+  nuevo), y se recalculan los totales.
+- El ítem queda al final (`position` siguiente).
+- La misma pieza puede estar en varios ítems de la cotización, cada uno con su
+  cantidad, costos y precio (escenario 13).
+
+**Respuestas**
+
+**`201 Created`**: el recurso cotización completo, con el ítem nuevo y los
+totales recalculados (D-75). El prototipo vuelve al borrador y muestra "Ítem
+registrado junto con la pieza nueva EDA-PL-1043."
+
+**`400 Bad Request`**
+
+`VALIDATION_ERROR` con `details`. Los campos de los componentes se informan con
+su ruta (`material.quantity`, `ownProcesses[0].hourlyRate`):
+
+```json
+{
+	"statusCode": 400,
+	"error": "Bad Request",
+	"code": "VALIDATION_ERROR",
+	"message": "Los datos enviados no son válidos.",
+	"path": "/api/quotations/1/items",
+	"timestamp": "2026-11-20T13:10:00.000Z",
+	"details": [
+		{ "field": "quantity", "message": "La cantidad tiene que ser un número entero mayor a 0" },
+		{ "field": "material", "message": "El material es obligatorio: elegilo de la lista o registrá uno nuevo" },
+		{ "field": "ownProcesses[0].hourlyRate", "message": "Tiene que ser un número mayor a 0 (hasta dos decimales)" }
+	]
+}
+```
+
+| Situación                                        | `field`                           | `message`                                                                                                     |
+| ------------------------------------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Tipo distinto de pieza individual                | `type`                            | "En este sprint solo se cotizan piezas individuales."                                                         |
+| Falta la descripción                             | `description`                     | "Ingresá la descripción del ítem"                                                                             |
+| Falta la cantidad / no es entero > 0             | `quantity`                        | "Ingresá la cantidad" / "La cantidad tiene que ser un número entero mayor a 0"                                |
+| Falta el plazo / no es entero > 0                | `deliveryDays`                    | "Ingresá el plazo de entrega" / "El plazo de entrega tiene que ser un número entero de días hábiles mayor a 0" |
+| Falta el nombre de una pieza nueva               | `part.name`                       | "Ingresá el nombre de la pieza"                                                                               |
+| Falta el plano                                   | `part.drawingNumber`              | "Ingresá el número de plano o indicá que la pieza no tiene plano"                                             |
+| Variante sin descripción (escenario 9)           | `part.variant`                    | "Describí en qué se diferencia la variante: sin esa descripción no se puede registrar"                        |
+| `NEW_VARIANT` sin pieza con ese plano y revisión | `part.mode`                       | "No hay una pieza con ese plano y revisión en la fábrica: no corresponde una variante."                       |
+| `EXISTING` con una pieza de otra fábrica         | `part.partId`                     | "La pieza no es de la fábrica de la solicitud."                                                               |
+| Sin material (escenario 15)                      | `material`                        | "El material es obligatorio: elegilo de la lista o registrá uno nuevo"                                        |
+| Falta un dato de un componente (escenario 18)    | p. ej. `material.unit`            | "Elegí la unidad de medida", "Ingresá la presentación", "Elegí el proveedor", "Ingresá las horas por unidad"… |
+| Número ≤ 0 o con 3 decimales (escenario 19)      | p. ej. `painting.liters`          | "Tiene que ser un número mayor a 0 (hasta dos decimales)"                                                     |
+| Proveedor de otro tipo o dado de baja            | p. ej. `spareParts[0].supplierId` | "El proveedor no es de tipo Repuesto."                                                                        |
+| Archivo que no es de la solicitud                | `documentIds`                     | "Alguno de los archivos no es de la solicitud de esta cotización."                                            |
+
+**`401`** · **`403`** · **`404`** `QUOTATION_NOT_FOUND`.
+
+**`409 Conflict`**
+
+- `QUOTATION_NOT_DRAFT`: la cotización no está en `DRAFT`.
+- `PART_ALREADY_EXISTS` (con `details` sobre `part.drawingNumber`): `NEW`,
+  `NEW_REVISION` o `NEW_VARIANT` con una pieza que ya existe con ese plano,
+  revisión y variante. "Esa pieza ya existe en la fábrica: confirmá que el ítem
+  corresponde a ella o registrá una variante nueva."
+- `PART_DRAWING_EXISTS` (con `details` sobre `part.mode`): `NEW` con un plano
+  que ya existe en la fábrica en otra revisión. "Ese plano ya existe con otra
+  revisión: indicá si es una revisión nueva."
+
+Estos dos `409` resuelven también el caso de dos EC que registran la misma pieza
+a la vez: el segundo recibe el conflicto y elige la pieza ya registrada.
+
+---
+
+#### `PUT /quotations/{quotationId}/items/{itemId}`
+
+Modifica un ítem de un borrador (CU-14.1, A17; HU-14.1, escenarios 28 y 29).
+
+**Rol requerido:** `EC`.
+
+**Cuerpo de la petición**
+
+El ítem completo, **sin `type` ni `part`**: `description`, `quantity`,
+`deliveryDays`, `documentIds`, `material`, `ownProcesses`,
+`outsourcedProcesses`, `painting` y `spareParts`, con las restricciones del
+alta. Reemplaza los datos anteriores: un componente que no llega se quita.
+
+- `type` y `part` **no se modifican** (escenario 28): si llegan, responde
+  `400 VALIDATION_ERROR` ("El tipo de ítem y la pieza no se modifican").
+
+**Efectos**
+
+- Se recalculan los costos y los precios. **Si cambia la cantidad**, los costos
+  por unidad se multiplican por la cantidad nueva y **los de lote quedan como
+  están** (RN32, escenario 29): son importes cargados para la cantidad anterior.
+  El aviso "Cambiaste la cantidad de 5 a 10: se recalcularon los costos por
+  unidad, pero no los de lote. Revisá el material, los procesos tercerizados y el
+  insumo de pintura." es del cliente.
+- Cancelar la edición no llama a la API: el ítem conserva sus datos
+  (escenario 31).
+
+**Respuestas**
+
+**`200 OK`**: el recurso cotización completo.
+
+**`400`** `VALIDATION_ERROR` o `INVALID_PATH_PARAMETER` · **`401`** · **`403`**.
+
+**`404 Not Found`**: `QUOTATION_NOT_FOUND`, o `QUOTATION_ITEM_NOT_FOUND` si el
+ítem no existe o no es de esa cotización.
+
+**`409 Conflict`**: `QUOTATION_NOT_DRAFT`.
+
+---
+
+#### `DELETE /quotations/{quotationId}/items/{itemId}`
+
+Elimina un ítem de un borrador (CU-14, A6; HU-14.1, escenario 32).
+
+**Rol requerido:** `EC`.
+
+**Efectos**
+
+- Se elimina el ítem con su descuento y sus vínculos con los archivos.
+- **Si su pieza no figura en ningún otro ítem**, de esta ni de otra cotización,
+  la pieza también se elimina; si figura, se conserva (RN47).
+- Los demás ítems se renumeran y se recalculan los totales. Las condiciones
+  comerciales registradas se conservan.
+
+La confirmación ("¿Seguro que querés eliminar el ítem …? La pieza P-450 rev. B no
+figura en ningún otro ítem: también se elimina.") es del cliente.
+
+**Respuestas**
+
+**`204 No Content`**: sin cuerpo.
+
+**`400`** `INVALID_PATH_PARAMETER` · **`401`** · **`403`** · **`404`**
+`QUOTATION_NOT_FOUND` o `QUOTATION_ITEM_NOT_FOUND`.
+
+**`409 Conflict`**: `QUOTATION_NOT_DRAFT`.
+
+---
+
+### 3.14 Condiciones comerciales
+
+**Autenticación requerida:** Sí.
+**Rol requerido:** `EC`. La lectura viene dentro de
+[`GET /quotations/{quotationId}`](#get-quotationsquotationid).
+
+La condición de pago, el descuento general, los descuentos por ítem y la seña de
+una cotización (CU-14.3, RN02, RN25, RN26, RN27).
+
+`commercialConditions` de la cotización:
+
+| Campo                   | Tipo             | Nulo | Descripción                                                                         |
+| ----------------------- | ---------------- | :--: | ----------------------------------------------------------------------------------- |
+| `paymentTerms`          | String           |  No  | "Condición de pago" de la cotización (RN02)                                         |
+| `generalDiscount`       | Object \| `null` |  Sí  | Descuento general: `percentage` y `reason`                                          |
+| `downPaymentPercentage` | Number \| `null` |  Sí  | Porcentaje de la seña; `null` sin seña. El monto está en `totals.downPaymentAmount` |
+
+Los descuentos por ítem están en el `discount` de cada ítem.
+`commercialConditions` es `null` mientras no se registraron por primera vez
+(escenario 11).
+
+---
+
+#### `PUT /quotations/{quotationId}/commercial-conditions`
+
+Registra o reemplaza las condiciones comerciales de un borrador (CU-14.3).
+
+**Rol requerido:** `EC`.
+
+**Cuerpo de la petición**
+
+Ejemplo de HU-14.3, escenario 1:
+
+```json
+{
+	"paymentTerms": "30 días fecha factura",
+	"generalDiscount": { "percentage": 3, "reason": "Cliente frecuente" },
+	"itemDiscounts": [{ "itemId": 11, "percentage": 10, "reason": "Volumen" }],
+	"downPaymentPercentage": 30
+}
+```
+
+| Campo                   | Tipo             | Requerido | Restricciones                                                                                                             |
+| ----------------------- | ---------------- | :-------: | ------------------------------------------------------------------------------------------------------------------------- |
+| `paymentTerms`          | String           |    Sí     | "Condición de pago". No vacía (escenario 4). Hasta 200 caracteres                                                         |
+| `generalDiscount`       | Object \| `null` |    No     | `percentage` y `reason`, los dos obligatorios. `null` o sin el campo: sin descuento general                              |
+| `itemDiscounts`         | Object[]         |    No     | `itemId`, `percentage` y `reason`. Un ítem de esta cotización, sin repetir. Los ítems que no figuran quedan sin descuento |
+| `downPaymentPercentage` | Number \| `null` |    No     | "Seña". `null` o sin el campo: sin seña                                                                                   |
+
+Porcentajes (descuentos y seña): **mayores a 0 y menores a 100, con hasta dos
+decimales** (RN26, RN27): se aceptan de 0,01 a 99,99; 0, 100, −5 y 150 no
+(escenario 7). Motivo: no vacío, hasta 200 caracteres (escenario 5).
+
+Es un **reemplazo completo**: quitar un descuento (escenario 10) es no enviarlo;
+cambiarlo (escenario 9) es enviarlo con el porcentaje nuevo. Cada ítem tiene
+como máximo un descuento, y un mismo descuento es general o de un ítem, nunca
+las dos cosas (RN26).
+
+**Lo que resuelve el cliente, no la API**
+
+- **La condición de pago sugerida** (escenarios 2 y 3): si la cotización no
+  tiene condiciones, el formulario propone `request.factory.paymentTerms` de la
+  cotización ("Sugerida según la condición de pago de OxyCAM. La podés
+  modificar."); si la fábrica no tiene, el campo queda vacío ("Metalúrgica
+  Tecnovial no tiene condición de pago registrada: ingresala manualmente."). Si
+  la cotización ya tiene condiciones, propone las registradas.
+- **La vista previa** de precios mientras se edita y **el resumen** ("Confirmar
+  condiciones") se calculan en el cliente con las fórmulas de
+  [Cálculo de costos y precios](#cálculo-de-costos-y-precios). **Recién al
+  confirmar el resumen** se llama a este endpoint (escenario 1); si el EC vuelve
+  sin confirmar, no se registra nada y se conservan las condiciones anteriores
+  (escenario 11).
+- **Sin ítems** (escenario 12): la opción "Cargar condiciones" no está
+  disponible.
+
+**Efectos**
+
+- Se registran la condición de pago, los descuentos y la seña.
+- Se recalculan los precios de cada ítem —primero el descuento general y después
+  el del ítem— y el precio final, y la seña sobre el precio final (RN25 a RN27).
+  Si cambia un descuento, la seña se recalcula (escenario 8).
+- No se registra en ningún historial (RN32).
+
+Ejemplo del escenario 1 (ítem 1: costo 100.000, cantidad 1; ítem 2: costo
+50.000, cantidad 4):
+
+| Ítem      | Cálculo                                                | `unitPrice` | `totalPrice`   |
+| --------- | ------------------------------------------------------ | ----------- | -------------- |
+| 1         | 100.000 × 0,97 = 97.000; 97.000 × 0,90 = 87.300; ÷ 1   | 87.300,00   | 87.300,00      |
+| 2         | 50.000 × 0,97 = 48.500; ÷ 4                            | 12.125,00   | 48.500,00      |
+| **Final** | 87.300 + 48.500                                        |             | **135.800,00** |
+| **Seña**  | 135.800 × 0,30                                         |             | **40.740,00**  |
+
+**Respuestas**
+
+**`200 OK`**: el recurso cotización completo, con las condiciones y los precios
+recalculados. El prototipo muestra "Condiciones comerciales registradas. Precio
+final: $ 135.800,00."
+
+**`400 Bad Request`**
+
+`VALIDATION_ERROR` con `details`:
+
+| Situación                               | `field`                                              | `message`                                                                            |
+| --------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Condición de pago vacía (escenario 4)   | `paymentTerms`                                       | "La condición de pago es obligatoria"                                                |
+| Descuento sin motivo (escenario 5)      | `generalDiscount.reason`, `itemDiscounts[0].reason`  | "El motivo del descuento es obligatorio"                                             |
+| Descuento sin porcentaje                | `generalDiscount.percentage`, `itemDiscounts[0].percentage` | "Ingresá el porcentaje del descuento"                                         |
+| Porcentaje fuera de rango (escenario 7) | `…percentage`, `downPaymentPercentage`               | "El porcentaje tiene que ser mayor a 0 y menor a 100 (se aceptan de 0,01 a 99,99)"   |
+| Ítem que no es de la cotización         | `itemDiscounts[0].itemId`                            | "El ítem no es de esta cotización."                                                  |
+| Ítem repetido                           | `itemDiscounts[1].itemId`                            | "Cada ítem admite un solo descuento."                                                |
+
+**`401`** · **`403`** · **`404`** `QUOTATION_NOT_FOUND`.
+
+**`409 Conflict`**: `QUOTATION_NOT_DRAFT`. Cambiar las condiciones de una
+cotización emitida es CU-18, de un sprint posterior.
+
+**`422 Unprocessable Content`**: `QUOTATION_WITHOUT_ITEMS` (escenario 12), con el
+mensaje "Las condiciones comerciales se cargan cuando la cotización tiene al
+menos un ítem."
+
+---
+
+## 4. Información general
+
+### Base URL
+
+```text
+/api
+```
+
+Igual que en el Sprint 1: el frontend llama a `/api` y el proxy (nginx) lo deriva
+al backend. Las rutas de este documento se escriben sin el prefijo.
+
+### Autenticación
+
+Todos los endpoints, salvo los de sesión (`/auth/login`, `/auth/refresh` y
+`/auth/logout`) y `GET /health/db`, requieren el `accessToken` de la sesión:
+
+```http
+Authorization: Bearer <accessToken>
+```
+
+Esto incluye a **los endpoints del Sprint 1**, que eran públicos hasta el
+Sprint 2 (ver [7.2 del historial](#72-endpoints-del-sprint-1-que-cambian)).
+
+`GET /health/db` es público (D-80): responde `200` cuando el servicio y su base
+de datos están operativos. Su cuerpo no forma parte de este contrato.
+
+### Sesión
+
+Reglas de CU-53, CU-52 y RNF08.
+
+**Tiempos**
+
+| Qué                             | Tiempo                      | Qué pasa al cumplirse                                                                                                                      |
+| ------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Vida del `accessToken`          | **15 minutos**              | La API responde `401 ACCESS_TOKEN_EXPIRED`; el cliente pide otro con `POST /auth/refresh` y repite la petición, sin que el usuario lo note |
+| Inactividad                     | **30 minutos**              | La sesión se cierra (motivo `INACTIVITY`) y responde `401 SESSION_EXPIRED`                                                                 |
+| Duración máxima (refresh token) | **7 días** desde el ingreso | La sesión se cierra (motivo `EXPIRED`) y responde `401 SESSION_EXPIRED`, aunque haya habido actividad                                      |
+
+Los tres tiempos son configuración del servidor. Lo contractual es cómo se
+informan: `expiresIn`, `inactivityTimeoutSeconds` y `sessionExpiresAt` en la
+respuesta del login y del refresh, y los códigos de error.
+
+**Reglas**
+
+- **Una sesión por ingreso.** Cada `POST /auth/login` correcto abre una sesión
+  nueva en el servidor, con su propio refresh token. Un usuario puede tener
+  varias abiertas (en distintos equipos).
+- **La sesión se verifica en cada petición.** El `accessToken` no alcanza por sí
+  solo: el backend comprueba además que su sesión siga abierta. Por eso un cierre
+  de sesión o una baja cortan el acceso desde la petición siguiente,
+  sin esperar a que el `accessToken` venza (CU-52, escenario 3).
+- **Qué es actividad.** Cada petición a la API con el `accessToken` renueva la
+  última actividad de la sesión. **`POST /auth/refresh` no la renueva** (D-46).
+  El prototipo, además, cuenta la inactividad en la pantalla y cierra la sesión
+  por su cuenta; `inactivityTimeoutSeconds` le dice cuánto esperar.
+- **Rotación del refresh token.** Cada `POST /auth/refresh` reemplaza el refresh
+  token por uno nuevo con el mismo vencimiento. Presentar uno ya reemplazado,
+  pasados 30 segundos de la rotación, cierra la sesión (motivo `REVOKED`).
+- **Cierre manual.** `POST /auth/logout` cierra la sesión con motivo `MANUAL`.
+- **Cambio de contraseña.** `POST /auth/change-password` cierra las demás
+  sesiones del usuario con motivo `PASSWORD_CHANGED`; la sesión desde la que se
+  hizo el cambio sigue abierta (D-55).
+- **Bloqueo.** Cinco intentos fallidos consecutivos bloquean el ingreso
+  **temporalmente** (`423 USER_BLOCKED` con `Retry-After`). El contador vuelve a
+  `0` con cada ingreso correcto. El bloqueo no cierra las sesiones que el usuario
+  ya tenía abiertas: si alguien prueba contraseñas desde otro equipo, el usuario
+  no pierde su trabajo (D-53).
+- **Roles en cada petición.** Los permisos se verifican en el backend en cada
+  operación con los roles vigentes del usuario (RNF09), no con los que tenía al
+  ingresar.
+- **Usuario que deja de estar activo.** Si un usuario pasa a inactivo con
+  sesiones abiertas, la petición siguiente responde `401 UNAUTHENTICATED`. En
+  este sprint no hay forma de que ocurra por API (las bajas son de sprints
+  posteriores), pero la regla queda fijada.
+
+**Qué hace el cliente con cada `401`**
+
+| `code`                 | Qué hace el cliente                                                                                   |
+| ---------------------- | ----------------------------------------------------------------------------------------------------- |
+| `ACCESS_TOKEN_EXPIRED` | Llama a `POST /auth/refresh` y repite la petición. Si el refresh también falla, sigue según su `code` |
+| `SESSION_EXPIRED`      | Pantalla de ingreso con el mensaje de la respuesta ("Tu sesión expiró por inactividad")               |
+| `UNAUTHENTICATED`      | Pantalla de ingreso sin mensaje                                                                       |
+
+Los mensajes de `SESSION_EXPIRED` y `UNAUTHENTICATED` están en
+[`POST /auth/refresh`](#post-authrefresh). El de `ACCESS_TOKEN_EXPIRED` no se
+muestra al usuario:
+
+```json
+{
+	"statusCode": 401,
+	"error": "Unauthorized",
+	"code": "ACCESS_TOKEN_EXPIRED",
+	"message": "El token de acceso expiró.",
+	"path": "/api/employees",
+	"timestamp": "2026-10-15T13:05:00.000Z"
+}
+```
+
+Si varias peticiones reciben `ACCESS_TOKEN_EXPIRED` a la vez, el cliente hace
+**un solo** refresh y las repite todas con el token nuevo.
+
+Después de ingresar de nuevo, el prototipo vuelve a la pantalla en la que
+estaba (CU-53, escenario 6) si los roles la permiten.
+
+Los datos de la sesión que guarda el servidor son los del CU-53 más los del
+refresh token: usuario, inicio, última actividad, vencimiento, refresh token
+vigente (guardado como hash, nunca en claro), fin y motivo de cierre (`MANUAL`,
+`INACTIVITY`, `EXPIRED`, `REVOKED` o `PASSWORD_CHANGED`). No se exponen como recurso en este sprint;
+lo único que sale de ellos es el `lastAccessAt` de cada usuario.
+
+### Autorización
+
+Un endpoint indicado con un rol requiere que el usuario lo tenga. Cuando se
+indican dos roles ("`AT` o `EC`"), alcanza con **uno**. Un usuario con varios
+roles tiene la suma de sus permisos. Si no tiene ninguno de los roles pedidos,
+la respuesta es `403 FORBIDDEN` y no devuelve ningún dato de la operación
+(CU-53, escenario 8).
+
+#### Permisos por rol
+
+Tomada de `docs/dominio/Matriz de permisos.md` (03/12/2026) y de los permisos del
+prototipo V3.1 (`PERM`), con las lecturas que el Sprint 3 agrega para que el ERP
+y el EC operen las solicitudes y las cotizaciones (D-66, D-67):
+
+| Funcionalidad                                                   | CU                        | US  | ERP | EC  | AT  | JT  | ER  | AS  |
+| --------------------------------------------------------------- | ------------------------- | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| Iniciar y cerrar sesión, cambiar la contraseña propia           | 52, 53, 54                |  ✓  |     |     |     |     |     |     |
+| Registrar y consultar empleados                                 | 45, 47                    |     |     |     |     |     |     |  ✓  |
+| Registrar y consultar usuarios                                  | 05, 07                    |     |     |     |     |     |     |  ✓  |
+| Registrar, modificar y consultar tipos de proceso               | 09, 10, 11                |     |     | ✓¹  |  ✓  |     |     |     |
+| Registrar y consultar materiales                                | 37, 39                    |     |     | ✓¹  |  ✓  |     |     |     |
+| Administrar proveedores                                         | 33 – 36                   |     |     | ✓¹  |  ✓  |     |     |     |
+| Administrar rubros                                              | 41 – 44                   |     |  ✓  |     |     |     |     |     |
+| Administrar fábricas y encargados                               | 01 – 04, 58 – 61          |     |  ✓  |     |     |     |     |     |
+| Consultar fábricas y el listado de encargados                   | 03, 60 (para 15)          |     |  ✓  | ✓²  |     |     |     |     |
+| Registrar solicitud de cotización                               | 13                        |     |  ✓  |     |     |     |     |     |
+| Consultar solicitudes, su documentación y los EC asignables     | 13, 14                    |     |  ✓  |  ✓  |     |     |     |     |
+| Registrar cotización, sus ítems y sus condiciones comerciales   | 14, 14.1, 14.3            |     |     |  ✓  |     |     |     |     |
+| Consultar cotizaciones                                          | 15                        |     | ✓³  |  ✓  |     |     |     |     |
+
+**US** es cualquier usuario autenticado, tenga el rol que tenga.
+
+¹ El Encargado de Cotización hereda los permisos del Administrativo Técnico.
+
+² Solo lectura: la necesita para los filtros "Cliente" y "Fábrica" de la
+consulta de cotizaciones (D-67).
+
+³ Sin el desglose de costos de los ítems (D-65).
+
+El Jefe de Taller y el Encargado de Reportes **no tienen ningún endpoint** en
+este sprint, más allá de la sesión y del cambio de contraseña: el prototipo les
+muestra "Todavía no hay módulos disponibles para tu rol".
+
+#### Matriz por recurso
+
+| Recurso                                                                       | Lectura (`GET`) | Escritura                                                                                                  |
+| ----------------------------------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------- |
+| `/auth`                                                                       | -               | Público (`login`); con la cookie de sesión (`refresh`, `logout`); cualquier usuario autenticado (`change-password`) |
+| `/health/db`                                                                  | Público         | -                                                                                                          |
+| `/employees`                                                                  | `AS`            | `AS`                                                                                                       |
+| `/users`                                                                      | `AS`            | `AS`                                                                                                       |
+| `/process-types`                                                              | `AT` o `EC`     | `AT` o `EC`                                                                                                |
+| `/process-types/{id}/history`                                                 | `AT` o `EC`     | -                                                                                                          |
+| `/exchange-rate`                                                              | `AT` o `EC`     | -                                                                                                          |
+| `/materials`                                                                  | `AT` o `EC`     | `AT` o `EC`                                                                                                |
+| `/suppliers`                                                                  | `AT` o `EC`     | `AT` o `EC`                                                                                                |
+| `/categories`                                                                 | `ERP`           | `ERP`                                                                                                      |
+| `/factories`, `/factories/{id}`                                               | `ERP` o `EC`    | `ERP`                                                                                                      |
+| `/factories/{id}/parts`, `/factories/{id}/parts/without-drawing`              | `EC`            | -                                                                                                          |
+| `/managers`                                                                   | `ERP` o `EC`    | -                                                                                                          |
+| `/factories/{factoryId}/managers` y sus subrutas                              | `ERP`           | `ERP`                                                                                                      |
+| `/quotation-requests`, `/quotation-requests/{id}` y su `download-url`         | `ERP` o `EC`    | `ERP` (alta)                                                                                               |
+| `/quotation-assignees`                                                        | `ERP` o `EC`    | -                                                                                                          |
+| `/quotations`, `/quotations/{id}`                                             | `ERP` o `EC`    | `EC`                                                                                                       |
+| `/quotations/{id}/items`, `/quotations/{id}/commercial-conditions`, `/quotations/{id}/issue` | -  | `EC`                                                                                                       |
+| `/quotation-responsibles`                                                     | `ERP` o `EC`    | -                                                                                                          |
+
+### Formato de intercambio
+
+Todas las solicitudes y respuestas usan JSON.
+
+```http
+Content-Type: application/json
+Accept: application/json
+```
+
+Las excepciones son tres: el refresh token, que viaja en la cookie
+`refresh_token` (ver [§3.1](#31-sesión-auth)); el alta de solicitud
+([`POST /quotation-requests`](#post-quotation-requests)), que es
+`multipart/form-data`; y los archivos, que se descargan directo de S3 con una URL
+firmada, nunca desde la API.
+
+- **Identificadores:** enteros. Excepción: las fábricas y los encargados, cuyos
+  identificadores viajan como texto (`"3"`), como en lo implementado (D-79).
+- **Nombres de campos:** en inglés y `camelCase`, como en el Sprint 1. Los
+  valores que ve el usuario (mensajes, nombres) van en castellano.
+- **Fechas y horas:** ISO 8601 en UTC, como en el Sprint 1:
+  `2026-10-15T12:30:00.000Z`. El cliente las muestra en la hora de Córdoba
+  (`America/Argentina/Cordoba`): ese ejemplo es "15/10/2026 09:30".
+- **Montos y tipo de cambio:** números JSON con hasta dos decimales (`1557`,
+  `1.13`, `1385.5`). El backend los guarda como decimales exactos de dos
+  posiciones, no como punto flotante. El formato con separadores
+  ("$ 1.557,00", "US$ 1,13") lo pone el cliente.
+- **Textos:** se guardan sin espacios al principio ni al final. Un campo
+  opcional que llega vacío (`""`) se guarda como `null`.
+- **Campos desconocidos:** un cuerpo o una consulta con campos que el endpoint no
+  declara responde `400 VALIDATION_ERROR`, igual que en el Sprint 1.
+- **Fechas sin hora** (Sprint 3): las fechas de calendario (`requestDate`,
+  `quotedAt`, `expiresAt`, `requestDateFrom`, `requestDateTo`) viajan como
+  `AAAA-MM-DD`, sin hora ni zona: `2026-11-20`. Son días de Córdoba. "La fecha del
+  día" es la fecha actual en `America/Argentina/Cordoba` (D-74).
+- **Cantidades del ítem** (Sprint 3): horas, litros, cantidades de material y de
+  repuestos y porcentajes van, como los montos, con hasta dos decimales. Cantidad
+  de unidades, plazos y días, enteros.
+- **Opcionales vacíos:** viajan como `null`. Excepción: los proveedores los
+  omiten (ver [3.7](#37-proveedores-suppliers)).
+
+### Comparación de textos
+
+Varias reglas comparan textos "sin distinguir mayúsculas, acentos ni espacios
+repetidos". Significa: se pasan a minúsculas, se quitan los acentos, se quitan
+los espacios de los extremos y se reduce a uno cada grupo de espacios. Con ese
+criterio, "Teflón", "teflon" y " TEFLON " son el mismo texto. Lo usan:
+
+| Regla                                    | Dónde                             |
+| ---------------------------------------- | --------------------------------- |
+| Unicidad del nombre de tipo de proceso   | `POST` y `PATCH /process-types`   |
+| Unicidad de nombre y calidad de material | `POST /materials`                 |
+| Grafía del nombre de material            | `POST /materials`                 |
+| Búsquedas (`search`, `name`, `quality`)  | Todos los listados                |
+| Unicidad del nombre de fábrica           | `POST` y `PATCH /factories`       |
+
+El nombre de usuario se compara solo sin distinguir mayúsculas: "MCastro" y
+"mcastro" son el mismo usuario. El código de fábrica, igual: "oxy" y "OXY" son el
+mismo código.
+
+Los **números de plano**, las revisiones y las variantes se comparan además sin
+espacios ni guiones: "p450", "P 450" y "P-450" son el mismo plano (RN06, ver
+[3.13](#313-ítems-y-piezas)).
+
+### Estado de los registros
+
+| Recurso         | Baja                                       | Cómo se ve un registro dado de baja                                                      |
+| --------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| Empleado        | No en este sprint (CU-48)                  | `active: false`; aparece con `includeInactive=true` y en su `GET`                        |
+| Usuario         | No en este sprint (CU-08)                  | `status: INACTIVE`; aparece con `includeInactive=true` y en su `GET`                     |
+| Tipo de proceso | No en este sprint (CU-12)                  | -                                                                                        |
+| Material        | No en este sprint (CU-40)                  | -                                                                                        |
+| Proveedor       | Lógica, sin reactivación (CU-36)           | No aparece: el listado lo excluye y su `GET` responde `404`                              |
+| Rubro           | Lógica, con reactivación (CU-44)           | `active: false`; aparece con `active=false` y en su `GET`                                |
+| Fábrica         | Lógica, en cascada, sin reactivación (CU-61) | `active: false`; aparece con `includeInactive=true` y en su `GET`                      |
+| Encargado       | Lógica, con reactivación (CU-04)           | `isActive: false`; aparece con `includeInactive=true` y en su `GET`                      |
+| Solicitud       | No se elimina; se desestima (CU-62, posterior) | `status: DISMISSED`                                                                  |
+| Cotización      | Solo el borrador, y es física (CU-14)      | Deja de existir; su número no se reutiliza                                               |
+| Pieza           | Física, con su último ítem (RN47)          | Deja de existir                                                                          |
+
+Los empleados y los usuarios inactivos que muestra el prototipo vienen de los
+datos de ejemplo. El contrato los contempla para que las consultas no cambien
+cuando lleguen las bajas.
+
+---
+
+## 5. Convenciones de respuestas
+
+### 5.1 Respuestas exitosas
+
+Se mantienen las del Sprint 1.
+
+**POST / PATCH / GET — Recurso individual**
+
+El recurso, sin sobre:
+
+```json
+{
+	"id": 1,
+	"name": "Mecanizado Torno Manual"
+}
+```
+
+**GET — Colección paginada**
+
+```json
+{
+	"items": [],
+	"total": 57,
+	"page": 1,
+	"limit": 20
+}
+```
+
+`total` cuenta los registros que cumplen los filtros en todas las páginas, no los
+de esta página. `page` y `limit` repiten los aplicados, porque el servidor
+completa los valores por defecto. Una colección sin resultados devuelve `items`
+vacío y `total` en `0`.
+
+**GET — Colección no paginada**
+
+Las listas cortas se devuelven completas, con el mismo `items` pero sin `total`,
+`page` ni `limit`:
+
+```json
+{
+	"items": []
+}
+```
+
+| Endpoint                                     | Por qué no se pagina                                     |
+| -------------------------------------------- | -------------------------------------------------------- |
+| `GET /process-types/{processTypeId}/history` | Pocos cambios por tipo; el prototipo la muestra completa |
+| `GET /materials/names`                       | Unas decenas de nombres; alimenta un desplegable         |
+| `GET /quotation-assignees`                   | Los EC activos; alimenta un desplegable                  |
+| `GET /quotation-responsibles`                | Los responsables; alimenta un filtro                     |
+| `GET /factories/{factoryId}/parts/without-drawing` | Las piezas sin plano de una fábrica; suma `nextInternalCode` |
+
+`GET /factories/{factoryId}/parts` tiene su propia forma (`exactMatches` y
+`otherVersions`), descripta en [3.13](#313-ítems-y-piezas).
+
+**Escrituras sobre partes de una cotización** (Sprint 3): `POST` y `PUT` de ítems
+y `PUT` de condiciones comerciales devuelven la **cotización completa** (D-75).
+
+**DELETE / logout / change-password / deactivate — Sin contenido**
+
+`204 No Content`, sin cuerpo.
+
+### 5.2 Respuesta de error
+
+Todas las respuestas de error usan la estructura del Sprint 1
+(`docs/openapi/components/schemas/Error.yaml`), con un campo nuevo, `code`:
+
+```json
+{
+	"statusCode": 409,
+	"error": "Conflict",
+	"code": "USERNAME_TAKEN",
+	"message": "El nombre de usuario ya está en uso",
+	"path": "/api/users",
+	"timestamp": "2026-10-15T13:10:00.000Z",
+	"details": [
+		{
+			"field": "username",
+			"message": "El nombre de usuario ya está en uso"
+		}
+	]
+}
+```
+
+| Campo        | Descripción                                                                                                                            |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `statusCode` | Código HTTP, repetido en el cuerpo                                                                                                     |
+| `error`      | Nombre corto del código HTTP ("Bad Request", "Conflict")                                                                               |
+| `code`       | **Nuevo.** Código del [catálogo](#53-catálogo-de-códigos-de-error). Es lo que el cliente usa para decidir qué hacer                    |
+| `message`    | Mensaje para el usuario, en castellano. Cuando el error es de un campo, es el mismo texto que el prototipo muestra debajo del campo    |
+| `path`       | Ruta de la petición, con su query string si la tuvo (`/api/employees?page=0`)                                                          |
+| `timestamp`  | Momento del error (ISO 8601)                                                                                                           |
+| `details`    | Lista `{ field, message }`, una entrada por campo. Aparece en los `400` de validación y en los `409` de unicidad; se omite en el resto |
+
+**El cliente decide por `code`, no por el texto de `message`.** Dos situaciones
+que la pantalla resuelve distinto tienen códigos distintos aunque compartan el
+código HTTP: `USERNAME_TAKEN` y `EMPLOYEE_ALREADY_HAS_USER` son ambos `409`, pero
+uno marca un campo y el otro muestra un aviso en el buscador.
+
+**`details` en los `409`.** En el Sprint 1 cada módulo informaba el campo de un
+`409` a su manera (`field` suelto en proveedores, `details` en rubros, fábricas
+y encargados). Desde este sprint **todos los `409` de unicidad usan
+`details`**, igual que los `400`, así el formulario marca el campo con la misma
+lógica en los dos casos. Los `409` que no son de un campo (un rubro con fábricas
+activas, una fábrica ya dada de baja) no lo llevan.
+
+**Campos anidados** (Sprint 3). En los cuerpos con objetos y listas, `field` es la
+ruta del campo: `material.quantity`, `ownProcesses[0].hourlyRate`,
+`itemDiscounts[1].itemId`. En el multipart, el nombre de la parte (`drawings`).
+
+**Lo implementado del Sprint 1** no sigue todavía esta estructura en todos los
+módulos: proveedores responde los `400` de forma con `message` como lista y los
+`409` con `field` y `value`, sin `code`, `path` ni `timestamp`. El contrato
+mantiene la estructura de esta sección (D-41, D-51, D-78); la diferencia es una
+deuda de implementación ([§8.4](#84-impacto-sobre-lo-ya-implementado)).
+
+**General — `500 Internal Server Error`**
+
+```json
+{
+	"statusCode": 500,
+	"error": "Internal Server Error",
+	"code": "INTERNAL_SERVER_ERROR",
+	"message": "Ocurrió un error inesperado.",
+	"path": "/api/process-types",
+	"timestamp": "2026-10-15T13:20:00.000Z"
+}
+```
+
+El detalle del error va al registro del servidor (RNF13: fecha, hora, usuario y
+descripción), nunca al cliente.
+
+### 5.3 Catálogo de códigos de error
+
+**Generales y del Sprint 2**
+
+| Código                      | HTTP | Situación                                                                                                  |
+| --------------------------- | :--: | ---------------------------------------------------------------------------------------------------------- |
+| `VALIDATION_ERROR`          | 400  | Datos del cuerpo o de la consulta inválidos. Incluye `details` campo por campo                             |
+| `INVALID_PATH_PARAMETER`    | 400  | Identificador de la ruta que no es un entero                                                               |
+| `INVALID_CREDENTIALS`       | 401  | Usuario o contraseña incorrectos, o usuario dado de baja. Exclusivo de `POST /auth/login`                  |
+| `ACCESS_TOKEN_EXPIRED`      | 401  | El `accessToken` pasó sus 15 minutos y la sesión sigue abierta: hay que renovarlo con `POST /auth/refresh` |
+| `SESSION_EXPIRED`           | 401  | La sesión se cerró por 30 minutos de inactividad o por cumplir sus 7 días                                  |
+| `UNAUTHENTICATED`           | 401  | Sin token, token desconocido o adulterado, sesión cerrada o revocada, o usuario inactivo                   |
+| `FORBIDDEN`                 | 403  | Usuario autenticado sin ninguno de los roles que pide el endpoint                                          |
+| `EMPLOYEE_NOT_FOUND`        | 404  | Empleado inexistente                                                                                       |
+| `USER_NOT_FOUND`            | 404  | Usuario inexistente                                                                                        |
+| `PROCESS_TYPE_NOT_FOUND`    | 404  | Tipo de proceso inexistente                                                                                |
+| `RESOURCE_NOT_FOUND`        | 404  | Ruta inexistente                                                                                           |
+| `EMPLOYEE_DNI_TAKEN`        | 409  | DNI ya registrado en otro empleado                                                                         |
+| `USERNAME_TAKEN`            | 409  | Nombre de usuario ya registrado, aunque sea de un usuario dado de baja                                     |
+| `EMPLOYEE_ALREADY_HAS_USER` | 409  | El empleado ya tiene un usuario                                                                            |
+| `PROCESS_TYPE_NAME_TAKEN`   | 409  | Nombre de tipo de proceso ya registrado                                                                    |
+| `MATERIAL_ALREADY_EXISTS`   | 409  | Combinación de nombre y calidad ya registrada                                                              |
+| `EMPLOYEE_INACTIVE`         | 422  | Alta de usuario para un empleado dado de baja                                                              |
+| `USER_BLOCKED`              | 423  | Ingreso bloqueado temporalmente por intentos fallidos; trae `Retry-After`. Exclusivo de `POST /auth/login` |
+| `INTERNAL_SERVER_ERROR`     | 500  | Error interno inesperado                                                                                   |
+| `EXCHANGE_RATE_UNAVAILABLE` | 502  | El backend no pudo obtener ninguna cotización del dólar                                                    |
+
+**Del Sprint 1** (D-51)
+
+Los errores propios de los endpoints del Sprint 1, que hasta ahora se
+distinguían solo por el código HTTP y el texto. Salen de cómo responde hoy el
+backend; lo único nuevo es el `code` (y `details` en los `409` de unicidad).
+
+| Código                            | HTTP | Endpoint                                                                    | Situación                                                                                      |
+| --------------------------------- | :--: | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `CATEGORY_NOT_FOUND`              | 404  | `/categories/{id}`, `/categories/{id}/restore`                              | Rubro inexistente                                                                              |
+| `CATEGORY_NAME_TAKEN`             | 409  | `POST /categories`, `PATCH /categories/{id}`                                | Nombre ya usado por otro rubro activo (o por cualquier otro rubro, al renombrar)               |
+| `CATEGORY_INACTIVE`               | 409  | `PATCH /categories/{id}`                                                    | Modificar un rubro dado de baja: hay que restaurarlo antes                                     |
+| `CATEGORY_HAS_ACTIVE_FACTORIES`   | 409  | `DELETE /categories/{id}`                                                   | Baja de un rubro con fábricas activas. El cuerpo trae `factories` (`id`, `name`)               |
+| `FACTORY_NOT_FOUND`               | 404  | `/factories/{id}`, `POST /factories/{factoryId}/managers`                   | Fábrica inexistente                                                                            |
+| `FACTORY_CUIT_TAKEN`              | 409  | `POST /factories`                                                           | CUIT ya registrado en otra fábrica, aunque esté dada de baja (Sprint 3, D-81)                  |
+| `FACTORY_NAME_TAKEN`              | 409  | `POST /factories`, `PATCH /factories/{id}`                                  | Nombre ya registrado en otra fábrica activa                                                    |
+| `FACTORY_INACTIVE`                | 409  | `PATCH /factories/{id}`, `PATCH /factories/{id}/deactivate`, `POST /factories/{factoryId}/managers`, `POST …/managers/{id}/restore` | La fábrica está dada de baja (modificarla y reactivar un encargado, desde el Sprint 3) |
+| ~~`FACTORY_HAS_ACTIVE_MANAGERS`~~ | 409  | -                                                                           | **Deja de usarse en el Sprint 3**: la baja de la fábrica da de baja a sus encargados (D-68)    |
+| `MANAGER_NOT_FOUND`               | 404  | `/factories/{factoryId}/managers/{id}` y su `restore`                       | Encargado inexistente en esa fábrica                                                           |
+| `MANAGER_MAIL_TAKEN`              | 409  | `POST`, `PATCH` y `restore` de encargados                                   | Mail ya usado por otro encargado activo de la misma fábrica                                    |
+| `MANAGER_INACTIVE`                | 409  | `PATCH /factories/{factoryId}/managers/{id}/deactivate`                     | El encargado ya está dado de baja                                                              |
+| `SUPPLIER_NOT_FOUND`              | 404  | `/suppliers/{id}`                                                           | Proveedor inexistente o dado de baja                                                           |
+| `SUPPLIER_CUIT_TAKEN`             | 409  | `POST /suppliers`, `PATCH /suppliers/{id}`                                  | CUIT ya registrado en otro proveedor activo                                                    |
+| `SUPPLIER_LEGAL_NAME_TAKEN`       | 409  | `POST /suppliers`, `PATCH /suppliers/{id}`                                  | Razón social ya registrada en otro proveedor activo                                            |
+
+**Del Sprint 3**
+
+| Código                        | HTTP | Endpoint                                                                     | Situación                                                                                              |
+| ----------------------------- | :--: | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `INVALID_CURRENT_PASSWORD`    | 400  | `POST /auth/change-password`                                                 | La contraseña actual es incorrecta. Lleva `details` sobre `currentPassword`                            |
+| `PASSWORD_REUSED`             | 400  | `POST /auth/change-password`                                                 | La contraseña nueva es igual a la actual. Lleva `details` sobre `newPassword`                         |
+| `QUOTATION_REQUEST_NOT_FOUND` | 404  | `/quotation-requests/{requestId}` y sus subrutas                             | Solicitud inexistente                                                                                  |
+| `DOCUMENT_NOT_FOUND`          | 404  | `GET …/documents/{documentId}/download-url`                                  | Archivo inexistente o de otra solicitud                                                                |
+| `QUOTATION_NOT_FOUND`         | 404  | `/quotations/{quotationId}` y sus subrutas                                   | Cotización inexistente (o borrador eliminado)                                                          |
+| `QUOTATION_ITEM_NOT_FOUND`    | 404  | `PUT` y `DELETE /quotations/{quotationId}/items/{itemId}`                    | Ítem inexistente o de otra cotización                                                                  |
+| `FACTORY_CODE_TAKEN`          | 409  | `POST /factories`                                                            | Código ya usado por otra fábrica, aunque esté dada de baja. Lleva `details` sobre `code`              |
+| `QUOTATION_REQUEST_CLOSED`    | 409  | `POST /quotations`                                                           | La solicitud está `CONCLUDED` o `DISMISSED`: no admite cotizaciones                                    |
+| `QUOTATION_NOT_DRAFT`         | 409  | `PATCH`, `DELETE` y `POST …/issue` de cotizaciones; ítems; condiciones        | La cotización no está en `DRAFT`                                                                       |
+| `PART_ALREADY_EXISTS`         | 409  | `POST /quotations/{quotationId}/items`                                       | Ya existe una pieza con ese plano, revisión y variante en la fábrica. Lleva `details`                  |
+| `PART_DRAWING_EXISTS`         | 409  | `POST /quotations/{quotationId}/items`                                       | `NEW` con un plano que existe en otra revisión: hay que confirmar "revisión nueva". Lleva `details`    |
+| `REQUESTER_INACTIVE`          | 422  | `POST /quotation-requests`                                                   | El encargado cliente o su fábrica están dados de baja                                                  |
+| `ASSIGNEE_NOT_AVAILABLE`      | 422  | `POST /quotation-requests`                                                   | El usuario asignado no es un Encargado de Cotización activo                                            |
+| `QUOTATION_WITHOUT_ITEMS`     | 422  | `POST …/issue`, `PUT …/commercial-conditions`                                | La cotización no tiene ítems                                                                           |
+| `PAYMENT_TERMS_REQUIRED`      | 422  | `POST …/issue`                                                               | La cotización no tiene condición de pago registrada                                                    |
+
+Los endpoints de piezas (`/factories/{factoryId}/parts…`) responden
+`FACTORY_NOT_FOUND` si la fábrica no existe.
+
+---
+
+## 6. Códigos HTTP
+
+| Código | Nombre                  | Uso                                                                   |
+| ------ | ----------------------- | --------------------------------------------------------------------- |
+| `200`  | `OK`                    | Solicitud procesada                                                   |
+| `201`  | `Created`               | Recurso creado                                                        |
+| `204`  | `No Content`            | Operación sin cuerpo de respuesta                                     |
+| `400`  | `Bad Request`           | Datos o parámetros inválidos                                          |
+| `401`  | `Unauthorized`          | Sin sesión válida o credenciales incorrectas                          |
+| `403`  | `Forbidden`             | Sesión válida sin el rol requerido                                    |
+| `404`  | `Not Found`             | Recurso inexistente                                                   |
+| `409`  | `Conflict`              | Unicidad, o una operación que el estado del registro no admite (D-70) |
+| `422`  | `Unprocessable Content` | Datos válidos que una regla de negocio no admite                      |
+| `423`  | `Locked`                | Ingreso bloqueado temporalmente                                       |
+| `500`  | `Internal Server Error` | Error interno inesperado                                              |
+| `502`  | `Bad Gateway`           | Un servicio externo del que depende la operación no respondió         |
+
+El Sprint 3 no incorpora códigos HTTP. `422`, `423` y `502` se incorporaron en el
+Sprint 2.
+
+`409` y `422` tampoco: `409` dice que el registro está en un estado que no admite
+la operación (una cotización ya emitida, una solicitud cerrada); `422`, que falta
+algo para hacerla (ítems, condición de pago) o que un dato elegido ya no está
+disponible (D-70).
+
+`400` y `422` no son intercambiables: `400` señala datos a corregir en el
+formulario; `422` dice que los datos están bien pero la operación no procede, y
+se informa como aviso.
+
+`423` se usa solo para el bloqueo del ingreso: el usuario existe y la petición
+está bien formada, pero el ingreso está frenado por un tiempo. El encabezado
+`Retry-After` dice cuántos segundos faltan.
+
+`502` separa una falla ajena (la fuente de la cotización del dólar) de un error
+propio (`500`): para el cliente es "seguí sin ese dato", no "algo se rompió".
+
+---
+
+## 7. Cambios respecto del Sprint 2
+
+**Un cambio rompe a un cliente del Sprint 2: `POST /factories` exige `code`.**
+El resto agrega endpoints, campos opcionales, parámetros o cambia efectos sin
+cambiar la forma de los cuerpos.
+
+### 7.1 Endpoints incorporados
+
+| Endpoint                                                                                 | CU          | Motivo                                                        |
+| ---------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------- |
+| `POST /auth/change-password`                                                             | 54          | Cambio de contraseña propia                                   |
+| `POST /factories/{factoryId}/managers/{managerId}/restore`                               | 04          | "Reactivar" encargado, que el prototipo muestra (D-68)        |
+| `GET /factories/{factoryId}/parts`, `GET /factories/{factoryId}/parts/without-drawing`   | 14.1        | Identificación de la pieza del ítem                           |
+| `POST /quotation-requests`                                                               | 13          | Alta de solicitud con documentación (multipart)               |
+| `GET /quotation-requests`, `GET /quotation-requests/{requestId}`                         | 13, 14      | Listado y detalle de solicitudes                              |
+| `GET /quotation-requests/{requestId}/documents/{documentId}/download-url`                | 13, 14      | Ver y descargar la documentación (URL firmada de S3)          |
+| `GET /quotation-assignees`                                                               | 13          | Nombres de los EC activos para asignar                        |
+| `POST /quotations`, `PATCH /quotations/{quotationId}`, `DELETE /quotations/{quotationId}` | 14         | Crear, modificar y eliminar el borrador                       |
+| `POST /quotations/{quotationId}/issue`                                                   | 14          | Emitir                                                        |
+| `GET /quotations`, `GET /quotations/{quotationId}`                                       | 14, 15      | Consulta con filtros y detalle                                |
+| `GET /quotation-responsibles`                                                            | 15          | Nombres para el filtro "Responsable"                          |
+| `POST`, `PUT`, `DELETE /quotations/{quotationId}/items…`                                 | 14.1        | Ítems de la cotización                                        |
+| `PUT /quotations/{quotationId}/commercial-conditions`                                    | 14.3        | Condiciones comerciales                                       |
+
+Además, este contrato **describe por primera vez los endpoints del Sprint 1**
+(proveedores, rubros, fábricas, encargados y `GET /health/db`), que hasta el
+Sprint 2 solo figuraban en el OpenAPI (D-54).
+
+### 7.2 Endpoints de sprints anteriores que cambian
+
+| Endpoint                                   | Antes                                                         | Desde el Sprint 3                                                                                  |      ¿Rompe?       | Decisión   |
+| ------------------------------------------ | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | :----------------: | ---------- |
+| `POST /factories`                          | Sin `code` ni `paymentTerms`                                  | `code` **obligatorio**; `paymentTerms` y `cuit` opcionales                                          |       **Sí**       | D-68       |
+| `PATCH /factories/{factoryId}`             | CUIT inmutable (`400`)                                        | CUIT modificable; `paymentTerms`; `code` inmutable; `409 FACTORY_INACTIVE` si está de baja         | No                 | D-68       |
+| `GET /factories`, `GET /factories/{id}`    | Solo `ERP`; sin filtros documentados                          | También `EC`; `search`, `categoryId`, `includeInactive`; campos `code`, `paymentTerms`, `active` y `activeManagerCount`; el detalle devuelve las dadas de baja | No (suma)          | D-67, D-68 |
+| `PATCH /factories/{factoryId}/deactivate`  | Rechazada con encargados activos (`FACTORY_HAS_ACTIVE_MANAGERS`) | Da de baja a sus encargados en la misma operación                                               | No (cambia el efecto) | D-68    |
+| `GET /managers`                            | Solo `ERP`; sin filtros documentados                          | También `EC`; `search`, `factoryId`, `includeInactive`; resumen `factory` en cada elemento         | No (suma)          | D-67, D-68 |
+| Unicidad del CUIT de fábrica               | Entre las activas                                             | Entre todas, incluidas las dadas de baja                                                           | No                 | D-81       |
+| `GET /materials`                           | `name` y `quality`                                            | Suma `search` (nombre y calidad juntos)                                                            | No (suma)          | D-76       |
+| Sesiones                                   | Motivos de cierre `MANUAL`, `INACTIVITY`, `EXPIRED`, `REVOKED` | Suma `PASSWORD_CHANGED`                                                                           | No                 | D-55       |
+
+Ningún cuerpo ni respuesta exitosa del Sprint 2 cambia.
+
+### 7.3 Enumerados incorporados
+
+| Enumerado                | Motivo                                                                       |
+| ------------------------ | ---------------------------------------------------------------------------- |
+| `SupplierType`           | Ya existía en el Sprint 1; se documenta y se usa en los selectores del ítem  |
+| `QuotationRequestStatus` | Estado de la solicitud (RN45)                                                |
+| `QuotationStatus`        | Estado de la cotización (RN31)                                               |
+| `Currency`               | Moneda de la cotización (RN28)                                               |
+| `ItemType`               | Tipo de ítem (RN10)                                                          |
+| `DocumentType`           | Grupo de un archivo de la solicitud                                          |
+| `MeasureUnit`            | Unidad del material (RN14)                                                   |
+| `PartMode`               | Cómo se identifica la pieza de un ítem nuevo                                 |
+
+### 7.4 Códigos de error y códigos HTTP
+
+**Códigos de error incorporados:** los quince de "Del Sprint 3" en
+[§5.3](#53-catálogo-de-códigos-de-error). **Deja de usarse:**
+`FACTORY_HAS_ACTIVE_MANAGERS`. **Cambian de alcance:** `FACTORY_CUIT_TAKEN`
+(compara con todas las fábricas) y `FACTORY_INACTIVE` (también en la modificación
+de la fábrica y en la reactivación de un encargado).
+
+**Códigos HTTP:** no se incorporan. `409` se usa también para las operaciones que
+el estado del registro no admite (D-70).
+
+### 7.5 Convenciones incorporadas
+
+- **`multipart/form-data`** en `POST /quotation-requests`, la única petición que
+  no es JSON.
+- **Archivos por URL firmada de S3:** la API nunca devuelve el contenido de un
+  archivo.
+- **Fechas sin hora** (`AAAA-MM-DD`) para las fechas de calendario.
+- **Campos según el rol:** el detalle de una cotización omite el desglose de
+  costos para el `ERP`.
+- **Estado frente a regla:** `409` cuando el estado no admite la operación
+  (`QUOTATION_NOT_DRAFT`, `QUOTATION_REQUEST_CLOSED`); `422` cuando falta algo
+  para hacerla (`QUOTATION_WITHOUT_ITEMS`, `PAYMENT_TERMS_REQUIRED`).
+- **`details` con rutas** para los campos anidados: `material.quantity`,
+  `ownProcesses[0].hourlyRate`.
+- **Las escrituras sobre partes de una cotización** (ítems y condiciones)
+  devuelven la cotización completa.
+
+### Historial: cambios del Sprint 2 respecto del Sprint 1
+
+Lo que sigue es la sección 7 del contrato del Sprint 2, sin cambios.
+
+El Sprint 1 está cerrado: sus cuerpos y respuestas exitosas no cambian. Esta
+sección resume lo que el Sprint 2 le cambia. `docs/openapi/` describe el Sprint 1
+tal como está implementado, con estos cambios ya aplicados.
+
+**Un cambio rompe a un cliente del Sprint 1: todos los endpoints exigen sesión.**
+El resto suma campos a la respuesta de error o endpoints nuevos.
+
+#### 7.1 Endpoints incorporados en el Sprint 2
+
+| Endpoint                                                   | CU     | Motivo                                                     |
+| ---------------------------------------------------------- | ------ | ---------------------------------------------------------- |
+| `POST /auth/login`                                         | 53     | Ingreso con usuario y contraseña                           |
+| `POST /auth/refresh`                                       | 53     | Renovar el `accessToken` y recuperar la sesión al recargar |
+| `POST /auth/logout`                                        | 52     | Cierre de sesión en el servidor                            |
+| `POST /employees`                                          | 45     | Alta de empleado, también desde el alta de usuario         |
+| `GET /employees`, `GET /employees/{employeeId}`            | 47     | Listado, detalle y buscador de empleados                   |
+| `POST /users`                                              | 05     | Alta de usuario con roles                                  |
+| `GET /users`, `GET /users/{userId}`                        | 07     | Listado y detalle de usuarios                              |
+| `POST /process-types`                                      | 09     | Alta de tipo de proceso                                    |
+| `GET /process-types`, `GET /process-types/{processTypeId}` | 11     | Listado y detalle                                          |
+| `PATCH /process-types/{processTypeId}`                     | 10     | Modificación con historial                                 |
+| `GET /process-types/{processTypeId}/history`               | 10, 11 | Tabla "Historial de precios"                               |
+| `GET /exchange-rate`                                       | 09, 10 | Tipo de cambio precargado en el formulario                 |
+| `POST /materials`                                          | 37     | Alta de material                                           |
+| `GET /materials`                                           | 39     | Listado con filtro por material y búsqueda por calidad     |
+| `GET /materials/names`                                     | 37, 39 | Filtro "Todos los materiales" y combo del alta             |
+
+#### 7.2 Endpoints del Sprint 1 que cambian
+
+| Endpoints                                                                                                   | Antes                                            | Desde el Sprint 2                                    |      ¿Rompe?       | Decisión |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------- | :----------------: | -------- |
+| `/suppliers`, `/suppliers/{id}`                                                                             | Público                                          | Sesión y rol `AT` o `EC`                             |       **Sí**       | D-40     |
+| `/categories`, `/categories/{id}`, `/categories/{id}/restore`                                               | Público                                          | Sesión y rol `ERP`                                   |       **Sí**       | D-40     |
+| `/factories`, `/factories/{id}`, `/factories/{id}/deactivate`                                               | Público                                          | Sesión y rol `ERP`                                   |       **Sí**       | D-40     |
+| `/managers`, `/factories/{factoryId}/managers`, `/factories/{factoryId}/managers/{id}` y su `deactivate`    | Público                                          | Sesión y rol `ERP`                                   |       **Sí**       | D-40     |
+| Todas las respuestas de error                                                                               | Sin `code`; el campo de un `409` según el módulo | Con `code`; los `409` informan el campo en `details` | No (suma un campo) | D-41     |
+
+Ningún cuerpo ni respuesta exitosa del Sprint 1 cambia. Lo que cambia es que sin
+`Authorization` responden `401` y, con un rol que no corresponde, `403`.
+
+#### 7.3 Enumerados incorporados en el Sprint 2
+
+| Enumerado          | Motivo                                                 |
+| ------------------ | ------------------------------------------------------ |
+| `Role`             | Roles de los usuarios (RN44)                           |
+| `EmployeePosition` | Puesto del empleado, un desplegable fijo del prototipo |
+| `UserStatus`       | Estado del usuario: activo, bloqueado o inactivo       |
+
+#### 7.4 Códigos de error y códigos HTTP del Sprint 2
+
+**Códigos de error:** el campo `code` es nuevo, así que todo el catálogo de
+[§5.3](#53-catálogo-de-códigos-de-error) se incorpora con este sprint, incluidos
+los códigos de los errores propios del Sprint 1 (D-51).
+
+**Códigos HTTP incorporados:** `422 Unprocessable Content`, `423 Locked` y
+`502 Bad Gateway`.
+
+#### 7.5 Convenciones incorporadas en el Sprint 2
+
+- **Autenticación** con `accessToken` Bearer de 15 minutos, refresh token de 7
+  días en cookie `HttpOnly` y sesión verificada en el servidor en cada petición.
+- **Roles alternativos:** "`AT` o `EC`" en un endpoint.
+- **Registros inactivos visibles:** empleados y usuarios dados de baja se
+  consultan (`includeInactive`), a diferencia de los proveedores del Sprint 1.
+- **Colecciones no paginadas** para listas cortas (`{ items }`).
+- **Montos** como números con dos decimales.
+- **Comparación de textos** sin mayúsculas, acentos ni espacios repetidos.
+- **`code`** en todas las respuestas de error y **`details`** en todos los `409`
+  de unicidad.
+
+---
+
+## 8. Observaciones
+
+Decisiones de diseño de este contrato y puntos que quedan abiertos.
+
+### 8.1 Decisiones tomadas
+
+D-01 a D-53 son del Sprint 2 y se conservan tal cual; D-54 en adelante, del
+Sprint 3. Cuando una decisión del Sprint 3 reemplaza a una anterior, lo dice.
+
+| ID   | Decisión                                                                                                                                                                                                                                                                                                                                                                                                                 | Fundamento                                                                                                                                                                                                                                                                                                                         |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D-01 | El alcance son las once historias del sprint "DTC Sprint 2" de Jira: CU-53, 52, 45, 47, 05, 07, 09, 10, 11, 37 y 39                                                                                                                                                                                                                                                                                                      | Jira al 15/10/2026. El Sprint 1 está cerrado                                                                                                                                                                                                                                                                                       |
+| D-02 | La solicitud de cotización (CU-13, DTC-2) no entra en este contrato aunque el prototipo la tenga completa y su `CONTEXTO.md` la ubique en el Sprint 2                                                                                                                                                                                                                                                                    | No figura en el sprint de Jira. Confirmado por el equipo el 15/10/2026                                                                                                                                                                                                                                                             |
+| D-03 | Se mantienen las convenciones ya implementadas en el Sprint 1: recurso sin sobre, listas `{ items, total, page, limit }`, límite máximo de `100`, cuerpo de error con `statusCode`, `error`, `message`, `path`, `timestamp` y `details`, nombres de campos en inglés y fechas en UTC                                                                                                                                    | El backend, los tests de contrato (`test/shared/contract/envelopes.ts`) y el frontend (`shared/api/pagination.ts`) ya las usan. Cambiarlas obligaría a tocar todo el Sprint 1                                                                                                                                                      |
+| D-04 | La sesión vive en el servidor y cada petición la verifica, además de validar el `accessToken`                                                                                                                                                                                                                                                                                                                            | CU-52 pide que cerrar sesión la invalide en el servidor ("borrar el token sólo en el navegador no alcanza") y que un token reutilizado se rechace. Con un `accessToken` de 15 minutos y sin esa verificación, un token seguiría sirviendo hasta 15 minutos después del cierre. CU-53 guarda inicio, última actividad, fin y motivo |
+| D-05 | Hay tres `401` de sesión: `ACCESS_TOKEN_EXPIRED` (renovar y seguir), `SESSION_EXPIRED` (volver a ingresar, con mensaje) y `UNAUTHENTICATED` (volver a ingresar, sin mensaje)                                                                                                                                                                                                                                             | El cliente reacciona distinto a cada uno. El prototipo muestra "Tu sesión expiró por inactividad" solo cuando la sesión venció                                                                                                                                                                                                     |
+| D-06 | Al quinto fallo consecutivo el ingreso queda **bloqueado temporalmente** y responde `423 USER_BLOCKED` con `Retry-After`, también con la contraseña correcta. Cuentan también los usuarios inexistentes o dados de baja. Detalle en D-53 | RNF08, CU-53 escenario 3. Reemplaza el bloqueo permanente original; el bloqueo temporal y progresivo se decidió el 02/11/2026 |
+| D-07 | Un usuario dado de baja que intenta ingresar recibe el mismo `401 INVALID_CREDENTIALS` que una contraseña incorrecta                                                                                                                                                                                                                                                                                                     | CU-53, escenario 4                                                                                                                                                                                                                                                                                                                 |
+| D-08 | Usuario o contraseña vacíos responden `400` y no cuentan como intento                                                                                                                                                                                                                                                                                                                                                    | CU-53, escenario 9, y el prototipo                                                                                                                                                                                                                                                                                                 |
+| D-09 | `POST /auth/logout` identifica la sesión por la cookie (o por el `accessToken`) y responde siempre `204`, también si la sesión ya había expirado                                                                                                                                                                                                                                                                         | CU-52, escenario 5: "sin mostrar ningún error". Con la cookie se puede cerrar sesión aunque el `accessToken` esté vencido                                                                                                                                                                                                          |
+| D-10 | `POST /auth/refresh` devuelve lo mismo que el login, incluido `user` con sus datos vigentes                                                                                                                                                                                                                                                                                                                              | El prototipo conserva la sesión al recargar. Como el `accessToken` vive en memoria, al recargar el cliente llama a refresh y con esa única respuesta sabe quién es el usuario y qué roles tiene. Por eso no hace falta un `GET /auth/me`                                                                                           |
+| D-11 | `Role` es un enumerado cerrado de seis códigos: `JT`, `ERP`, `EC`, `ER`, `AT` y `AS`                                                                                                                                                                                                                                                                                                                                     | RN44 y el prototipo. Son los códigos que ya usan el prototipo y `frontend/src/domain/roles.ts`. El rol `A` ("Administrativo") de ese archivo no existe en el prototipo ni en los documentos                                                                                                                                        |
+| D-12 | Los endpoints del Administrativo Técnico aceptan también al Encargado de Cotización                                                                                                                                                                                                                                                                                                                                      | Matriz de permisos ("EC hereda de AT") y prototipo (`PERM`)                                                                                                                                                                                                                                                                        |
+| D-13 | El Encargado de Reportes no accede a los tipos de proceso                                                                                                                                                                                                                                                                                                                                                                | Prototipo y matriz de permisos. La HU DTC-205 (escenario 5) le daba lectura; manda el prototipo                                                                                                                                                                                                                                    |
+| D-14 | El empleado tiene puesto, DNI, dirección, email y teléfono, además de nombre y apellido                                                                                                                                                                                                                                                                                                                                  | El prototipo los pide. La HU DTC-28 solo pedía nombre y apellido                                                                                                                                                                                                                                                                   |
+| D-15 | El DNI es obligatorio, de 7 u 8 dígitos y único entre todos los empleados, incluidos los dados de baja                                                                                                                                                                                                                                                                                                                   | Validación del prototipo, que compara contra todos los empleados                                                                                                                                                                                                                                                                   |
+| D-16 | El puesto es un enumerado cerrado de cuatro valores                                                                                                                                                                                                                                                                                                                                                                      | El prototipo lo ofrece como desplegable fijo (`PUESTOS`)                                                                                                                                                                                                                                                                           |
+| D-17 | Empleados y usuarios dados de baja se pueden consultar (`includeInactive`, `GET` por id)                                                                                                                                                                                                                                                                                                                                 | El prototipo los muestra en gris con su estado y CU-47 / CU-07 piden el filtro. Difiere de los proveedores del Sprint 1, que al darse de baja desaparecen                                                                                                                                                                          |
+| D-18 | El alta de empleado no avisa de homónimos                                                                                                                                                                                                                                                                                                                                                                                | El prototipo no tiene ese aviso (la HU DTC-28 sí). Lo que distingue a dos personas es el DNI                                                                                                                                                                                                                                       |
+| D-19 | El usuario no tiene nombre ni apellido propios: los toma de su empleado                                                                                                                                                                                                                                                                                                                                                  | CU-05: el usuario se crea "a un empleado previamente registrado"; el prototipo muestra el nombre del empleado                                                                                                                                                                                                                      |
+| D-20 | Un empleado tiene como máximo un usuario, contando los dados de baja                                                                                                                                                                                                                                                                                                                                                     | CU-05 y el prototipo, que compara contra todos los usuarios                                                                                                                                                                                                                                                                        |
+| D-21 | `employeeId` inexistente responde `400` sobre ese campo; empleado dado de baja, `422 EMPLOYEE_INACTIVE`                                                                                                                                                                                                                                                                                                                  | El primero es un dato mal elegido en el formulario; el segundo, una regla de negocio (el usuario es para un empleado activo)                                                                                                                                                                                                       |
+| D-22 | El nombre de usuario es único sin distinguir mayúsculas, incluidos los usuarios dados de baja, y no se reutiliza                                                                                                                                                                                                                                                                                                         | CU-05: los registros históricos lo referencian como responsable                                                                                                                                                                                                                                                                    |
+| D-23 | El nombre de usuario propuesto lo arma el cliente                                                                                                                                                                                                                                                                                                                                                                        | Es una ayuda del formulario; la unicidad la garantiza la API igual                                                                                                                                                                                                                                                                 |
+| D-24 | "Repetir contraseña" y "Generar" son del cliente; la API recibe una sola contraseña                                                                                                                                                                                                                                                                                                                                      | La confirmación evita errores de tipeo en la pantalla; no agrega nada a la regla del servidor                                                                                                                                                                                                                                      |
+| D-25 | No hay contraseña provisoria ni cambio obligatorio en el primer ingreso                                                                                                                                                                                                                                                                                                                                                  | El prototipo no lo tiene y "Cambiar contraseña" (CU-54) figura como "A futuro". La HU DTC-129 lo pedía                                                                                                                                                                                                                             |
+| D-26 | `status` se calcula: `INACTIVE` si está dado de baja, si no `BLOCKED` si está bloqueado, si no `ACTIVE`                                                                                                                                                                                                                                                                                                                  | Es el criterio del prototipo (`estUsu`)                                                                                                                                                                                                                                                                                            |
+| D-27 | `lastAccessAt` es el inicio de la última sesión del usuario                                                                                                                                                                                                                                                                                                                                                              | "Último acceso = última sesión" del prototipo                                                                                                                                                                                                                                                                                      |
+| D-28 | El listado de usuarios incluye los bloqueados por defecto y los inactivos solo con `includeInactive`                                                                                                                                                                                                                                                                                                                     | Es como filtra el prototipo                                                                                                                                                                                                                                                                                                        |
+| D-29 | El tipo de proceso guarda los dos precios tal como llegan y el tipo de cambio con que se vincularon; el cálculo lo hace el cliente                                                                                                                                                                                                                                                                                       | El prototipo calcula en el formulario y deja editar cualquiera de los tres valores. Si el servidor recalculara, el redondeo podría guardar un valor distinto del que el usuario confirmó                                                                                                                                           |
+| D-30 | El tipo de cambio lo provee el backend en `GET /exchange-rate`                                                                                                                                                                                                                                                                                                                                                           | El prototipo lo precarga "con la cotización del backend" y muestra la fecha de actualización                                                                                                                                                                                                                                       |
+| D-31 | Un `PATCH` sin cambios responde `200` sin tocar nada                                                                                                                                                                                                                                                                                                                                                                     | CU-10, escenario 6: no se registra nada en el historial. El aviso "No hay cambios para guardar" es del cliente, que compara antes de enviar                                                                                                                                                                                        |
+| D-32 | El historial es de precios: un registro por modificación que cambia alguno de los dos precios hora, con el precio en dólares anterior y el nuevo en dólares (`previousValueUsd`, `newValueUsd`) y el tipo de cambio usado (`exchangeRate`, mismo nombre que en el tipo de proceso). Los cambios de nombre o descripción no se registran. Se consulta en su propio endpoint, sin paginar, del más reciente al más antiguo | Definido por el equipo: la tabla "Historial de precios" del prototipo muestra los valores en US$ ("Valor anterior (US$)", "Valor nuevo (US$)", "Tipo de cambio")                                                                                                                                                                   |
+| D-33 | `updatedAt` cambia con cualquier modificación (nombre, descripción o precios) y es la "Última actualización" del listado. No depende del historial, que solo registra cambios de precio                                                                                                                                                                                                                                  | La columna informa cuándo se tocó el tipo de proceso por última vez, no solo su precio. El historial sigue siendo exclusivamente de precios (D-32)                                                                                                                                                                                 |
+| D-34 | El nombre del tipo de proceso es único sin distinguir mayúsculas, acentos ni espacios repetidos                                                                                                                                                                                                                                                                                                                          | CU-09, escenario 2, y el prototipo, que además ignora los acentos                                                                                                                                                                                                                                                                  |
+| D-35 | Montos y tipo de cambio viajan como números con hasta dos decimales y mayores a 0                                                                                                                                                                                                                                                                                                                                        | Validación del prototipo (`parseMonto`) y RNF12 (dos decimales)                                                                                                                                                                                                                                                                    |
+| D-36 | Un material es nombre más calidad; la combinación es única con la comparación de textos de §4. No tiene precio, proveedor ni presentación                                                                                                                                                                                                                                                                                | Modelo de Dominio V1.1 y el prototipo                                                                                                                                                                                                                                                                                              |
+| D-37 | Si el nombre de un material nuevo coincide con uno existente, se guarda con la grafía existente                                                                                                                                                                                                                                                                                                                          | Evita que el filtro "Todos los materiales" muestre "Acero" y "acero" como dos opciones                                                                                                                                                                                                                                             |
+| D-38 | `GET /materials/names` devuelve los nombres distintos, sin paginar                                                                                                                                                                                                                                                                                                                                                       | Alimenta el filtro del listado y el combo del alta                                                                                                                                                                                                                                                                                 |
+| D-39 | Los materiales no tienen detalle ni modificación en este sprint                                                                                                                                                                                                                                                                                                                                                          | CU-38 (modificar) no está en el sprint y el listado del prototipo no tiene acciones por fila. La edición que aparece en la cotización es parte de CU-14                                                                                                                                                                            |
+| D-40 | Los endpoints del Sprint 1 pasan a exigir sesión y el rol de la matriz                                                                                                                                                                                                                                                                                                                                                   | Hasta ahora no había usuarios. La matriz de permisos fija quién opera cada catálogo                                                                                                                                                                                                                                                |
+| D-41 | Las respuestas de error suman `code`, y los `409` informan el campo en `details`                                                                                                                                                                                                                                                                                                                                         | El cliente necesita distinguir errores con el mismo código HTTP. Sumar un campo no rompe a los clientes del Sprint 1                                                                                                                                                                                                               |
+| D-42 | Las longitudes máximas (nombres 100, DNI 8, dirección 200, email 120, teléfono 50, usuario 30, contraseña 72, nombre de tipo de proceso 100, descripción 500, material y calidad 60) las fija este contrato                                                                                                                                                                                                              | El prototipo no las define. La contraseña tope en 72 por el límite del algoritmo de hash habitual (bcrypt)                                                                                                                                                                                                                         |
+| D-43 | Los recursos devuelven solo lo que el prototipo muestra o necesita                                                                                                                                                                                                                                                                                                                                                       | Por ejemplo, el usuario que dio de alta un registro se guarda por trazabilidad pero no se expone                                                                                                                                                                                                                                   |
+| D-44 | El `accessToken` dura **15 minutos** y el refresh token **7 días**. Los 7 días son la duración máxima de la sesión: se cuentan desde el ingreso y la rotación no los extiende                                                                                                                                                                                                                                            | Definido por el equipo (15/10/2026). Cierra el punto abierto de la duración máxima de la sesión                                                                                                                                                                                                                                    |
+| D-45 | El refresh token viaja solo en la cookie `refresh_token` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/auth`) y el `accessToken` se guarda en memoria                                                                                                                                                                                                                                                             | Ningún código del navegador puede leer el refresh token, que es el que vale 7 días. `Strict` alcanza porque frontend y API comparten origen detrás de nginx                                                                                                                                                                        |
+| D-46 | `POST /auth/refresh` no cuenta como actividad: los 30 minutos de inactividad se miden sobre las peticiones con `accessToken`                                                                                                                                                                                                                                                                                             | Si renovar contara, una pestaña abierta que renueva sola cada 15 minutos mantendría la sesión viva hasta los 7 días, y no se cumpliría RNF08                                                                                                                                                                                       |
+| D-47 | El refresh token rota en cada uso. Presentar uno ya reemplazado cierra la sesión, salvo en los 30 segundos siguientes a la rotación                                                                                                                                                                                                                                                                                      | La rotación limita el daño de un refresh robado. El margen evita que dos pestañas que renuevan a la vez se cierren la sesión entre ellas (CU-52: la sesión es una sola para todas las pestañas del navegador)                                                                                                                      |
+| D-48 | El tipo de cambio sale de una API externa gratuita, que el backend consulta y cuyo último valor conserva                                                                                                                                                                                                                                                                                                                 | Definido por el equipo (15/10/2026). Cuál API se usa es un detalle de implementación: el contrato fija solo `rate` y `updatedAt`, así que cambiar de proveedor no cambia el endpoint                                                                                                                                               |
+| D-49 | Desbloquear un usuario a mano no hace falta: el bloqueo es temporal y se levanta solo (D-53). "Modificar usuario" (CU-06) llega en el próximo sprint por otros motivos | Reemplaza la decisión original (15/10/2026), que dejaba al usuario bloqueado hasta que interviniera el Administrador |
+| D-50 | Modificar y dar de baja empleados (CU-46 y CU-48) van al próximo sprint, aunque el prototipo ya muestre "Editar" y "Dar de baja"                                                                                                                                                                                                                                                                                         | Definido por el equipo (15/10/2026). El recurso empleado ya trae `active` para cuando lleguen                                                                                                                                                                                                                                      |
+| D-51 | Los errores propios del Sprint 1 tienen su `code` en el catálogo (§5.3), derivado de cómo responde hoy el backend                                                                                                                                                                                                                                                                                                        | §7.2 pide `code` en todas las respuestas de error; sin códigos para el Sprint 1, el cliente seguiría distinguiendo esos errores por el texto. Definido por el equipo (16/10/2026)                                                                                                                                                  |
+| D-52 | En `PATCH /process-types/{processTypeId}`, `exchangeRate` solo se guarda si cambia alguno de los dos precios; si no, se ignora                                                                                                                                                                                                                                                                                           | El tipo de cambio guardado es el que vincula los precios y el historial es solo de precios: guardarlo sin un cambio de precio dejaría al tipo de proceso con un tipo de cambio que no figura en ningún registro del historial                                                                                                      |
+| D-53 | **Bloqueo temporal y progresivo del ingreso.** Se cuenta por usuario e IP: 5 fallos en 15 minutos bloquean 90 s; los bloqueos siguientes duran 5, 15 y 30 minutos y 1 hora, y el contador baja tras un período sin fallos. Hay un segundo bloqueo solo por usuario (25 fallos en una hora, 15 minutos). Los usuarios inexistentes cuentan igual que los reales. **El bloqueo no cierra sesiones abiertas.** El tiempo restante va en `Retry-After` | Definido por el equipo (02/11/2026). Un bloqueo permanente permite a cualquiera dejar fuera a un usuario probando contraseñas y obligaba al Administrador a intervenir; contar los inexistentes evita revelar qué usuarios existen. Los tiempos son configuración del servidor |
+| D-54 | Este contrato describe **la API completa**: el Sprint 3, todo el contrato del Sprint 2 y los endpoints del Sprint 1, estos últimos a partir de los tests de integración del backend. D-02 (la solicitud fuera del contrato) queda reemplazada | Definido por el equipo (05/12/2026). Hasta el Sprint 2, el Sprint 1 solo estaba en el OpenAPI, que no es fuente de verdad |
+| D-55 | `POST /auth/change-password` cierra las demás sesiones del usuario (motivo `PASSWORD_CHANGED`) y mantiene la actual. Una contraseña actual incorrecta **no** cuenta como intento fallido del ingreso | Definido por el equipo (05/12/2026). Quien cambia la contraseña porque sospecha de un acceso ajeno corta las otras sesiones sin perder la propia |
+| D-56 | La política "mínimo 8 caracteres y al menos un número" (RNF08, CA-3.4) se aplica al cambio de contraseña. `POST /users` mantiene su regla de 8 caracteres | Definido por el equipo (05/12/2026). Queda la diferencia con RNF08 registrada en `docs/seguimiento/inconsistencias-documentales.md` |
+| D-57 | El alta de solicitud es **un solo `POST` multipart** con los datos y los archivos | Definido por el equipo (05/12/2026). Cumple "si se cancela, no se guarda la documentación" (HU-13, escenario 16) sin archivos temporales |
+| D-58 | Los archivos se descargan y se ven con **URLs firmadas de S3** de 5 minutos, que entrega `GET …/download-url` | Definido por el equipo (05/12/2026). El backend no transmite archivos de hasta 50 MB. Los 5 minutos los fija este contrato |
+| D-59 | Se admite **DXF** además de DWG en los planos, **un solo** PDF de la solicitud y **sin tope** de archivos por solicitud | Definido por el equipo (05/12/2026) y el prototipo (un PDF de la solicitud) |
+| D-60 | El número de solicitud es un correlativo global que empieza en 1 (`COT-1`) | Definido por el equipo (05/12/2026) |
+| D-61 | El plazo de validez propuesto (7 días hábiles) es un valor fijo del frontend; la API no lo expone | Definido por el equipo (05/12/2026). La administración de parámetros (RNF15) no es de este sprint |
+| D-62 | La presentación del material es texto libre y la unidad (kg o m) la elige el EC | Definido por el equipo (05/12/2026): manda el prototipo V3.1 sobre HU-14.1 (escenario 17) y RN14, que la deducían de la presentación |
+| D-63 | La pieza sin plano no tiene foto en este contrato | Definido por el equipo (05/12/2026): queda como punto abierto (P-02) |
+| D-64 | Desde el ítem: no se modifican materiales (sin `PATCH /materials`, CU-38 no es del sprint); el alta rápida de proveedor usa `POST /suppliers` con el tipo del paso; el alta rápida de tipo de proceso usa `POST /process-types` con el precio en dólares calculado por el cliente | Definido por el equipo (05/12/2026) |
+| D-65 | El `ERP` recibe la cotización **sin el desglose de costos** de los ítems (material, procesos, tercerizados, pintura, repuestos y costos): los campos no viajan | Definido por el equipo (05/12/2026): RN42 y CU-14.1 (observaciones) por sobre el prototipo, que se lo muestra |
+| D-66 | El ERP obtiene los Encargados de Cotización activos de `GET /quotation-assignees` y los responsables de `GET /quotation-responsibles`, que devuelven solo `id` y nombre. No accede a `/users` | Definido por el equipo (05/12/2026): `/users` expone datos de acceso de todos los usuarios |
+| D-67 | El `EC` tiene lectura de `GET /factories`, `GET /factories/{id}` y `GET /managers` | Definido por el equipo (05/12/2026): la necesita para los filtros de HU-15 |
+| D-68 | Fábricas y encargados siguen el fix del Sprint 3 (`fix-fabricas-codigo-condicion-de-pago-y-baja.md`), descripto a partir del prototipo: código, condición de pago, CUIT opcional y modificable, baja en cascada, listado con dadas de baja y reactivación de encargados de fábricas activas | Definido por el equipo (05/12/2026). RN01 y RN02 |
+| D-69 | La baja de fábricas y encargados sigue siendo `PATCH …/deactivate`, como está implementado; la reactivación de encargados es `POST …/restore`, como la de rubros | Definido por el equipo (05/12/2026): se respeta lo que muestran los tests. El pase a `DELETE` (A-04) queda pendiente |
+| D-70 | `409` cuando el estado no admite la operación (cotización emitida, solicitud cerrada, fábrica dada de baja); `422` cuando falta algo para hacerla (ítems, condición de pago) o un dato elegido ya no está disponible (encargado dado de baja, EC inactivo) | `06-maquinas-de-estado.md` pide rechazar las transiciones ilegales con `409`. `422` mantiene su sentido del Sprint 2 |
+| D-71 | Cada resultado intermedio del cálculo se redondea a dos decimales (mitad hacia arriba), en el orden de [3.13](#cálculo-de-costos-y-precios) | Es el cálculo del prototipo (`costosItem`, `precioDe`). Da los resultados de HU-14.1 (escenarios 24 a 26) y HU-14.3 (escenario 1) |
+| D-72 | El alta de ítem declara cómo se identifica la pieza (`PartMode`) y la API verifica que coincida con lo que existe | HU-14.1 pide confirmar explícitamente "revisión nueva" y "variante nueva" (escenarios 7 y 8); sin el modo, la API no podría distinguir una confirmación de un error |
+| D-73 | Cualquier `EC` opera cualquier borrador, sea o no su responsable | El prototipo lo permite y ningún documento lo restringe. HU-15 (escenario 14) solo pide el rol |
+| D-74 | Las fechas de calendario viajan como `AAAA-MM-DD`, en la hora de Córdoba | La fecha de solicitud, la de cotización y el vencimiento son días, no instantes. Evita corrimientos de un día por la zona horaria |
+| D-75 | `POST` y `PUT` de ítems y `PUT` de condiciones comerciales devuelven la cotización completa | Cada cambio recalcula precios de otros ítems y totales: el cliente los necesita juntos |
+| D-76 | `GET /materials` suma `search` | El selector de materiales del ítem busca en el nombre y la calidad a la vez |
+| D-77 | Longitudes y máximos que ningún documento define: descripción de la solicitud 1000, N.º de pedido 60, observaciones de la cotización 1000, plano 60, revisión 20, variante 500, nombre de pieza 120, descripción de ítem 300, presentación 100, descripciones de procesos 300, nombre de tercerizado y tipo de pintura 100, descripción de repuesto 200, condición de pago (fábrica y cotización) 200, motivo de descuento 200, nombre de fábrica 100, dirección de fábrica 200; cantidad hasta 1.000.000; plazos de entrega y de validez hasta 365 días | Propuestos en este contrato (05/12/2026), a validar por el equipo (P-06) |
+| D-78 | Los endpoints del Sprint 1 se describen con las convenciones de error del Sprint 2 (`code`, `details`), aunque los tests muestren que proveedores todavía responde con el formato anterior | D-41 y D-51 ya lo habían decidido. La diferencia es una deuda de implementación (§8.4) |
+| D-79 | Los identificadores de fábricas y encargados viajan como texto (`"3"`), como en lo implementado | Cambiarlos rompería al frontend del Sprint 1. Queda como excepción a "identificadores enteros" |
+| D-80 | `GET /health/db` es público | Lo verifican los tests de autorización; lo usa el monitoreo del despliegue |
+| D-81 | El CUIT de una fábrica es único entre **todas** las fábricas, incluidas las dadas de baja | El prototipo V3.1 compara con todas. Lo implementado comparaba solo con las activas |
+| D-82 | El filtro "Cliente" de la consulta de cotizaciones usa `factoryId` + `managerId`, con las opciones de `GET /managers` | El encargado se identifica por fábrica. El prototipo ofrece solo los encargados con solicitudes; acá se ofrecen todos, con buscador |
+
+### 8.2 Puntos abiertos
+
+| ID   | Punto                                                                                                                                                                         | Dónde impacta                                  |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| P-01 | Qué pasa al llegar al código interno `XXX-9999` de una fábrica (RN06, HU-14.1)                                                                                               | Alta de ítem con `NEW_WITHOUT_DRAWING`         |
+| P-02 | De dónde sale la foto de una pieza sin plano (HU-14.1, escenario 11). Definido por el equipo: "después lo vemos"                                                              | Recurso pieza, `GET …/parts/without-drawing`   |
+| P-03 | El orden de `GET /suppliers` y `GET /categories` no lo fijan los tests                                                                                                        | Listados del Sprint 1                          |
+| P-04 | Email del encargado: el prototipo lo pide obligatorio; HU-01 y lo implementado piden email o teléfono. Este contrato sigue lo implementado                                    | `POST` y `PATCH` de encargados                 |
+| P-05 | Proveedor con varios tipos: el prototipo y el modelo de dominio los admiten; lo implementado, uno (DOC-07)                                                                    | `/suppliers`, selectores del ítem              |
+| P-06 | Validar las longitudes y los máximos propuestos en D-77                                                                                                                       | Validaciones de todo el Sprint 3               |
+| P-07 | Las fábricas que ya existen no tienen código: hay que asignárselo al migrar, porque es obligatorio y no se modifica                                                           | Migración del esquema                          |
+| P-08 | La matriz de permisos da al `JT` el alta de proveedores (CU-33); lo implementado solo la permite a `AT` y `EC`                                                               | `POST /suppliers`                              |
+
+Los puntos abiertos del Sprint 2 se cerraron el 15/10/2026 con las decisiones
+D-44, D-48, D-49 y D-50.
+
+### 8.3 Visto en el prototipo y fuera de este contrato
+
+Estos elementos del prototipo V3.1 **no tienen endpoint ni campo** en esta
+versión:
+
+- **Solicitudes:** "Desestimar" (CU-62), marcado "A futuro".
+- **Cotización:** los tipos de ítem "Conjunto" y "Reparación" (CU-14.2);
+  "Modificar" una cotización emitida (CU-18); "Generar informe" (CU-20 y CU-21);
+  "Registrar orden de compra" (CU-23). El historial de una pieza y cotizar a
+  partir de una anterior (CU-16 y CU-17) no se muestran.
+- **Selector de materiales del ítem:** "Editar" un material del catálogo
+  (CU-38, D-64).
+- **Fábricas:** "+ Nuevo rubro" dentro del formulario de la fábrica, marcado
+  "A futuro".
+- **Encargados:** "Este número tiene WhatsApp" y "Observaciones", marcados
+  "A futuro".
+- **Empleados:** "Editar" y "Dar de baja" en el detalle (CU-46 y CU-48).
+- **Usuarios:** "Modificar" y "Dar de baja", marcados "A futuro" (CU-06 y
+  CU-08).
+- **Barra "Prototipo":** además de las herramientas del Sprint 2, "Simular: Sin
+  EC activos" y "API del dólar caída", y la fecha fija del 20/11/2026. Son de la
+  demostración, no funciones del sistema.
+
+Lo que el contrato del Sprint 2 dejaba afuera y este incorpora: la solicitud de
+cotización (CU-13), la cotización (CU-14) y el cambio de contraseña (CU-54).
+
+### 8.4 Impacto sobre lo ya implementado
+
+**Lo que rompe.** `POST /factories` exige `code` (D-68): backend, tests y
+frontend de fábricas tienen que salir juntos, y las fábricas existentes
+necesitan un código al migrar (P-07).
+
+**Backend**
+
+- **Esquema** (la migración la genera y la aplica el desarrollador): código y
+  condición de pago de la fábrica; solicitudes con su contador correlativo;
+  documentos (la tabla `file`, con sus FK polimórficas validadas en la
+  aplicación); cotizaciones con su contador por solicitud; ítems y sus
+  componentes (material, procesos propios, tercerizados, pintura, repuestos y
+  descuento); piezas con su contador de código interno por fábrica; vínculo
+  ítem–documento; condiciones comerciales; motivo de cierre de sesión
+  `PASSWORD_CHANGED`.
+- **Subsistemas:** el dueño de cada tabla nueva se decide con ADR-014 antes de
+  implementar; si hace falta un subsistema nuevo, se propone primero.
+- **Fábricas y encargados:** código, condición de pago, CUIT opcional y
+  modificable, unicidad del CUIT entre todas, baja en cascada, filtros de los
+  listados, `activeManagerCount`, resumen `factory` en `GET /managers`, lectura
+  para `EC` y reactivación de encargados.
+- **Archivos:** recepción `multipart` con 50 MB por archivo y sin tope de
+  cantidad (revisar el límite de tamaño del cuerpo en nginx y en el backend),
+  adaptador de S3 con URLs firmadas y borrado de lo subido si la transacción
+  falla.
+- **Cálculos:** costos, precios, descuentos, seña y días hábiles en componentes
+  independientes con pruebas unitarias (RNF16), con los ejemplos de las HU como
+  casos.
+- **Autorización por campo:** el detalle de la cotización arma la respuesta según
+  el rol (D-65); los tests verifican que las claves del desglose no existan para
+  el `ERP` (`07-matriz-rbac.md` §4).
+- **Errores pendientes del Sprint 2:** proveedores todavía responde con el formato
+  anterior (`message` como lista, `field` y `value` en los `409`, sin `code`,
+  `path` ni `timestamp`); los tests de `backend/test/modules/supplier/` lo
+  verifican así (D-78).
+
+**Frontend**
+
+- Pantallas nuevas: solicitudes (listado, alta con archivos, detalle),
+  cotizaciones (consulta con filtros, datos generales, borrador, detalle), carga
+  guiada del ítem, condiciones comerciales y cambio de contraseña.
+- Fábricas y encargados: código, condición de pago, "Incluir dadas de baja",
+  baja en cascada y "Reactivar".
+- Vista previa de precios con las fórmulas de [3.13](#cálculo-de-costos-y-precios).
+
+**Documentación**
+
+- **OpenAPI:** sumar lo del Sprint 3 y corregir lo que este contrato fija del
+  Sprint 1.
+- **Glosario:** `QuotationRequest`, `Quotation`, `QuotationItem`, `Part`,
+  `Document`, `PartMode`, `paymentTerms`, `code` de fábrica, `internalCode`.
+- **Inconsistencias:** registradas en
+  `docs/seguimiento/inconsistencias-documentales.md`.
+
+#### Impacto del Sprint 2 (historial)
+
+Lo que sigue es la sección 8.4 del contrato del Sprint 2, sin cambios.
+
+**Lo que rompe.** Todo el Sprint 1 pasa a exigir sesión (D-40): sin
+`Authorization`, sus endpoints responden `401`. Backend y frontend tienen que
+incorporar la autenticación a la vez.
+
+**Backend**
+
+- **Módulos nuevos:** autenticación y sesiones, empleados, usuarios, tipos de
+  proceso (con su historial), tipo de cambio y materiales.
+- **Esquema:** tablas de empleados, usuarios con sus roles, sesiones, tipos de
+  proceso, historial de tipos de proceso y materiales. El usuario guarda el hash
+  de la contraseña; los intentos fallidos y su bloqueo temporal van en una tabla
+  aparte (`login_attempt`). La sesión guarda
+  su vencimiento a 7 días, la última actividad y el hash del refresh token
+  vigente (y del anterior, para el margen de 30 segundos de D-47).
+- **Autenticación global:** un guard que valide el `accessToken` (firma y
+  15 minutos) y la sesión en cada petición, renueve la actividad y deje pasar
+  solo los endpoints de `/auth`.
+- **Cookies:** leer la cookie `refresh_token` en `/auth/refresh` y
+  `/auth/logout` (por ejemplo, con `cookie-parser`), emitirla al ingresar y al
+  renovar, y borrarla al cerrar. Los tres tiempos (15 minutos, 30 minutos y
+  7 días) y el secreto de firma van como configuración en `jwt.config.ts`.
+- **Autorización:** un guard de roles con "al menos uno de", aplicado también a
+  los controladores del Sprint 1 (`suppliers`, `categories`, `factories`,
+  `managers`).
+- **Errores:** `AllExceptionsFilter` y los filtros de cada módulo agregan `code`;
+  el de proveedores pasa su `field` de los `409` a `details`. Sumar `422`, `423` y
+  `502` a `STATUS_NAMES`.
+- **Tipo de cambio:** el adaptador a la API externa gratuita (D-48), con el último
+  valor conservado.
+- **Datos iniciales:** al menos un usuario `AS` en `prisma/seed.ts`, porque sin él
+  nadie puede crear el resto.
+
+**Frontend**
+
+- **Cliente HTTP:** `shared/api/http.ts` ya envía `Authorization`, pero
+  `getToken()` devuelve `null`; tiene que devolver el `accessToken`, guardado en
+  memoria. El interceptor de respuestas, ante `401 ACCESS_TOKEN_EXPIRED`, llama
+  una sola vez a `POST /auth/refresh` y repite las peticiones pendientes; ante
+  `SESSION_EXPIRED` o `UNAUTHENTICATED`, manda al ingreso. `ApiError` tiene que
+  leer `code` y `details` (hoy lee `message` y `field`).
+- **Arranque:** al cargar la aplicación, llamar a `POST /auth/refresh` para
+  recuperar la sesión antes de decidir si se muestra el ingreso.
+- **Roles:** `domain/roles.ts` tiene exactamente los seis roles del contrato
+  (D-11) y la matriz por recurso (`MODULE_ROLES`, `canAccess()`). Ya corregido:
+  tenía un rol `A` ("Administrativo") que no existe.
+- **Rutas:** guards por rol con los permisos de la matriz, pantalla de acceso
+  denegado e inicio vacío para JT y ER.
+- **Pantallas nuevas:** ingreso, Administración (empleados y usuarios), y en
+  Gestión, materiales y tipos de proceso.
+
+**Documentación**
+
+- **OpenAPI:** hecho. `docs/openapi` suma el esquema `bearerAuth`, la cookie
+  `refresh_token`, el campo `code` en `Error.yaml` y los recursos de este
+  contrato, y describe el Sprint 1 tal como está implementado (encargados,
+  restaurar rubros, baja de fábricas, listados paginados).
+- **Glosario:** sumar `Employee`, `EmployeePosition`, `User`, `UserStatus`,
+  `Role`, `Session`, `ProcessType`, `ProcessTypeHistory`, `ExchangeRate`,
+  `Material`, `hourlyRateArs`, `hourlyRateUsd`, `exchangeRate`, `quality` y
+  `lastAccessAt`.
+
+---
+
+## 9. Resumen por historia
+
+| Jira    | CU    | Qué entra al contrato                                                                                                                                                                  |
+| ------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DTC-2   | 13    | `POST /quotation-requests` multipart, sin cotización, con número correlativo; `GET /quotation-assignees`; listado, detalle y URLs firmadas de la documentación                         |
+| DTC-1   | 14    | `POST /quotations` en `DRAFT` con número `COT-n-m`, `PATCH` de datos generales, `DELETE` del borrador y `POST …/issue` con vencimiento en días hábiles                                |
+| DTC-228 | 14.1  | Búsqueda de piezas por plano y sin plano; `POST`, `PUT` y `DELETE` de ítems con la pieza, los componentes y el cálculo de costos y precios                                            |
+| DTC-229 | 14.3  | `PUT …/commercial-conditions`: condición de pago, descuento general y por ítem, seña y recálculo                                                                                      |
+| DTC-3   | 15    | `GET /quotations` con siete filtros y `GET /quotations/{quotationId}` según el rol; `GET /quotation-responsibles`                                                                      |
+| DTC-214 | 54    | `POST /auth/change-password`, que cierra las demás sesiones                                                                                                                           |
+| —       | 58–61 | Fix de fábricas: código, condición de pago, CUIT opcional, baja en cascada, listado con dadas de baja, lectura para `EC` y reactivación de encargados                                   |
+
+Además: el contrato describe los endpoints del Sprint 1 (D-54) y `GET /materials`
+suma `search`.
+
+En números: **60 endpoints** (20 nuevos del Sprint 3), 11 enumerados (8 nuevos o
+documentados en el Sprint 3), 51 códigos de error (15 nuevos, 1 que deja de
+usarse), ningún código HTTP nuevo, 82 decisiones (D-54 a D-82 nuevas) y 8 puntos
+abiertos.
+
+### Resumen del Sprint 2 (historial)
+
+| Jira    | CU  | Qué entró al contrato                                                                                                                                                                      |
+| ------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| DTC-33  | 53  | `POST /auth/login` con bloqueo temporal al quinto fallo y `POST /auth/refresh`: `accessToken` de 15 minutos, refresh token de 7 días, 30 minutos de inactividad y control de roles en cada petición |
+| DTC-32  | 52  | `POST /auth/logout`, que invalida la sesión en el servidor                                                                                                                                 |
+| DTC-28  | 45  | `POST /employees`, con puesto y DNI único                                                                                                                                                  |
+| DTC-201 | 47  | `GET /employees` con búsqueda, inactivos y "tiene usuario"; `GET /employees/{employeeId}`                                                                                                  |
+| DTC-129 | 05  | `POST /users`, un usuario por empleado activo, nombre único y al menos un rol                                                                                                              |
+| DTC-131 | 07  | `GET /users` con búsqueda, filtro por rol e inactivos; `GET /users/{userId}`                                                                                                               |
+| DTC-203 | 09  | `POST /process-types` con los dos precios vinculados y `GET /exchange-rate`                                                                                                                |
+| DTC-204 | 10  | `PATCH /process-types/{processTypeId}` con historial de precios en dólares y `GET /process-types/{processTypeId}/history`                                                                  |
+| DTC-205 | 11  | `GET /process-types` y `GET /process-types/{processTypeId}`                                                                                                                                |
+| DTC-116 | 37  | `POST /materials`, nombre y calidad únicos, y `GET /materials/names`                                                                                                                       |
+| DTC-118 | 39  | `GET /materials` con filtro por material y búsqueda por calidad                                                                                                                            |

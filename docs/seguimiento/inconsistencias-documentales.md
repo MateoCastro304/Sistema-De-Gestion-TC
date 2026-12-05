@@ -18,6 +18,14 @@ Diferencias entre documentos detectadas durante la reorganización de la documen
 | DOC-10 | Ítems de documentación del backlog de ingeniería | Abierta |
 | DOC-11 | `make migrate` documentado pero inexistente en el `Makefile` | Corregido en SETUP; abierta en `infrastructure/docker/README.md` |
 | DOC-12 | Módulos del backend: arquitectura frente al código | Abierta |
+| DOC-13 | Política de contraseña: RNF08 frente a `POST /users` | Decidida en el contrato (D-56) |
+| DOC-14 | Unidad del material: HU-14.1 y RN14 frente al prototipo V3.1 | Decidida en el contrato (D-62) |
+| DOC-15 | Estado `PteCotizacion` en la funcionalidad de cotizaciones | Abierta |
+| DOC-16 | Desglose de costos para el Encargado de Recepción: prototipo frente a RN42 y CU-14.1 | Decidida en el contrato (D-65) |
+| DOC-17 | Email del encargado: prototipo frente a HU-01 | Abierta |
+| DOC-18 | Fábricas: HU-58 y HU-61 frente al prototipo V3.1 | Decidida en el contrato (D-68) |
+| DOC-19 | Presentaciones del material: modelo de dominio frente al prototipo V3.1 | Abierta |
+| DOC-20 | Alta de proveedores por el Jefe de Taller: matriz de permisos frente a lo implementado | Abierta |
 
 ---
 
@@ -85,6 +93,8 @@ El dominio marca textos modificados con `🔁 D-01`, `🔁 D-02` y `🔁 D-03` (
 | `docs/pendientes-sprint-1.md` | [Pendientes actuales](pendientes-actuales.md) y [backlog de ingeniería](engineering-backlog.md#6-documentación) |
 | `docs/decisiones-clientes-fabricas.md`, `docs/inconsistencias-clientes-fabricas.md` | [Backlog de ingeniería](engineering-backlog.md#6-documentación) |
 | Fuentes V1.1 (ERS, Casos de Uso, Modelo de Dominio y diagramas `.png`) | Encabezados de `domain/` y del [contexto del prototipo](../prototipo/fuente/CONTEXTO.md) (en `uploads/`) |
+| `docs/Supuestos Sprint 3.md` «del proyecto de diseño» | [LEEME del prototipo](../prototipo/LEEME.md) |
+| `Castro Tornería - Prototipo (un solo archivo).html` (hoy hay `… V3.html` y `… V3.1.html`) | [LEEME del prototipo](../prototipo/LEEME.md) |
 
 ### DOC-10 · Ítems de documentación del backlog de ingeniería
 
@@ -99,3 +109,40 @@ El `Makefile` solo define `migrate-dev`, `migrate-deploy` y `migrate-create` (`m
 ### DOC-12 · Módulos del backend
 
 La [arquitectura](../arquitectura/overview.md#backend) lista los módulos `identity`, `customers`, `employees`, `supplier` y `technicalCatalog`; `backend/src/` contiene hoy `categories`, `customers`, `factory`, `suppliers`, `health`, `config` y `shared`.
+
+## Sprint 3 (contrato V3)
+
+Detectadas al escribir [API_CONTRACT_SPRINT_3.md](../api-contract/API_CONTRACT_SPRINT_3.md) (05/12/2026). Las marcadas «decidida» tienen una decisión del contrato; los documentos de origen no se modificaron.
+
+### DOC-13 · Política de contraseña
+
+[RNF08](../dominio/03-requerimientos.md) pide contraseñas de «mínimo 8 caracteres y al menos un número»; el contrato del Sprint 2 (`POST /users`) pide solo 8 caracteres. HU-54 (CA-3.4) sigue a RNF08. El contrato V3 aplica la regla completa al cambio de contraseña y deja `POST /users` como está (D-56).
+
+### DOC-14 · Unidad del material
+
+[HU-14.1](../dominio/historias-de-usuario/sprint3/hu-14.1-registrar-item-de-cotizacion.md) (escenario 17) y [RN14](../dominio/02-reglas-de-negocio.md) deducen la unidad de la presentación (metro solo para caño o cilindro hueco). El prototipo V3.1 tiene la presentación como texto libre y un selector «Unidad de medida» que elige el Encargado de Cotización. El contrato sigue al prototipo (D-62).
+
+### DOC-15 · Estado `PteCotizacion`
+
+[Solicitudes y cotizaciones](../funcionalidades/cotizaciones.md) dice que al registrar la solicitud «se crea la cotización asociada en `PteCotizacion`» y menciona ese estado en el ciclo de vida. [HU-13](../dominio/historias-de-usuario/sprint3/hu-13-registrar-solicitud-de-cotizacion.md) (escenario 1), [RN45](../dominio/02-reglas-de-negocio.md) y la [máquina de estados](../dominio/06-maquinas-de-estado.md) dicen que al registrar la solicitud no se crea ninguna cotización, y `PteCotizacion` no es un estado.
+
+### DOC-16 · Desglose de costos para el Encargado de Recepción
+
+El prototipo V3.1 muestra el desglose de costos de cada ítem (proveedores, horas, costo hora) a cualquiera que abra el detalle de una cotización, incluido el ERP. [CU-14.1](../dominio/04-actores-y-casos-de-uso.md) (observaciones) lo limita a los roles con acceso a la información comercial reservada (RN42, nivel c), y la [matriz RBAC](../dominio/07-matriz-rbac.md) §2 asigna ese nivel al ERP «según su operación», como supuesto. Además, RN42 ubica la condición de pago y la seña tanto en el nivel (a) como en el (c). El contrato no le envía el desglose al ERP (D-65).
+
+### DOC-17 · Email del encargado
+
+El prototipo exige el email del encargado; [HU-01](../dominio/historias-de-usuario/sprint1/hu-01-registrar-encargado.md) (escenario 3) y lo implementado piden email o teléfono. El contrato sigue lo implementado y lo deja como punto abierto (P-04).
+
+### DOC-18 · Fábricas
+
+[HU-58](../dominio/historias-de-usuario/sprint1/hu-58-registrar-fabrica.md) pide «al menos una forma de pago»; [HU-61](../dominio/historias-de-usuario/sprint1/hu-61-registrar-baja-de-fabrica.md) bloquea la baja con cotizaciones vigentes u órdenes de trabajo, pide un motivo y permite reactivar. El prototipo V3.1 tiene una condición de pago de texto opcional, CUIT opcional y modificable, baja en cascada sin motivo ni bloqueo y sin reactivación. Lo implementado tiene el CUIT inmutable. El contrato sigue al prototipo a través del [fix de fábricas](../dominio/historias-de-usuario/sprint3/fix-fabricas-codigo-condicion-de-pago-y-baja.md) (D-68).
+
+### DOC-19 · Presentaciones del material
+
+El [modelo de dominio](../dominio/05-modelo-de-dominio.md) (§1.1) define las presentaciones como valores parametrizables (cilindro sólido, hexágono sólido, planchuela, caño, cilindro hueco…) y RNF15 pide administrarlas. El prototipo V3.1 las carga como texto libre (y conserva una lista `PRESENT` distinta que ya no usa).
+
+### DOC-20 · Alta de proveedores por el Jefe de Taller
+
+La [matriz de permisos](../dominio/Matriz%20de%20permisos.md) da al JT el alta de proveedores (CU-33); lo implementado, y el contrato, solo la permiten a AT y EC (P-08).
+
