@@ -129,7 +129,8 @@ lo hace dentro del mismo paso y vuelve a cortar.
 ### 3.3 Lo común a las dos skills
 
 - **Solo las podés invocar vos** (`/implementar-hu-backend`, `/implementar-hu-frontend`): la IA no puede
-  arrancarlas por su cuenta. Aceptan `HU-37`, `CU-37` o `37`.
+  arrancarlas por su cuenta. Aceptan `HU-37`, `CU-37` o `37`, y también HU con
+  sub-número: `HU-14.3` o `14.3` (su carpeta de planes es `.claude/plans/HU-14.3/`).
 - **La HU tiene que estar cargada** en `docs/dominio/historias-de-usuario/sprint<n>/hu-<nn>-<slug>.md`. Si no
   está, la IA te la pide y no arranca. No arma una HU desde el caso de uso, Jira ni otra fuente.
 - **Una carpeta por HU**: `.claude/plans/HU-<nn>/`, la misma para el back y el front. Los dos lados comparten

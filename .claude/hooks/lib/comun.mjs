@@ -82,7 +82,7 @@ export function huActivas(base = raiz(), archivo = 'progreso.md') {
   if (!existsSync(dir)) return [];
   const activas = [];
   for (const nombre of readdirSync(dir)) {
-    if (!/^HU-\d+$/i.test(nombre)) continue;
+    if (!/^HU-\d+(?:\.\d+)?$/i.test(nombre)) continue;
     const progreso = path.join(dir, nombre, archivo);
     if (!existsSync(progreso)) continue;
     const texto = readFileSync(progreso, 'utf8');

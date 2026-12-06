@@ -39,7 +39,7 @@ function husEnCurso() {
   const dir = path.join(RAIZ, '.claude', 'plans');
   if (!existsSync(dir)) return [];
   const lista = [];
-  for (const nombre of readdirSync(dir).filter((n) => /^HU-\d+$/i.test(n)).sort()) {
+  for (const nombre of readdirSync(dir).filter((n) => /^HU-\d+(?:\.\d+)?$/i.test(n)).sort()) {
     for (const [archivo, lado] of [['progreso.md', 'back'], ['progreso-front.md', 'front']]) {
       const progreso = path.join(dir, nombre, archivo);
       if (!existsSync(progreso)) continue;
