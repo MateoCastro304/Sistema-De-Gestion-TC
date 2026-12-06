@@ -123,6 +123,7 @@ export function CategoryFormModal({
         <Input
           id="category-name"
           label="Nombre del rubro"
+          required
           placeholder="Ej: Metalúrgica"
           autoFocus
           error={errors.name?.message}

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button, Input, Select } from '@/shared/components/ui'
+import { Button, Input, Select, FieldLabel } from '@/shared/components/ui'
 import type { CustomerInput } from '../types/customer'
 import {
   customerFormSchema,
@@ -89,6 +89,7 @@ export function CustomerForm({
         <div className="form-field">
           <Input
             label="Nombre"
+            required
             placeholder="Ej: Laura"
             error={errors.firstName?.message}
             {...register('firstName')}
@@ -97,7 +98,8 @@ export function CustomerForm({
 
         <div className="form-field">
           <Input
-            label="Apellido (opcional)"
+            label="Apellido"
+            optional
             placeholder="Ej: Gómez"
             error={errors.lastName?.message}
             {...register('lastName')}
@@ -145,9 +147,9 @@ export function CustomerForm({
           )
         ) : (
           <div className="form-field--full">
-            <label className="form-field__label" htmlFor="factoryId">
+            <FieldLabel htmlFor="factoryId" required>
               Fábrica
-            </label>
+            </FieldLabel>
             <Controller
               control={control}
               name="factoryId"

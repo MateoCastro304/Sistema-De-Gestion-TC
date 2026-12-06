@@ -1,10 +1,10 @@
 import { useForm, useWatch,  type UseFormGetValues } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button, Input } from '@/shared/components/ui'
+import { Button, Input, FieldLabel } from '@/shared/components/ui'
 import type { ExchangeRate } from '../types/process-type'
 import { processTypeFormSchema, type ProcessTypeFormValues } from '../schemas/process-type.schema'
-import { formatArs, formatMoney, parseMoney, roundMoney } from '../utils/money'
-import { formatDateTime } from '../utils/dates'
+import { formatArs, formatMoney, parseMoney, roundMoney } from '@/shared/lib/money'
+import { formatDateTime } from '@/shared/lib/dates'
 
 type PriceField = 'hourlyRateArs' | 'hourlyRateUsd' | 'exchangeRate'
 
@@ -104,6 +104,7 @@ export function ProcessTypeForm({
         <Input
           full
           label="Nombre"
+          required
           placeholder="Ej: Mecanizado Torno CNC"
           autoComplete="off"
           error={errors.name?.message}
@@ -111,9 +112,9 @@ export function ProcessTypeForm({
         />
 
         <div className="form-field form-field--full">
-          <label className="form-field__label" htmlFor="process-type-description">
-            Descripción (opcional)
-          </label>
+          <FieldLabel htmlFor="process-type-description" optional>
+            Descripción
+          </FieldLabel>
           <textarea
             id="process-type-description"
             className="form-field__textarea"
@@ -127,6 +128,7 @@ export function ProcessTypeForm({
 
         <Input
           label="Precio hora en pesos"
+          required
           prefix="$"
           placeholder="0,00"
           inputMode="decimal"
@@ -137,6 +139,7 @@ export function ProcessTypeForm({
 
         <Input
           label="Precio hora en dólares"
+          required
           prefix="US$"
           placeholder="0,00"
           inputMode="decimal"
@@ -149,6 +152,7 @@ export function ProcessTypeForm({
         <div className="form-field--full">
           <Input
             label="Tipo de cambio (USD → ARS)"
+            required
             prefix="US$ 1 = $"
             placeholder="0,00"
             inputMode="decimal"

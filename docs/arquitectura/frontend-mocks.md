@@ -161,7 +161,7 @@ En el backend la sesión vive en el servidor y el refresh token viaja en la cook
 - El login cuenta los intentos fallidos y bloquea al quinto (`423`), mientras no
   se recargue la página.
 
-**Usuarios de ejemplo** (`users.db.ts`), todos con la contraseña `Castro1977`:
+**Usuarios de ejemplo** (`users.db.ts`), todos con la contraseña `Castro1977` salvo `superadmin`:
 
 | Usuario    | Rol      | Notas                     |
 | ---------- | -------- | ------------------------- |
@@ -174,6 +174,7 @@ En el backend la sesión vive en el servidor y el refresh token viaja en la cook
 | `dcastro`  | ERP + EC | Dos roles                 |
 | `hfunes`   | AT       | Bloqueado                 |
 | `ogimenez` | ERP      | Dado de baja              |
+| `superadmin` | Los seis | Contraseña `superadmin123`, como en la semilla del backend. Su empleado es "Super Administrador". Para recorrer todas las pantallas con un solo usuario |
 
 ### El Sprint 1 pide sesión
 
@@ -218,6 +219,27 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   `localStorage` responde el `502 EXCHANGE_RATE_UNAVAILABLE`, como si el backend
   nunca hubiera podido obtener la cotización (lo usan los tests E2E).
 - **Materiales** no tiene `.db.ts` porque ningún otro mock lo lee todavía.
+
+### Solicitudes y cotizaciones (Sprint 3)
+
+- **Semilla del prototipo:** solicitudes COT-123 a COT-114 (`requests.db.ts`) y
+  siete cotizaciones (`quotations.db.ts`; el id sale del orden de la semilla:
+  1 = COT-121-1 Borrador con un ítem y condición de pago, 2 = COT-120-1 Cotizado,
+  3 = COT-120-2 Borrador sin condición de pago, 7 = COT-116-1 Borrador sin ítems).
+  Los archivos de la documentación vienen sin vista previa (`NO_PREVIEW`).
+- **El estado de la solicitud no se guarda:** se calcula con sus cotizaciones (RN45):
+  sin cotizaciones, Pendiente; todas en estado final y al menos una adjudicada,
+  Concretada; si no, En cotización. Desestimada solo por la marca de la semilla
+  (COT-115): desestimar es CU-62.
+- **El número de la cotización** sale del último número usado de la solicitud
+  (`lastSequence`), que nunca baja: eliminar un borrador no libera su número.
+- **Precios:** los ítems se calculan como dice D-71, redondeando a dos decimales
+  en cada paso. El desglose de costos solo viaja si quien pide tiene `EC` (D-65).
+- **Fechas:** "hoy" es la fecha de Córdoba; el vencimiento suma días hábiles
+  saltando sábados y domingos (los feriados cuentan como hábiles).
+- **Mensajes que el contrato no tiene** (el tope de 365 días hábiles, las 1000
+  letras de las observaciones, la moneda inválida): son propios, en el estilo del
+  contrato.
 
 ### Lo que no está mockeado
 

@@ -58,7 +58,7 @@ test.describe('[CU-58][CU-59][CU-60][CU-61] Fábricas', { tag: '@sprint1' }, () 
 
     await page.getByRole('button', { name: 'Editar', exact: true }).click()
     await expect(page.getByLabel('CUIT')).not.toBeEditable()
-    await page.getByLabel('Dirección (opcional)').fill('Parque Industrial Ferreyra, Córdoba')
+    await page.getByLabel('Dirección', { exact: true }).fill('Parque Industrial Ferreyra, Córdoba')
     await page.getByRole('button', { name: 'Guardar cambios' }).first().click()
 
     await expect(toast(page, 'Fábrica actualizada.')).toBeVisible()

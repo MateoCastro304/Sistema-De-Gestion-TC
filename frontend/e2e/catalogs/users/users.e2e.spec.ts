@@ -3,7 +3,7 @@ import { ROUTES, detail } from '../../support/routes'
 
 /**
  * Usuarios (Sprint 2), sólo para el Administrador del Sistema. Datos de
- * `users.db.ts`: 7 activos, hfunes bloqueado (se lista siempre) y ogimenez
+ * `users.db.ts`: 8 activos (incluido superadmin, con los seis roles), hfunes bloqueado (se lista siempre) y ogimenez
  * dado de baja (sólo con "Incluir dados de baja").
  *
  * Pantallas esperadas (las del prototipo): listado con "Buscar por usuario o
@@ -16,15 +16,17 @@ test.describe('[CU-05][CU-07] Usuarios', { tag: '@sprint2' }, () => {
 
   test('lista los usuarios, filtra por rol e incluye los dados de baja', async ({ page }) => {
     await page.goto(ROUTES.users)
-    // Activos y bloqueados: el encabezado cuenta los 8.
-    await expect(page.getByText('8 usuarios activos')).toBeVisible()
+    // Activos y bloqueados: el encabezado cuenta los 9.
+    await expect(page.getByText('9 usuarios activos')).toBeVisible()
     await expect(row(page, 'hfunes')).toContainText('Bloqueado')
     await expect(row(page, 'ogimenez')).toHaveCount(0)
 
     await chooseOption(page.getByRole('combobox', { name: 'Filtrar por rol' }), 'Encargado de Cotización')
-    await expect(rows(page)).toHaveCount(2)
+    // superadmin tiene los seis roles, también éste.
+    await expect(rows(page)).toHaveCount(3)
     await expect(row(page, 'fpaz')).toBeVisible()
     await expect(row(page, 'dcastro')).toBeVisible()
+    await expect(row(page, 'superadmin')).toBeVisible()
 
     await chooseOption(page.getByRole('combobox', { name: 'Filtrar por rol' }), 'Todos los roles')
     await page.getByLabel('Incluir dados de baja').check()
@@ -85,9 +87,11 @@ test.describe('[CU-05][CU-07] Usuarios', { tag: '@sprint2' }, () => {
   test('[DTC-129] el buscador de empleado muestra empleados al hacer clic, sin escribir', async ({ page }) => {
     await page.goto(ROUTES.newUser)
     await page.getByLabel('Empleado').click()
-    // Los primeros 8 activos, ordenados por apellido: Benítez abre la lista.
+    // Los primeros 8 activos, ordenados por apellido: Administrador (Super) abre la lista.
     await expect(page.getByRole('option')).toHaveCount(8)
-    await expect(page.getByRole('option').first()).toContainText('Lucía Benítez')
+    await expect(page.getByRole('option').first()).toContainText('Super Administrador')
+    await expect(page.getByRole('option').first()).toContainText('Usuario superadmin')
+    await expect(page.getByRole('option').first()).toContainText('Ya tiene usuario')
   })
 
   test('[DTC-129] registra un empleado desde el alta y lo deja elegido sin perder lo cargado', async ({ page }) => {
@@ -118,7 +122,7 @@ test.describe('[CU-05][CU-07] Usuarios', { tag: '@sprint2' }, () => {
 
   test('[DTC-131] el listado está ordenado por nombre de usuario y muestra empleado y roles', async ({ page }) => {
     await page.goto(ROUTES.users)
-    await expect(rows(page)).toHaveCount(8)
+    await expect(rows(page)).toHaveCount(9)
     // dcastro abre la lista y wcastro la cierra: orden alfabético del usuario.
     await expect(rows(page).first()).toContainText('dcastro')
     await expect(rows(page).last()).toContainText('wcastro')

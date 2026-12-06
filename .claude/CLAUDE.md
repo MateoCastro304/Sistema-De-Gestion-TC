@@ -48,6 +48,10 @@ ella no se cierra un turno con cambios en `backend/` o `frontend/`.
 
 Vale para todo: una HU, un fix, un refactor y los cambios al propio harness.
 
+Cada HU se trabaja en su propia rama, creada desde `develop` actualizado:
+`feature/DTC-<xx>-<slug-en-inglés>-<frontend|backend>` (por ejemplo `feature/DTC-33-login-frontend`). La crea el
+desarrollador; la IA no trabaja una HU sobre `develop` ni `main`.
+
 1. **Comprender y analizar.** Solo se lee: objetivo, contexto, documentos y código involucrados.
 2. **Plan completo**, con todos los pasos numerados. Por cada paso: qué hace, qué archivos toca, cómo se
    verifica. Además: qué encontraste, riesgos y lo que no se va a hacer.
@@ -95,6 +99,7 @@ desarrollador lo pide.
 - Instalar dependencias o cambiar configuración (Vite, ESLint, tsconfig, Playwright, Nest, Jest) sin preguntar.
 - Tocar el backend en una HU de frontend, o el frontend en una de backend, sin que el plan lo diga.
 - Commitear o pushear sin que se lo pidan.
+- Agregar líneas de autoría (`Co-Authored-By`, "Generated with Claude Code") a un commit o un PR.
 
 ## Convenciones
 

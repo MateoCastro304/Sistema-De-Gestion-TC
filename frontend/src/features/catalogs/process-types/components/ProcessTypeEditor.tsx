@@ -9,7 +9,7 @@ import {
   toProcessTypeFormValues,
   type ProcessTypeFormValues,
 } from '../schemas/process-type.schema'
-import { formatArs, formatUsd } from '../utils/money'
+import { formatArs, formatUsd } from '@/shared/lib/money'
 import { ProcessTypeForm, type SetFieldError } from './ProcessTypeForm'
 
 /** Los campos que se muestran en "Confirmar cambios" (el tipo de cambio no). */

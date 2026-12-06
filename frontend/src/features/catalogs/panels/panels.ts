@@ -168,6 +168,9 @@ const MODULE_PATHS: Record<AppModule, string> = {
   users: '/administracion/usuarios',
   processTypes: '/catalogos/tipos-de-proceso',
   materials: '/catalogos/materiales',
+  quotationRequests: '/solicitudes',
+  quotations: '/cotizaciones',
+  quoting: '/cotizar',
 }
 
 function isUnder(pathname: string, base: string): boolean {
