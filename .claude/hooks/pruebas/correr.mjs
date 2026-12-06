@@ -197,6 +197,8 @@ function correrFuentes() {
   archivo('docs/dominio/historias-de-usuario/sprint3/hu-114-otra.md');
   archivo('docs/dominio/historias-de-usuario/sprint1/hu-05-a.md');
   archivo('docs/dominio/historias-de-usuario/sprint2/hu-05-b.md');
+  archivo('docs/dominio/historias-de-usuario/sprint3/hu-14.3-condiciones.md');
+  archivo('docs/dominio/historias-de-usuario/sprint3/hu-14.1-item.md');
   const intentar = (f) => {
     try {
       return f();
@@ -213,6 +215,11 @@ function correrFuentes() {
     ['HU: duplicada → error con las dos rutas', /más de una HU-05/.test(intentar(() => rutaHU('5', dir)))],
     ['HU: texto que no es número → error', /no es un número/.test(intentar(() => rutaHU('abc', dir)))],
     ['numeroHU normaliza', numeroHU('hu-7') === '07' && numeroHU('037') === '37'],
+    ['HU: "14.3" y "HU-14.3" encuentran hu-14.3 (sub-número)', rutaHU('14.3', dir) === 'docs/dominio/historias-de-usuario/sprint3/hu-14.3-condiciones.md' && rutaHU('HU-14.3', dir) === rutaHU('14.3', dir)],
+    ['HU: "14.1" y "14.3" no se confunden entre sí ni con "14"', rutaHU('14.1', dir).includes('hu-14.1-') && rutaHU('14', dir) === null],
+    ['HU: sub-número inexistente → null', rutaHU('14.9', dir) === null],
+    ['HU: "14." y "14.x" → error', /no es un número/.test(intentar(() => rutaHU('14.', dir))) && /no es un número/.test(intentar(() => rutaHU('14.x', dir)))],
+    ['numeroHU con sub-número', numeroHU('hu-14.3') === '14.3' && numeroHU('cu-014.03') === '14.3'],
   ];
   rmSync(dir, { recursive: true, force: true });
   let fallas = 0;

@@ -22,10 +22,18 @@ export function contratoVigente(base = RAIZ) {
   return `docs/api-contract/${candidatos[0].nombre}`;
 }
 
-/** Número de HU normalizado a dos dígitos ("37", "HU-37", "cu-7" → "37", "07"). Null si no se entiende. */
+/** Id normalizado: la parte entera a dos dígitos y el sub-número, si hay, tal cual ("14", "14.3"). */
+function idNormalizado(entero, sub) {
+  return sub === undefined ? entero.padStart(2, '0') : `${entero.padStart(2, '0')}.${Number(sub)}`;
+}
+
+/**
+ * Número de HU normalizado ("37", "HU-37", "cu-7" → "37", "07"; "HU-14.3" → "14.3").
+ * Null si no se entiende.
+ */
 export function numeroHU(entrada) {
-  const m = /^(?:(?:HU|CU)-?)?0*(\d+)$/i.exec(String(entrada).trim());
-  return m ? m[1].padStart(2, '0') : null;
+  const m = /^(?:(?:HU|CU)-?)?0*(\d+)(?:\.(\d+))?$/i.exec(String(entrada).trim());
+  return m ? idNormalizado(m[1], m[2]) : null;
 }
 
 function archivosRecursivos(dir) {
@@ -37,7 +45,7 @@ function archivosRecursivos(dir) {
 }
 
 /**
- * Ruta de la HU en docs/dominio/historias-de-usuario/**\/hu-<nn>-*.md.
+ * Ruta de la HU en docs/dominio/historias-de-usuario/**\/hu-<nn>-*.md (<nn> puede llevar sub-número: hu-14.3-*.md).
  * Devuelve null si no existe; lanza un error si hay más de una.
  */
 export function rutaHU(entrada, base = RAIZ) {
@@ -45,8 +53,8 @@ export function rutaHU(entrada, base = RAIZ) {
   if (!nn) throw new Error(`"${entrada}" no es un número de HU.`);
   const dir = path.join(base, 'docs', 'dominio', 'historias-de-usuario');
   const encontradas = archivosRecursivos(dir).filter((abs) => {
-    const m = /^hu-0*(\d+)-.+\.md$/i.exec(path.basename(abs));
-    return m && m[1].padStart(2, '0') === nn;
+    const m = /^hu-0*(\d+)(?:\.(\d+))?-.+\.md$/i.exec(path.basename(abs));
+    return m && idNormalizado(m[1], m[2]) === nn;
   });
   if (encontradas.length > 1) {
     throw new Error(`Hay más de una HU-${nn}: ${encontradas.map((a) => aPosix(path.relative(base, a))).join(', ')}`);

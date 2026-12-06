@@ -29,7 +29,7 @@ export const PERFILES = {
   analista: {
     descripcion: 'el analista-spec lee solo docs/ (sin openapi), los planes y las plantillas, y escribe solo escenarios.md',
     leer: (r) => DOCS_SIN_OPENAPI(r) || PLANES(r) || PLANTILLAS.test(r),
-    escribir: (r) => /^\.claude\/plans\/HU-\d+\/escenarios\.md$/.test(r),
+    escribir: (r) => /^\.claude\/plans\/HU-\d+(?:\.\d+)?\/escenarios\.md$/.test(r),
     consola: () => false,
   },
   autor: {
@@ -47,7 +47,7 @@ export const PERFILES = {
   revisor: {
     descripcion: 'el revisor-hu lee todo (salvo .env), escribe solo revision.md y en consola solo usa git diff/status/log/show y fronteras.mjs',
     leer: (r) => !ENV(r),
-    escribir: (r) => /^\.claude\/plans\/HU-\d+\/revision\.md$/.test(r),
+    escribir: (r) => /^\.claude\/plans\/HU-\d+(?:\.\d+)?\/revision\.md$/.test(r),
     consola: (comando) =>
       !/[;&|<>`$\n\r]/.test(comando) &&
       /^\s*(?:git\s+(?:diff|status|log|show)\b|node\s+\.claude\/hooks\/fronteras\.mjs\b)/.test(comando),
@@ -62,7 +62,7 @@ export const PERFILES = {
   'revisor-front': {
     descripcion: 'el revisor-front lee todo (salvo .env), escribe solo revision-front.md y en consola solo usa git diff/status/log/show',
     leer: (r) => !ENV(r),
-    escribir: (r) => /^\.claude\/plans\/HU-\d+\/revision-front\.md$/.test(r),
+    escribir: (r) => /^\.claude\/plans\/HU-\d+(?:\.\d+)?\/revision-front\.md$/.test(r),
     consola: (comando) => !/[;&|<>`$\n\r]/.test(comando) && /^\s*git\s+(?:diff|status|log|show)\b/.test(comando),
   },
 };
