@@ -1,6 +1,6 @@
 /**
- * Montos de los tipos de proceso. En pantalla van con formato argentino
- * ("1.385,50"); la API recibe números con hasta dos decimales (D-35).
+ * Montos (tipos de proceso, cotizaciones). En pantalla van con formato
+ * argentino ("1.385,50"); la API recibe números con hasta dos decimales.
  * Las reglas para leer lo que escribe el usuario son las del prototipo.
  */
 /** Dos decimales siempre, con punto de miles y coma decimal: 1385.5 → "1.385,50". */

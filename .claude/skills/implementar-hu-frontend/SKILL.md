@@ -52,7 +52,12 @@ mensaje. Nunca le contás al revisor por qué hiciste cada cosa: dejaría de ser
    `esperando-aprobacion`, repetí el último corte y esperá: no avances solo.
 4. Si no existe, creá `progreso-front.md` desde la plantilla (`Estado: especificacion`, `Plan aprobado: no`,
    rama, rutas de la HU y del contrato vigente, carpeta de la feature y de sus E2E).
-5. Mirá que `frontend/node_modules` exista. Si no, ⏸ pedile al desarrollador `npm install` en `frontend/`. El
+5. **Rama de la HU.** Mirá la rama actual (`git branch --show-current`). Si no es la de esta HU (por ejemplo,
+   si es `develop` o `main`), ⏸ frená y pedile al desarrollador que la cree desde `develop` actualizado:
+   `git switch -c feature/DTC-<xx>-<slug-en-inglés>-frontend` (el slug resume la HU en inglés, como
+   `feature/DTC-33-login-frontend`). No sigas hasta que esté en esa rama, y anotala en "Rama" de
+   `progreso-front.md`.
+6. Mirá que `frontend/node_modules` exista. Si no, ⏸ pedile al desarrollador `npm install` en `frontend/`. El
    front no necesita Docker ni el backend.
 
 ## A. Especificación

@@ -1,6 +1,6 @@
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button, Input, Select } from '@/shared/components/ui'
+import { Button, Input, Select, FieldLabel } from '@/shared/components/ui'
 import type { FactoryInput } from '../types/factory'
 import {
   emptyFactoryForm,
@@ -69,6 +69,7 @@ export function FactoryForm({
           <div className="form-field--full">
             <Input
               label="Nombre"
+              required
               placeholder="Ej: EDASA"
               error={errors.name?.message}
               {...register('name')}
@@ -78,6 +79,7 @@ export function FactoryForm({
           <div className="form-field">
             <Input
               label="CUIT"
+              required
               // El ejemplo tiene que ser un CUIT válido: el anterior
               // (30-71234567-8) tenía mal el dígito verificador y, copiado
               // tal cual, el formulario lo rechazaba.
@@ -92,9 +94,9 @@ export function FactoryForm({
           </div>
 
           <div className="form-field">
-            <label className="form-field__label" htmlFor="factory-category">
+            <FieldLabel htmlFor="factory-category" required>
               Rubro
-            </label>
+            </FieldLabel>
             <Controller
               control={control}
               name="categoryId"
@@ -130,7 +132,8 @@ export function FactoryForm({
 
           <div className="form-field--full">
             <Input
-              label="Dirección (opcional)"
+              label="Dirección"
+              optional
               placeholder="Calle, número, ciudad"
               error={errors.address?.message}
               {...register('address')}
@@ -138,13 +141,9 @@ export function FactoryForm({
           </div>
 
           <div className="form-field--full">
-            <label
-              className="form-field__label"
-              id="factory-payment-label"
-              htmlFor="factory-payment"
-            >
-              Formas de pago (opcional)
-            </label>
+            <FieldLabel id="factory-payment-label" htmlFor="factory-payment" optional>
+              Formas de pago
+            </FieldLabel>
             <textarea
               id="factory-payment"
               className="form-field__textarea"

@@ -1,18 +1,16 @@
 import { Link, useNavigate } from 'react-router'
 import { Button } from '@/shared/components/ui'
-import { heroPhoto } from '@/shared/lib/heroPhoto'
-import fotoTaller from '@/assets/foto-cono.webp'
 
 /**
  * Lo que se ve cuando la URL no coincide con ninguna ruta. Sin esto React
  * Router muestra su pantalla de error por defecto, en inglés y pensada para
- * el desarrollador.
+ * el desarrollador. Sin foto: solo el texto, centrado.
  */
 export function NotFoundPage() {
   const navigate = useNavigate()
 
   return (
-    <div className="system-page">
+    <div className="system-page system-page--plain">
       <div className="system-page__body">
         <span className="system-page__code">404</span>
         <span className="system-page__line" aria-hidden="true" />
@@ -32,7 +30,6 @@ export function NotFoundPage() {
           </Button>
         </div>
       </div>
-      <div className="system-page__photo" style={heroPhoto(fotoTaller)} aria-hidden="true" />
     </div>
   )
 }

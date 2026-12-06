@@ -1,6 +1,6 @@
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button, Input, Select, type SelectOption } from '@/shared/components/ui'
+import { Button, Input, Select, type SelectOption, FieldLabel } from '@/shared/components/ui'
 import { cn } from '@/shared/lib/cn'
 import { useToast } from '@/app/providers/ToastContext'
 import { useUnsavedChanges } from '@/app/providers/UnsavedChangesContext'
@@ -74,10 +74,11 @@ export function EmployeeForm({
     <form className={cn(!bare && 'card')} onSubmit={submit} noValidate>
       <h2 className="card__title">Datos personales</h2>
       <div className="card__grid card__grid--2">
-        <Input label="Nombre *" placeholder="Ej: Matías" error={errors.firstName?.message} {...register('firstName')} />
-        <Input label="Apellido *" placeholder="Ej: Castro" error={errors.lastName?.message} {...register('lastName')} />
+        <Input label="Nombre" required placeholder="Ej: Matías" error={errors.firstName?.message} {...register('firstName')} />
+        <Input label="Apellido" required placeholder="Ej: Castro" error={errors.lastName?.message} {...register('lastName')} />
         <Input
-          label="DNI *"
+          label="DNI"
+          required
           placeholder="Ej: 38012345"
           inputMode="numeric"
           maxLength={8}
@@ -86,9 +87,9 @@ export function EmployeeForm({
           {...register('dni')}
         />
         <div className="form-field">
-          <label className="form-field__label" htmlFor="employee-position">
-            Puesto *
-          </label>
+          <FieldLabel htmlFor="employee-position" required>
+            Puesto
+          </FieldLabel>
           <Controller
             control={control}
             name="position"
@@ -113,20 +114,23 @@ export function EmployeeForm({
       <h2 className="card__title">Contacto</h2>
       <div className="card__grid card__grid--2">
         <Input
-          label="Dirección (opcional)"
+          label="Dirección"
+          optional
           placeholder="Calle, número y ciudad"
           full
           error={errors.address?.message}
           {...register('address')}
         />
         <Input
-          label="Email (opcional)"
+          label="Email"
+          optional
           placeholder="nombre@castrotorneria.com.ar"
           error={errors.email?.message}
           {...register('email')}
         />
         <Input
-          label="Teléfono (opcional)"
+          label="Teléfono"
+          optional
           placeholder="+54 351 000-0000"
           error={errors.phone?.message}
           {...register('phone')}

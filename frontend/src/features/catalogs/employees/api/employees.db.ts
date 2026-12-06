@@ -30,6 +30,8 @@ const SEED: SeedRow[] = [
   ['Carla', 'Videla', 'EMPLOYEE', '41234567', '', '', '', true],
   // Dado de baja: sólo aparece con "Incluir dados de baja". Su usuario (ogimenez) está inactivo.
   ['Omar', 'Giménez', 'EMPLOYEE', '6123456', '', '', '', false],
+  // El empleado del superadmin, como en la semilla del backend (`dev-users.seed.ts`).
+  ['Super', 'Administrador', 'ADMINISTRATION', '10000007', '', '', '', true],
 ]
 
 export const employeesDb = {

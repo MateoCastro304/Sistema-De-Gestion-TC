@@ -9,6 +9,8 @@ import { employeeHandlers } from '@/features/catalogs/employees/api/employees.mo
 import { userHandlers } from '@/features/catalogs/users/api/users.mocks'
 import { processTypeHandlers } from '@/features/catalogs/process-types/api/process-types.mocks'
 import { materialHandlers } from '@/features/catalogs/materials/api/materials.mocks'
+import { requestHandlers } from '@/features/requests/api/requests.mocks'
+import { quotationHandlers } from '@/features/quotations/api/quotations.mocks'
 
 /**
  * Los endpoints del Sprint 1 piden sesión y rol (contrato del Sprint 2, §7.2,
@@ -54,4 +56,7 @@ export const handlers = [
   ...userHandlers,
   ...processTypeHandlers,
   ...materialHandlers,
+  // Sprint 3
+  ...requestHandlers,
+  ...quotationHandlers,
 ]

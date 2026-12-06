@@ -10,7 +10,7 @@ import { PANELS } from '@/features/catalogs/panels'
 import fotoDispositivo from '@/assets/foto-dispositivo.webp'
 import { USER_STATUS_LABELS, type User, type UserStatus } from '../types/user'
 import { useUsers, useUsersCount } from '../api/users.queries'
-import { formatLongDateTime } from '../utils/dates'
+import { formatLongDateTime } from '@/shared/lib/dates'
 import { NEW_USER_PATH, userDetailPath } from '../utils/paths'
 
 /**

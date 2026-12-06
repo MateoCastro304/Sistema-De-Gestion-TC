@@ -65,6 +65,11 @@ export const MODULE_ROLES = {
   users: ['AS'],
   processTypes: ['AT', 'EC'],
   materials: ['AT', 'EC'],
+  // Sprint 3
+  quotationRequests: ['ERP', 'EC'],
+  quotations: ['ERP', 'EC'],
+  /** Crear, modificar, eliminar y emitir cotizaciones (escritura de `/quotations`). */
+  quoting: ['EC'],
 } as const satisfies Record<string, readonly Rol[]>;
 
 export type AppModule = keyof typeof MODULE_ROLES;

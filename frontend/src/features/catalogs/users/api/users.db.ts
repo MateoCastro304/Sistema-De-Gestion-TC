@@ -66,8 +66,10 @@ export const usersDb = {
     user(7, 'dcastro', 7, ['ERP', 'EC'], '2026-10-14T11:02:00.000Z'),
     user(8, 'hfunes', 8, ['AT'], '2026-10-06T11:40:00.000Z', { blocked: true, failedAttempts: 5 }),
     user(9, 'ogimenez', 12, ['ERP'], '2026-08-03T11:05:00.000Z', { active: false }),
+    // Con todos los roles, como el del backend (`dev-users.seed.ts`): para ver todas las pantallas con los mocks.
+    user(10, 'superadmin', 13, [...ROLE_ORDER], null, { password: 'superadmin123' }),
   ],
-  nextId: 10,
+  nextId: 11,
 }
 
 /** Inactivo le gana a bloqueado (D-26). */

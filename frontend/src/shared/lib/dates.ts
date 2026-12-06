@@ -1,6 +1,6 @@
 /**
- * Fechas de usuarios. La API las manda en UTC; en pantalla van en la hora de
- * Córdoba, el taller. Mismo formato que el detalle de tipos de proceso.
+ * Fechas con hora. La API las manda en UTC; en pantalla van en la hora de
+ * Córdoba, el taller. Las usan tipos de proceso, usuarios y cotizaciones.
  */
 
 const dateTimeFormatter = new Intl.DateTimeFormat('es-AR', {
@@ -13,9 +13,15 @@ const dateTimeFormatter = new Intl.DateTimeFormat('es-AR', {
   hourCycle: 'h23',
 })
 
+/** "2026-10-15T12:30:00.000Z" → "15/10/2026 09:30". */
+export function formatDateTime(iso: string): string {
+  // Intl separa la fecha de la hora con ", "; el prototipo usa un espacio.
+  return dateTimeFormatter.format(new Date(iso)).replace(', ', ' ')
+}
+
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
-/** "2026-10-14T11:02:00.000Z" → "14 oct 2026 · 08:02", el formato largo del detalle. */
+/** "2026-10-01T13:22:00.000Z" → "1 oct 2026 · 10:22", el formato largo del detalle. */
 export function formatLongDateTime(iso: string): string {
   const parts = Object.fromEntries(
     dateTimeFormatter.formatToParts(new Date(iso)).map((part) => [part.type, part.value]),
