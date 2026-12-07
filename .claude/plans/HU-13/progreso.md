@@ -1,0 +1,119 @@
+# Progreso — HU-13 Registrar solicitud de cotización
+
+Estado: esperando-aprobacion (paso 4)
+Plan aprobado: sí (2026-12-07)
+Rama: feat/hu-13-registrar-solicitud-cotizacion
+HU: `docs/dominio/historias-de-usuario/sprint3/hu-13-registrar-solicitud-de-cotizacion.md`
+Contrato vigente: `docs/api-contract/API_CONTRACT_SPRINT_3.md`
+
+<!--
+Las dos primeras líneas las leen los hooks y init.mjs; no se repiten en otro lugar del archivo.
+  - Valores del estado: especificacion | plan | paso N en curso | esperando-aprobacion (paso N)
+    | esperando-usuario: <motivo> | cerrada
+  - La aprobación del plan queda en "no" hasta que el desarrollador lo aprueba; después "sí (<fecha>)".
+    Con "sí", los tests de integración quedan reservados al autor-tests (hook guardia, G10).
+-->
+
+## Pasos
+
+Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
+
+| # | Paso | Archivos previstos | Verificación del corte | Estado | Aprobado |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Errores compartidos: familias de `shared/domain/errors/` y su traducción en el filtro global (`code`, `details`) + specs | `shared/domain/errors/**`, `shared/http/filters/all-exceptions.filter.ts` | `verificar.mjs --rapido` | ✅ | sí |
+| 2 | Dominio de `quoting`: entidad `QuoteRequest`, política de documentos (`DocumentPolicy`), errores + specs | `subsystems/quoting/core/domain/**` | `verificar.mjs --rapido` | ✅ | sí |
+| 3 | Subsistema `files`: entidad, `FileStoragePort`, `FileRepository`, casos de uso de registro y confirmación + specs (fakes en memoria) | `subsystems/files/core/**`, `subsystems/files/infrastructure/persistence/in-memory/**` | `verificar.mjs --rapido` | ✅ | |
+| 4 | Puertos y casos de uso de `quoting` + specs con fakes: alta, listado, detalle, asignables, pedir subida, confirmar | `subsystems/quoting/core/domain/ports/**`, `core/application/**`, `infrastructure/persistence/in-memory/**` | `verificar.mjs --rapido` | ⏳ | |
+| 5 | Casos de uso que `quoting` consume en `customers` e `identity` (`FindRequester`, `ListActiveUsersByRole`) + método de repositorio + specs | `subsystems/customers/**`, `subsystems/identity/**` (ver detalle en el plan) | `verificar.mjs --rapido` | ⏳ | |
+| 6 | Persistencia: repositorios Prisma de `quoting` y `files` + mappers (sin cambio de esquema) | `subsystems/quoting/infrastructure/persistence/prisma/**`, `subsystems/files/infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ⏳ | |
+| 7 | Almacenamiento: adaptador de `FileStoragePort` (S3) y configuración. SDK de AWS aprobado | `subsystems/files/infrastructure/external/**`, `config/**`, `package.json` | `verificar.mjs --rapido` | ⏳ | |
+| 8 | HTTP y módulos: DTO, controllers, mappers de respuesta, ACL, `QuotingModule`, `FilesModule`, `AppModule` | `subsystems/quoting/infrastructure/{http,acl}/**`, `*.module.ts`, `app.module.ts` | `verificar.mjs --rapido` | ⏳ | |
+| 9 | Limpieza a las 24 h: `PurgeUnconfirmedFiles`, tarea programada, métodos de repositorio (puerto, memoria y Prisma), `@nestjs/schedule` + specs | `subsystems/files/**`, `app.module.ts`, `package.json` | `verificar.mjs --rapido` | ⏳ | |
+| 10 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ⏳ | |
+| 11 | Verificación completa | — | `verificar.mjs` | ⏳ | |
+| 12 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md`, `docs/seguimiento/inconsistencias-documentales.md` | relectura contra el código | ⏳ | |
+| 13 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ⏳ | |
+| 14 | Cierre: `tests.md` y `progreso.md` finales, resumen | `.claude/plans/HU-13/**` | — | ⏳ | |
+
+Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
+
+## Decisiones del desarrollador
+
+- 2026-12-06 — Respuestas a las 12 dudas del analista:
+  1. Orden fijo de validaciones: presencia y formato → encargado cliente y fábrica → encargado de cotización → documentación. Si coinciden varios errores, se devuelve el primero según ese orden.
+  2. `factoryId` inexistente: `FACTORY_NOT_FOUND`, HTTP 422. Se diferencia del encargado cliente que no pertenece a esa fábrica.
+  3. `field`/`message` específicos por campo; en los parámetros del listado, el nombre del parámetro y qué valor o formato se esperaba.
+  4. `assigneeId` inexistente, inactivo o sin rol Encargado de Cotización: siempre `ASSIGNEE_NOT_AVAILABLE`, 422.
+  5. Ids: criterio uniforme, preferentemente Integer en entradas y respuestas si no contradice la convención general del contrato. Verificar y corregir las inconsistencias de los ejemplos (normativo: se reporta, no se edita).
+  6. `REQUEST_PDF`: un archivo registrado aunque no confirmado ocupa el límite de un PDF; no se admite un segundo mientras haya uno pendiente o confirmado.
+  7. `documentCounts`: solo documentos confirmados, consistente con `documents`.
+  8. `QUOTATION_REQUEST_CLOSED`: se mantiene la definición para CONCLUDED/DISMISSED; su prueba queda pendiente hasta que existan funcionalidades que alcancen esos estados.
+  9. `/files`: vista previa, impresión y descarga auditada quedan en DTC-2; HU-13 solo sube y asocia documentación.
+  10. Formatos: los del contrato y DOC-21/D-59; actualizar los mensajes de error para todos los formatos admitidos.
+  11. Validación de archivos: según el contrato, al subir por el endpoint correspondiente; el frontend conserva datos y archivos válidos ante el rechazo de otro.
+  12. Falla de subida tras el alta: NO resuelta. No asumir que la solicitud se elimina sola. Contradicción contrato↔HU: consultar al analista antes de implementar ese flujo.
+  Pedido: en los puntos que cambian o aclaran el comportamiento de la HU, volver a consultar al analista antes de avanzar.
+- 2026-12-06 — Segunda ronda (las numeradas refieren a las dudas del analista; reemplazan lo anterior donde choquen):
+  12. Opción A. La solicitud queda registrada al completarse el alta; si falla la subida (almacenamiento o red) permanece registrada y se reintenta desde su detalle. No se elimina ni se anula. Ajustar CU-13 (Fracaso, A2, A6) para mantener consistencia con D-57 y D-87 (normativo: se propone, no se edita).
+  2. `FACTORY_NOT_FOUND`: HTTP 404, según el catálogo general; reemplaza el 422 de la decisión 2 anterior. Proponer el `message`.
+  5. D-79: `factoryId` y `managerId` son String en entradas y respuestas. Corregir L3362-3363 del contrato (normativo: se propone el cambio).
+  3. Criterio del front (mock): `VALIDATION_ERROR` con mensajes genéricos donde el contrato no define el específico; `factoryId` ausente se señala en `managerId` con "Elegí el encargado cliente solicitante". No inventar mensajes ni incorporarlos al contrato. Registrar la inconsistencia en `docs/seguimiento/inconsistencias-documentales.md`. No hace falta proponer textos nuevos en el plan.
+  10. Redactar los mensajes de formato de `REQUEST_PDF`, `PATTERN_PHOTO` y `MODEL_3D` según DOC-21, como propuesta para que el desarrollador revise antes de llevarlos al contrato.
+  9. HU-13 mantiene solo subida y asociación de documentación. Consultar al analista qué ticket o subtarea cubre visualización, impresión y descarga auditada (DTC-2 es HU-13).
+  1. Orden general: autenticación → autorización → validación de datos y formatos → reglas de negocio; dentro del alta, el orden específico ya definido.
+  Luego: resueltas las dudas bloqueantes, avanzar con la fase B.
+- 2026-12-07 — Tercera ronda:
+  6. `POST /quotation-requests/{id}/documents` y `…/confirm` son de HU-13, igual que la asociación de documentos, el reintento de subidas fallidas y mantener la solicitud `PENDING` si falla una subida. DTC-245 queda con visualización, previsualización, impresión y descarga auditada.
+  1. `factoryId`/`managerId` no numéricos: `400 VALIDATION_ERROR`, `field` `managerId`.
+  2. `factoryId` ausente: la API real también lo señala en `managerId` (consistente con el mock del front).
+  3. `details`: se comparan solo `field` y `code`; textos pendientes de definición en el contrato.
+  4. `POST …/documents`: primero datos y archivos (400), luego existencia de la solicitud (404), luego estado (409 `QUOTATION_REQUEST_CLOSED`). Criterio acordado, pendiente de formalizar en el contrato (documentarlo así).
+  5. Mensajes N5: provisorios para mocks y escenarios; no pasan al contrato como definitivos hasta su aprobación normativa.
+  Pedido: avanzar con la fase B y presentar el plan completo antes de tocar código.
+- 2026-12-07 — Revisión del plan:
+  1. SDK de AWS aprobado (`@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`), encapsulado en el adaptador de `files`.
+  2. Familias de errores en `shared/` y filtro global: aprobado; verificar que los módulos existentes conserven su comportamiento.
+  3. La limpieza a las 24 h ENTRA en HU-13: `PurgeUnconfirmedFiles`, programación automática y su dependencia (`@nestjs/schedule` si corresponde). Elimina solo archivos sin confirmar de más de 24 h, registro y objeto en S3. Con sus pruebas. El escenario 46 y su cobertura deben reflejar la implementación.
+  4. `quotations: []` fijo hasta CU-14: aprobado.
+  Pedido: actualizar plan y tabla de pasos y presentar la versión corregida para aprobación final. No tocar código todavía.
+- 2026-12-07 — Aprobación del plan, con condiciones:
+  1. Borrado físico: excepción explícita a `backend.md`, SOLO para archivos nunca confirmados de más de 24 h y descartados por `FILE_SIZE_MISMATCH` (objeto en S3 y registro). No habilita borrado físico general. Autorizado a documentarla en `docs/arquitectura/backend.md`.
+  2. `REQUEST_PDF` (opción b): un pedido nuevo reemplaza un PDF pendiente cuya URL firmada venció. Antes de reemplazar, verificar si el objeto anterior llegó a S3; no descartar un archivo subido correctamente. Agregar escenario y pruebas.
+  3. Solicitud inexistente vs PDF duplicado: gana 404. Id de ruta inválido vs body inválido: gana la ruta. Las 24 h, como constante configurable.
+  Arrancar solo con el paso 1 (`verificar.mjs --rapido`, módulos existentes sin cambios de comportamiento). No avanzar al paso 2 sin revisión.
+- 2026-12-07 — Revisión del paso 1:
+  1. Paso 2 aprobado.
+  2. autor-tests se lanza en el paso 10.
+  3. Reemplazo del `REQUEST_PDF` (resuelve las dudas 5, 7, 8, 9 y 10 de `escenarios.md`):
+     - Pendiente con URL vencida, aunque tenga menos de 24 h: se reemplaza. Se AMPLÍA la excepción de borrado físico a este caso; el id anterior responde `404 FILE_NOT_FOUND`.
+     - El anterior llegó a S3 con el tamaño esperado: el pedido nuevo responde `400` en `type` y se conserva; se puede confirmar. Si nunca se confirma, lo elimina la limpieza de las 24 h.
+     - Llegó con otro tamaño o con más de 50 MB: se descarta y se permite el reemplazo.
+     - Falla S3 al verificar o borrar: error, sin cambios de estado ni de registros; la limpieza reintenta cuando corresponda.
+     - A los 30 minutos exactos la URL sigue vigente; vence al superarlos.
+     Escenarios y tests antes del paso 3.
+  4. `ECONNRESET`: corrección independiente; investigar la causa (no asumir que es el paralelismo). Resuelto y con la suite de integración re-verificada antes del paso 11.
+  5. `.claude/rules/backend.md`: actualizar para que no contradiga `backend.md` (filtro global), sin cambiar el comportamiento de los módulos existentes.
+
+- 2026-12-07 — Aprobación del paso 3 y respuestas a las dudas 1, 3, 11 y al escenario 112:
+  1. Falla de S3: `500 INTERNAL_SERVER_ERROR`, sin código nuevo.
+  2. Falla de S3 al confirmar con tamaño distinto: sin cambios de estado ni de registros.
+  3. Confirmar después de 24 h: `200` si el registro existe y el archivo está en S3 con el tamaño esperado. Las 24 h son criterio de limpieza, no vencimiento de la confirmación.
+  4. Segundo PDF sobre solicitud cerrada: `409`.
+  Solo el paso 3, con `quoting` y `files` separados. No avanzar al paso 4 sin revisión.
+
+## Pendientes
+
+- Paso 12: documentar en `backend.md` la excepción de borrado físico (autorizada).
+- Paso 9: las 24 h como constante configurable.
+- Antes del paso 11: `authorization.int.spec.ts` › route inventory falla con `read ECONNRESET` también con el filtro de HEAD (previo a la HU).
+- autor-tests: lanzarlo en el paso 10 (aprobado).
+- Paso 12: sumar a la excepción de borrado físico el `REQUEST_PDF` pendiente reemplazado.
+- Al empezar el paso 4: que el analista incorpore a `escenarios.md` las respuestas del paso 3 (500, 409, confirmar después de 24 h).
+- Antes del paso 6: la base no impide dos `REQUEST_PDF` por solicitud; decidir índice único parcial (migración) o bloqueo en el repositorio.
+- Paso 8: el filtro global no emite `code: INTERNAL_SERVER_ERROR` en los 500; propuesta de agregarlo, a la espera de aprobación.
+
+## Bitácora
+
+- 2026-12-07 — Plan aprobado. Paso 1 hecho: familias de errores y filtro global. `--rapido` en verde; completa 340/341 (fallo previo).
+- 2026-12-07 — Paso 2 hecho: dominio de `quoting`. `--rapido` en verde (735/735). `rules/backend.md` alineada con el filtro global.
+- 2026-12-07 — Paso 3 hecho: subsistema `files` (core y fakes). `--rapido` en verde (766/766). Se sumó `ListConfirmedFiles`.
