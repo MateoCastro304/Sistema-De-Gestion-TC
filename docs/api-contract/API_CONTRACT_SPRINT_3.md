@@ -4881,14 +4881,24 @@ Ejemplo de HU-14.3, escenario 1:
 
 | Campo                   | Tipo             | Requerido | Restricciones                                                                                                             |
 | ----------------------- | ---------------- | :-------: | ------------------------------------------------------------------------------------------------------------------------- |
-| `paymentTerms`          | String           |    Sí     | "Condición de pago". No vacía (escenario 4). Hasta 200 caracteres                                                         |
+| `paymentTerms`          | String           |    Sí     | "Condición de pago". No vacía (escenario 4). Hasta 200 caracteres. Sin el campo, `null` o solo espacios: se rechaza como vacía |
 | `generalDiscount`       | Object \| `null` |    No     | `percentage` y `reason`, los dos obligatorios. `null` o sin el campo: sin descuento general                              |
 | `itemDiscounts`         | Object[]         |    No     | `itemId`, `percentage` y `reason`. Un ítem de esta cotización, sin repetir. Los ítems que no figuran quedan sin descuento |
 | `downPaymentPercentage` | Number \| `null` |    No     | "Seña". `null` o sin el campo: sin seña                                                                                   |
 
 Porcentajes (descuentos y seña): **mayores a 0 y menores a 100, con hasta dos
 decimales** (RN26, RN27): se aceptan de 0,01 a 99,99; 0, 100, −5 y 150 no
-(escenario 7). Motivo: no vacío, hasta 200 caracteres (escenario 5).
+(escenario 7). Un porcentaje con más de dos decimales (`10.555`) se rechaza con
+el mismo mensaje que uno fuera de rango. Motivo: no vacío, hasta 200 caracteres
+(escenario 5). La condición de pago y el motivo se recortan (sin espacios al
+principio ni al final) antes de validarlos: solo espacios cuenta como vacío, y
+los 200 caracteres se cuentan sin esos espacios.
+
+Los descuentos por ítem son de los ítems de la cotización (`items`), que son
+todos de primer nivel (RN25): el material, los procesos, la pintura y los
+repuestos son componentes del ítem, no ítems, y no tienen descuento propio. Un
+`itemId` que no está en `items` de esta cotización responde "El ítem no es de
+esta cotización.".
 
 Es un **reemplazo completo**: quitar un descuento (escenario 10) es no enviarlo;
 cambiarlo (escenario 9) es enviarlo con el porcentaje nuevo. Cada ítem tiene
@@ -4948,10 +4958,12 @@ final: $ 135.800,00."
 
 | Situación                               | `field`                                              | `message`                                                                            |
 | --------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Condición de pago vacía (escenario 4)   | `paymentTerms`                                       | "La condición de pago es obligatoria"                                                |
+| Condición de pago vacía, ausente, `null` o solo espacios (escenario 4) | `paymentTerms`        | "La condición de pago es obligatoria"                                                |
+| Condición de pago de más de 200 caracteres | `paymentTerms`                                    | "La condición de pago admite hasta 200 caracteres"                                   |
 | Descuento sin motivo (escenario 5)      | `generalDiscount.reason`, `itemDiscounts[0].reason`  | "El motivo del descuento es obligatorio"                                             |
+| Motivo de más de 200 caracteres         | `generalDiscount.reason`, `itemDiscounts[0].reason`  | "El motivo del descuento admite hasta 200 caracteres"                                |
 | Descuento sin porcentaje                | `generalDiscount.percentage`, `itemDiscounts[0].percentage` | "Ingresá el porcentaje del descuento"                                         |
-| Porcentaje fuera de rango (escenario 7) | `…percentage`, `downPaymentPercentage`               | "El porcentaje tiene que ser mayor a 0 y menor a 100 (se aceptan de 0,01 a 99,99)"   |
+| Porcentaje fuera de rango o con más de dos decimales (escenario 7) | `…percentage`, `downPaymentPercentage` | "El porcentaje tiene que ser mayor a 0 y menor a 100 (se aceptan de 0,01 a 99,99)" |
 | Ítem que no es de la cotización         | `itemDiscounts[0].itemId`                            | "El ítem no es de esta cotización."                                                  |
 | Ítem repetido                           | `itemDiscounts[1].itemId`                            | "Cada ítem admite un solo descuento."                                                |
 
@@ -4963,6 +4975,19 @@ cotización emitida es CU-18, de un sprint posterior.
 **`422 Unprocessable Content`**: `QUOTATION_WITHOUT_ITEMS` (escenario 12), con el
 mensaje "Las condiciones comerciales se cargan cuando la cotización tiene al
 menos un ítem."
+
+**Orden de las validaciones**
+
+Si coinciden varios errores, responde el primero de esta lista:
+
+1. Sin sesión o sin permiso → `401` · `403`.
+2. Cuerpo inválido (campos, porcentajes y motivos de la tabla del `400`, sin
+   mirar la cotización) → `400 VALIDATION_ERROR`, con todos los `details` de
+   este paso juntos.
+3. La cotización no existe → `404 QUOTATION_NOT_FOUND`.
+4. Ítems que no son de la cotización o repetidos → `400 VALIDATION_ERROR`.
+5. La cotización no está en `DRAFT` → `409 QUOTATION_NOT_DRAFT`.
+6. La cotización no tiene ítems → `422 QUOTATION_WITHOUT_ITEMS`.
 
 ---
 

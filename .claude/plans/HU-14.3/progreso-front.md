@@ -62,7 +62,7 @@ Pedido del desarrollador (2026-12-06): igualar la pantalla al prototipo `Castro 
 
 ## Pendientes
 
-- Inconsistencias del contrato a reportar (no se editan): precedencia de errores (duda 2), `itemId` de un ítem que no es de primer nivel (duda 3), fila de `details` para más de 200 caracteres (duda 4), mensaje de más de dos decimales (duda 5), `paymentTerms` ausente/`null`/espacios (duda 6).
+- Dudas 2 a 6 del contrato (precedencia de errores, ítem que no es de primer nivel, más de 200 caracteres, más de dos decimales, `paymentTerms` ausente/`null`/espacios): agregadas a `API_CONTRACT_SPRINT_3.md` §3.14 el 2026-12-07, con autorización única del desarrollador (pedido del scrum master). Siguen lo que ya hacían la pantalla y el mock.
 
 ## Bitácora
 
