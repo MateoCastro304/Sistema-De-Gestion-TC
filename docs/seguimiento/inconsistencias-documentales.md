@@ -158,3 +158,7 @@ La [matriz de permisos](../dominio/Matriz%20de%20permisos.md) da al JT el alta d
 
 > **Resuelta el 05/12/2026.** El equipo definió que la solicitud se registra primero y la documentación se sube después, ya asociada a ella: si se cancela antes de confirmar, no se guarda nada y no hay archivos sueltos (D-57 y D-87 del contrato).
 
+### DOC-23 · Foto de la pieza sin plano
+
+[HU-14.1](../dominio/historias-de-usuario/sprint3/hu-14.1-registrar-item-de-cotizacion.md) (escenario 11) y [CU-14.1](../dominio/04-actores-y-casos-de-uso.md) (A3) muestran la foto de las piezas sin plano para elegirlas. El prototipo V3.2 la muestra solo si la pieza tiene una. El contrato no le da foto a la pieza y deja el origen como punto abierto (P-02, D-63): la pantalla muestra la tarjeta sin imagen hasta que se defina.
+

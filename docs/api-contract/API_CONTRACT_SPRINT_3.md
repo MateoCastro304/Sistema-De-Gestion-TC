@@ -4321,7 +4321,7 @@ El recurso pieza:
 | `variant`              | String \| `null` |  Sí  | En qué se diferencia de la otra pieza con el mismo plano y revisión. `null` si no es variante                                     |
 | `internalCode`         | String \| `null` |  Sí  | Código interno de una pieza sin plano: código de la fábrica + correlativo de 4 dígitos por fábrica (`OXY-0001`). `null` si tiene plano |
 | `name`                 | String           |  No  | "Nombre de la pieza" (`Brida ciega 4"`)                                                                                           |
-| `issuedQuotationCount` | Integer          |  No  | Solo en las búsquedas de piezas: cantidad de cotizaciones **emitidas** (que no están en `DRAFT`) con algún ítem de esta pieza (HU-14.1, escenarios 5 y 6) |
+| `issuedQuotationCount` | Integer          |  No  | Solo en las búsquedas de piezas: cantidad de cotizaciones **emitidas** con algún ítem de esta pieza, en cualquier estado distinto de `DRAFT` (`QUOTED`, `EXPIRED`, `AWARDED`, `PARTIALLY_AWARDED`). Los borradores no cuentan (HU-14.1, escenarios 5 y 6) |
 
 **Comparación de números de plano:** se pasan a minúsculas y se quitan los
 acentos, los espacios y los guiones: "p450", "P 450" y "P-450 " son el mismo
@@ -4641,8 +4641,11 @@ Componentes. Todos los números, **mayores a 0 y con hasta dos decimales**
 | `spareParts[]`          | `description` (hasta 200), `supplierId`, `quantityPerUnit`, `unitPrice`                        | `REPLACEMENT`     |
 
 Los importes se cargan **en la moneda de la cotización** (RN28). Los
-identificadores (`materialId`, `processTypeId`, `supplierId`) tienen que ser de
-registros existentes; los proveedores, además, activos y del tipo de la tabla.
+identificadores (`materialId`, `processTypeId`, `supplierId`, `part.partId`)
+tienen que ser de registros existentes; los proveedores, además, activos y del
+tipo de la tabla. Los `documentIds` tienen que ser archivos **confirmados** de la
+solicitud de esta cotización: uno que no existe o cuya subida no se confirmó se
+rechaza igual que uno de otra solicitud.
 
 **Lo que resuelve el cliente, no la API**
 
@@ -4736,7 +4739,12 @@ su ruta (`material.quantity`, `ownProcesses[0].hourlyRate`):
 | Falta un dato de un componente (escenario 18)    | p. ej. `material.unit`            | "Elegí la unidad de medida", "Ingresá la presentación", "Elegí el proveedor", "Ingresá las horas por unidad"… |
 | Número ≤ 0 o con 3 decimales (escenario 19)      | p. ej. `painting.liters`          | "Tiene que ser un número mayor a 0 (hasta dos decimales)"                                                     |
 | Proveedor de otro tipo o dado de baja            | p. ej. `spareParts[0].supplierId` | "El proveedor no es de tipo Repuesto."                                                                        |
-| Archivo que no es de la solicitud                | `documentIds`                     | "Alguno de los archivos no es de la solicitud de esta cotización."                                            |
+| Llega más de un material (una lista) (escenario 16) | `material`                     | "El ítem lleva un solo material"                                                                              |
+| Material que no existe                           | `material.materialId`             | "El material no existe."                                                                                      |
+| Tipo de proceso que no existe                    | p. ej. `ownProcesses[0].processTypeId` | "El tipo de proceso no existe."                                                                          |
+| Proveedor que no existe                          | p. ej. `painting.supplierId`      | "El proveedor no existe."                                                                                     |
+| `EXISTING` con una pieza que no existe           | `part.partId`                     | "La pieza no existe."                                                                                         |
+| Archivo que no es de la solicitud, no existe o no está confirmado | `documentIds`    | "Alguno de los archivos no es de la solicitud de esta cotización."                                            |
 
 **`401`** · **`403`** · **`404`** `QUOTATION_NOT_FOUND`.
 
@@ -4758,6 +4766,31 @@ su ruta (`material.quantity`, `ownProcesses[0].hourlyRate`):
 `PART_ALREADY_EXISTS` y `PART_DRAWING_EXISTS` resuelven también el caso de dos EC
 que registran la misma pieza a la vez: el segundo recibe el conflicto y elige la pieza ya registrada.
 
+**`422 Unprocessable Content`**: `ITEM_WITHOUT_COST` si el costo total del ítem da
+0,00 (CU-14.1, A15; RN12). Con todos los importes mayores a 0 solo pasa por
+redondeo (por ejemplo, 0,01 kg a $ 0,01). "El ítem tiene que tener al menos un
+costo: el costo total da $ 0,00." No se registran el ítem ni la pieza.
+
+**Orden de las validaciones**
+
+Si coinciden varios errores, responde el primero de esta lista:
+
+1. Sin sesión o sin permiso → `401` · `403`.
+2. Identificador de la ruta que no es entero → `400 INVALID_PATH_PARAMETER`.
+3. Cuerpo inválido (campos faltantes, tipos, números, longitudes, `type`, una
+   lista en `material`, campos desconocidos; sin mirar la base) →
+   `400 VALIDATION_ERROR`, con todos los `details` de este paso juntos.
+4. La cotización no existe → `404 QUOTATION_NOT_FOUND`.
+5. La cotización no está en `DRAFT` → `409 QUOTATION_NOT_DRAFT`.
+6. Referencias (pieza de otra fábrica o inexistente, variante sin pieza base,
+   material, tipo de proceso o proveedor inexistente, proveedor de otro tipo o
+   dado de baja, archivos que no son de la solicitud) → `400 VALIDATION_ERROR`,
+   con todos los `details` de este paso juntos.
+7. La pieza ya existe → `409 PART_ALREADY_EXISTS` o `PART_DRAWING_EXISTS`; un
+   archivo ya es de otra pieza → `409 FILE_BELONGS_TO_OTHER_PART`. Si coinciden,
+   gana el de la pieza: el del archivo depende de cuál es la pieza del ítem.
+8. Costo total en cero → `422 ITEM_WITHOUT_COST`.
+
 ---
 
 #### `PATCH /quotations/{quotationId}/items/{itemId}`
@@ -4775,8 +4808,8 @@ menos uno.
 | Campo                 | Si no llega   | Si llega                                                                                          |
 | --------------------- | ------------- | ------------------------------------------------------------------------------------------------- |
 | `description`, `quantity`, `deliveryDays` | No cambia | Reemplaza el valor                                                                  |
-| `material`            | No cambia     | Se modifican los campos que llegan. El ítem siempre tiene material: no admite `null`              |
-| `painting`            | No cambia     | Objeto: crea o modifica la pintura con los campos que llegan. `null`: quita la pintura            |
+| `material`            | No cambia     | Se modifican los campos que llegan. El ítem siempre tiene material: `null` se rechaza (`material`, "El material es obligatorio: elegilo de la lista o registrá uno nuevo") |
+| `painting`            | No cambia     | Objeto: si el ítem ya tiene pintura, modifica los campos que llegan; si no tiene, la crea y tiene que traer **todos** sus campos, como en el alta (cada faltante con su `field`, p. ej. `painting.liters`, y el mensaje del alta). `null`: quita la pintura |
 | `ownProcesses`, `outsourcedProcesses`, `spareParts` | No cambia | Es la **lista completa** que tiene que quedar (ver abajo)                         |
 | `documentIds`         | No cambia     | Es la lista completa de archivos vinculados                                                       |
 
@@ -4852,6 +4885,8 @@ repuestos, cantidad y archivos quedan como estaban.
 }
 ```
 
+Los demás `details` son los del alta, con los mismos `field` y `message`.
+
 **`401`** · **`403`**.
 
 **`404 Not Found`**: `QUOTATION_NOT_FOUND`, o `QUOTATION_ITEM_NOT_FOUND` si el
@@ -4859,6 +4894,17 @@ repuestos, cantidad y archivos quedan como estaban.
 
 **`409 Conflict`**: `QUOTATION_NOT_DRAFT`, o `FILE_BELONGS_TO_OTHER_PART` si un
 archivo de `documentIds` ya es de otra pieza.
+
+**`422 Unprocessable Content`**: `ITEM_WITHOUT_COST`, como en el alta, si después
+del cambio el costo total da 0,00.
+
+**Orden de las validaciones:** el del alta, con estos cambios: en el paso 3
+también se rechazan el cuerpo vacío, `type`, `part` y `material: null`; después
+del paso 4 va el ítem que no existe o no es de la cotización
+(`404 QUOTATION_ITEM_NOT_FOUND`); y en el paso 6 también van un `id` de componente
+que no es del ítem y la pintura que llega sin todos sus campos a un ítem que no
+tenía pintura (hay que mirar el ítem para saberlo), con un `details` por campo
+faltante y el mensaje del alta.
 
 ---
 
@@ -4887,6 +4933,10 @@ figura en ningún otro ítem: también se elimina.") es del cliente.
 `QUOTATION_NOT_FOUND` o `QUOTATION_ITEM_NOT_FOUND`.
 
 **`409 Conflict`**: `QUOTATION_NOT_DRAFT`.
+
+**Orden de las validaciones:** `401` · `403` → `400 INVALID_PATH_PARAMETER` →
+`404 QUOTATION_NOT_FOUND` → `404 QUOTATION_ITEM_NOT_FOUND` →
+`409 QUOTATION_NOT_DRAFT`.
 
 ---
 
@@ -5885,6 +5935,7 @@ backend; lo único nuevo es el `code` (y `details` en los `409` de unicidad).
 | `ASSIGNEE_NOT_AVAILABLE`      | 422  | `POST /quotation-requests`                                                   | El usuario asignado no es un Encargado de Cotización activo                                            |
 | `QUOTATION_WITHOUT_ITEMS`     | 422  | `POST …/issue`, `PUT …/commercial-conditions`                                | La cotización no tiene ítems                                                                           |
 | `PAYMENT_TERMS_REQUIRED`      | 422  | `POST …/issue`                                                               | La cotización no tiene condición de pago registrada                                                    |
+| `ITEM_WITHOUT_COST`           | 422  | `POST` y `PATCH` de ítems                                                    | El costo total del ítem da 0,00                                                                        |
 | `FILE_NOT_FOUND`              | 404  | `/files/{fileId}` y sus subrutas, `…/documents/{fileId}/confirm`             | Archivo inexistente, de otra solicitud o con la subida sin confirmar                                   |
 | `PRINTABLE_NOT_AVAILABLE`     | 404  | `GET /files/{fileId}/printable`                                              | El archivo no tiene PDF imprimible                                                                     |
 | `FILE_NOT_UPLOADED`           | 409  | `POST …/documents/{fileId}/confirm`                                          | El original todavía no está en S3: la subida no terminó o falló                                        |
@@ -5998,7 +6049,7 @@ Ningún cuerpo ni respuesta exitosa del Sprint 2 cambia.
 
 ### 7.4 Códigos de error y códigos HTTP
 
-**Códigos de error incorporados:** los veintidós de "Del Sprint 3" en
+**Códigos de error incorporados:** los veintitrés de "Del Sprint 3" en
 [§5.3](#53-catálogo-de-códigos-de-error). **Deja de usarse:**
 `FACTORY_HAS_ACTIVE_MANAGERS`. **Cambian de alcance:** `FACTORY_CUIT_TAKEN`
 (compara con todas las fábricas al modificar, y con las activas al registrar) y
@@ -6018,7 +6069,8 @@ el estado del registro no admite (D-70).
   costos para el `ERP`.
 - **Estado frente a regla:** `409` cuando el estado no admite la operación
   (`QUOTATION_NOT_DRAFT`, `QUOTATION_REQUEST_CLOSED`); `422` cuando falta algo
-  para hacerla (`QUOTATION_WITHOUT_ITEMS`, `PAYMENT_TERMS_REQUIRED`).
+  para hacerla (`QUOTATION_WITHOUT_ITEMS`, `PAYMENT_TERMS_REQUIRED`,
+  `ITEM_WITHOUT_COST`).
 - **`details` con rutas** para los campos anidados: `material.quantity`,
   `ownProcesses[0].hourlyRate`.
 - **Las escrituras sobre partes de una cotización** (ítems y condiciones)
