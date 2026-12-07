@@ -1,0 +1,44 @@
+import type { DocumentType } from '../value-objects/document-type';
+
+export type RequestDocument = {
+  id: string;
+  requestId: number;
+  type: DocumentType;
+  category: 'TWO_D' | 'THREE_D' | 'IMAGE';
+  fileName: string;
+  extension: string;
+  sizeBytes: number;
+  status: 'PROCESSING' | 'READY' | 'NO_PREVIEW';
+  hasPrintable: boolean;
+};
+
+export type DocumentUploadTicket = {
+  url: string;
+  headers: Record<string, string>;
+  expiresAt: Date;
+};
+
+export type NewRequestDocument = {
+  requestId: number;
+  type: DocumentType;
+  fileName: string;
+  extension: string;
+  mimeType: string;
+  sizeBytes: number;
+  uploadedByUserId: number;
+  /** La solicitud admite un solo documento de este grupo. */
+  exclusive: boolean;
+};
+
+export type DocumentRegistration =
+  { outcome: 'REGISTERED'; document: RequestDocument; upload: DocumentUploadTicket } | { outcome: 'SLOT_OCCUPIED' };
+
+/** La documentación adjunta a las solicitudes. */
+export abstract class RequestDocuments {
+  abstract register(document: NewRequestDocument): Promise<DocumentRegistration>;
+
+  abstract confirm(requestId: number, documentId: string): Promise<RequestDocument>;
+
+  /** Solo los de subida confirmada. */
+  abstract listConfirmed(requestIds: number[]): Promise<RequestDocument[]>;
+}
