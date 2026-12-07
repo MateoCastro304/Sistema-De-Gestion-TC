@@ -1,0 +1,106 @@
+/** Entidad del sistema a la que pertenece un archivo (referencia polimórfica de `file`). */
+export type FileOwner = {
+  entityType: 'QUOTE_REQUEST' | 'PART' | 'QUOTE' | 'WORK_ORDER';
+  entityId: number;
+};
+
+export type FileDocumentType = 'REQUEST_PDF' | 'DRAWING' | 'PATTERN_PHOTO' | 'MODEL_3D';
+
+export type FilePreviewStatus = 'PROCESSING' | 'READY' | 'NO_PREVIEW';
+
+/** Familia del archivo según su extensión (contrato, FileCategory). */
+export type FileCategory = 'TWO_D' | 'THREE_D' | 'IMAGE';
+
+export type NewStoredFile = {
+  id: string;
+  bucket: string;
+  owner: FileOwner;
+  documentType: FileDocumentType;
+  originalName: string;
+  extension: string;
+  mimeType: string;
+  sizeBytes: number;
+  uploadedByUserId: number;
+  createdAt: Date;
+};
+
+export type StoredFileSnapshot = NewStoredFile & {
+  key: string;
+  uploadConfirmedAt: Date | null;
+  previewStatus: FilePreviewStatus;
+  hasPrintable: boolean;
+};
+
+/**
+ * Un archivo guardado en el almacenamiento de objetos. Nace sin confirmar: el
+ * cliente lo sube con una URL firmada y después confirma la subida.
+ */
+export class StoredFile {
+  /** Cuánto vale la URL firmada de subida. */
+  static readonly UPLOAD_URL_SECONDS = 30 * 60;
+
+  private static readonly IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png'];
+  private static readonly TWO_D_EXTENSIONS = ['pdf', 'dwg', 'dxf'];
+
+  private constructor(private fields: StoredFileSnapshot) {}
+
+  static create(input: NewStoredFile): StoredFile {
+    return new StoredFile({
+      ...input,
+      // La columna exige el nombre sin espacios en los extremos.
+      originalName: input.originalName.trim(),
+      key: `files/${input.id}/original`,
+      uploadConfirmedAt: null,
+      previewStatus: 'PROCESSING',
+      hasPrintable: false,
+    });
+  }
+
+  static reconstruct(snapshot: StoredFileSnapshot): StoredFile {
+    return new StoredFile({ ...snapshot });
+  }
+
+  belongsTo(owner: FileOwner): boolean {
+    return this.fields.owner.entityType === owner.entityType && this.fields.owner.entityId === owner.entityId;
+  }
+
+  isConfirmed(): boolean {
+    return this.fields.uploadConfirmedAt !== null;
+  }
+
+  /** La URL de subida vale hasta los 30 minutos inclusive; vence al superarlos. */
+  isUploadUrlExpired(now: Date): boolean {
+    return now.getTime() - this.fields.createdAt.getTime() > StoredFile.UPLOAD_URL_SECONDS * 1000;
+  }
+
+  /** `true` si lo subido tiene el tamaño declarado (que nunca supera los 50 MB). */
+  matchesUpload(uploadedSizeBytes: number): boolean {
+    return uploadedSizeBytes === this.fields.sizeBytes;
+  }
+
+  confirmUpload(now: Date): void {
+    this.fields = { ...this.fields, uploadConfirmedAt: now };
+  }
+
+  getCategory(): FileCategory {
+    if (StoredFile.IMAGE_EXTENSIONS.includes(this.fields.extension)) return 'IMAGE';
+    return StoredFile.TWO_D_EXTENSIONS.includes(this.fields.extension) ? 'TWO_D' : 'THREE_D';
+  }
+
+  /** Copia de los datos, para persistirlos. */
+  toSnapshot(): StoredFileSnapshot {
+    return { ...this.fields };
+  }
+
+  getId(): string {
+    return this.fields.id;
+  }
+
+  getKey(): string {
+    return this.fields.key;
+  }
+
+  getMimeType(): string {
+    return this.fields.mimeType;
+  }
+}
