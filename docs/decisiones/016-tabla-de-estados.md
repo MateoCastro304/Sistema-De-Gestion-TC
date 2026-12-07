@@ -24,7 +24,7 @@ Los estados de las entidades (cotización, solicitud de cotización, vista previ
 
 - `UNIQUE (scope, name)`.
 - Las tablas que tenían una columna de estado la reemplazan por una FK simple a `status(id)`: `file.preview_status_id`, `quote_request.status_id` y `quote.status_id`. Sin `DEFAULT`: el estado inicial lo fija la entidad al crearse.
-- **Dueño: cada subsistema, las filas de su `scope`.** `quoting` las de `QUOTE_REQUEST` y `QUOTE`; `files`, las de `PREVIEW`. La tabla es única, pero ningún subsistema escribe filas de otro. Las filas son datos de referencia y las inserta la migración.
+- **Dueño: cada subsistema, las filas de su `scope`.** `quoting` las de `QUOTE_REQUEST` y `QUOTE`; `files`, las de `PREVIEW`. La tabla es única, pero ningún subsistema escribe filas de otro. Las filas son datos de referencia y las carga el seed mínimo (`backend/prisma/seed/minimal.sql`, `npx prisma db seed`), que corre en el deploy, en desarrollo y en los tests de integración; la migración no inserta filas.
 - **Sin FK compuesta con el `scope`:** que una cotización use solo estados de scope `QUOTE` lo valida la entidad, no la base.
 - **Los CHECK que miraban el estado pasan a la aplicación:** `ck_file_ready_has_derivatives`, `ck_quote_request_dismissed_status`, `ck_quote_issued_data` y `ck_quote_draft_dates`. Una restricción no puede consultar otra tabla; las reglas viven ahora en las entidades `File`, `QuoteRequest` y `Quote`.
 

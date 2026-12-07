@@ -93,7 +93,7 @@ enum StatusScope {
   @@map("status_scope_enum")
 }
 
-/// Estado de una entidad como dato (ADR-016). Las filas las inserta la migracion y cada subsistema
+/// Estado de una entidad como dato (ADR-016). Las filas las carga el seed minimo (prisma/seed/minimal.sql) y cada subsistema
 /// escribe las de su `scope`. El codigo las busca por (scope, name), nunca por id.
 /// Que una columna use un estado de su scope lo valida la entidad: no hay FK compuesta.
 model Status {
@@ -176,7 +176,7 @@ model File {
   /// Estado de la vista previa (scope PREVIEW; D-83). READY exige miniatura, vista y formato: lo valida la entidad.
   previewStatusId   Int            @map("preview_status_id")
   previewFormat     PreviewFormat? @map("preview_format")
-  /// Claves en S3 de los derivados. READY exige miniatura, vista y formato (CHECK).
+  /// Claves en S3 de los derivados. READY exige miniatura, vista y formato (lo valida la aplicacion).
   thumbnailKey      String?        @map("thumbnail_key") @db.VarChar(1024)
   previewKey        String?        @map("preview_key") @db.VarChar(1024)
   printableKey      String?        @map("printable_key") @db.VarChar(1024)
@@ -349,7 +349,7 @@ model Supplier {
 /// Solicitud de cotizacion (CU-13, RN03, RN45, RN48). Subsistema `quoting`.
 ///
 /// No se da de baja: se desestima (CU-62). `status` lo cambian los metodos de la
-/// entidad; DISMISSED exige los tres datos de la desestimacion (CHECK).
+/// entidad; DISMISSED exige los tres datos de la desestimacion (los tres van juntos: CHECK; el estado lo valida la aplicacion).
 /// `number` es el COT-n: MAX + 1 con UNIQUE y reintento ante P2002 (no hay
 /// borrados, asi que no hay numeros que reutilizar).
 /// `last_quote_sequence` es el contador de numeros de orden de sus cotizaciones:
@@ -429,7 +429,7 @@ model Part {
 /// Los importes se guardan: se recalculan en cada cambio del borrador y quedan
 /// fijos al emitir. `payment_terms` NULL = sin condiciones comerciales
 /// registradas. QUOTED exige fecha de cotizacion, vencimiento y condicion de
-/// pago (CHECK).
+/// pago (lo valida la aplicacion).
 model Quote {
   id                        Int       @id @default(autoincrement())
   quoteRequestId            Int       @map("quote_request_id")

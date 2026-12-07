@@ -254,6 +254,7 @@ db-reset: ## Empties the DB, reapplies migrations and the seed (storage volume i
 	$(DC_DEV) up -d backend
 	$(DC_DEV) exec backend npx prisma migrate reset --force
 	$(DC_DEV) exec backend npx prisma db seed
+	$(DC_DEV) exec backend npm run populate
 	$(DC_DEV) restart backend
 
 backend-test-int: ## Runs backend integration tests inside the backend container (dev). No SUITE: all of them, loading the app once. SUITE=<pattern>: only those files

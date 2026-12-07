@@ -1,6 +1,6 @@
 # Parte 2 — Tabla `status` (plan)
 
-Estado: esperando-aprobacion (paso 5, antes: seed mínimo hecho — `prisma/seed/minimal.sql` con los 12 estados, `populate.ts` aparte, deploy y `global-setup` corren `prisma db seed`); pasos 1-4 hechos; SQL de la migración sin filas ni backfill (las filas de `status` vienen del seed/tests); falta que el usuario aplique la migración — plan aprobado 2026-12-07; paso 1 hecho (ADR-016 en propuesta, `docs/database` actualizada); paso 2 hecho (`schema.prisma`)
+Estado: pasos 1-7 hechos; revisión: requiere cambios solo en documentación (corregida salvo ADR-016:27, normativa: propuesta pendiente); esperando-aprobacion del cierre. (Histórico, antes: paso 5, antes: seed mínimo hecho — `prisma/seed/minimal.sql` con los 12 estados, `populate.ts` aparte, deploy y `global-setup` corren `prisma db seed`); pasos 1-4 hechos; SQL de la migración sin filas ni backfill (las filas de `status` vienen del seed/tests); falta que el usuario aplique la migración — plan aprobado 2026-12-07; paso 1 hecho (ADR-016 en propuesta, `docs/database` actualizada); paso 2 hecho (`schema.prisma`)
 
 ## Qué se pidió
 

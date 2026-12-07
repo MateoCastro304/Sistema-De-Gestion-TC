@@ -14,19 +14,32 @@ type QuotationOverrides = {
   /** Usuario existente (`api.userId`): responsable y creador. */
   userId: number;
   status?: QuotationStatusName;
+  /** Estado de la solicitud. Por defecto PENDING. */
+  requestStatus?: QuoteRequestStatusName;
 };
+
+export type QuoteRequestStatusName = 'PENDING' | 'IN_QUOTATION' | 'CONCLUDED' | 'DISMISSED';
+
+/** Id de una fila de `status` cargada por el seed mínimo. */
+async function statusId(scope: 'QUOTE_REQUEST' | 'QUOTE', name: string): Promise<number> {
+  const row = await getPrisma().status.findUniqueOrThrow({ where: { scope_name: { scope, name } } });
+  return row.id;
+}
 
 /**
  * Persiste una solicitud de cotización y una cotización suya con el estado dado.
- * Solo usa Prisma. Concentra los nombres de estado para cuando migren a una tabla.
+ * Solo usa Prisma. Busca los estados por (scope, name) en la tabla `status`.
  */
 export async function createQuotation(overrides: QuotationOverrides) {
   sequence += 1;
   const status = overrides.status ?? 'DRAFT';
   const issued = status !== 'DRAFT';
+  const requestStatusId = await statusId('QUOTE_REQUEST', overrides.requestStatus ?? 'PENDING');
+  const quoteStatusId = await statusId('QUOTE', status);
 
   const quoteRequest = await getPrisma().quoteRequest.create({
     data: {
+      statusId: requestStatusId,
       number: 800_000 + sequence,
       managerFactoryId: overrides.manager.factoryId,
       managerCustomerId: overrides.manager.id,
@@ -43,7 +56,7 @@ export async function createQuotation(overrides: QuotationOverrides) {
     data: {
       quoteRequestId: quoteRequest.id,
       sequence: 1,
-      status,
+      statusId: quoteStatusId,
       responsibleUserId: overrides.userId,
       currency: 'ARS',
       exchangeRate: 1,

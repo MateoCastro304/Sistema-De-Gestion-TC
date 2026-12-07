@@ -84,7 +84,7 @@ de la extensión.
 | `name` | `VARCHAR(40)` | No | El código del estado, el mismo que informa la API |
 | `scope` | `status_scope_enum` | No | Área a la que pertenece el estado |
 
-`UNIQUE (scope, name)`. Las 12 filas las inserta la migración:
+`UNIQUE (scope, name)`. Las 12 filas las carga el seed mínimo (`backend/prisma/seed/minimal.sql`, `npx prisma db seed`), que corre en el deploy, en desarrollo y en los tests de integración. La migración no inserta filas:
 
 | `scope` | `name` |
 | ------- | ------ |
@@ -503,7 +503,7 @@ porque cambia columnas que usa el subsistema `customers` (BD3-09).
 | `code` | `VARCHAR(3) NOT NULL`, `UNIQUE`, `CHECK (code ~ '^[A-Z0-9]{3}$')`. Único entre todas las fábricas, incluidas las dadas de baja: no se reutiliza |
 | `cuit` | Admite `NULL`. Se borra el índice parcial `factory_customer_cuit_active_key` y se crea `UNIQUE (cuit)` entre todas (D-81). Con `NULL` repetidos no choca |
 | `pay_method` | Pasa a `payment_terms VARCHAR(200)` (renombre escrito a mano para no perder la columna) |
-| Datos | Ninguno: la base se reinicia (BD3-10). El `seed.ts` suma el código de cada fábrica |
+| Datos | Ninguno: la base se reinicia (BD3-10). El `populate.ts` suma el código de cada fábrica |
 
 ## 9. Plan de migraciones
 

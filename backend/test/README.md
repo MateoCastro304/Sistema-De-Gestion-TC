@@ -29,7 +29,7 @@ backend/test/
     └── factories/  <entidad>.factory.ts → a<Entidad>Body() y create<Entidad>()
 ```
 
-- **Base de datos:** `global-setup` levanta un PostgreSQL efímero con Testcontainers y aplica las migraciones. Hay **un contenedor por corrida**.
+- **Base de datos:** `global-setup` levanta un PostgreSQL efímero con Testcontainers, aplica las migraciones y corre el seed mínimo (`prisma db seed`: los estados de la tabla `status`, sin datos de demostración). Hay **un contenedor por corrida**.
 - **Aplicación:** `startTestApp()`, `stopTestApp()` y `getPrisma()` están en `shared/harness/test-app.ts`.
 - **Datos:**
   - `a<Entidad>Body()` arma el **cuerpo de la petición** con los nombres del contrato y no toca la base.
