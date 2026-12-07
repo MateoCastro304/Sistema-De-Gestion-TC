@@ -44,4 +44,6 @@ export const detail = {
   quote: (requestId: number) => `/cotizar/${requestId}`,
   quotationDraft: (quotationId: number) => `/cotizar/borrador/${quotationId}`,
   request: (requestId: number) => `/solicitudes/${requestId}`,
+  // Condiciones comerciales de un borrador (HU-14.3).
+  commercialConditions: (quotationId: number) => `/cotizar/borrador/${quotationId}/condiciones`,
 }

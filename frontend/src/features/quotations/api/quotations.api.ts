@@ -1,5 +1,5 @@
 import { http } from '@/shared/api/http'
-import type { Quotation, QuotationCreate, QuotationUpdate } from '../types/quotation'
+import type { CommercialConditionsInput, Quotation, QuotationCreate, QuotationUpdate } from '../types/quotation'
 
 const QUOTATIONS = '/quotations'
 
@@ -23,6 +23,15 @@ export async function updateQuotation(id: number, input: QuotationUpdate): Promi
 /** Elimina un borrador (CU-14, A10). Responde `204` sin cuerpo. */
 export async function deleteQuotation(id: number): Promise<void> {
   await http.delete(`${QUOTATIONS}/${id}`)
+}
+
+/**
+ * Registra o reemplaza las condiciones comerciales de un borrador (CU-14.3).
+ * Responde la cotización completa, con los precios recalculados.
+ */
+export async function saveCommercialConditions(id: number, input: CommercialConditionsInput): Promise<Quotation> {
+  const { data } = await http.put<Quotation>(`${QUOTATIONS}/${id}/commercial-conditions`, input)
+  return data
 }
 
 /** Emite un borrador: pasa a Cotizado (CU-14, pasos 13 a 15). */

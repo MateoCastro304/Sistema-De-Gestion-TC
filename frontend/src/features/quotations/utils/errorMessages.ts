@@ -19,6 +19,18 @@ export function quotationErrorMessage(error: unknown, fallback: string): string 
   return (error.code && MESSAGES[error.code]) || error.message || fallback
 }
 
+/**
+ * Las condiciones comerciales (CU-14.3): sin ítems, el mensaje es el del
+ * contrato y el prototipo ("Las condiciones comerciales se cargan…"), no el
+ * de la emisión. Los demás códigos, como en el resto de la cotización.
+ */
+export function conditionsErrorMessage(error: unknown, fallback: string): string {
+  if (isApiError(error) && error.code === 'QUOTATION_WITHOUT_ITEMS') {
+    return 'Las condiciones comerciales se cargan cuando la cotización tiene al menos un ítem.'
+  }
+  return quotationErrorMessage(error, fallback)
+}
+
 /** Los `422` de la emisión: se muestran en el mismo diálogo "No se puede emitir". */
 export function isIssueBlocked(error: unknown): boolean {
   return isApiError(error) && (error.code === 'QUOTATION_WITHOUT_ITEMS' || error.code === 'PAYMENT_TERMS_REQUIRED')

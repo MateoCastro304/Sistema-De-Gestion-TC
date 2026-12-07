@@ -4,7 +4,7 @@ import type { DocumentType, FileCategory, PersonName, QuotationRequest, RequestD
 
 /**
  * Tabla de solicitudes de cotización del mock (semilla del prototipo,
- * `semilla().sol`: COT-114 a COT-123). La lee también el mock de
+ * `semilla().sol`: COT-114 a COT-123, más COT-112 y COT-113 para HU-14.3). La lee también el mock de
  * cotizaciones: la cotización muestra su solicitud y le asigna el número de
  * orden.
  *
@@ -180,6 +180,15 @@ export const requestsDb = {
       'Piñón y corona para el reductor de una cinta transportadora.',
       [pdf('Pedido 4498.pdf', 210), drawing('EDA-PL-0987 Piñón.pdf', 1340), drawing('EDA-PL-0988 Corona.pdf', 1410)],
       '10:05', DCASTRO),
+    // No están en el prototipo: cada una tiene un borrador para las condiciones
+    // comerciales (HU-14.3). COT-113 es de una fábrica con condición de pago y
+    // COT-112, de una sin ella (escenarios 2 y 3).
+    request(113, '2026-11-04', MANAGERS.laura, FACTORIES.edasa, '4490',
+      'Buje y eje de rodillo tensor para la línea de envasado.',
+      [], '15:20', FPAZ, 1),
+    request(112, '2026-11-03', MANAGERS.gustavo, FACTORIES.tecnovial, '',
+      'Separadores mecanizados para el chasis de una zaranda.',
+      [], '08:50', FPAZ, 1),
   ] as RequestRow[],
 }
 

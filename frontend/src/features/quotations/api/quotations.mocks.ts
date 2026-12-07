@@ -4,7 +4,7 @@ import { apiError, validationError, type FieldError } from '@/shared/mocks/error
 import { readPathId } from '@/shared/mocks/paging'
 import { authorize, type Caller } from '@/shared/mocks/session'
 import { findRequestRow } from '@/features/requests/api/requests.db'
-import type { QuotationCreate, QuotationUpdate } from '../types/quotation'
+import type { CommercialConditionsInput, Discount, QuotationCreate, QuotationUpdate } from '../types/quotation'
 import {
   addBusinessDays,
   findQuotationRow,
@@ -19,7 +19,7 @@ import {
 /**
  * MSW handlers de cotizaciones (CU-14 Registrar), según el contrato del
  * Sprint 3 (§3.12): crear, ver, modificar los datos generales, eliminar un
- * borrador y emitirlo. El listado (`GET /quotations`) y los responsables son
+ * borrador y emitirlo. Y las condiciones comerciales (CU-14.3, §3.14). El listado (`GET /quotations`) y los responsables son
  * de HU-15.
  *
  * Lectura: `ERP` o `EC`. Escritura: `EC`, sobre cualquier borrador, sea o no
@@ -92,6 +92,73 @@ function validateGeneralData(body: QuotationUpdate & { currency?: unknown }, cre
   }
   return errors
 }
+
+// Condiciones comerciales (§3.14). Los marcados "(mock)" no están en el
+// contrato: el tope de 200 caracteres sí, pero no su mensaje (duda 4 de
+// HU-14.3). Un porcentaje con más de dos decimales usa el mensaje de rango
+// (duda 5, decisión del desarrollador).
+const CONDITIONS_MESSAGES = {
+  paymentTermsMissing: 'La condición de pago es obligatoria',
+  paymentTermsTooLong: 'La condición de pago admite hasta 200 caracteres', // (mock)
+  reasonMissing: 'El motivo del descuento es obligatorio',
+  reasonTooLong: 'El motivo del descuento admite hasta 200 caracteres', // (mock)
+  percentageMissing: 'Ingresá el porcentaje del descuento',
+  percentageInvalid: 'El porcentaje tiene que ser mayor a 0 y menor a 100 (se aceptan de 0,01 a 99,99)',
+  itemNotInQuotation: 'El ítem no es de esta cotización.',
+  itemRepeated: 'Cada ítem admite un solo descuento.',
+}
+
+const MAX_CONDITIONS_TEXT = 200
+
+/** De 0,01 a 99,99, con hasta dos decimales (RN26, RN27). */
+const isValidPercentage = (value: unknown) => isValidRate(value) && (value as number) < 100
+
+const blank = (value: unknown) => typeof value !== 'string' || value.trim() === ''
+
+/** Un descuento (general o de ítem): porcentaje y motivo, los dos obligatorios. */
+function validateDiscount(discount: Partial<Discount>, prefix: string, errors: FieldError[]) {
+  if (isMissing(discount.percentage)) {
+    errors.push({ field: `${prefix}.percentage`, message: CONDITIONS_MESSAGES.percentageMissing })
+  } else if (!isValidPercentage(discount.percentage)) {
+    errors.push({ field: `${prefix}.percentage`, message: CONDITIONS_MESSAGES.percentageInvalid })
+  }
+  if (blank(discount.reason)) {
+    errors.push({ field: `${prefix}.reason`, message: CONDITIONS_MESSAGES.reasonMissing })
+  } else if ((discount.reason as string).trim().length > MAX_CONDITIONS_TEXT) {
+    errors.push({ field: `${prefix}.reason`, message: CONDITIONS_MESSAGES.reasonTooLong })
+  }
+}
+
+/** Lo que se valida sin mirar la cotización. Los ítems se validan después, contra ella. */
+function validateConditions(body: CommercialConditionsInput): FieldError[] {
+  const errors: FieldError[] = []
+  if (blank(body.paymentTerms)) {
+    errors.push({ field: 'paymentTerms', message: CONDITIONS_MESSAGES.paymentTermsMissing })
+  } else if (body.paymentTerms.trim().length > MAX_CONDITIONS_TEXT) {
+    errors.push({ field: 'paymentTerms', message: CONDITIONS_MESSAGES.paymentTermsTooLong })
+  }
+  if (body.generalDiscount) validateDiscount(body.generalDiscount, 'generalDiscount', errors)
+  ;(body.itemDiscounts ?? []).forEach((discount, index) => validateDiscount(discount, `itemDiscounts[${index}]`, errors))
+  if (!isMissing(body.downPaymentPercentage) && !isValidPercentage(body.downPaymentPercentage)) {
+    errors.push({ field: 'downPaymentPercentage', message: CONDITIONS_MESSAGES.percentageInvalid })
+  }
+  return errors
+}
+
+/** Cada descuento, de un ítem de esta cotización y sin repetir. */
+function validateItemDiscounts(body: CommercialConditionsInput, row: QuotationRow): FieldError[] {
+  const errors: FieldError[] = []
+  const seen = new Set<number>()
+  ;(body.itemDiscounts ?? []).forEach(({ itemId }, index) => {
+    const field = `itemDiscounts[${index}].itemId`
+    if (!row.items.some((item) => item.id === itemId)) errors.push({ field, message: CONDITIONS_MESSAGES.itemNotInQuotation })
+    else if (seen.has(itemId)) errors.push({ field, message: CONDITIONS_MESSAGES.itemRepeated })
+    seen.add(itemId)
+  })
+  return errors
+}
+
+const cleanDiscount = ({ percentage, reason }: Discount): Discount => ({ percentage, reason: reason.trim() })
 
 const cleanNotes = (notes: string | null | undefined) => notes?.trim() || null
 
@@ -228,6 +295,45 @@ export const quotationHandlers = [
     row.status = 'QUOTED'
     row.quotedAt = today
     row.expiresAt = addBusinessDays(today, row.validityDays)
+    return HttpResponse.json(toQuotation(row, true))
+  }),
+
+  // Condiciones comerciales: reemplazo completo, sin historial (RN32). El
+  // contrato no fija qué error gana si coinciden varios (duda 2 de HU-14.3):
+  // el mock sigue el orden del PATCH (cuerpo, 404, ítems, 409, 422).
+  http.put('/api/quotations/:quotationId/commercial-conditions', async ({ request, params }) => {
+    const caller = authorize(request, WRITE_ROLES)
+    if (caller instanceof Response) return caller
+    const id = readId(request, params.quotationId)
+    if (id instanceof Response) return id
+
+    const body = (await request.json()) as CommercialConditionsInput
+    const errors = validateConditions(body)
+    if (errors.length > 0) return validationError(request, errors)
+
+    const row = findQuotationRow(id)
+    if (!row) return notFound(request)
+    const itemErrors = validateItemDiscounts(body, row)
+    if (itemErrors.length > 0) return validationError(request, itemErrors)
+    if (row.status !== 'DRAFT') {
+      return notDraft(request, 'La cotización ya fue emitida: solo se cargan condiciones en un borrador.')
+    }
+    if (row.items.length === 0) {
+      return apiError(request, 422, 'Las condiciones comerciales se cargan cuando la cotización tiene al menos un ítem.', {
+        code: 'QUOTATION_WITHOUT_ITEMS',
+      })
+    }
+
+    row.commercialConditions = {
+      paymentTerms: body.paymentTerms.trim(),
+      generalDiscount: body.generalDiscount ? cleanDiscount(body.generalDiscount) : null,
+      downPaymentPercentage: body.downPaymentPercentage ?? null,
+    }
+    const itemDiscounts = body.itemDiscounts ?? []
+    row.items.forEach((item) => {
+      const discount = itemDiscounts.find((d) => d.itemId === item.id)
+      item.discount = discount ? cleanDiscount(discount) : null
+    })
     return HttpResponse.json(toQuotation(row, true))
   }),
 ]

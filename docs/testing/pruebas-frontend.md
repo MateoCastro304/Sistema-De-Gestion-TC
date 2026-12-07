@@ -68,7 +68,8 @@ frontend/
         ├── process-types/process-types.e2e.spec.ts # Sprint 2: tipos de proceso
         └── materials/materials.e2e.spec.ts        # Sprint 2: materiales
     └── quotations/
-        └── quotations/quotations.e2e.spec.ts      # Sprint 3: registrar cotización
+        ├── quotations/quotations.e2e.spec.ts      # Sprint 3: registrar cotización
+        └── commercial-conditions/commercial-conditions.e2e.spec.ts # Sprint 3: condiciones comerciales
 ```
 
 ## Convenciones
@@ -159,6 +160,7 @@ y cada feature se dio por terminada al llevar su archivo a verde.
 | Feature      | Archivo                                       | Casos de uso | Qué cubre |
 | ------------ | --------------------------------------------- | ------------ | --------- |
 | Cotizaciones | `quotations/quotations/quotations.e2e.spec.ts` | CU-14 (DTC-1) | 29 tests. Datos generales: alta desde una solicitud Pendiente, asignada a otro EC, segunda cotización, número no reutilizado, solicitud cerrada, campos vacíos e inválidos, valor del dólar propuesto o caído (502), cancelar, datos y documentación de la solicitud, acceso denegado (ERP y JT, un test por usuario). Carga del borrador: retomar, salir, editar datos generales (con y sin cambios, inválidos), emitida sin acciones, eliminar (única o no, cancelar), emitir (vencimiento en días hábiles con el reloj fijo en el viernes 20/11/2026, sin ítems, sin condición de pago, cancelar). Escenarios sin test, en `.claude/plans/HU-14/tests-front.md` |
+| Condiciones comerciales | `quotations/commercial-conditions/commercial-conditions.e2e.spec.ts` | CU-14.3 (DTC-229) | 24 tests. Condición sugerida de la fábrica o a mano, carga completa con vista previa y resumen (escenario 1), sin descuentos ni seña con redondeo, validaciones (obligatoria, solo espacios, motivo y porcentaje juntos, rango, 0,01 y 99,99, tres decimales, tope de 200), recálculo de la seña, modificar y quitar descuentos, cancelar con y sin cambios, sin ítems (botón deshabilitado), emitida, inexistente y acceso denegado (ERP, JT, ER, AT y AS, un test por usuario). Escenarios sin test, en `.claude/plans/HU-14.3/tests-front.md` |
 
 - Los mocks vuelven a la semilla con cada `page.goto`. Para seguir en la misma
   sesión de mocks después de navegar (por ejemplo, eliminar y volver a cotizar),

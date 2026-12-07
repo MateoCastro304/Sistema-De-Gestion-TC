@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { useToast } from '@/app/providers/ToastContext'
 import { isApiError } from '@/shared/api/ApiError'
 import { Button, Modal } from '@/shared/components/ui'
@@ -36,6 +37,7 @@ function blockReason(quotation: Quotation): { message: string; withoutItems: boo
  */
 export function IssueModal({ quotation, onClose }: IssueModalProps) {
   const showToast = useToast()
+  const navigate = useNavigate()
   const issue = useIssueQuotation(quotation.id)
   const [rejected, setRejected] = useState<{ message: string; withoutItems: boolean } | null>(null)
   const blocked = rejected ?? blockReason(quotation)
@@ -47,7 +49,21 @@ export function IssueModal({ quotation, onClose }: IssueModalProps) {
         size="sm"
         onClose={onClose}
         title="No se puede emitir"
-        footer={<Button onClick={onClose}>{blocked.withoutItems ? 'Entendido' : 'Volver'}</Button>}
+        footer={
+          blocked.withoutItems ? (
+            <Button onClick={onClose}>Entendido</Button>
+          ) : (
+            // Sin condición de pago, como el prototipo: se puede ir a cargarla (HU-14.3).
+            <>
+              <Button variant="outline" onClick={onClose}>
+                Volver
+              </Button>
+              <Button onClick={() => void navigate(`/cotizar/borrador/${quotation.id}/condiciones`)}>
+                Ir a condiciones comerciales
+              </Button>
+            </>
+          )
+        }
       >
         <p>{blocked.message}</p>
       </Modal>

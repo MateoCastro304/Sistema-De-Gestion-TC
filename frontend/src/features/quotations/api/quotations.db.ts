@@ -20,9 +20,9 @@ import type {
  * al responder, con las fórmulas del contrato (§3.13, "Cálculo de costos y
  * precios", D-71). Se resetea al recargar la página.
  *
- * Cambio respecto de la semilla del prototipo: COT-121-1 trae la condición de
- * pago de su fábrica, para poder emitir un borrador sin las condiciones
- * comerciales (HU-14.3, que todavía no está hecha).
+ * Cambios respecto de la semilla del prototipo: COT-121-1 trae la condición
+ * de pago de su fábrica, para poder emitir un borrador (HU-14), y COT-113-1 y
+ * COT-112-1 son borradores para cargar las condiciones comerciales (HU-14.3).
  */
 
 export interface ItemRow {
@@ -171,6 +171,10 @@ const PARTS = {
   oxy0001: { id: 4, drawingNumber: null, revision: null, variant: null, internalCode: 'OXY-0001', name: 'Buje de bronce' },
   oxy0002: { id: 5, drawingNumber: null, revision: null, variant: null, internalCode: 'OXY-0002', name: 'Tapa de inspección' },
   oxyPl210: { id: 6, drawingNumber: 'OXY-PL-210', revision: 'C', variant: null, internalCode: null, name: 'Eje porta buje' },
+  // De EDASA y de Metalúrgica Tecnovial, para los borradores de HU-14.3.
+  edaPl1101: { id: 7, drawingNumber: 'EDA-PL-1101', revision: null, variant: null, internalCode: null, name: 'Buje de rodillo tensor' },
+  edaPl1102: { id: 8, drawingNumber: 'EDA-PL-1102', revision: null, variant: null, internalCode: null, name: 'Eje de rodillo tensor' },
+  mtv0001: { id: 9, drawingNumber: null, revision: null, variant: null, internalCode: 'MTV-0001', name: 'Separador de chasis' },
 } satisfies Record<string, Part>
 
 const SUPPLIERS = {
@@ -320,6 +324,25 @@ export const quotationsDb = {
     ], conditions('Cheque a 60 días')),
     // Borrador de dcastro sin ítems, única cotización de su solicitud (escenarios 16 y 21).
     quotation(116, 1, 'DRAFT', DCASTRO, 'USD', 1385.5, 7, '2026-11-19', null, []),
+    // HU-14.3, escenario 1: costos totales 100.000 (cantidad 1) y 50.000 (cantidad 4),
+    // de una fábrica con "30 días fecha factura" y sin condiciones registradas.
+    quotation(113, 1, 'DRAFT', FPAZ, 'ARS', 1385.5, 7, '2026-11-20', null, [
+      // 12 × 5.000 + 1 × (16 h × 2.500) = 100.000
+      item(PARTS.edaPl1101, 'Buje de rodillo tensor', 1, 10,
+        material(2, 'Acero', '1045', 'Barra redonda', SUPPLIERS.hierrosFerreyra, 12, 5000),
+        [process(1, PROCESS_TYPES.cnc, 'Torneado y roscado', 16, 2500)]),
+      // 10 × 3.000 + 4 × (2 h × 2.500) = 50.000
+      item(PARTS.edaPl1102, 'Eje de rodillo tensor', 4, 10,
+        material(2, 'Acero', '1045', 'Barra redonda', SUPPLIERS.hierrosFerreyra, 10, 3000),
+        [process(1, PROCESS_TYPES.cnc, 'Torneado', 2, 2500)]),
+    ]),
+    // HU-14.3, escenarios 3, 9, 27 y 28: fábrica sin condición de pago; costo total
+    // 100.000 en cantidad 3 (33.333,33 c/u). 25 × 2.800 + 3 × (4 h × 2.500) = 100.000
+    quotation(112, 1, 'DRAFT', FPAZ, 'ARS', 1385.5, 7, '2026-11-20', null, [
+      item(PARTS.mtv0001, 'Separador de chasis', 3, 10,
+        material(2, 'Acero', '1045', 'Planchuela', SUPPLIERS.hierrosFerreyra, 25, 2800),
+        [process(1, PROCESS_TYPES.cnc, 'Mecanizado', 4, 2500)]),
+    ]),
   ] as QuotationRow[],
   nextId: quotationSeq,
 }

@@ -1,19 +1,12 @@
 import { Table, type Column } from '@/shared/components/ui'
 import type { Quotation, QuotationItem } from '../types/quotation'
-import { formatAmount, itemCountLabel } from '../utils/format'
+import { formatAmount, itemCountLabel, partReference } from '../utils/format'
 
 interface DraftItemsProps {
   quotation: Quotation
 }
 
 type ItemRow = QuotationItem & { accumulated: number }
-
-/** "P-450 rev. B", o el código interno si no tiene plano (prototipo, `pzLabel`). */
-function partReference(item: QuotationItem): string {
-  const { drawingNumber, revision, variant, internalCode } = item.part
-  if (!drawingNumber) return internalCode ?? ''
-  return `${drawingNumber}${revision ? ` rev. ${revision}` : ''}${variant ? ' · variante' : ''}`
-}
 
 /** "Brida ciega 4\" · variante: B". */
 function partName(item: QuotationItem): string {

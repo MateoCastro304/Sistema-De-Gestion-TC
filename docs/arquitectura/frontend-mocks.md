@@ -227,6 +227,11 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   1 = COT-121-1 Borrador con un ítem y condición de pago, 2 = COT-120-1 Cotizado,
   3 = COT-120-2 Borrador sin condición de pago, 7 = COT-116-1 Borrador sin ítems).
   Los archivos de la documentación vienen sin vista previa (`NO_PREVIEW`).
+- **Agregados para las condiciones comerciales (HU-14.3), que no están en el
+  prototipo:** las solicitudes COT-113 (EDASA, "30 días fecha factura") y COT-112
+  (Metalúrgica Tecnovial, sin condición de pago), cada una con un borrador sin
+  condiciones: 8 = COT-113-1, con los ítems del escenario 1 (costo total 100.000 × 1
+  y 50.000 × 4), y 9 = COT-112-1, con un ítem de 100.000 × 3 (redondeo a 33.333,33).
 - **El estado de la solicitud no se guarda:** se calcula con sus cotizaciones (RN45):
   sin cotizaciones, Pendiente; todas en estado final y al menos una adjudicada,
   Concretada; si no, En cotización. Desestimada solo por la marca de la semilla
@@ -237,9 +242,16 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   en cada paso. El desglose de costos solo viaja si quien pide tiene `EC` (D-65).
 - **Fechas:** "hoy" es la fecha de Córdoba; el vencimiento suma días hábiles
   saltando sábados y domingos (los feriados cuentan como hábiles).
+- **Condiciones comerciales** (`PUT /quotations/{id}/commercial-conditions`):
+  reemplazo completo; los precios se recalculan al responder. El contrato no fija qué
+  error gana si coinciden varios: el mock valida el cuerpo, después que la cotización
+  exista, que cada `itemId` sea suyo y sin repetir, que sea un borrador (`409`) y que
+  tenga ítems (`422`). Un porcentaje con más de dos decimales usa el mensaje de rango
+  (decisión del desarrollador).
 - **Mensajes que el contrato no tiene** (el tope de 365 días hábiles, las 1000
-  letras de las observaciones, la moneda inválida): son propios, en el estilo del
-  contrato.
+  letras de las observaciones, la moneda inválida, los 200 caracteres de la
+  condición de pago y del motivo, el `409` de las condiciones): son propios, en el
+  estilo del contrato.
 
 ### Lo que no está mockeado
 

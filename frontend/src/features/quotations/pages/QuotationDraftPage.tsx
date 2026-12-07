@@ -25,9 +25,9 @@ const requestPath = (requestId: number) => `/solicitudes/${requestId}`
 
 /**
  * CU-14 Registrar cotización: la carga del borrador. Se llega al crearla o al
- * retomarla (el botón "Retomar" del detalle es de HU-15). Los ítems y las
- * condiciones comerciales se ven en solo lectura: cargarlos es de HU-14.1 a
- * HU-14.3.
+ * retomarla (el botón "Retomar" del detalle es de HU-15). Los ítems se ven en
+ * solo lectura: cargarlos es de HU-14.1 y HU-14.2. Las condiciones comerciales
+ * se cargan desde su sección, en su propia pantalla (HU-14.3).
  */
 export function QuotationDraftPage() {
   const { id } = useParams<{ id: string }>()

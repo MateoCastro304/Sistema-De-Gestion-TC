@@ -1,7 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestKeys } from '@/features/requests'
-import type { QuotationUpdate } from '../types/quotation'
-import { createQuotation, deleteQuotation, getQuotation, issueQuotation, updateQuotation } from './quotations.api'
+import type { CommercialConditionsInput, QuotationUpdate } from '../types/quotation'
+import {
+  createQuotation,
+  deleteQuotation,
+  getQuotation,
+  issueQuotation,
+  saveCommercialConditions,
+  updateQuotation,
+} from './quotations.api'
 import { quotationKeys } from './quotations.keys'
 
 export function useQuotation(id: number) {
@@ -33,6 +40,22 @@ export function useUpdateQuotation(id: number) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: QuotationUpdate) => updateQuotation(id, input),
+    onSuccess: (quotation) => {
+      queryClient.setQueryData(quotationKeys.detail(id), quotation)
+      void queryClient.invalidateQueries({ queryKey: requestKeys.detail(quotation.request.id) })
+    },
+  })
+}
+
+/**
+ * Condiciones comerciales de un borrador (CU-14.3). La respuesta es la
+ * cotización completa; la solicitud se refresca porque resume el precio final
+ * de sus cotizaciones.
+ */
+export function useSaveCommercialConditions(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: CommercialConditionsInput) => saveCommercialConditions(id, input),
     onSuccess: (quotation) => {
       queryClient.setQueryData(quotationKeys.detail(id), quotation)
       void queryClient.invalidateQueries({ queryKey: requestKeys.detail(quotation.request.id) })

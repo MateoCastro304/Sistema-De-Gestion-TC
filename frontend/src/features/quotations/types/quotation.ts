@@ -183,5 +183,20 @@ export interface QuotationCreate {
   notes?: string | null
 }
 
+export interface ItemDiscountInput extends Discount {
+  itemId: number
+}
+
+/**
+ * Cuerpo de `PUT /quotations/{id}/commercial-conditions` (§3.14). Es un
+ * reemplazo completo: lo que no viaja queda sin descuento o sin seña.
+ */
+export interface CommercialConditionsInput {
+  paymentTerms: string
+  generalDiscount?: Discount | null
+  itemDiscounts?: ItemDiscountInput[]
+  downPaymentPercentage?: number | null
+}
+
 /** Cuerpo de `PATCH /quotations/{id}`: al menos uno. La moneda no se modifica. */
 export type QuotationUpdate = Partial<Pick<QuotationCreate, 'exchangeRate' | 'validityDays' | 'notes'>>
