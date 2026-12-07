@@ -23,7 +23,8 @@ Leyenda: ✅ permitido · ⛔ denegado · 👁 solo lectura · 🔒 solo con la 
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|
 | 52–54 | Iniciar y cerrar sesión, cambiar contraseña propia | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 01–04 | ABMC Cliente (encargado) | ⛔ | ✅ | ⛔ | ⛔ | ⛔ | ⛔ |
-| 58–61 | ABMC Fábrica | ⛔ | ✅ | ⛔ | ⛔ | ⛔ | ⛔ |
+| 58, 59, 61 | Registrar, modificar y dar de baja Fábrica | ⛔ | ✅ | ⛔ | ⛔ | ⛔ | ⛔ |
+| 60 | Consultar Fábrica (también el EC, para filtrar cotizaciones por fábrica y ver sus encargados) | ⛔ | 👁 | ⛔ | 👁 | ⛔ | ⛔ |
 | 41–44 | ABMC Rubro | ⛔ | ✅ | ⛔ | ⛔ | ⛔ | ⛔ |
 | 05–08 | ABMC Usuario y asignación de roles | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ✅ |
 | 45–48 | ABMC Empleado | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ✅ |

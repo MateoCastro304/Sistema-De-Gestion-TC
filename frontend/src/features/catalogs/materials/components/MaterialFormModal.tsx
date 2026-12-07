@@ -98,6 +98,7 @@ export function MaterialFormModal({ open, onClose }: MaterialFormModalProps) {
           full
           id="material-name"
           label="Material"
+          required
           placeholder="Ej: Acero"
           autoComplete="off"
           autoFocus
@@ -116,6 +117,7 @@ export function MaterialFormModal({ open, onClose }: MaterialFormModalProps) {
           full
           id="material-quality"
           label="Calidad"
+          required
           placeholder="Ej: 1045"
           autoComplete="off"
           error={errors.quality?.message}

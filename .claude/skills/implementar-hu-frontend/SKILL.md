@@ -44,7 +44,8 @@ mensaje. Nunca le contás al revisor por qué hiciste cada cosa: dejaría de ser
 ## 0. Arranque
 
 1. Normalizá el número (`CU-37`, `37` → `HU-37`) y resolvé las fuentes:
-   `node scripts/lib/fuentes.mjs hu <nn>` y `node scripts/lib/fuentes.mjs contrato`.
+   `node scripts/lib/fuentes.mjs hu <nn>`, `node scripts/lib/fuentes.mjs contrato` y
+   `node scripts/lib/fuentes.mjs prototipo`.
 2. **Si la HU no existe**, ⏸ pedile al desarrollador que la cargue en
    `docs/dominio/historias-de-usuario/sprint<n>/hu-<nn>-<slug>.md` y terminá. No armes una HU desde el CU,
    desde Jira ni desde otra fuente. De la HU sacás el id de Jira (`DTC-xx`) y el sprint (`@sprint<n>`).
@@ -52,7 +53,12 @@ mensaje. Nunca le contás al revisor por qué hiciste cada cosa: dejaría de ser
    `esperando-aprobacion`, repetí el último corte y esperá: no avances solo.
 4. Si no existe, creá `progreso-front.md` desde la plantilla (`Estado: especificacion`, `Plan aprobado: no`,
    rama, rutas de la HU y del contrato vigente, carpeta de la feature y de sus E2E).
-5. Mirá que `frontend/node_modules` exista. Si no, ⏸ pedile al desarrollador `npm install` en `frontend/`. El
+5. **Rama de la HU.** Mirá la rama actual (`git branch --show-current`). Si no es la de esta HU (por ejemplo,
+   si es `develop` o `main`), ⏸ frená y pedile al desarrollador que la cree desde `develop` actualizado:
+   `git switch -c feature/DTC-<xx>-<slug-en-inglés>-frontend` (el slug resume la HU en inglés, como
+   `feature/DTC-33-login-frontend`). No sigas hasta que esté en esa rama, y anotala en "Rama" de
+   `progreso-front.md`.
+6. Mirá que `frontend/node_modules` exista. Si no, ⏸ pedile al desarrollador `npm install` en `frontend/`. El
    front no necesita Docker ni el backend.
 
 ## A. Especificación
@@ -76,7 +82,8 @@ Si no existe, delegá en **analista-spec**, en primer plano (necesitás el resul
 ## B. Plan completo
 
 1. Leé `escenarios.md`, la sección de los endpoints en el contrato vigente y la pantalla en el prototipo
-   (`docs/prototipo/fuente/CONTEXTO.md`; el `.dc.html` con grep, no entero).
+   vigente (`node scripts/lib/fuentes.mjs prototipo`; se busca con `node scripts/lib/fuentes.mjs prototipo
+   buscar <texto>`, no se lee entero). `docs/prototipo/fuente/` puede estar desactualizada: no se usa.
 2. Leé la arquitectura: `docs/arquitectura/frontend.md`, `frontend-estructura.md`, `frontend-shared.md` y
    `frontend-mocks.md`. Mirá una feature parecida ya hecha (por ejemplo `features/catalogs/materials/`) y
    verificá en el código lo que vas a reutilizar: componentes de `shared/`, helpers de mocks, roles en
@@ -121,7 +128,8 @@ Para cada paso de la tabla, en orden:
 - **Tests E2E (paso 2).** Delegá en **autor-e2e**, en primer plano:
 
   > HU-<nn> (Jira DTC-<xx>, CU-<nn>). Plan en `.claude/plans/HU-<nn>/` (`escenarios.md` y las filas E2E de
-  > `tests-front.md`). Contrato vigente: `<ruta del contrato>`. Archivo destino:
+  > `tests-front.md`). Contrato vigente: `<ruta del contrato>`. Prototipo vigente: `<ruta del prototipo>`
+  > (buscalo con Grep en modo `-o`, no lo leas entero). Archivo destino:
   > `frontend/e2e/<area>/<feature>/<feature>.e2e.spec.ts`. Etiqueta: `@sprint<n>`. Mocks de la feature:
   > `<archivos>`. Ruta nueva: `<ruta>` | ninguna. Seguí `.claude/rules/frontend-tests.md`. No leas pantallas
   > ni componentes y no corras nada.

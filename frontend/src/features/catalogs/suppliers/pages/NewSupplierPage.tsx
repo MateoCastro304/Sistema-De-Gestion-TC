@@ -3,7 +3,7 @@ import type { ChangeEvent, SubmitEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { heroPhoto } from '@/shared/lib/heroPhoto'
 import fotoTaller from '@/assets/foto-brida.webp'
-import { Button, CheckBox, EntityIcon, Input } from '@/shared/components/ui'
+import { Button, CheckBox, EntityIcon, Input, FieldLabel } from '@/shared/components/ui'
 import { TYPE_ICONS } from '../utils/supplierTone'
 import { cn } from '@/shared/lib/cn'
 import { useToast } from '@/app/providers/ToastContext'
@@ -110,6 +110,7 @@ export function NewSupplierPage() {
               id="legalName"
               name="legalName"
               label="Razón social"
+              required
               full
               maxLength={SUPPLIER_MAX_LENGTH.legalName}
               value={form.legalName}
@@ -121,6 +122,7 @@ export function NewSupplierPage() {
               id="cuit"
               name="cuit"
               label="CUIT"
+              optional
               maxLength={13}
               value={form.cuit}
               onChange={handleChange}
@@ -133,6 +135,7 @@ export function NewSupplierPage() {
               id="address"
               name="address"
               label="Dirección"
+              optional
               maxLength={SUPPLIER_MAX_LENGTH.address}
               value={form.address}
               onChange={handleChange}
@@ -147,9 +150,9 @@ export function NewSupplierPage() {
               role="group"
               aria-labelledby="supplierType-label"
             >
-              <span className="form-field__label" id="supplierType-label">
+              <FieldLabel as="span" id="supplierType-label" required>
                 Tipo
-              </span>
+              </FieldLabel>
               <div className="check-group">
                 {SUPPLIER_TYPES.map((type) => (
                   <label
@@ -181,6 +184,7 @@ export function NewSupplierPage() {
               id="observation"
               name="observation"
               label="Observación"
+              optional
               full
               maxLength={SUPPLIER_MAX_LENGTH.observation}
               value={form.observation}
@@ -198,6 +202,7 @@ export function NewSupplierPage() {
               id="contactName"
               name="contactName"
               label="Persona de contacto"
+              optional
               maxLength={SUPPLIER_MAX_LENGTH.contactName}
               value={form.contactName}
               onChange={handleChange}
@@ -209,6 +214,7 @@ export function NewSupplierPage() {
               name="contactPhone"
               type="tel"
               label="Teléfono"
+              optional
               maxLength={SUPPLIER_MAX_LENGTH.contactPhone}
               value={form.contactPhone}
               onChange={handleChange}
@@ -220,6 +226,7 @@ export function NewSupplierPage() {
               name="contactEmail"
               type="email"
               label="Email"
+              optional
               full
               maxLength={SUPPLIER_MAX_LENGTH.contactEmail}
               value={form.contactEmail}

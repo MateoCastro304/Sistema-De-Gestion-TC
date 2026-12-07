@@ -32,6 +32,7 @@ Los valores de ejemplo de `.env.example` pasan la validación del backend, así 
 make dev-build
 make migrate-dev
 make seed
+make populate
 ```
 
 Después de eso, el entorno de desarrollo está listo.
@@ -167,15 +168,16 @@ Al levantar el entorno, el contenedor `migrate` ya aplica las migraciones existe
 
 El procedimiento completo de migraciones se explica en [Migraciones de base de datos con Prisma](uso-ORM-DB/Migrations.md).
 
-### Cargar datos de prueba
+### Cargar datos iniciales y datos de prueba
 
-Ejecutá la carga inicial de datos de Prisma:
+`make seed` carga lo mínimo para que el sistema funcione (hoy, los estados de la tabla `status`). Es idempotente y es el mismo que corren el deploy y los tests de integración. `make populate` carga los datos de demostración y es solo para desarrollo:
 
 ```bash
 make seed
+make populate
 ```
 
-Además de los datos de demo (rubros, proveedores, fábricas y encargados), el seed crea **un usuario por rol** para probar el ingreso y los permisos:
+Además de los datos de demo (rubros, proveedores, fábricas y encargados), `make populate` crea **un usuario por rol** para probar el ingreso y los permisos:
 
 | Usuario | Contraseña | Rol | Qué puede usar hoy |
 | --- | --- | --- | --- |
@@ -187,7 +189,7 @@ Además de los datos de demo (rubros, proveedores, fábricas y encargados), el s
 | `reportes` | `reportes123` | Encargado de Reportes (ER) | Nada todavía |
 | `superadmin` | `superadmin123` | Todos los roles (JT, ERP, EC, ER, AT, AS) | La unión de los permisos de todos los roles |
 
-Las contraseñas están definidas en `DEV_USERS` (`backend/src/subsystems/identity/infrastructure/bootstrap/dev-users.seed.ts`) y en la base se guarda solo su hash. **Son públicas**: sirven únicamente en bases de desarrollo descartables; no siembres una base compartida. El seed no corre con `NODE_ENV=production`. Si los usuarios ya existen, el seed no los toca (ni cambia su contraseña); para empezar de cero, `make db-reset` (vacía la base, reaplica las migraciones y carga el seed).
+Las contraseñas están definidas en `DEV_USERS` (`backend/src/subsystems/identity/infrastructure/bootstrap/dev-users.seed.ts`) y en la base se guarda solo su hash. **Son públicas**: sirven únicamente en bases de desarrollo descartables; no siembres una base compartida. `make populate` no corre con `NODE_ENV=production`. Si los usuarios ya existen, no los toca (ni cambia su contraseña); para empezar de cero, `make db-reset` (vacía la base, reaplica las migraciones y carga el seed y los datos de demostración).
 
 ### Verificar el backend
 
@@ -366,7 +368,7 @@ Para borrar **todo** (contenedores y volúmenes, incluido el storage local):
 make nuke-v
 ```
 
-y después `make dev-up`, `make migrate-dev` y `make seed`. `make nuke` borra los contenedores y conserva los volúmenes; para solo frenar, `make dev-stop`.
+y después `make dev-up`, `make migrate-dev`, `make seed` y `make populate`. `make nuke` borra los contenedores y conserva los volúmenes; para solo frenar, `make dev-stop`.
 
 ### Frontend sin backend y sus pruebas
 
@@ -517,7 +519,8 @@ Nunca incluyas este archivo en un commit del repositorio.
 | `make backend-shell` | Consola dentro del contenedor del backend |
 | `make backend-build` | Reconstruye solo la imagen del backend |
 | `make migrate-dev` | Ejecuta migraciones Prisma (el backend tiene que estar levantado) |
-| `make seed` | Carga datos de prueba y un usuario por rol (ver [Seed](#verificar-el-backend)) |
+| `make seed` | Carga el seed mínimo (los estados); corre también en el deploy y en los tests de integración |
+| `make populate` | Carga datos de demostración y un usuario por rol (solo desarrollo; ver [Seed](#verificar-el-backend)) |
 | `make db-reset` | Vacía la base, reaplica las migraciones, carga el seed y reinicia el backend (no toca el storage) |
 
 ### Para la documentación OpenAPI

@@ -67,7 +67,7 @@ BACKEND_WAIT := 240
         deps backend-deps frontend-deps \
         db-reset \
         backend-up backend-restart backend-logs backend-shell backend-build \
-        migrate-deploy migrate-dev migrate-create seed \
+        migrate-deploy migrate-dev migrate-create seed populate \
         backend-test-int backend-test backend-test-module \
         frontend-up frontend-restart frontend-logs frontend-shell frontend-build \
         shell-db storage-up backup-up backup backup-logs web-logs \
@@ -241,8 +241,11 @@ migrate-dev: ## Runs Prisma migrations inside the backend container (dev)
 migrate-create: ## Create Prisma migration inside the backend container (dev). The backend must be up: make backend-up
 	$(DC_DEV) exec backend npx prisma migrate dev --create-only --name $(name)
 
-seed: ## Runs Prisma seed inside the backend container (dev)
+seed: ## Runs the minimal seed (statuses) inside the backend container
 	$(DC_DEV) exec backend npx prisma db seed
+
+populate: ## Loads the demo data (categories, suppliers, factories, users) inside the backend container (dev only)
+	$(DC_DEV) exec backend npm run populate
 
 # Prisma 7 ya no siembra solo al resetear (y por eso quitó --skip-seed): el
 # seed se corre aparte. No toca
@@ -251,6 +254,7 @@ db-reset: ## Empties the DB, reapplies migrations and the seed (storage volume i
 	$(DC_DEV) up -d backend
 	$(DC_DEV) exec backend npx prisma migrate reset --force
 	$(DC_DEV) exec backend npx prisma db seed
+	$(DC_DEV) exec backend npm run populate
 	$(DC_DEV) restart backend
 
 backend-test-int: ## Runs backend integration tests inside the backend container (dev). No SUITE: all of them, loading the app once. SUITE=<pattern>: only those files

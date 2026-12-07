@@ -1,6 +1,11 @@
-export class ManagerAlreadyExists extends Error {
-  constructor(public readonly mail: string) {
-    super(`Manager with mail "${mail}" already exists`);
-    this.name = 'ManagerAlreadyExists';
+import { DomainError } from '../../../../../shared/domain/errors/domain.error';
+
+/** Otro encargado activo de la misma fábrica ya usa ese mail. */
+export class ManagerAlreadyExists extends DomainError {
+  readonly code = 'MANAGER_MAIL_TAKEN';
+  readonly field = 'mail';
+
+  constructor(readonly mail: string) {
+    super(`Ya existe un encargado activo con el mail "${mail}" en la fábrica`);
   }
 }

@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button, Input } from '@/shared/components/ui'
+import { Button, Input, FieldLabel } from '@/shared/components/ui'
 import { EmployeeFormModal } from '@/features/catalogs/employees'
 import { findSimilarUsernames } from '../api/users.api'
 import { emptyUserForm, userFormSchema, type UserFormValues } from '../schemas/user.schema'
@@ -140,6 +140,7 @@ export function UserForm({ onSubmit, onCancel, submitting = false, initialEmploy
               full
               id="user-username"
               label="Nombre de usuario"
+              required
               placeholder="Ej: mcastro"
               autoComplete="off"
               hint="Se propone a partir del empleado. Lo podés cambiar."
@@ -150,6 +151,7 @@ export function UserForm({ onSubmit, onCancel, submitting = false, initialEmploy
             <PasswordField
               id="user-password"
               label="Contraseña"
+              required
               placeholder="Mínimo 8 caracteres"
               visible={passwordVisible}
               onToggleVisible={() => setPasswordVisible((visible) => !visible)}
@@ -161,6 +163,7 @@ export function UserForm({ onSubmit, onCancel, submitting = false, initialEmploy
             <PasswordField
               id="user-password-confirmation"
               label="Repetir contraseña"
+              required
               placeholder="Escribila de nuevo"
               visible={passwordVisible}
               onToggleVisible={() => setPasswordVisible((visible) => !visible)}
@@ -173,9 +176,9 @@ export function UserForm({ onSubmit, onCancel, submitting = false, initialEmploy
         <section className="form-section">
           <h2 className="card__title">Permisos</h2>
           <div className="form-field form-field--full">
-            <label className="form-field__label" htmlFor="user-roles">
+            <FieldLabel htmlFor="user-roles" required>
               Permisos
-            </label>
+            </FieldLabel>
             <Controller
               control={control}
               name="roles"

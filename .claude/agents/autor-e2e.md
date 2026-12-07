@@ -38,7 +38,10 @@ de Jira de la HU (`DTC-xx`) y los archivos de mocks de la feature.
    Las marcadas `—` (no se prueban en el navegador) o `→` (ya cubiertas) no.
 3. Leé en el contrato vigente la sección de los endpoints de la HU: campos, errores (`code`, `details`),
    permisos.
-4. Leé el prototipo (`docs/prototipo/fuente/CONTEXTO.md` y, con grep, la pantalla en el `.dc.html`): títulos,
+4. Leé el prototipo vigente, el HTML que te pasa el mensaje de delegación (el de un solo archivo de
+   `docs/prototipo/` con la versión más alta; `docs/prototipo/fuente/` puede estar desactualizada y no se usa).
+   Es enorme y casi sin saltos de línea: no lo leas entero; buscá la pantalla con Grep en modo `-o` y un patrón
+   `.{0,300}<texto>.{0,300}`. De ahí salen los títulos,
    rótulos, botones, mensajes, avisos. **Los textos de los tests salen de ahí y del contrato**, nunca se
    inventan.
 5. Leé los mocks de la feature (`*.mocks.ts`, `*.db.ts`) para conocer la semilla (los datos que el test nombra)

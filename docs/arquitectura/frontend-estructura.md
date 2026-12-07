@@ -66,7 +66,8 @@ frontend/
 Las carpetas vacías se mantienen con un `.gitkeep` para que la estructura exista desde el principio. Estado actual:
 
 - **Con pantallas, mocks y tests:** `auth` y todos los de `catalogs/` (`panels`, `categories`, `customers`, `suppliers`, `employees`, `users`, `process-types` y `materials`).
-- **Solo el esqueleto:** `requests`, `quotations`, `parts`, `work-orders` y `reports`.
+- **Con las primeras pantallas:** `quotations` (CU-14 Registrar cotización: "Cotizar" y la carga del borrador; CU-14.3 Aplicar condiciones comerciales; ver [su README](../../frontend/src/features/quotations/README.md)) y `requests` (por ahora solo la consulta de una solicitud, `GET /quotation-requests/{id}`, que usa la cotización; las pantallas son de HU-13).
+- **Solo el esqueleto:** `parts`, `work-orders` y `reports`.
 
 ### 1.1 Roles y permisos (`domain/roles.ts`)
 
@@ -76,7 +77,7 @@ Los roles del sistema son **exactamente seis**, los del enumerado `Role` del con
 | ------ | ------------------------- | ---------------------------------------------------------------- |
 | `JT`   | Jefe de Taller            | Todavía ningún módulo                                            |
 | `ERP`  | Encargado de Recepción    | Encargados, fábricas y rubros                                    |
-| `EC`   | Encargado de Cotización   | Lo del Administrativo Técnico (lo hereda, D-12)                   |
+| `EC`   | Encargado de Cotización   | Lo del Administrativo Técnico (lo hereda, D-12) y cotizar (`/cotizar`, módulo `quoting`) |
 | `ER`   | Encargado de Reportes     | Todavía ningún módulo                                            |
 | `AT`   | Administrativo Técnico    | Proveedores, materiales y tipos de proceso                       |
 | `AS`   | Administrador del Sistema | Empleados y usuarios                                             |
@@ -144,7 +145,8 @@ Para sumar un catálogo nuevo a un panel, alcanza con agregar una entrada en `it
 | `/catalogos/proveedores`               | `SuppliersPage`, `nuevo`, `:id` |
 | `/catalogos/materiales`                | `MaterialsPage` (el alta es una ventana del listado, sin ruta propia) |
 | `/catalogos/tipos-de-proceso`          | `ProcessTypesPage`, `nuevo`, `:id` |
-| `*`                                    | `NotFoundPage`          |
+| `/cotizar`                             | `:requestId` → `NewQuotationPage` (datos generales de una cotización nueva), `borrador/:id` → `QuotationDraftPage` (carga del borrador), `borrador/:id/condiciones` → `CommercialConditionsPage` (condiciones comerciales; se entra con "Cargar/Editar condiciones" del borrador). Solo `EC`. Sin entrada en el menú: se llega desde la solicitud (HU-13) y desde el detalle de la cotización (HU-15) |
+| `*`                                    | `NotFoundPage` (sin foto, el texto centrado) |
 
 Salvo `/ingresar`, todas cuelgan de un único `AppLayout`, así el menú no se vuelve a crear al cambiar de sección. Los guards de `app/router/guards.tsx` las protegen: sin sesión llevan al ingreso (`RequireSession`) y una pantalla que no permiten los roles muestra "Acceso denegado" (`RequireAccess`, con `canOpen()` de `catalogs/panels`). Cómo funciona la sesión está en [`src/features/auth/README.md`](../../frontend/src/features/auth/README.md).
 

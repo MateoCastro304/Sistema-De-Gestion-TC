@@ -652,7 +652,7 @@ table { border-collapse: collapse; width: 100%; }
 .pagination__arrow-text, .pagination__status { display: none; }
 
 /* --- Pantallas de sistema: 404 y error (app/router) ---
-   Texto a la izquierda y una foto del taller a la derecha, centrados
+   Error: texto a la izquierda y una foto del taller a la derecha, centrados
    en el alto que deja libre la topbar. */
 .system-page {
   flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 48px;
@@ -685,6 +685,10 @@ table { border-collapse: collapse; width: 100%; }
   color: var(--rp-texto-sec); overflow-wrap: anywhere;
 }
 .system-page__actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+/* Sin foto (404): una sola columna, con el texto centrado. */
+.system-page--plain { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+.system-page--plain .system-page__body { align-items: center; }
+.system-page--plain .system-page__actions { justify-content: center; }
 .system-page__actions .btn svg { width: 18px; height: 18px; flex-shrink: 0; }
 .system-page__photo {
   height: 420px; border-radius: var(--rp-r-tarjeta);
@@ -958,6 +962,10 @@ table { border-collapse: collapse; width: 100%; }
   font-size: 13px; font-weight: 700; letter-spacing: .04em;
   text-transform: uppercase; color: var(--rp-navy);
 }
+/* Rótulo con su marca (prototipo): "*" rojo en los obligatorios y "Opcional" al lado de los opcionales. */
+.form-field__required { margin-left: -6px; font-size: 13px; font-weight: 700; color: var(--rp-peligro); }
+.form-field__label-row { display: flex; align-items: baseline; gap: 8px 12px; flex-wrap: wrap; }
+.form-field__optional { font-size: 14px; color: #8a909c; }
 .form-field input,
 .form-field select,
 .form-field textarea,
@@ -1050,6 +1058,8 @@ table { border-collapse: collapse; width: 100%; }
 .form-field__affix:focus-within { border-color: var(--rp-azul); box-shadow: 0 0 0 4px var(--rp-halo); }
 .form-field--error .form-field__affix { border-color: var(--rp-peligro); box-shadow: 0 0 0 4px rgba(179,38,30,.10); }
 .form-field__prefix { flex-shrink: 0; font-size: 15px; font-weight: 700; color: var(--rp-texto-sec); white-space: nowrap; }
+/* Sufijo fijo a la derecha ("días hábiles"), como el prefijo pero más chico (prototipo). */
+.form-field__suffix { flex-shrink: 0; font-size: 13px; font-weight: 600; color: #8a909c; white-space: nowrap; }
 .form-field .form-field__affix input,
 .form-field .form-field__affix input:focus,
 .form-field--error .form-field__affix input {
@@ -1870,4 +1880,129 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
   .user-menu { margin-left: auto; margin-right: 12px; }
   /* Fijo al borde de la pantalla, bajo la topbar (74px): anclado al avatar se salía por la izquierda. */
   .user-menu__panel { position: fixed; top: 82px; right: 16px; width: min(330px, calc(100vw - 32px)); }
+}
+
+/* ============================================================
+   COTIZACIONES (features/quotations, CU-14)
+   Datos generales, carga del borrador y sus diálogos, con las
+   medidas y colores del prototipo.
+   ============================================================ */
+.quotation-title { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.quotation-card__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+/* Botón chico de una sección ("Editar datos generales", "Ver solicitud"). */
+.quotation-card__action { padding: 12px 16px; font-size: 13px; }
+.quotation-items__count { margin: 0; font-size: 15px; font-weight: 600; color: var(--rp-texto-sec); }
+
+/* Datos generales: moneda, dólar y plazo en una fila; el plazo con su sufijo. */
+.general-data-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 20px 24px; }
+.general-data-grid__full { grid-column: 1 / -1; }
+.general-data__rate--unavailable .form-field__hint { color: var(--rp-peligro); }
+
+/* Responsable de la cotización: recuadro con la barra azul a la izquierda. */
+.responsible-box { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 8px; background: #f5f7fb; box-shadow: inset 3px 0 0 var(--rp-acento); }
+.responsible-box__label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8a909c; }
+.responsible-box__name { font-size: 16px; font-weight: 700; color: var(--rp-navy); }
+.responsible-box__notice { font-size: 14px; line-height: 1.55; color: #555b66; }
+
+/* Costado oscuro "Solicitud" de Cotizar. */
+.request-summary__rows { display: flex; flex-direction: column; gap: 14px; }
+.request-summary__row { display: flex; justify-content: space-between; gap: 12px; font-size: 14.5px; color: #d4d9e4; }
+.request-summary__row strong { color: #fff; font-variant-numeric: tabular-nums; text-align: right; }
+.request-summary__divider { height: 1px; background: rgba(255,255,255,.16); }
+.request-summary__block { display: flex; flex-direction: column; gap: 8px; }
+.request-summary__label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #9aa7c2; }
+.request-summary__text { margin: 0; font-size: 15px; line-height: 1.6; color: #fff; }
+
+/* Sección "Solicitud COT-x" del borrador. */
+.request-section__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 18px 20px; }
+.request-section__full { grid-column: 1 / -1; }
+
+/* Documentación de la solicitud: ícono, nombre, grupo y tamaño. */
+.request-docs { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.request-docs__item { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; border-radius: 6px; }
+.request-docs__icon { width: 34px; height: 34px; flex-shrink: 0; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; }
+.request-docs__icon svg { width: 17px; height: 17px; }
+.request-docs__file { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.request-docs__name { font-size: 13.5px; font-weight: 700; overflow-wrap: anywhere; }
+.request-docs__meta { font-size: 12px; }
+.request-docs--dark .request-docs__item { background: rgba(255,255,255,.08); }
+.request-docs--dark .request-docs__icon { background: #fff; color: var(--rp-navy); }
+.request-docs--dark .request-docs__name { color: #fff; }
+.request-docs--dark .request-docs__meta { color: #9aa7c2; }
+.request-docs--light .request-docs__item { background: #f8f9fb; }
+.request-docs--light .request-docs__icon { background: var(--rp-navy); color: #fff; }
+.request-docs--light .request-docs__name { color: var(--rp-navy); }
+.request-docs--light .request-docs__meta { color: #8a909c; }
+.request-docs__empty { font-size: 14.5px; color: #8a909c; }
+.card--dark .request-docs__empty { font-size: 14px; color: #d4d9e4; }
+
+/* Fila de un ítem. */
+.quotation-item { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.quotation-item__number { font-size: 15px; font-weight: 800; color: var(--rp-azul); }
+.quotation-item__part { font-size: 15px; font-weight: 800; color: var(--rp-navy); }
+.quotation-item__part-name { font-size: 12.5px; font-weight: 600; color: #8a909c; }
+.quotation-item__detail { font-size: 14px; line-height: 1.45; color: #555b66; }
+.quotation-item__discount { align-self: flex-start; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; color: #0f3483; background: #e8edf8; }
+.quotation-item__quantity { font-weight: 700; color: var(--rp-navy); font-variant-numeric: tabular-nums; }
+.quotation-item__total { font-weight: 800; color: var(--rp-navy); font-variant-numeric: tabular-nums; }
+.quotation-item__accumulated { font-weight: 600; color: var(--rp-acento); font-variant-numeric: tabular-nums; }
+
+/* Resumen (costado oscuro del borrador). */
+.quotation-summary__final-block { display: flex; flex-direction: column; gap: 4px; }
+.quotation-summary__final { font-size: 30px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.quotation-summary__expiry { font-size: 13px; line-height: 1.55; color: #9aa7c2; }
+
+.quotation-notice { margin: 8px 0 0; }
+
+/* El resumen de emitir: los datos en dos columnas. */
+.issue-summary { margin: 18px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; column-gap: 20px; }
+.issue-summary__row { display: flex; flex-direction: column; gap: 4px; }
+.issue-summary dt { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8a909c; }
+.issue-summary dd { margin: 0; font-weight: 700; color: var(--rp-navy); }
+
+@media (max-width: 900px) {
+  .issue-summary { grid-template-columns: 1fr; }
+}
+
+/* Dato que no se puede modificar dentro de un formulario (la moneda al editar un borrador). */
+.locked-value { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; min-height: 52px; box-sizing: border-box; padding: 8px 15px; border-radius: var(--rp-r-control); background: #f5f6f9; font-size: 16px; font-weight: 700; color: var(--rp-navy); }
+.locked-value .lock-note { font-size: 12.5px; color: #8a909c; }
+
+/* Condiciones comerciales (HU-14.3): porcentaje, motivo y "Quitar" en una fila,
+   como el prototipo (160px · resto · 120px); cada ítem con su línea de precio. */
+.conditions-row { display: grid; grid-template-columns: 160px minmax(0, 1fr) 120px; gap: 16px; align-items: start; }
+.conditions-row__remove { margin-top: 28px; padding: 12px 16px; font-size: 13px; color: var(--rp-azul); }
+.conditions-item { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px; border: 1.5px solid #e6e9f0; border-radius: 8px; background: #fcfdfe; }
+.conditions-item__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.conditions-item__title { font-size: 15px; font-weight: 800; color: var(--rp-navy); }
+.conditions-item__meta { font-size: 13.5px; font-weight: 600; color: #8a909c; }
+.conditions-item__line { font-size: 13.5px; font-weight: 600; color: #3b5998; font-variant-numeric: tabular-nums; }
+/* Resumen de las condiciones comerciales (prototipo 3.2, `cc.res`). */
+.conditions-summary__items { display: flex; flex-direction: column; }
+.conditions-summary__items > .request-summary__label { padding-bottom: 6px; }
+.conditions-summary__item { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 12px 0; border-top: 1px solid rgba(255,255,255,.14); }
+.conditions-summary__position { width: 30px; height: 30px; border-radius: 999px; background: #fff; color: var(--rp-navy); display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; }
+.conditions-summary__item-text { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.conditions-summary__item-name { font-size: 15.5px; font-weight: 800; line-height: 1.3; color: #fff; }
+.conditions-summary__item-qty { font-size: 13px; color: #b9c3d8; font-variant-numeric: tabular-nums; }
+.conditions-summary__item-total { padding-top: 4px; font-size: 17px; color: #fff; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.conditions-summary__item-discount { grid-column: 2 / 4; justify-self: start; padding: 2px 9px; border-radius: 999px; border: 1px solid #8f9bb5; font-size: 12px; font-weight: 700; white-space: nowrap; color: #8f9bb5; }
+.conditions-summary__item-discount--on { color: #f6c76b; border-color: #f6c76b; }
+.conditions-summary__total-discount { padding-top: 10px; border-top: 1px solid rgba(255,255,255,.16); font-weight: 700; color: #fff; }
+.conditions-summary__total-discount strong { color: #f6c76b; }
+.conditions-summary__down-payment { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 8px; background: #fff; color: var(--rp-navy); box-shadow: 0 8px 20px rgba(0,0,0,.18); }
+.conditions-summary__down-payment-text { display: flex; flex-direction: column; gap: 2px; }
+.conditions-summary__down-payment-label { font-size: 16px; font-weight: 800; }
+.conditions-summary__down-payment-note { font-size: 12.5px; font-weight: 600; color: #555b66; }
+.conditions-summary__down-payment-value { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* El resumen de "Confirmar condiciones": un dato por fila. */
+.issue-summary--single { grid-template-columns: 1fr; }
+/* Los datos de "Confirmar condiciones" en un recuadro gris (prototipo 3.2). */
+.issue-summary--boxed { padding: 16px 18px; border-radius: 8px; background: #f4f6fa; }
+
+@media (max-width: 760px) {
+  .conditions-row { grid-template-columns: minmax(0, 1fr); }
+  .conditions-row__remove { margin-top: 0; justify-self: start; width: auto; }
+  .conditions-row__gap { display: none; }
 }

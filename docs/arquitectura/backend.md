@@ -499,17 +499,16 @@ Lo que el código implementado no cumple de esta arquitectura. **No se corrige a
 
 | Desvío | Dónde | Regla que incumple |
 | --- | --- | --- |
-| 12 casos de uso lanzan `BadRequestException`, `NotFoundException` o `ConflictException` de NestJS | `customers/core/application/use-cases/` (fábricas, encargados, `list-categories`, `deactivate-category`) | El dominio no conoce HTTP |
-| Tres modelos de error: `DomainError`, `CategoryDomainError extends Error` y `Error` genérico | `customers/core/domain/errors/`, entidades `factory.ts` y `manager.ts` | Modelo de errores único |
-| Filtros por módulo; dos con `@Catch()` que deducen el campo leyendo el texto del mensaje | `customers/infrastructure/http/filters/`, `supplier/infrastructure/http/filters/` | Traducción en un único filtro |
+| Casos de uso que lanzan `BadRequestException` o `ConflictException` de NestJS | `customers/core/application/use-cases/` (`list-categories`, `deactivate-category`) | El dominio no conoce HTTP |
+| Dos modelos de error: `DomainError` y `CategoryDomainError extends Error` | `customers/core/domain/errors/` (rubros) | Modelo de errores único |
+| Filtros por módulo; uno con `@Catch()` que deduce el campo leyendo el texto del mensaje | `supplier/infrastructure/http/filters/` | Traducción en un único filtro |
 | Ningún error emite `code` | Todos los filtros | Contrato, §5 |
-| Puertos opcionales que permiten saltear la regla (`factoryQuery?`, `managerQuery?`) | `DeactivateCategory`, `DeactivateFactory` | Dependencias obligatorias |
-| Puertos de consulta entre agregados del mismo subsistema (`FactoryQuery`, `ManagerQuery`) | `customers` | Dentro de un subsistema, acceso directo |
-| Las entidades llaman a `new Date()`; `Factory` y `Manager` tienen *setters* públicos | `customers/core/domain/entities/` | Reloj inyectado; entidades ricas |
-| Mapper Prisma dentro de cada repositorio; repositorios que traducen `P2002` a excepciones HTTP | `customers/infrastructure/persistence/prisma/` | Mapper aparte; error de dominio |
+| Puerto opcional que permite saltear la regla (`factoryQuery?`) | `DeactivateCategory` | Dependencias obligatorias |
+| Puerto de consulta entre agregados del mismo subsistema (`FactoryQuery`) | `customers` | Dentro de un subsistema, acceso directo |
+| Las entidades llaman a `new Date()` (`Manager.create`, `Manager.update`, valores por defecto de `Manager.reconstruct`; `Category`); `Manager` tiene *setters* públicos | `customers/core/domain/entities/` | Reloj inyectado; entidades ricas |
+| Mapper Prisma dentro del repositorio; traducción de `P2002` a excepciones HTTP | `customers/infrastructure/persistence/prisma/categories-prisma.repository.ts` | Mapper aparte; error de dominio |
 | Funciones sueltas | `shared/domain/pagination.ts`, `supplier-type.ts`, mappers HTTP | Programación orientada a objetos |
-| Respuestas con formas distintas: ids como texto o número, `active` frente a `isActive`, timestamps presentes o no | Fábricas y encargados frente a rubros y proveedores | Contrato |
-| Baja con `PATCH …/deactivate` | Fábricas y encargados | Baja con `DELETE` ([A-04](../seguimiento/pendientes-actuales.md#a-04--p2--baja-con-delete-en-fábricas-y-encargados)) |
+| Respuestas con formas distintas: ids como texto o número, `active` frente a `isActive`, timestamps presentes o no | Encargados (`isActive`) frente a fábricas, rubros y proveedores | Contrato |
 | Proveedores fuera de `technical-catalog`, en una carpeta en singular | `subsystems/supplier` | [ADR-014](../decisiones/014-subsistemas.md) ([A-05](../seguimiento/pendientes-actuales.md#a-05--p2--mover-supplier-a-technical-catalog)) |
 | Archivos sin la convención de nombres (`category.ts`, `create-category.dto.ts`) | `customers`, `supplier` | Nombres; no se renombran |
 | El id de correlación no existe todavía | `shared/` | Registro de actividad |

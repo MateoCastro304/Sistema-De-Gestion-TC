@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import type { KeyboardEvent, Ref } from 'react'
 import { Link } from 'react-router'
-import { Button } from '@/shared/components/ui'
+import { Button, FieldLabel } from '@/shared/components/ui'
 import { cn } from '@/shared/lib/cn'
 import { useEmployeeOptions } from '../api/users.queries'
 import type { EmployeeOption } from '../types/employee-option'
@@ -79,9 +79,9 @@ export function EmployeePicker({ id, selected, onSelect, onBlur, onRegisterNew, 
   if (selected) {
     return (
       <div className={cn('form-field form-field--full', error && 'form-field--error')}>
-        <span className="form-field__label" id={`${id}-label`}>
+        <FieldLabel as="span" id={`${id}-label`} required>
           Empleado
-        </span>
+        </FieldLabel>
         <div className="picked-card" aria-labelledby={`${id}-label`} role="group">
           <div className="picked-card__text">
             <strong>{fullName(selected)}</strong>
@@ -105,9 +105,9 @@ export function EmployeePicker({ id, selected, onSelect, onBlur, onRegisterNew, 
 
   return (
     <div className={cn('form-field form-field--full', error && 'form-field--error')}>
-      <label className="form-field__label" htmlFor={id}>
+      <FieldLabel htmlFor={id} required>
         Empleado
-      </label>
+      </FieldLabel>
       <input
         ref={ref}
         id={id}

@@ -11,7 +11,7 @@ import { casosReglas as casosFronteras, casosHook as casosHookFronteras } from '
 import { analizar } from '../lib/fronteras-reglas.mjs';
 import { casosCierre } from './cierre.casos.mjs';
 import { hashArea, hashBackend, escribirMarca, anotarSesion } from '../lib/estado.mjs';
-import { contratoVigente, rutaHU, numeroHU } from '../../../scripts/lib/fuentes.mjs';
+import { contratoVigente, rutaHU, numeroHU, prototipoVigente, versionPrototipo, buscarEnPrototipo } from '../../../scripts/lib/fuentes.mjs';
 import { huActivas } from '../lib/comun.mjs';
 import { casosAcceso } from './acceso.casos.mjs';
 
@@ -184,7 +184,7 @@ function correrRegistrar() {
   return { fallas, total: chequeos.length };
 }
 
-/** scripts/lib/fuentes.mjs: contrato vigente y ruta de la HU, sobre carpetas temporales. */
+/** scripts/lib/fuentes.mjs: contrato vigente, ruta de la HU y prototipo vigente, sobre carpetas temporales. */
 function correrFuentes() {
   const dir = mkdtempSync(path.join(tmpdir(), 'harness-fuentes-'));
   const archivo = (rel) => {
@@ -197,6 +197,18 @@ function correrFuentes() {
   archivo('docs/dominio/historias-de-usuario/sprint3/hu-114-otra.md');
   archivo('docs/dominio/historias-de-usuario/sprint1/hu-05-a.md');
   archivo('docs/dominio/historias-de-usuario/sprint2/hu-05-b.md');
+  archivo('docs/dominio/historias-de-usuario/sprint3/hu-14.3-condiciones.md');
+  archivo('docs/dominio/historias-de-usuario/sprint3/hu-14.1-item.md');
+  archivo('docs/prototipo/Castro Torneria - Prototipo (un solo archivo) V3.html');
+  archivo('docs/prototipo/Castro Torneria - Prototipo (un solo archivo) V3.1.html');
+  archivo('docs/prototipo/Castro Torneria - Prototipo (un solo archivo) 3.10.html');
+  archivo('docs/prototipo/Castro Torneria - Prototipo (un solo archivo) 3.2.html');
+  archivo('docs/prototipo/fuente/Castro Torneria - Prototipo 9.dc.html');
+  writeFileSync(
+    path.join(dir, 'docs/prototipo/Castro Torneria - Prototipo (un solo archivo) 3.10.html'),
+    'x "Ver resumen y confirmar" y Ver resumen y confirmar\\u002Fok',
+  );
+  const busqueda = buscarEnPrototipo('Ver resumen', { contexto: 20, max: 1, base: dir });
   const intentar = (f) => {
     try {
       return f();
@@ -213,6 +225,14 @@ function correrFuentes() {
     ['HU: duplicada → error con las dos rutas', /más de una HU-05/.test(intentar(() => rutaHU('5', dir)))],
     ['HU: texto que no es número → error', /no es un número/.test(intentar(() => rutaHU('abc', dir)))],
     ['numeroHU normaliza', numeroHU('hu-7') === '07' && numeroHU('037') === '37'],
+    ['HU: "14.3" y "HU-14.3" encuentran hu-14.3 (sub-número)', rutaHU('14.3', dir) === 'docs/dominio/historias-de-usuario/sprint3/hu-14.3-condiciones.md' && rutaHU('HU-14.3', dir) === rutaHU('14.3', dir)],
+    ['HU: "14.1" y "14.3" no se confunden entre sí ni con "14"', rutaHU('14.1', dir).includes('hu-14.1-') && rutaHU('14', dir) === null],
+    ['HU: sub-número inexistente → null', rutaHU('14.9', dir) === null],
+    ['HU: "14." y "14.x" → error', /no es un número/.test(intentar(() => rutaHU('14.', dir))) && /no es un número/.test(intentar(() => rutaHU('14.x', dir)))],
+    ['numeroHU con sub-número', numeroHU('hu-14.3') === '14.3' && numeroHU('cu-014.03') === '14.3'],
+    ['prototipo: 3.10 le gana a 3.2, V3.1 y V3 (numérico, con o sin V); fuente/ no cuenta', prototipoVigente(dir) === 'docs/prototipo/Castro Torneria - Prototipo (un solo archivo) 3.10.html'],
+    ['prototipo: versionPrototipo lee "V3.1" y "3.2"', versionPrototipo('Prototipo V3.1.html').join('.') === '3.1' && versionPrototipo('Prototipo 3.2.html').join('.') === '3.2'],
+    ['prototipo buscar: cuenta todas, muestra max y pasa \\u002F a /', busqueda.total === 2 && busqueda.resultados.length === 1 && /\/ok/.test(buscarEnPrototipo('confirmar', { contexto: 10, max: 5, base: dir }).resultados[1].texto)],
   ];
   rmSync(dir, { recursive: true, force: true });
   let fallas = 0;

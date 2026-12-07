@@ -8,8 +8,8 @@ import fotoCnc from '@/assets/foto-cnc.webp'
 import { PANELS } from '@/features/catalogs/panels'
 import { useProcessTypes, useProcessTypesCount } from '../api/process-types.queries'
 import type { ProcessType } from '../types/process-type'
-import { formatArs, formatUsd } from '../utils/money'
-import { formatLongDateTime } from '../utils/dates'
+import { formatArs, formatUsd } from '@/shared/lib/money'
+import { formatLongDateTime } from '@/shared/lib/dates'
 
 const LIST_PATH = '/catalogos/tipos-de-proceso'
 const NEW_PATH = `${LIST_PATH}/nuevo`

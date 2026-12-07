@@ -64,6 +64,15 @@ type Crumb = { label: string; to?: string }
 function breadcrumb(pathname: string, title: string | null, allowed: boolean): Crumb[] {
   if (pathname === '/') return [{ label: 'Sistema' }, { label: 'Inicio' }]
   if (!allowed) return [{ label: 'Sistema' }, { label: 'Acceso denegado' }]
+  // Cotizar (CU-14) no cuelga de un panel: como en el prototipo, va bajo el
+  // grupo Cotizaciones, en Solicitudes (datos generales) o en Cotizaciones
+  // (carga del borrador). El último tramo lo publica la pantalla.
+  if (pathname.startsWith('/cotizar/')) {
+    const section = pathname.startsWith('/cotizar/borrador/')
+      ? { label: 'Cotizaciones', to: '/cotizaciones' }
+      : { label: 'Solicitudes', to: '/solicitudes' }
+    return [{ label: 'Cotizaciones' }, section, ...(title ? [{ label: title }] : [])]
+  }
   const panel = panelOf(pathname)
   if (!panel) return [{ label: 'Sistema' }, { label: 'Página no encontrada' }]
   if (pathname === panel.to) {

@@ -35,7 +35,9 @@ tocados. Si falta la lista, la sacás con `git diff --name-only HEAD` y `git sta
 Primero la especificación, después la arquitectura, después el plan, y recién al final el código:
 
 1. **Especificación:** `escenarios.md`, la sección de los endpoints en el contrato vigente y la pantalla en el
-   prototipo (`docs/prototipo/`, con grep en el `.dc.html`).
+   prototipo vigente (`node scripts/lib/fuentes.mjs prototipo`; se busca con
+   `node scripts/lib/fuentes.mjs prototipo buscar <texto>`, no se lee entero; `docs/prototipo/fuente/` puede
+   estar desactualizada y no se usa).
 2. **Arquitectura:** `docs/arquitectura/frontend.md`, `frontend-estructura.md`, `frontend-shared.md`,
    `frontend-mocks.md`, `.claude/rules/frontend.md` y `.claude/rules/frontend-tests.md`.
 3. **Plan:** `tests-front.md` y `progreso-front.md`.

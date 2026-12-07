@@ -45,7 +45,12 @@ mensaje. Nunca le contás al revisor por qué hiciste cada cosa: dejaría de ser
    `esperando-aprobacion`, repetí el último corte y esperá: no avances solo.
 4. Si no existe, creá `progreso.md` desde la plantilla (`Estado: especificacion`, `Plan aprobado: no`, rama,
    rutas de la HU y del contrato vigente).
-5. Mirá el estado del entorno que informó el inicio de la sesión (o `node scripts/init.mjs --check`). Si el
+5. **Rama de la HU.** Mirá la rama actual (`git branch --show-current`). Si no es la de esta HU (por ejemplo,
+   si es `develop` o `main`), ⏸ frená y pedile al desarrollador que la cree desde `develop` actualizado:
+   `git switch -c feature/DTC-<xx>-<slug-en-inglés>-backend` (el slug resume la HU en inglés, como
+   `feature/DTC-28-register-employee-backend`). No sigas hasta que esté en esa rama, y anotala en "Rama" de
+   `progreso.md`.
+6. Mirá el estado del entorno que informó el inicio de la sesión (o `node scripts/init.mjs --check`). Si el
    backend está apagado, pedile `make dev-up` al desarrollador antes del primer paso que verifica.
 
 ## A. Especificación

@@ -22,7 +22,7 @@ test.describe('[CU-01][CU-02][CU-03][CU-04] Encargados', { tag: '@sprint1' }, ()
   test('registra un encargado en una fábrica', async ({ page }) => {
     await page.goto(ROUTES.newCustomer)
     await page.getByLabel('Nombre', { exact: true }).fill('Ana')
-    await page.getByLabel('Apellido (opcional)').fill('Ruiz')
+    await page.getByLabel('Apellido', { exact: true }).fill('Ruiz')
     await page.getByLabel('Email').fill('ana.ruiz@edasa.com')
     await chooseOption(page.getByRole('combobox', { name: 'Fábrica' }), 'EDASA')
     await page.getByRole('button', { name: 'Crear encargado' }).click()

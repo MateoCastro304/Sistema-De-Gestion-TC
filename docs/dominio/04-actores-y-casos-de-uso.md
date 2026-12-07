@@ -53,10 +53,10 @@ flowchart BT
 | CU-42 | Modificar Rubro | Actualizar un rubro. | ERP | — | S |
 | CU-43 | Consultar Rubro | Consultar los rubros registrados. | ERP | — | S |
 | CU-44 | Registrar Baja de Rubro | Baja lógica de un rubro. | ERP | — | S |
-| CU-58 | Registrar Fábrica | Registrar una fábrica cliente: nombre, código (3 caracteres alfanuméricos, único y no modificable), dirección, CUIT, condición de pago (texto, opcional) y rubro. | ERP | — | S |
+| CU-58 | Registrar Fábrica | Registrar una fábrica cliente: nombre, código (3 caracteres alfanuméricos, único y no modificable), dirección, CUIT, condición de pago (texto, opcional) y rubro. Si el CUIT es el de una fábrica dada de baja, la reactiva. | ERP | — | S |
 | CU-59 | Modificar Fábrica | Actualizar los datos de una fábrica, salvo su código, que no es modificable. | ERP | — | S |
-| CU-60 | Consultar Fábricas | Visualizar las fábricas registradas. | ERP | — | S |
-| CU-61 | Registrar Baja de Fábrica | Baja lógica de una fábrica; da de baja también a sus encargados. | ERP | — | S |
+| CU-60 | Consultar Fábricas | Visualizar las fábricas registradas. | ERP, EC | — | S |
+| CU-61 | Registrar Baja de Fábrica | Baja lógica de una fábrica, con motivo opcional; da de baja también a sus encargados y se rechaza si tiene cotizaciones sin estado final. | ERP | — | S |
 
 ### 2.2 Usuarios, empleados y sesión — RF02, RF04
 

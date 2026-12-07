@@ -66,7 +66,8 @@ Es una **referencia para orientarse, no un umbral** que haga fallar la CI. Sirve
 - **Specs que hoy existen y sirven de molde:**
   - entidades: `supplier.spec.ts`, `category.spec.ts`, `factory.spec.ts`, `manager.spec.ts`;
   - objeto de valor: `shared/domain/cuit.spec.ts`;
-  - casos de uso: los de `supplier` y los de rubros en `customers`.
+  - objetos de valor de `customers`: `factory-code.vo.spec.ts`, `deactivation.vo.spec.ts`;
+  - casos de uso: los de `supplier` y los de `customers` (rubros, fábricas y encargados). Estos últimos se arman con `CustomersWorld` (`customers/infrastructure/persistence/in-memory/customers-world.ts`): repositorios en memoria, `FixedClock`, transacción y cotizaciones falsas.
 
 ---
 
@@ -78,7 +79,7 @@ Cada test hace una **petición HTTP real** a la aplicación completa y verifica,
 
 | Pieza | Ubicación | Qué hace |
 | --- | --- | --- |
-| Base de datos | `test/shared/harness/global-setup.ts`, `global-teardown.ts` | Levanta un PostgreSQL 16 efímero con Testcontainers, **uno por corrida**, y aplica las migraciones con `prisma migrate deploy` |
+| Base de datos | `test/shared/harness/global-setup.ts`, `global-teardown.ts` | Levanta un PostgreSQL 16 efímero con Testcontainers, **uno por corrida**, aplica las migraciones con `prisma migrate deploy` y corre el seed mínimo con `prisma db seed` (los estados de la tabla `status`) |
 | Aplicación | `test/shared/harness/test-app.ts` | `startTestApp()`, `stopTestApp()` y `getPrisma()`. Usa `AppModule` con `configureApp()`, la misma configuración HTTP que `main.ts` |
 | Contrato | `test/shared/contract/envelopes.ts` | `expectData`, `expectError` y `expectNoContent` con las reglas de `docs/openapi/` |
 | Datos | `test/shared/factories/<entidad>.factory.ts` | `a<Entidad>Body()` arma el cuerpo de la petición con los nombres del contrato; `create<Entidad>()` guarda el estado previo con Prisma |
@@ -168,8 +169,8 @@ Según [ADR-010](../decisiones/010-continuous-integration.md):
 | Módulo | Unitarias | Integración | Huecos |
 | --- | --- | --- | --- |
 | `customers`, rubros | Entidad y los 6 casos de uso | `categories.int.spec.ts` | — |
-| `customers`, fábricas | Entidad | `factories.int.spec.ts` | Sin specs de sus 5 casos de uso |
-| `customers`, encargados | Entidad | `managers.int.spec.ts` | Sin specs de sus 5 casos de uso |
+| `customers`, fábricas | Entidad, objetos de valor y los 5 casos de uso | `create-factory`, `reactivate-factory`, `factories`, `update-factory` y `delete-factory` (`*.int.spec.ts`) | — |
+| `customers`, encargados | Entidad y los 5 casos de uso | `managers.int.spec.ts` y `list-managers.int.spec.ts` | — |
 | `supplier` | Entidad y los 5 casos de uso | `suppliers/int/` y `suppliers/api/` | Integración repartida en dos carpetas y dos configuraciones, con escenarios duplicados ([A-06](../seguimiento/pendientes-actuales.md#a-06--p2--unificar-los-tests-de-proveedores-y-quitar-el-nivel-de-api)) |
 | `shared` | `cuit.spec.ts` | — | `Mail` y `Phone` sin spec |
 
@@ -177,7 +178,6 @@ En conjunto hay hoy unas 230 pruebas unitarias contra unas 60 de integración, s
 
 Otros puntos pendientes de la suite:
 
-- **Factories viejas sin uso.** `test/shared/factories/category-factory.ts`, `factory-factory.ts` y `customer-factory.ts` (con faker) no las usa ningún test y conviven con las vigentes (`category.factory.ts`, `factory.factory.ts`, `manager.factory.ts`, `supplier-factory.ts`).
 - **`expectList` desactualizado.** En `envelopes.ts` espera un array plano, pero los listados devuelven `{ items, total, page, limit }`. No lo usa ningún test.
 - **Sin autenticación.** `test/shared/auth/login-as.ts` está comentado porque todavía no existe el módulo de sesión. Cuando exista, cada endpoint suma un 401 y un 403 representativos.
 

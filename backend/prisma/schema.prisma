@@ -84,25 +84,30 @@ enum SessionEndReason {
   @@map("session_end_reason_enum")
 }
 
-/// Estado de una solicitud de cotizacion (RN45). Lo cambian los metodos de la entidad.
-enum QuoteRequestStatus {
-  PENDING
-  IN_QUOTATION
-  CONCLUDED
-  DISMISSED
+/// Area a la que pertenece un estado (ADR-016). WORK_ORDERS se suma con las ordenes de trabajo.
+enum StatusScope {
+  QUOTE_REQUEST
+  QUOTE
+  PREVIEW
 
-  @@map("quote_request_status_enum")
+  @@map("status_scope_enum")
 }
 
-/// Estado de una cotizacion (RN31)
-enum QuoteStatus {
-  DRAFT
-  QUOTED
-  EXPIRED
-  AWARDED
-  PARTIALLY_AWARDED
+/// Estado de una entidad como dato (ADR-016). Las filas las carga el seed minimo (prisma/seed/minimal.sql) y cada subsistema
+/// escribe las de su `scope`. El codigo las busca por (scope, name), nunca por id.
+/// Que una columna use un estado de su scope lo valida la entidad: no hay FK compuesta.
+model Status {
+  id    Int         @id @default(autoincrement())
+  /// Mismo codigo que informa la API (DRAFT, READY, ...).
+  name  String      @db.VarChar(40)
+  scope StatusScope
 
-  @@map("quote_status_enum")
+  quoteRequests QuoteRequest[]
+  quotes        Quote[]
+  previewFiles  File[]
+
+  @@unique([scope, name])
+  @@map("status")
 }
 
 /// Moneda de una cotizacion (RN28)
@@ -128,15 +133,6 @@ enum MeasureUnit {
   M
 
   @@map("measure_unit_enum")
-}
-
-/// Estado de la vista previa de un archivo (D-83)
-enum PreviewStatus {
-  PROCESSING
-  READY
-  NO_PREVIEW
-
-  @@map("preview_status_enum")
 }
 
 /// Formato de la vista web de un archivo
@@ -177,9 +173,10 @@ model File {
   partId            Int?           @map("part_id")
   uploadedByUserId  Int            @map("uploaded_by_user_id")
   uploadConfirmedAt DateTime?      @map("upload_confirmed_at") @db.Timestamptz(6)
-  previewStatus     PreviewStatus  @default(PROCESSING) @map("preview_status")
+  /// Estado de la vista previa (scope PREVIEW; D-83). READY exige miniatura, vista y formato: lo valida la entidad.
+  previewStatusId   Int            @map("preview_status_id")
   previewFormat     PreviewFormat? @map("preview_format")
-  /// Claves en S3 de los derivados. READY exige miniatura, vista y formato (CHECK).
+  /// Claves en S3 de los derivados. READY exige miniatura, vista y formato (lo valida la aplicacion).
   thumbnailKey      String?        @map("thumbnail_key") @db.VarChar(1024)
   previewKey        String?        @map("preview_key") @db.VarChar(1024)
   printableKey      String?        @map("printable_key") @db.VarChar(1024)
@@ -190,10 +187,11 @@ model File {
   createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  part       Part?            @relation(fields: [partId], references: [id], onDelete: SetNull)
-  uploadedBy User             @relation("FileUploadedBy", fields: [uploadedByUserId], references: [id], onDelete: Restrict)
-  downloads  FileDownload[]
-  usedBy     QuotedItemFile[]
+  part          Part?            @relation(fields: [partId], references: [id], onDelete: SetNull)
+  uploadedBy    User             @relation("FileUploadedBy", fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+  previewStatus Status           @relation(fields: [previewStatusId], references: [id], onDelete: Restrict)
+  downloads     FileDownload[]
+  usedBy        QuotedItemFile[]
 
   /// Documentacion de una solicitud.
   @@index([entityType, entityId])
@@ -240,27 +238,34 @@ model Category {
 
 /// Fabrica / empresa cliente (tabla `factory_customer`)
 ///
-/// PENDIENTE: falta `code` (codigo de fabrica, unico, obligatorio, 2-4 caracteres).
-/// Ver docs/decisions/decisiones-clientes-fabricas.md, seccion 5.
-/// Unicidad (indices parciales creados a mano en la migracion
-/// 20261008000000_customers_factories_rules; Prisma no los expresa aca):
-///  - cuit: unico entre fabricas ACTIVAS (factory_customer_cuit_active_key)
-///  - name: unico entre fabricas ACTIVAS, sin distinguir mayusculas
-///    (factory_customer_name_active_key)
+/// Unicidad (restricciones y SQL manual en la migracion de la HU-58; Prisma no
+/// expresa los CHECK ni los indices sobre expresiones):
+///  - code: unico entre TODAS las fabricas, activas o dadas de baja (RN01: no se
+///    reutiliza); 3 caracteres alfanumericos en mayusculas (CHECK).
+///  - cuit: opcional; unico entre todas las fabricas, activas o no (D-81). Varias
+///    fabricas sin CUIT pueden convivir (NULL no choca).
+///  - name: unico entre fabricas ACTIVAS, sin distinguir mayusculas ni acentos
+///    (indice factory_customer_name_active_key, SQL manual).
+/// La baja guarda fecha, motivo (opcional) y responsable.
 model Factory {
-  id         Int      @id @default(autoincrement())
-  name       String   @db.VarChar(100)
-  address    String?  @db.VarChar(255)
-  cuit       String   @db.VarChar(50)
-  payMethod  String?  @map("pay_method") @db.VarChar(255)
-  categoryId Int      @map("category_id")
-  isActive   Boolean  @default(true) @map("is_active")
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                  Int       @id @default(autoincrement())
+  code                String    @unique @db.VarChar(3)
+  name                String    @db.VarChar(100)
+  address             String?   @db.VarChar(255)
+  cuit                String?   @unique @db.VarChar(50)
+  paymentTerms        String?   @map("pay_method") @db.VarChar(255)
+  categoryId          Int       @map("category_id")
+  isActive            Boolean   @default(true) @map("is_active")
+  deactivatedAt       DateTime? @map("deactivated_at") @db.Timestamptz(6)
+  deactivationReason  String?   @map("deactivation_reason") @db.VarChar(255)
+  deactivatedByUserId Int?      @map("deactivated_by_user_id")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  category Category   @relation(fields: [categoryId], references: [id])
-  managers Customer[]
-  parts    Part[]
+  category      Category   @relation(fields: [categoryId], references: [id])
+  deactivatedBy User?      @relation("FactoryDeactivatedBy", fields: [deactivatedByUserId], references: [id], onDelete: Restrict)
+  managers      Customer[]
+  parts         Part[]
 
   /// Regla "rubro con fabricas activas".
   @@index([categoryId])
@@ -269,17 +274,22 @@ model Factory {
 
 /// Encargado / contacto de una fabrica (tabla `manager_customer`)
 model Customer {
-  id        Int // correlativo por fabrica; lo calcula CustomerPrismaRepository (max + 1)
-  factoryId Int      @map("factory_id")
-  name      String   @db.VarChar(50)
-  lastName  String?  @map("last_name") @db.VarChar(50)
-  phone     String?  @db.VarChar(50)
-  mail      String?  @db.VarChar(255)
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                  Int // correlativo por fabrica; lo calcula CustomerPrismaRepository (max + 1)
+  factoryId           Int       @map("factory_id")
+  name                String    @db.VarChar(50)
+  lastName            String?   @map("last_name") @db.VarChar(50)
+  phone               String?   @db.VarChar(50)
+  mail                String?   @db.VarChar(255)
+  isActive            Boolean   @default(true) @map("is_active")
+  /// Baja: fecha, motivo (opcional; `FACTORY_DEACTIVATED` si cayo con su fabrica) y responsable.
+  deactivatedAt       DateTime? @map("deactivated_at") @db.Timestamptz(6)
+  deactivationReason  String?   @map("deactivation_reason") @db.VarChar(255)
+  deactivatedByUserId Int?      @map("deactivated_by_user_id")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   factory       Factory        @relation(fields: [factoryId], references: [id])
+  deactivatedBy User?          @relation("CustomerDeactivatedBy", fields: [deactivatedByUserId], references: [id], onDelete: Restrict)
   quoteRequests QuoteRequest[]
 
   @@id([factoryId, id])
@@ -339,39 +349,41 @@ model Supplier {
 /// Solicitud de cotizacion (CU-13, RN03, RN45, RN48). Subsistema `quoting`.
 ///
 /// No se da de baja: se desestima (CU-62). `status` lo cambian los metodos de la
-/// entidad; DISMISSED exige los tres datos de la desestimacion (CHECK).
+/// entidad; DISMISSED exige los tres datos de la desestimacion (los tres van juntos: CHECK; el estado lo valida la aplicacion).
 /// `number` es el COT-n: MAX + 1 con UNIQUE y reintento ante P2002 (no hay
 /// borrados, asi que no hay numeros que reutilizar).
 /// `last_quote_sequence` es el contador de numeros de orden de sus cotizaciones:
 /// un borrador eliminado no libera su numero (RN04, cambios-bdd-sprint3 §5).
 model QuoteRequest {
-  id                Int                @id @default(autoincrement())
-  number            Int                @unique
-  status            QuoteRequestStatus @default(PENDING)
-  managerCustomerId Int                @map("manager_customer_id")
-  managerFactoryId  Int                @map("manager_factory_id")
-  assignedUserId    Int                @map("assigned_user_id")
-  requestDate       DateTime           @map("request_date") @db.Date
-  customerReference String?            @map("customer_reference") @db.VarChar(60)
-  description       String             @db.VarChar(1000)
+  id                Int       @id @default(autoincrement())
+  number            Int       @unique
+  /// Estado de la solicitud (scope QUOTE_REQUEST; RN45). Lo cambian los metodos de la entidad.
+  statusId          Int       @map("status_id")
+  managerCustomerId Int       @map("manager_customer_id")
+  managerFactoryId  Int       @map("manager_factory_id")
+  assignedUserId    Int       @map("assigned_user_id")
+  requestDate       DateTime  @map("request_date") @db.Date
+  customerReference String?   @map("customer_reference") @db.VarChar(60)
+  description       String    @db.VarChar(1000)
   /// Descripcion normalizada por la aplicacion, para `search`.
-  descriptionKey    String             @map("description_key") @db.VarChar(1000)
-  lastQuoteSequence Int                @default(0) @map("last_quote_sequence")
-  dismissedAt       DateTime?          @map("dismissed_at") @db.Date
-  dismissalReason   String?            @map("dismissal_reason") @db.VarChar(500)
-  dismissedByUserId Int?               @map("dismissed_by_user_id")
-  createdByUserId   Int                @map("created_by_user_id")
-  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  descriptionKey    String    @map("description_key") @db.VarChar(1000)
+  lastQuoteSequence Int       @default(0) @map("last_quote_sequence")
+  dismissedAt       DateTime? @map("dismissed_at") @db.Date
+  dismissalReason   String?   @map("dismissal_reason") @db.VarChar(500)
+  dismissedByUserId Int?      @map("dismissed_by_user_id")
+  createdByUserId   Int       @map("created_by_user_id")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   customer    Customer @relation(fields: [managerFactoryId, managerCustomerId], references: [factoryId, id])
   assignedTo  User     @relation("QuoteRequestAssignedTo", fields: [assignedUserId], references: [id], onDelete: Restrict)
   dismissedBy User?    @relation("QuoteRequestDismissedBy", fields: [dismissedByUserId], references: [id], onDelete: Restrict)
   createdBy   User     @relation("QuoteRequestCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  status      Status   @relation(fields: [statusId], references: [id], onDelete: Restrict)
   quotes      Quote[]
 
   @@index([managerFactoryId, managerCustomerId])
-  @@index([status])
+  @@index([statusId])
   @@index([assignedUserId])
   /// Orden de los listados.
   @@index([requestDate(sort: Desc), number(sort: Desc)])
@@ -417,39 +429,41 @@ model Part {
 /// Los importes se guardan: se recalculan en cada cambio del borrador y quedan
 /// fijos al emitir. `payment_terms` NULL = sin condiciones comerciales
 /// registradas. QUOTED exige fecha de cotizacion, vencimiento y condicion de
-/// pago (CHECK).
+/// pago (lo valida la aplicacion).
 model Quote {
-  id                        Int         @id @default(autoincrement())
-  quoteRequestId            Int         @map("quote_request_id")
+  id                        Int       @id @default(autoincrement())
+  quoteRequestId            Int       @map("quote_request_id")
   /// Numero de orden dentro de la solicitud (COT-123-1). Sale del contador de la solicitud.
   sequence                  Int
-  status                    QuoteStatus @default(DRAFT)
-  responsibleUserId         Int         @map("responsible_user_id")
+  /// Estado de la cotizacion (scope QUOTE; RN31).
+  statusId                  Int       @map("status_id")
+  responsibleUserId         Int       @map("responsible_user_id")
   currency                  Currency
-  exchangeRate              Decimal     @map("exchange_rate") @db.Decimal(12, 2)
-  validityDays              Int         @map("validity_days")
-  notes                     String?     @db.VarChar(1000)
-  quotedAt                  DateTime?   @map("quoted_at") @db.Date
-  expiresAt                 DateTime?   @map("expires_at") @db.Date
-  paymentTerms              String?     @map("payment_terms") @db.VarChar(200)
-  generalDiscountPercentage Decimal?    @map("general_discount_percentage") @db.Decimal(5, 2)
-  generalDiscountReason     String?     @map("general_discount_reason") @db.VarChar(200)
-  downPaymentPercentage     Decimal?    @map("down_payment_percentage") @db.Decimal(5, 2)
-  subtotal                  Decimal     @default(0) @db.Decimal(12, 2)
-  generalDiscountAmount     Decimal     @default(0) @map("general_discount_amount") @db.Decimal(12, 2)
-  itemDiscountsAmount       Decimal     @default(0) @map("item_discounts_amount") @db.Decimal(12, 2)
-  finalPrice                Decimal     @default(0) @map("final_price") @db.Decimal(12, 2)
-  downPaymentAmount         Decimal?    @map("down_payment_amount") @db.Decimal(12, 2)
-  createdAt                 DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                 DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  exchangeRate              Decimal   @map("exchange_rate") @db.Decimal(12, 2)
+  validityDays              Int       @map("validity_days")
+  notes                     String?   @db.VarChar(1000)
+  quotedAt                  DateTime? @map("quoted_at") @db.Date
+  expiresAt                 DateTime? @map("expires_at") @db.Date
+  paymentTerms              String?   @map("payment_terms") @db.VarChar(200)
+  generalDiscountPercentage Decimal?  @map("general_discount_percentage") @db.Decimal(5, 2)
+  generalDiscountReason     String?   @map("general_discount_reason") @db.VarChar(200)
+  downPaymentPercentage     Decimal?  @map("down_payment_percentage") @db.Decimal(5, 2)
+  subtotal                  Decimal   @default(0) @db.Decimal(12, 2)
+  generalDiscountAmount     Decimal   @default(0) @map("general_discount_amount") @db.Decimal(12, 2)
+  itemDiscountsAmount       Decimal   @default(0) @map("item_discounts_amount") @db.Decimal(12, 2)
+  finalPrice                Decimal   @default(0) @map("final_price") @db.Decimal(12, 2)
+  downPaymentAmount         Decimal?  @map("down_payment_amount") @db.Decimal(12, 2)
+  createdAt                 DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   quoteRequest QuoteRequest @relation(fields: [quoteRequestId], references: [id], onDelete: Restrict)
   responsible  User         @relation("QuoteResponsible", fields: [responsibleUserId], references: [id], onDelete: Restrict)
+  status       Status       @relation(fields: [statusId], references: [id], onDelete: Restrict)
   items        QuoteItem[]
 
   @@unique([quoteRequestId, sequence])
   @@index([responsibleUserId])
-  @@index([status])
+  @@index([statusId])
   @@map("quote")
 }
 
@@ -678,6 +692,9 @@ model User {
   createdProcessTypes ProcessType[]             @relation("ProcessTypeCreatedBy")
   createdMaterials    Material[]                @relation("MaterialCreatedBy")
   priceChanges        ProcessTypePriceHistory[]
+
+  deactivatedFactories Factory[]  @relation("FactoryDeactivatedBy")
+  deactivatedManagers  Customer[] @relation("CustomerDeactivatedBy")
 
   assignedQuoteRequests  QuoteRequest[] @relation("QuoteRequestAssignedTo")
   dismissedQuoteRequests QuoteRequest[] @relation("QuoteRequestDismissedBy")

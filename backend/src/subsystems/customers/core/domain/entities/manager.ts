@@ -3,6 +3,9 @@ import { FactoryId } from '../value-objects/factory-id';
 import { Mail } from '../../../../../shared/domain/mail';
 import { Phone } from '../../../../../shared/domain/phone';
 import { DomainValidationError } from '../../../../../shared/domain/errors/domain-validation.error';
+import { Deactivation } from '../value-objects/deactivation.vo';
+import { ManagerValidationError } from '../errors/manager-validation.error';
+import { ManagerInactive } from '../errors/manager-inactive.error';
 
 export class Manager {
   private constructor(
@@ -15,6 +18,7 @@ export class Manager {
     private _active: boolean,
     private readonly _createdAt: Date,
     private _updatedAt: Date,
+    private _deactivation: Deactivation | null = null,
   ) {}
 
   // OPERATIONS
@@ -57,6 +61,7 @@ export class Manager {
     active: boolean,
     createdAt: Date = new Date(),
     updatedAt: Date = new Date(),
+    deactivation: Deactivation | null = null,
   ): Manager {
     return new Manager(
       ManagerId.create(id),
@@ -68,6 +73,7 @@ export class Manager {
       active,
       createdAt,
       updatedAt,
+      deactivation,
     );
   }
 
@@ -88,13 +94,40 @@ export class Manager {
     this._updatedAt = new Date();
   }
 
-  // DELETE (baja logica)
-  deactivate(): void {
+  // DELETE (baja logica): guarda la fecha, el motivo y el responsable.
+  deactivate(deactivation: Deactivation): void {
     if (!this._active) {
-      throw new Error('Manager is already inactive');
+      throw new ManagerInactive();
     }
     this._active = false;
-    this._updatedAt = new Date();
+    this._deactivation = deactivation;
+    this._updatedAt = deactivation.getAt();
+  }
+
+  /**
+   * Baja que acompaña a la de su fábrica (RN01): mismo instante y responsable, con el motivo fijo. Un encargado
+   * que ya estaba de baja la conserva tal cual. Devuelve si lo dio de baja.
+   */
+  deactivateWithFactory(factoryDeactivation: Deactivation): boolean {
+    if (!this._active) {
+      return false;
+    }
+    this.deactivate(Deactivation.cascadeOf(factoryDeactivation));
+    return true;
+  }
+
+  /**
+   * Vuelve a estar activo solo si se dio de baja junto con su fábrica, en esa baja. Los dados de baja por
+   * separado, o en una baja anterior de la fábrica, siguen inactivos. Devuelve si lo reactivó.
+   */
+  reactivateWithFactory(factoryDeactivation: Deactivation, now: Date): boolean {
+    if (this._active || !this._deactivation?.wasCausedBy(factoryDeactivation)) {
+      return false;
+    }
+    this._active = true;
+    this._deactivation = null;
+    this._updatedAt = now;
+    return true;
   }
 
   // VALIDATION HELPERS
@@ -102,7 +135,7 @@ export class Manager {
   private static requireName(name: string): string {
     const normalized = name.trim();
     if (!normalized) {
-      throw new DomainValidationError('Manager name cannot be empty');
+      throw new ManagerValidationError('firstName', 'Ingresá el nombre del encargado');
     }
     return normalized;
   }
@@ -113,20 +146,36 @@ export class Manager {
 
   private static toMail(mail: string | null): Mail | null {
     const trimmed = mail?.trim();
-    return trimmed ? Mail.create(trimmed) : null;
+    if (!trimmed) return null;
+    try {
+      return Mail.create(trimmed);
+    } catch (error) {
+      if (error instanceof DomainValidationError) {
+        throw new ManagerValidationError('mail', 'El email no tiene un formato válido');
+      }
+      throw error;
+    }
   }
 
   // El teléfono se valida y se guarda normalizado (sin separadores). Sólo al
   // crear o modificar: reconstruct() no revalida lo que ya está en la base.
   private static toPhone(phone: string | null): string | null {
     const trimmed = phone?.trim();
-    return trimmed ? Phone.create(trimmed).getValue() : null;
+    if (!trimmed) return null;
+    try {
+      return Phone.create(trimmed).getValue();
+    } catch (error) {
+      if (error instanceof DomainValidationError) {
+        throw new ManagerValidationError('phone', 'El teléfono no es válido: usá entre 8 y 15 dígitos');
+      }
+      throw error;
+    }
   }
 
   // Regla de negocio: el informe se envía por mail o por teléfono, hace falta al menos uno.
   private static assertHasContact(phone: string | null, mail: Mail | null): void {
     if (!phone && !mail) {
-      throw new DomainValidationError('Manager must have at least one contact: phone or mail');
+      throw new ManagerValidationError('mail', 'Ingresá al menos un email o un teléfono');
     }
   }
 
@@ -177,6 +226,10 @@ export class Manager {
   }
   isActive(): boolean {
     return this._active;
+  }
+  /** Los datos de la baja; `null` si está activo (o si se dio de baja antes de que se guardaran). */
+  getDeactivation(): Deactivation | null {
+    return this._deactivation;
   }
   getCreatedAt(): Date {
     return this._createdAt;

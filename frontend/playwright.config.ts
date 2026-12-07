@@ -51,6 +51,11 @@ export default defineConfig({
       grep: /@sprint2/,
       use: { ...devices['Desktop Chrome'] },
     },
+    {
+      name: 'sprint-3',
+      grep: /@sprint3/,
+      use: { ...devices['Desktop Chrome'] },
+    },
   ],
 
   webServer: {

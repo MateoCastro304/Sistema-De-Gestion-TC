@@ -15,7 +15,7 @@ Se leen bajo demanda; no se asume su contenido ni se copian acá.
 | Contrato de la API | **el vigente**: `docs/api-contract/API_CONTRACT_SPRINT_<n>.md` con el `<n>` más alto. El OpenAPI (`docs/api-contract/openapi/`) no se consulta |
 | Arquitectura del backend | `docs/arquitectura/backend.md` (anatomía del subsistema, errores, nombres, desvíos conocidos) |
 | Arquitectura del frontend | `docs/arquitectura/frontend.md` y sus guías: `frontend-estructura.md` (carpetas, reglas entre carpetas, nombres, roles), `frontend-shared.md` (componentes, `http`, `ApiError`) y `frontend-mocks.md` (mocks y usuarios de prueba) |
-| Pantallas y sus textos | el prototipo, `docs/prototipo/` (empezar por `fuente/CONTEXTO.md`; el `.dc.html` se busca con grep, no se lee entero) |
+| Pantallas, textos y estilos | **el prototipo vigente**: el HTML de un solo archivo de `docs/prototipo/` con la versión más alta (`node scripts/lib/fuentes.mjs prototipo`). Es enorme y casi sin saltos de línea: no se lee entero ni se le pasa grep; se busca con `node scripts/lib/fuentes.mjs prototipo buscar <texto>`. `docs/prototipo/fuente/` puede estar desactualizada: no se usa |
 | Decisiones | `docs/decisiones/` — ADR-013 (hexágono por subsistema) y ADR-014 (subsistemas y dueño de cada tabla) para fronteras |
 | Pruebas | Back: `docs/testing/pruebas-backend.md` y `backend/test/README.md`. Front: `docs/testing/pruebas-frontend.md` |
 
@@ -33,6 +33,7 @@ No asumir que un subsistema, módulo, puerto o modelo existe: verificarlo en `ba
 | Verificación rápida del front (en cada corte de paso) | `node scripts/verificar.mjs --front --rapido [--e2e e2e/<area>/<feature>]` |
 | Verificación completa del front (antes de revisar y de cerrar) | `node scripts/verificar.mjs --front` |
 | Contrato vigente / ruta de una HU | `node scripts/lib/fuentes.mjs contrato` · `node scripts/lib/fuentes.mjs hu <nn>` |
+| Prototipo vigente / buscar en él | `node scripts/lib/fuentes.mjs prototipo` · `node scripts/lib/fuentes.mjs prototipo buscar <texto> [--contexto <n>] [--max <n>]` |
 | Fronteras de todo el backend | `node .claude/hooks/fronteras.mjs --todo` |
 | Implementar una HU de backend | `/implementar-hu-backend HU-<nn>` |
 | Levantar el entorno (usuario) | `make dev-up` |
@@ -47,6 +48,10 @@ ella no se cierra un turno con cambios en `backend/` o `frontend/`.
 ## Flujo de trabajo: planificar todo, después avanzar paso a paso
 
 Vale para todo: una HU, un fix, un refactor y los cambios al propio harness.
+
+Cada HU se trabaja en su propia rama, creada desde `develop` actualizado:
+`feature/DTC-<xx>-<slug-en-inglés>-<frontend|backend>` (por ejemplo `feature/DTC-33-login-frontend`). La crea el
+desarrollador; la IA no trabaja una HU sobre `develop` ni `main`.
 
 1. **Comprender y analizar.** Solo se lee: objetivo, contexto, documentos y código involucrados.
 2. **Plan completo**, con todos los pasos numerados. Por cada paso: qué hace, qué archivos toca, cómo se
@@ -95,6 +100,7 @@ desarrollador lo pide.
 - Instalar dependencias o cambiar configuración (Vite, ESLint, tsconfig, Playwright, Nest, Jest) sin preguntar.
 - Tocar el backend en una HU de frontend, o el frontend en una de backend, sin que el plan lo diga.
 - Commitear o pushear sin que se lo pidan.
+- Agregar líneas de autoría (`Co-Authored-By`, "Generated with Claude Code") a un commit o un PR.
 
 ## Convenciones
 

@@ -5,7 +5,8 @@ export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
     path: 'prisma/migrations',
-    seed: 'ts-node -T prisma/seed.ts',
+    // Seed mínimo (SQL): corre también en producción, donde no hay ts-node. La demo es `npm run populate`.
+    seed: 'prisma db execute --file prisma/seed/minimal.sql',
   },
   datasource: {
     url: env('DATABASE_URL'),

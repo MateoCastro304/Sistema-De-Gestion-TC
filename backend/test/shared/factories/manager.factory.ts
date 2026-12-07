@@ -36,7 +36,18 @@ export function aManagerBody(overrides: ManagerBodyOverrides = {}) {
   };
 }
 
-type ManagerOverrides = { factoryId?: number; name?: string; lastName?: string; phone?: string; mail?: string };
+type ManagerOverrides = {
+  factoryId?: number;
+  name?: string;
+  lastName?: string;
+  phone?: string;
+  mail?: string;
+  isActive?: boolean;
+  /** Datos de baja. Con `isActive: false` y sin fecha, se usa la fecha actual. */
+  deactivatedAt?: Date;
+  deactivationReason?: string | null;
+  deactivatedByUserId?: number | null;
+};
 
 /**
  * Persists a manager (table `manager_customer`, Prisma model `Customer`).
@@ -47,6 +58,7 @@ type ManagerOverrides = { factoryId?: number; name?: string; lastName?: string; 
 export async function createManager(overrides: ManagerOverrides = {}) {
   const factoryId = overrides.factoryId ?? (await createFactory()).id;
   const n = nextSequence();
+  const isActive = overrides.isActive ?? true;
 
   return getPrisma().customer.create({
     data: {
@@ -56,6 +68,10 @@ export async function createManager(overrides: ManagerOverrides = {}) {
       lastName: overrides.lastName ?? `Apellido ${n}`,
       phone: overrides.phone ?? '+54 9 351 555-1234',
       mail: overrides.mail ?? `encargado${n}@proveedor.test`,
+      isActive,
+      deactivatedAt: isActive ? null : (overrides.deactivatedAt ?? new Date()),
+      deactivationReason: isActive ? null : (overrides.deactivationReason ?? null),
+      deactivatedByUserId: isActive ? null : (overrides.deactivatedByUserId ?? null),
     },
   });
 }
