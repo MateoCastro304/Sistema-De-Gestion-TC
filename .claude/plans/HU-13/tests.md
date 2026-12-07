@@ -1,4 +1,4 @@
-| 113 | U | `RFU.spec` › no admite otro mientras la URL del pendiente esté vigente, incluso a los 30 minutos exactos | ✅ || 112 | U | `CONF.spec` › si falla deleteObject, falla sin cambiar nada | ✅ || 110 | U | `RFU.spec` › con un pendiente de URL vencida › si falla deleteObject, falla sin cambiar los registros | ✅ || 109 | U | `RFU.spec` › con un pendiente de URL vencida › si falla statObject, falla sin cambiar los registros | ✅ || 103 | U | `CONF.spec` › descarta registro y objeto si el tamaño no coincide, y libera el grupo | ✅ |# Plan de tests — HU-13 Registrar solicitud de cotización✅ |✅ |✅ |✅ |✅ |✅ |✅ |
+| 92 | U | `UPL.spec` › informa el archivo inválido antes que la solicitud cerrada o inexistente. Integración diferida (Dec. 8) | ✅ || 48 | U | `UPL.spec` › rechaza una solicitud CONCLUDED o DISMISSED. Integración diferida (Dec. 8) | ✅ || 47 | U | `UPL.spec` › admite una solicitud en PENDING e IN_QUOTATION | ✅ || 78 | U | `UPL.spec` › rechaza un segundo PDF de la solicitud en `type`; `RFU.spec` › no admite otro mientras la URL del pendiente esté vigente | ✅ || 39 | U | `UPL.spec` › rechaza un segundo PDF de la solicitud en `type`; `RFU.spec` › no admite otro si hay uno confirmado | ✅ || 79 | U | `REG.spec` › con encargado inexistente en la fábrica y EC no disponible gana ManagerNotInFactory | ✅ || 76 | U | `REG.spec` › con encargado dado de baja y EC no disponible gana RequesterInactive | ✅ || 24 | U | `REG.spec` › rechaza cuando no hay ningún EC activo | ✅ || 22 | U | `REG.spec` › rechaza a un usuario activo sin rol EC | ✅ || 21 | U | `REG.spec` › rechaza a un EC dado de baja | ✅ || 10 | U | `REG.spec` › toma como hoy la fecha del negocio, no la de UTC | ✅ || 113 | U | `RFU.spec` › no admite otro mientras la URL del pendiente esté vigente, incluso a los 30 minutos exactos | ✅ || 112 | U | `CONF.spec` › si falla deleteObject, falla sin cambiar nada | ✅ || 110 | U | `RFU.spec` › con un pendiente de URL vencida › si falla deleteObject, falla sin cambiar los registros | ✅ || 109 | U | `RFU.spec` › con un pendiente de URL vencida › si falla statObject, falla sin cambiar los registros | ✅ || 103 | U | `CONF.spec` › descarta registro y objeto si el tamaño no coincide, y libera el grupo | ✅ |# Plan de tests — HU-13 Registrar solicitud de cotización✅ |✅ |✅ |✅ |✅ |✅ |✅ |
 
 Escrito por: principal. Ubica cada escenario de `escenarios.md` en un nivel y un archivo. **No se quitan ni
 se reescriben escenarios**: si uno sobra, se marca como ya cubierto con la cita, y el revisor lo controla.
@@ -138,6 +138,10 @@ Cada escenario va **una sola vez**, en el nivel más bajo que lo puede demostrar
 | 111 | U | `PRG.spec` › `execute` › si falla el borrado del objeto, conserva el registro y lo reintenta en la corrida siguiente | ⏳ |
 | 112 | U | `CONF.spec` › `execute` › si falla el borrado al descartar por tamaño, falla sin cambios | ⏳ |
 | 113 | U | `UPL.spec` › `execute` › a los 30 minutos exactos el PDF pendiente sigue ocupando el límite | ⏳ |
+| 114 | U | `CONF.spec` › si falla statObject, falla sin cambiar nada | ✅ |
+| 115 | U | `CONF.spec` › confirma después de 24 horas si el archivo sigue disponible | ✅ |
+| 116 | U | `UPL.spec` › en una solicitud cerrada con el PDF ocupado gana el 409. Integración diferida (Dec. 8) | ✅ |
+| 117 | I | `INT-DOC` › reemplazo del PDF › dos pedidos simultáneos de `REQUEST_PDF`: un 201 y un 400 en `type` | ⏳ |
 
 Niveles: **U** unitario · **I** integración (lo escribe el autor-tests) · **—** sin test, con motivo · **→** ya
 cubierto, con la cita.
@@ -170,8 +174,8 @@ tamaño, extensión) lo toma `DP`/DTO antes de leer la solicitud, salvo el segun
 
 | | Previsto | Real |
 | --- | --- | --- |
-| Unitarias | 31 escenarios (más los `it` propios de entidades y repositorios en memoria) | |
-| Integración | 63 escenarios | |
+| Unitarias | 34 escenarios (más los `it` propios de entidades y repositorios en memoria) | |
+| Integración | 64 escenarios | |
 
 ## Revisión manual
 

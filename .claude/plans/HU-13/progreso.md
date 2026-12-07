@@ -1,6 +1,6 @@
 # Progreso — HU-13 Registrar solicitud de cotización
 
-Estado: esperando-aprobacion (paso 4)
+Estado: esperando-aprobacion (paso 6)
 Plan aprobado: sí (2026-12-07)
 Rama: feat/hu-13-registrar-solicitud-cotizacion
 HU: `docs/dominio/historias-de-usuario/sprint3/hu-13-registrar-solicitud-de-cotizacion.md`
@@ -22,9 +22,9 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | --- | --- | --- | --- | --- | --- |
 | 1 | Errores compartidos: familias de `shared/domain/errors/` y su traducción en el filtro global (`code`, `details`) + specs | `shared/domain/errors/**`, `shared/http/filters/all-exceptions.filter.ts` | `verificar.mjs --rapido` | ✅ | sí |
 | 2 | Dominio de `quoting`: entidad `QuoteRequest`, política de documentos (`DocumentPolicy`), errores + specs | `subsystems/quoting/core/domain/**` | `verificar.mjs --rapido` | ✅ | sí |
-| 3 | Subsistema `files`: entidad, `FileStoragePort`, `FileRepository`, casos de uso de registro y confirmación + specs (fakes en memoria) | `subsystems/files/core/**`, `subsystems/files/infrastructure/persistence/in-memory/**` | `verificar.mjs --rapido` | ✅ | |
-| 4 | Puertos y casos de uso de `quoting` + specs con fakes: alta, listado, detalle, asignables, pedir subida, confirmar | `subsystems/quoting/core/domain/ports/**`, `core/application/**`, `infrastructure/persistence/in-memory/**` | `verificar.mjs --rapido` | ⏳ | |
-| 5 | Casos de uso que `quoting` consume en `customers` e `identity` (`FindRequester`, `ListActiveUsersByRole`) + método de repositorio + specs | `subsystems/customers/**`, `subsystems/identity/**` (ver detalle en el plan) | `verificar.mjs --rapido` | ⏳ | |
+| 3 | Subsistema `files`: entidad, `FileStoragePort`, `FileRepository`, casos de uso de registro y confirmación + specs (fakes en memoria) | `subsystems/files/core/**`, `subsystems/files/infrastructure/persistence/in-memory/**` | `verificar.mjs --rapido` | ✅ | sí |
+| 4 | Puertos y casos de uso de `quoting` + specs con fakes: alta, listado, detalle, asignables, pedir subida, confirmar | `subsystems/quoting/core/domain/ports/**`, `core/application/**`, `infrastructure/persistence/in-memory/**` | `verificar.mjs --rapido` | ✅ | sí |
+| 5 | Casos de uso que `quoting` consume en `customers` e `identity` (`FindRequester`, `ListActiveUsersByRole`) + método de repositorio + specs | `subsystems/customers/**`, `subsystems/identity/**` (ver detalle en el plan) | `verificar.mjs --rapido` | ✅ | |
 | 6 | Persistencia: repositorios Prisma de `quoting` y `files` + mappers (sin cambio de esquema) | `subsystems/quoting/infrastructure/persistence/prisma/**`, `subsystems/files/infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ⏳ | |
 | 7 | Almacenamiento: adaptador de `FileStoragePort` (S3) y configuración. SDK de AWS aprobado | `subsystems/files/infrastructure/external/**`, `config/**`, `package.json` | `verificar.mjs --rapido` | ⏳ | |
 | 8 | HTTP y módulos: DTO, controllers, mappers de respuesta, ACL, `QuotingModule`, `FilesModule`, `AppModule` | `subsystems/quoting/infrastructure/{http,acl}/**`, `*.module.ts`, `app.module.ts` | `verificar.mjs --rapido` | ⏳ | |
@@ -101,6 +101,17 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
   4. Segundo PDF sobre solicitud cerrada: `409`.
   Solo el paso 3, con `quoting` y `files` separados. No avanzar al paso 4 sin revisión.
 
+- 2026-12-07 — Aprobación del paso 3 y del paso 4:
+  1. Dos `REQUEST_PDF` simultáneos: la regla se garantiza ante concurrencia real; preferencia por índice único parcial. Antes de la migración, presentar el SQL exacto, columnas y condiciones, cómo contempla pendientes y confirmados, cómo maneja el repositorio el conflicto y qué recibe `quoting`. No aplicar nada; se decide antes del paso 6.
+  2. `code: INTERNAL_SERVER_ERROR`: aceptado para el paso 8, verificando que los módulos existentes mantienen su comportamiento y que el campo es compatible con sus contratos.
+  Solo el paso 4. No avanzar al paso 5 sin revisión.
+
+- 2026-12-07 — Aprobación del paso 5:
+  1. Consultas en `customers` e `identity`, más la búsqueda de usuario por id (muestra al asignado aunque esté de baja). Solo por casos de uso exportados y ACL.
+  2. Sin el fix de fábricas: `factory.code` = `null` temporal, sin inventarlo y sin migración. `paymentTerms` desde `pay_method` si es el mismo concepto y el formato es compatible. Documentar la limitación.
+  3. Índice único parcial `file_request_pdf_key` aprobado (SQL del corte del paso 4). Autorizado actualizar `cambios-bdd-sprint3.md`. Verificar antes columnas, tipos e `is_active` contra el esquema real de PostgreSQL. `P2002` → `SLOT_OCCUPIED` solo si es de este índice. La migración la genera el desarrollador en el paso 6; no ejecutar ni aplicar nada.
+  4. Solo el paso 5. Al terminar: archivos, qué hace cada caso de uso, tests y verificación, cómo se resuelve el usuario de baja, cómo quedó documentado `factory.code`, y confirmar que no hubo migraciones ni paso 6.
+
 ## Pendientes
 
 - Paso 12: documentar en `backend.md` la excepción de borrado físico (autorizada).
@@ -108,8 +119,10 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - Antes del paso 11: `authorization.int.spec.ts` › route inventory falla con `read ECONNRESET` también con el filtro de HEAD (previo a la HU).
 - autor-tests: lanzarlo en el paso 10 (aprobado).
 - Paso 12: sumar a la excepción de borrado físico el `REQUEST_PDF` pendiente reemplazado.
-- Al empezar el paso 4: que el analista incorpore a `escenarios.md` las respuestas del paso 3 (500, 409, confirmar después de 24 h).
-- Antes del paso 6: la base no impide dos `REQUEST_PDF` por solicitud; decidir índice único parcial (migración) o bloqueo en el repositorio.
+- Limitación `factory.code` = `null` (DOC-23 en inconsistencias): corregir con el fix de fábricas. La entrada DOC prevista para los ids del alta pasa a ser DOC-24.
+- Paso 8: el adaptador a `customers` pone `code: null` y toma `paymentTerms` de `payMethod`; los DTO acotan los ids al rango de un entero.
+- Antes del paso 6: `search` sin acentos sobre encargado y fábrica (escenario 59) contra BD3-P2 (`ILIKE`).
+- Paso 6: índice `file_request_pdf_key` (aprobado). Verificar columnas, tipos e `is_active` en PostgreSQL antes; el desarrollador genera la migración; actualizar `cambios-bdd-sprint3.md` L472.
 - Paso 8: el filtro global no emite `code: INTERNAL_SERVER_ERROR` en los 500; propuesta de agregarlo, a la espera de aprobación.
 
 ## Bitácora
@@ -117,3 +130,5 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-07 — Plan aprobado. Paso 1 hecho: familias de errores y filtro global. `--rapido` en verde; completa 340/341 (fallo previo).
 - 2026-12-07 — Paso 2 hecho: dominio de `quoting`. `--rapido` en verde (735/735). `rules/backend.md` alineada con el filtro global.
 - 2026-12-07 — Paso 3 hecho: subsistema `files` (core y fakes). `--rapido` en verde (766/766). Se sumó `ListConfirmedFiles`.
+- 2026-12-07 — Paso 4 hecho: puertos y casos de uso de `quoting`. `--rapido` en verde (793/793). Escenarios 114-117.
+- 2026-12-07 — Paso 5 hecho: `FindRequester`, `ListActiveUsersByRole`, `FindUserFullName`. `--rapido` en verde (805/805); completa: integración 339/341 (ECONNRESET previo y un timeout intermitente de `supplier`, que solo pasa).

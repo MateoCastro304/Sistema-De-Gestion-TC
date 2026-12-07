@@ -28,6 +28,7 @@ Diferencias entre documentos detectadas durante la reorganización de la documen
 | DOC-20 | Alta de proveedores por el Jefe de Taller: matriz de permisos frente a lo implementado | Abierta |
 | DOC-21 | Formatos de la documentación: HU-13, CU-13 y RNF17 frente al flujo de vistas previas | Decidida en el contrato (D-59) |
 | DOC-22 | Documentación de una solicitud cancelada: HU-13 frente a la subida previa | Resuelta (05/12/2026): la documentación se sube después del alta (D-57, D-87) |
+| DOC-23 | `factory.code` en las solicitudes de cotización: contrato frente a la base sin la columna | Limitación temporal: `null` hasta el fix de fábricas |
 
 ---
 
@@ -158,3 +159,11 @@ La [matriz de permisos](../dominio/Matriz%20de%20permisos.md) da al JT el alta d
 
 > **Resuelta el 05/12/2026.** El equipo definió que la solicitud se registra primero y la documentación se sube después, ya asociada a ella: si se cancela antes de confirmar, no se guarda nada y no hay archivos sueltos (D-57 y D-87 del contrato).
 
+### DOC-23 · Código de fábrica en las solicitudes de cotización
+
+El [contrato del Sprint 3](../api-contract/API_CONTRACT_SPRINT_3.md) (§3.11) devuelve `factory.code` y `factory.paymentTerms` en las solicitudes. La columna `code` no existe: la agrega el [fix de fábricas](../dominio/historias-de-usuario/sprint3/fix-fabricas-codigo-condicion-de-pago-y-baja.md) con su migración ([cambios de base del Sprint 3](../database/cambios-bdd-sprint3.md), §8), todavía sin implementar. HU-13 se implementa sin ese fix:
+
+- `factory.code` es **siempre `null`**: no se inventa ni se genera un código.
+- `factory.paymentTerms` sale de la columna actual `pay_method`, que es la que el fix renombra a `payment_terms`. Hoy admite hasta 255 caracteres y el contrato la limita a 200.
+
+**Al implementar el fix:** `FindRequester` (`customers`) tiene que devolver el código y la condición de pago renombrada, y el adaptador de `quoting` pasarlos.
