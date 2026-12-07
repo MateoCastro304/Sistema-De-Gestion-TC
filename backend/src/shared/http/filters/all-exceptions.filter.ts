@@ -1,10 +1,7 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { Request, Response } from 'express';
-
-interface ErrorDetail {
-  field: string;
-  message: string;
-}
+import type { ErrorDetail } from '../../domain/errors/error-detail';
+import { DomainErrorTranslation } from './domain-error-translation';
 
 const STATUS_NAMES: Record<number, string> = {
   400: 'Bad Request',
@@ -12,6 +9,7 @@ const STATUS_NAMES: Record<number, string> = {
   403: 'Forbidden',
   404: 'Not Found',
   409: 'Conflict',
+  422: 'Unprocessable Content',
   500: 'Internal Server Error',
   503: 'Service Unavailable',
 };
@@ -20,6 +18,8 @@ const STATUS_NAMES: Record<number, string> = {
  * Red de seguridad global: todo lo que no atrapó el filtro de un módulo
  * (errores del ValidationPipe, ParseIntPipe, rutas inexistentes, 401/403,
  * bugs) sale con el mismo formato que exige components/schemas/Error.yaml.
+ *
+ * También traduce las familias de errores de dominio (`DomainErrorTranslation`).
  *
  * `message` queda siempre como string: el frontend lee `message` y `field`
  * del cuerpo (shared/api/http.ts).
@@ -37,8 +37,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
     let message = 'Unexpected error.';
     let details: ErrorDetail[] | undefined;
     let extra: Record<string, unknown> = {};
+    const translation = DomainErrorTranslation.of(exception);
 
-    if (exception instanceof HttpException) {
+    if (translation) {
+      statusCode = translation.statusCode;
+      message = translation.message;
+      details = translation.details ? [...translation.details] : undefined;
+      extra = { code: translation.code };
+    } else if (exception instanceof HttpException) {
       statusCode = exception.getStatus();
       const body = exception.getResponse();
 
