@@ -10,6 +10,7 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate-dev": "npx prisma migrate dev",
     "prisma:migrate-deploy": "npx prisma migrate deploy",
+    "populate": "ts-node -T prisma/populate.ts",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",

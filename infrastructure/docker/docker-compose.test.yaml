@@ -31,8 +31,8 @@ services:
     build:
       context: ../../backend
       dockerfile: Dockerfile
-      # No production: el seed corre con ts-node (devDependency) sobre prisma/seed.ts,
-      # y esa imagen no tiene ni las devDependencies ni el codigo fuente.
+      # No production: se mantiene el target build por compatibilidad. El seed minimo
+      # (prisma/seed/minimal.sql) tambien corre en production; la demo (populate) no.
       target: build
     restart: 'no'
     env_file:

@@ -154,7 +154,7 @@ export default tseslint.config(
     // Patches Module._resolveFilename, an undocumented Node internal with no
     // types in @types/node. There is no type-safe way to express this, so
     // the unsafe-* rules are off for this one file instead of elsewhere.
-    files: ['prisma/seed.ts'],
+    files: ['prisma/populate.ts'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',

@@ -16,7 +16,10 @@ export class FactoryActiveQuotationsAdapter extends FactoryActiveQuotationsPort 
 
   async findBlockingQuotations(factoryId: number): Promise<BlockingQuotation[]> {
     const quotes = await this.clients.current().quote.findMany({
-      where: { status: { in: ['DRAFT', 'QUOTED'] }, quoteRequest: { managerFactoryId: factoryId } },
+      where: {
+        status: { scope: 'QUOTE', name: { in: ['DRAFT', 'QUOTED'] } },
+        quoteRequest: { managerFactoryId: factoryId },
+      },
       select: { id: true, sequence: true, quoteRequest: { select: { number: true } } },
       orderBy: { id: 'asc' },
     });

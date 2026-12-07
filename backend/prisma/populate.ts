@@ -1,10 +1,12 @@
-// Seed de datos de demo para desarrollo: 5 rubros, 5 proveedores y 8 fabricas
+// Datos de demo para desarrollo: 5 rubros, 5 proveedores y 8 fabricas
 // con 1 a 3 encargados cada una, y un usuario por rol (admin, recepcion,
 // cotizacion, tecnico, taller, reportes) y un superadmin con todos los roles,
 // para probar la sesion y los permisos.
 // Idempotente: se puede ejecutar varias veces.
+// Lo minimo para que el sistema funcione (los estados) esta en `prisma/seed/minimal.sql`
+// y corre con `npx prisma db seed`: este comando es aparte y solo para desarrollo.
 //
-//   npx prisma db seed        (o `make seed`)
+//   npm run populate        (o `make populate`)
 //
 // Cada usuario tiene su contrasenia fija en DEV_USERS (se guarda solo el hash).
 // Son publicas: sirven unicamente en bases de desarrollo descartables.
@@ -205,7 +207,7 @@ const FACTORIES: {
 
 async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production') {
-    throw new Error('El seed carga datos de demostracion: no se ejecuta con NODE_ENV=production.');
+    throw new Error('populate carga datos de demostracion: no se ejecuta con NODE_ENV=production.');
   }
 
   // Rubros: Category.name no es unico en el schema, se busca por nombre.
