@@ -27,7 +27,8 @@
 - **Enunciado:** Todo pedido de cotización proviene de un **encargado** que pertenece a una **fábrica cliente**.
   - De la fábrica se registran: nombre, **código**, condición de persona física o jurídica, CUIT, dirección, rubro y condición de pago (texto, opcional).
   - El **código de fábrica** tiene exactamente 3 caracteres (letras, números o ambos), lo elige el encargado de recepción al registrar la fábrica, es **único sin distinguir mayúsculas**, **no se modifica** y **no se reutiliza** aunque la fábrica se dé de baja.
-  - Al dar de baja una fábrica, **se dan de baja también sus encargados**; los encargados dados de baja, o de una fábrica dada de baja, no se ofrecen al registrar una solicitud.
+  - Al dar de baja una fábrica, **se dan de baja también sus encargados**; los encargados dados de baja, o de una fábrica dada de baja, no se ofrecen al registrar una solicitud. La baja no se admite si la fábrica tiene cotizaciones que no están en un estado final. Se registran la fecha, el motivo (opcional) y el usuario de la baja.
+  - Una fábrica dada de baja **se reactiva al registrarla de nuevo con su CUIT**, y con ella vuelven los encargados que se dieron de baja junto con ella; los dados de baja por separado no se reactivan.
   - De cada encargado se registran: nombre, apellido, correo electrónico, teléfono y fábrica a la que pertenece.
   - Una fábrica puede tener varios encargados de distintas áreas solicitando cotizaciones.
   - Si el solicitante es un **particular**, se registra igualmente como encargado asociado a una fábrica cliente de rubro **«Particular»**.

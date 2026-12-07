@@ -1,151 +1,227 @@
 import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
 
-import { startTestApp, stopTestApp, getPrisma } from '../../shared/harness/test-app';
+import { startTestApp, stopTestApp } from '../../shared/harness/test-app';
 import { Api, signInAs } from '../../shared/harness/auth';
-import { expectData, expectError, expectNoContent } from '../../shared/contract/envelopes';
+import { ROLES_WITHOUT_ACCESS, signInEachRole } from '../../shared/harness/roles';
+import { expectData } from '../../shared/contract/envelopes';
+import { expectErrorCode } from '../../shared/contract/errors';
 import { createCategory } from '../../shared/factories/category.factory';
-import { aFactoryBody, createFactory } from '../../shared/factories/factory.factory';
+import { createFactory } from '../../shared/factories/factory.factory';
+import { createManager } from '../../shared/factories/manager.factory';
+import { clearCustomersTables } from '../../shared/factories/customers-db';
 
-describe('Factories', () => {
+const FACTORY_KEYS = [
+  'active',
+  'activeManagerCount',
+  'address',
+  'categoryId',
+  'code',
+  'cuit',
+  'id',
+  'legalName',
+  'paymentTerms',
+];
+
+describe('Factories (lectura)', () => {
   let app: INestApplication;
   let api: Api;
+  let others: Record<string, Api>;
 
   beforeAll(async () => {
     app = await startTestApp();
     api = await signInAs(app, 'ERP');
+    others = await signInEachRole(app, ['EC', ...ROLES_WITHOUT_ACCESS]);
   });
 
   afterAll(async () => {
+    await clearCustomersTables();
     await stopTestApp();
   });
 
   beforeEach(async () => {
-    await getPrisma().customer.deleteMany(); // hijas primero
-    await getPrisma().factory.deleteMany();
-    await getPrisma().category.deleteMany(); // limpieza de datos, no del contenedor
-  });
-
-  describe('POST /factories', () => {
-    it('registra una fábrica', async () => {
-      const category = await createCategory();
-      const body = aFactoryBody({ categoryId: category.id });
-
-      const res = await api.post('/factories').send(body);
-
-      const factory = expectData(res, 201);
-      expect(factory).toMatchObject({
-        id: expect.any(String),
-        legalName: body.legalName,
-        cuit: body.cuit.replace(/-/g, ''),
-        categoryId: String(category.id),
-      });
-
-      const saved = await getPrisma().factory.findUnique({ where: { id: Number(factory.id) } });
-      expect(saved).toMatchObject({ name: body.legalName, categoryId: category.id });
-    });
-
-    it('rechaza un cuit con formato inválido y no guarda nada', async () => {
-      const category = await createCategory();
-
-      const res = await api.post('/factories').send(aFactoryBody({ categoryId: category.id, cuit: '123' }));
-
-      expectError(res, 400, 'Bad Request', ['cuit']);
-      expect(await getPrisma().factory.count()).toBe(0);
-    });
-
-    it('rechaza un cuit ya registrado', async () => {
-      const existing = await createFactory();
-      const category = await createCategory();
-      const d = existing.cuit;
-
-      const res = await api
-        .post('/factories')
-        .send(aFactoryBody({ categoryId: category.id, cuit: `${d.slice(0, 2)}-${d.slice(2, 10)}-${d.slice(10)}` }));
-
-      expectError(res, 409, 'Conflict');
-      expect(await getPrisma().factory.count()).toBe(1); // solo la que ya existía
-    });
+    await clearCustomersTables();
   });
 
   describe('GET /factories', () => {
-    it('lista las fábricas, con el total', async () => {
-      await createFactory();
-      await createFactory();
+    it('lista solo las activas, por nombre, con el total, la página y el límite', async () => {
+      const category = await createCategory();
+      const zeta = await createFactory({ name: 'Zeta SA', code: 'ZET', categoryId: category.id });
+      const alfa = await createFactory({ name: 'Alfa SA', code: 'ALF', categoryId: category.id });
+      await createFactory({ name: 'Baja SA', code: 'BAJ', categoryId: category.id, isActive: false });
 
       const res = await api.get('/factories');
 
       expect(res.status).toBe(200);
-      expect(res.body.items).toHaveLength(2);
+      expect(Object.keys(res.body).sort()).toEqual(['items', 'limit', 'page', 'total']);
+      expect(res.body.page).toBe(1);
+      expect(res.body.limit).toBe(20);
       expect(res.body.total).toBe(2);
+      expect(res.body.items).toHaveLength(2);
       expect(res.body.items[0]).toMatchObject({
-        id: expect.any(String),
-        legalName: expect.any(String),
-        cuit: expect.any(String),
-        categoryId: expect.any(String),
+        id: String(alfa.id),
+        legalName: 'Alfa SA',
+        code: 'ALF',
+        cuit: alfa.cuit,
+        categoryId: String(category.id),
+        activeManagerCount: 0,
       });
+      expect(res.body.items[1].id).toBe(String(zeta.id));
+    });
+
+    it('con includeInactive incluye las dadas de baja con active false', async () => {
+      await createFactory({ name: 'Activa SA' });
+      const dead = await createFactory({ name: 'Baja SA', isActive: false });
+
+      const res = await api.get('/factories?includeInactive=true');
+
+      expect(res.status).toBe(200);
+      expect(res.body.total).toBe(2);
+      const item = res.body.items.find((i: { id: string }) => i.id === String(dead.id));
+      expect(item.active).toBe(false);
+    });
+
+    it('cuenta en activeManagerCount solo a los encargados activos', async () => {
+      const factory = await createFactory();
+      await createManager({ factoryId: factory.id });
+      await createManager({ factoryId: factory.id });
+      await createManager({ factoryId: factory.id, isActive: false });
+
+      const res = await api.get('/factories');
+
+      expect(res.status).toBe(200);
+      expect(res.body.items[0].activeManagerCount).toBe(2);
+    });
+
+    it('pagina con page y limit, y el total no depende del límite', async () => {
+      await createFactory({ name: 'A Fábrica' });
+      await createFactory({ name: 'B Fábrica' });
+      await createFactory({ name: 'C Fábrica' });
+
+      const first = await api.get('/factories?limit=1');
+      const second = await api.get('/factories?page=2&limit=2');
+
+      expect(first.status).toBe(200);
+      expect(first.body.items).toHaveLength(1);
+      expect(first.body.total).toBe(3);
+      expect(second.status).toBe(200);
+      expect(second.body).toMatchObject({ page: 2, limit: 2, total: 3 });
+      expect(second.body.items.map((i: { legalName: string }) => i.legalName)).toEqual(['C Fábrica']);
+    });
+  });
+
+  describe('GET /factories (filtros)', () => {
+    it.each([
+      ['nombre sin acentos ni mayúsculas', 'METALURGICA'],
+      ['código en minúsculas', 'msj'],
+      ['CUIT con guiones', '30-71555999-4'],
+      ['CUIT sin guiones', '30715559994'],
+    ])('busca por %s', async (_name, search) => {
+      await createFactory({ name: 'Metalúrgica San Justo', code: 'MSJ', cuit: '30715559994' });
+      await createFactory({ name: 'Otra Fábrica', code: 'OTR' });
+
+      const res = await api.get('/factories').query({ search });
+
+      expect(res.status).toBe(200);
+      expect(res.body.items.map((i: { code: string }) => i.code)).toEqual(['MSJ']);
+      expect(res.body.total).toBe(1);
+    });
+
+    it('filtra por rubro, y un rubro inexistente da una lista vacía', async () => {
+      const a = await createCategory();
+      const b = await createCategory();
+      const inA = await createFactory({ categoryId: a.id });
+      await createFactory({ categoryId: b.id });
+
+      const byCategory = await api.get(`/factories?categoryId=${a.id}`);
+      const unknown = await api.get('/factories?categoryId=999999');
+
+      expect(byCategory.status).toBe(200);
+      expect(byCategory.body.items.map((i: { id: string }) => i.id)).toEqual([String(inA.id)]);
+      expect(unknown.status).toBe(200);
+      expect(unknown.body.items).toEqual([]);
+      expect(unknown.body.total).toBe(0);
+    });
+  });
+
+  describe('permisos de lectura', () => {
+    it('ERP y EC pueden listar y leer una fábrica', async () => {
+      const factory = await createFactory();
+
+      for (const who of [api, others.EC]) {
+        expect((await who.get('/factories')).status).toBe(200);
+        expect((await who.get(`/factories/${factory.id}`)).status).toBe(200);
+      }
+    });
+
+    it.each(ROLES_WITHOUT_ACCESS)('responde 403 a la sesión de %s', async (role) => {
+      const factory = await createFactory();
+
+      const list = await others[role].get('/factories');
+      const one = await others[role].get(`/factories/${factory.id}`);
+
+      expectErrorCode(list, 403, 'Forbidden', 'FORBIDDEN');
+      expectErrorCode(one, 403, 'Forbidden', 'FORBIDDEN');
+    });
+
+    it('responde 401 sin sesión', async () => {
+      const factory = await createFactory();
+
+      const list = await request(app.getHttpServer()).get('/factories');
+      const one = await request(app.getHttpServer()).get(`/factories/${factory.id}`);
+
+      expectErrorCode(list, 401, 'Unauthorized', 'UNAUTHENTICATED');
+      expectErrorCode(one, 401, 'Unauthorized', 'UNAUTHENTICATED');
     });
   });
 
   describe('GET /factories/:id', () => {
-    it('devuelve la fábrica', async () => {
-      const existing = await createFactory();
+    it('devuelve el recurso completo, con la condición de pago nula si no tiene', async () => {
+      const category = await createCategory();
+      const factory = await createFactory({ code: 'ABC', categoryId: category.id, paymentTerms: null });
+      await createManager({ factoryId: factory.id });
 
-      const res = await api.get(`/factories/${existing.id}`);
+      const res = await api.get(`/factories/${factory.id}`);
 
-      expect(expectData(res, 200)).toMatchObject({ id: String(existing.id), legalName: existing.name });
+      const body = expectData(res, 200);
+      expect(Object.keys(body).sort()).toEqual(FACTORY_KEYS);
+      expect(body).toEqual({
+        id: String(factory.id),
+        legalName: factory.name,
+        code: 'ABC',
+        cuit: factory.cuit,
+        categoryId: String(category.id),
+        address: factory.address,
+        paymentTerms: null,
+        active: true,
+        activeManagerCount: 1,
+      });
+    });
+
+    it('devuelve la fábrica dada de baja con su historial de encargados', async () => {
+      const factory = await createFactory({ isActive: false });
+      const manager = await createManager({ factoryId: factory.id, isActive: false });
+
+      const one = await api.get(`/factories/${factory.id}`);
+      const managers = await api.get(`/managers?factoryId=${factory.id}&includeInactive=true`);
+
+      expect(expectData(one, 200)).toMatchObject({ id: String(factory.id), active: false });
+      expect(managers.status).toBe(200);
+      expect(managers.body.items.map((m: { id: string; isActive: boolean }) => [m.id, m.isActive])).toEqual([
+        [String(manager.id), false],
+      ]);
     });
 
     it('responde 404 si no existe', async () => {
       const res = await api.get('/factories/999999');
 
-      expectError(res, 404, 'Not Found');
-    });
-  });
-
-  describe('PATCH /factories/:id', () => {
-    it('actualiza la razón social', async () => {
-      const existing = await createFactory();
-
-      const res = await api.patch(`/factories/${existing.id}`).send({ legalName: 'Nuevo Nombre S.A.' });
-
-      expect(expectData(res, 200)).toMatchObject({ id: String(existing.id), legalName: 'Nuevo Nombre S.A.' });
-      const saved = await getPrisma().factory.findUnique({ where: { id: existing.id } });
-      expect(saved?.name).toBe('Nuevo Nombre S.A.');
+      expectErrorCode(res, 404, 'Not Found', 'FACTORY_NOT_FOUND');
     });
 
-    it('rechaza modificar el cuit (inmutable) y no cambia nada', async () => {
-      const existing = await createFactory();
+    it('responde 400 con un id que no es numérico', async () => {
+      const res = await api.get('/factories/abc');
 
-      const res = await api.patch(`/factories/${existing.id}`).send({ cuit: '30-11111111-1' });
-
-      expectError(res, 400, 'Bad Request');
-      const saved = await getPrisma().factory.findUnique({ where: { id: existing.id } });
-      expect(saved?.cuit).toBe(existing.cuit);
-    });
-
-    it('responde 404 si no existe', async () => {
-      const res = await api.patch('/factories/999999').send({ legalName: 'X' });
-
-      expectError(res, 404, 'Not Found');
-    });
-  });
-
-  describe('PATCH /factories/:id/deactivate', () => {
-    it('da de baja lógica la fábrica (el registro se conserva)', async () => {
-      const existing = await createFactory();
-
-      const res = await api.patch(`/factories/${existing.id}/deactivate`);
-
-      expectNoContent(res);
-      const saved = await getPrisma().factory.findUnique({ where: { id: existing.id } });
-      expect(saved).not.toBeNull(); // baja lógica: el registro se conserva
-      expect(saved?.isActive).toBe(false);
-    });
-
-    it('responde 404 si no existe', async () => {
-      const res = await api.patch('/factories/999999/deactivate');
-
-      expectError(res, 404, 'Not Found');
+      expectErrorCode(res, 400, 'Bad Request', 'INVALID_PATH_PARAMETER');
     });
   });
 });

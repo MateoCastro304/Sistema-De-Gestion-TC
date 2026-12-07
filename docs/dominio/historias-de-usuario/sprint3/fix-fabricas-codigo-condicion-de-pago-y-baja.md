@@ -1,4 +1,4 @@
-# Fix — Fábricas: código, condición de pago y baja en cascada (CU-58 a CU-61)
+# Fix — Fábricas: código, condición de pago, baja en cascada y reactivación (CU-58 a CU-61)
 
 **Jira:** sin historia propia · **Sprint:** 3
 
@@ -9,10 +9,15 @@ número interno de las piezas sin plano (HU-14.1, escenario 12: `OXY-0001`), la
 condición de pago sugerida al cotizar (HU-14.3, escenarios 2 y 3) y los
 encargados que se ofrecen al registrar una solicitud (HU-13, escenario 4).
 
+El 07/12/2026 el equipo agregó al prototipo la baja con motivo opcional, el bloqueo por
+cotizaciones en curso y la reactivación al registrar de nuevo la fábrica con su CUIT
+(escenarios 18 y 19). Estos escenarios reemplazan lo que decían HU-61 y HU-04 sobre
+la reactivación por separado.
+
 ## Historia de usuario
 
 - Como Encargado de Recepción,
-- Quiero registrar cada fábrica con un código propio y su condición de pago, y darla de baja junto con sus encargados cuando ya no se opera con ella,
+- Quiero registrar cada fábrica con un código propio y su condición de pago, darla de baja junto con sus encargados cuando ya no se opera con ella y recuperarla cuando se vuelve a trabajar con ella,
 - Para identificar sus piezas sin plano, que quien cotiza conozca la forma de pago acordada y no se registren pedidos de clientes con los que ya no se trabaja.
 
 ## Escenarios
@@ -56,7 +61,7 @@ encargados que se ofrecen al registrar una solicitud (HU-13, escenario 4).
 - Dado que el ERP no conoce el CUIT de la fábrica,
 - Cuando la registra sin CUIT,
 - Entonces el sistema la registra y muestra "Sin CUIT" donde corresponde.
-- Si ingresa un CUIT, debe tener el formato XX-XXXXXXXX-X y no puede coincidir con el de otra fábrica, aunque esté dada de baja ("Ya existe una fábrica registrada con ese CUIT XX-XXXXXXXX-X.").
+- Si ingresa un CUIT, debe tener el formato XX-XXXXXXXX-X y no puede coincidir con el de otra fábrica activa ("Ya existe una fábrica registrada con ese CUIT XX-XXXXXXXX-X."). Si coincide con el de una fábrica dada de baja, el sistema la reactiva (escenario 18). Al modificar una fábrica, el CUIT tampoco puede coincidir con el de otra, aunque esté dada de baja.
 
 ### Escenario 7: El código no se modifica
 
@@ -84,7 +89,8 @@ encargados que se ofrecen al registrar una solicitud (HU-13, escenario 4).
 - Dado que la fábrica EDASA tiene los encargados activos Laura Gómez y Sofía Herrera, y el encargado Carlos Díaz ya dado de baja,
 - Cuando el ERP selecciona "Dar de baja",
 - Entonces el sistema pide confirmación con el mensaje "¿Seguro que querés dar de baja EDASA? Su código EDA no se va a poder volver a usar.", la lista de sus encargados activos y el aviso "También se dan de baja sus 2 encargados (los de la lista).",
-  - Y al confirmar, la fábrica y sus encargados quedan dados de baja en la misma operación,
+  - Y puede indicar, si quiere, el motivo de la baja,
+  - Y al confirmar, la fábrica y sus encargados quedan dados de baja en la misma operación, con la fecha de la baja y el usuario que la registró,
   - Y muestra "Fábrica dada de baja junto con sus 2 encargados."
 
 ### Escenario 11: Baja de una fábrica sin encargados activos
@@ -92,7 +98,7 @@ encargados que se ofrecen al registrar una solicitud (HU-13, escenario 4).
 - Dado que la fábrica no tiene encargados activos,
 - Cuando el ERP selecciona "Dar de baja",
 - Entonces la confirmación avisa "La fábrica no tiene encargados activos.",
-  - Y al confirmar, la fábrica queda dada de baja y muestra "Fábrica dada de baja."
+  - Y al confirmar, la fábrica queda dada de baja (con la fecha, el usuario y, si lo indicó, el motivo) y muestra "Fábrica dada de baja."
 
 ### Escenario 12: No confirmar la baja
 
@@ -105,7 +111,7 @@ encargados que se ofrecen al registrar una solicitud (HU-13, escenario 4).
 - Dado que la fábrica Tornería Del Valle está dada de baja,
 - Cuando el ERP abre su detalle,
 - Entonces el sistema muestra "Esta fábrica está dada de baja, igual que sus encargados. Su código TDV no se puede volver a usar.",
-  - Y no ofrece modificarla, darla de baja ni agregarle encargados,
+  - Y no ofrece modificarla, darla de baja ni agregarle encargados (para recuperarla se la registra de nuevo con su CUIT, escenario 18),
   - Y su historial (solicitudes y cotizaciones) sigue consultable.
 
 ### Escenario 14: Encargados de una fábrica dada de baja
@@ -114,7 +120,7 @@ encargados que se ofrecen al registrar una solicitud (HU-13, escenario 4).
 - Cuando el ERP abre el detalle de ese encargado,
 - Entonces el sistema muestra "Este encargado está inactivo porque su fábrica fue dada de baja: no se puede reactivar.",
   - Y no ofrece "Reactivar".
-- Un encargado dado de baja de una fábrica activa sí se puede reactivar.
+- Ningún encargado dado de baja se reactiva por separado: solo vuelven con su fábrica (escenario 18).
 
 ### Escenario 15: Las fábricas dadas de baja no se ofrecen
 
@@ -140,6 +146,24 @@ encargados que se ofrecen al registrar una solicitud (HU-13, escenario 4).
   - Y vuelve a la solicitud con el encargado elegido y los datos ya cargados (HU-13, escenario 13).
 - Si elige "Encargado nuevo de una fábrica existente", el sistema ofrece solo las fábricas activas, mostradas con su nombre y código, y registra solo el encargado (HU-13, escenario 14).
 
+### Escenario 18: Reactivación de una fábrica dada de baja
+
+- Dado que la fábrica EDASA, código "EDA", CUIT 30-71234567-1, está dada de baja, junto con sus encargados Laura Gómez y Sofía Herrera, y su encargado Carlos Díaz ya estaba dado de baja antes por separado,
+- Cuando el ERP registra una fábrica con ese CUIT, el código "eda" y los datos actuales,
+- Entonces el sistema no crea otra fábrica: reactiva EDASA con el mismo código y con los datos ingresados,
+  - Y reactiva a Laura Gómez y a Sofía Herrera, que se dieron de baja con ella, en la misma operación,
+  - Y Carlos Díaz sigue dado de baja,
+  - Y los datos no ingresados (dirección, condición de pago) quedan vacíos.
+- Si el código ingresado no es el de la fábrica, el sistema informa "El código no coincide con el de la fábrica dada de baja" y no la reactiva.
+- Una fábrica dada de baja que no tiene CUIT no se reactiva: si se registra otra con su código, el sistema informa "El código ya está en uso".
+
+### Escenario 19: Baja bloqueada por cotizaciones en curso
+
+- Dado que la fábrica tiene 2 cotizaciones que no están en un estado final (en borrador o cotizadas),
+- Cuando el ERP intenta darla de baja,
+- Entonces el sistema informa "No es posible dar de baja el cliente: tiene 2 cotizaciones en curso" y ofrece la lista de esas cotizaciones,
+  - Y ni la fábrica ni sus encargados cambian.
+
 ## Datos de la fábrica
 
 | Campo | Oblig. | Observación |
@@ -150,6 +174,6 @@ encargados que se ofrecen al registrar una solicitud (HU-13, escenario 4).
 | rubro | Sí | |
 | dirección | No | |
 | condición de pago | No | Texto libre; se sugiere al cargar las condiciones comerciales de sus cotizaciones (RN02) |
-| estado | Sí | Activa o dada de baja (baja lógica, sin reactivación) |
+| estado | Sí | Activa o dada de baja (baja lógica; se reactiva al registrarla de nuevo con su CUIT, escenario 18). De la baja se guardan la fecha, el usuario y, si se indicó, el motivo (hasta 255 caracteres) |
 
-**Fuera de alcance:** reactivar una fábrica (HU-61, escenario 4), bloquear la baja por cotizaciones vigentes u órdenes de trabajo (HU-61, escenarios 2 y 3), el motivo de la baja y el alta de rubros desde la fábrica ("+ Nuevo rubro", marcado "A futuro" en el prototipo).
+**Fuera de alcance:** bloquear la baja por órdenes de trabajo en estado no final y advertir por las entregadas sin facturar (HU-61, escenarios 2 y 3), hasta que existan las órdenes de trabajo; y el alta de rubros desde la fábrica ("+ Nuevo rubro", marcado "A futuro" en el prototipo).
