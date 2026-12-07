@@ -1942,6 +1942,7 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .quotation-item__part { font-size: 15px; font-weight: 800; color: var(--rp-navy); }
 .quotation-item__part-name { font-size: 12.5px; font-weight: 600; color: #8a909c; }
 .quotation-item__detail { font-size: 14px; line-height: 1.45; color: #555b66; }
+.quotation-item__discount { align-self: flex-start; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; color: #0f3483; background: #e8edf8; }
 .quotation-item__quantity { font-weight: 700; color: var(--rp-navy); font-variant-numeric: tabular-nums; }
 .quotation-item__total { font-weight: 800; color: var(--rp-navy); font-variant-numeric: tabular-nums; }
 .quotation-item__accumulated { font-weight: 600; color: var(--rp-acento); font-variant-numeric: tabular-nums; }
@@ -1971,17 +1972,37 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
    como el prototipo (160px · resto · 120px); cada ítem con su línea de precio. */
 .conditions-row { display: grid; grid-template-columns: 160px minmax(0, 1fr) 120px; gap: 16px; align-items: start; }
 .conditions-row__remove { margin-top: 28px; padding: 12px 16px; font-size: 13px; color: var(--rp-azul); }
-.conditions-item { display: flex; flex-direction: column; gap: 12px; padding-top: 18px; border-top: 1px solid #eef0f3; }
-.conditions-item__head { display: flex; flex-direction: column; gap: 4px; }
-.conditions-item__title { font-weight: 700; color: var(--rp-navy); }
-.conditions-item__meta { font-size: 13px; color: #8a909c; }
-.conditions-item__line { font-size: 13px; color: #555b66; font-variant-numeric: tabular-nums; }
+.conditions-item { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px; border: 1.5px solid #e6e9f0; border-radius: 8px; background: #fcfdfe; }
+.conditions-item__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.conditions-item__title { font-size: 15px; font-weight: 800; color: var(--rp-navy); }
+.conditions-item__meta { font-size: 13.5px; font-weight: 600; color: #8a909c; }
+.conditions-item__line { font-size: 13.5px; font-weight: 600; color: #3b5998; font-variant-numeric: tabular-nums; }
+/* Resumen de las condiciones comerciales (prototipo 3.2, `cc.res`). */
+.conditions-summary__items { display: flex; flex-direction: column; }
+.conditions-summary__items > .request-summary__label { padding-bottom: 6px; }
+.conditions-summary__item { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 12px 0; border-top: 1px solid rgba(255,255,255,.14); }
+.conditions-summary__position { width: 30px; height: 30px; border-radius: 999px; background: #fff; color: var(--rp-navy); display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; }
+.conditions-summary__item-text { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.conditions-summary__item-name { font-size: 15.5px; font-weight: 800; line-height: 1.3; color: #fff; }
+.conditions-summary__item-qty { font-size: 13px; color: #b9c3d8; font-variant-numeric: tabular-nums; }
+.conditions-summary__item-total { padding-top: 4px; font-size: 17px; color: #fff; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.conditions-summary__item-discount { grid-column: 2 / 4; justify-self: start; padding: 2px 9px; border-radius: 999px; border: 1px solid #8f9bb5; font-size: 12px; font-weight: 700; white-space: nowrap; color: #8f9bb5; }
+.conditions-summary__item-discount--on { color: #f6c76b; border-color: #f6c76b; }
+.conditions-summary__total-discount { padding-top: 10px; border-top: 1px solid rgba(255,255,255,.16); font-weight: 700; color: #fff; }
+.conditions-summary__total-discount strong { color: #f6c76b; }
+.conditions-summary__down-payment { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 8px; background: #fff; color: var(--rp-navy); box-shadow: 0 8px 20px rgba(0,0,0,.18); }
+.conditions-summary__down-payment-text { display: flex; flex-direction: column; gap: 2px; }
+.conditions-summary__down-payment-label { font-size: 16px; font-weight: 800; }
+.conditions-summary__down-payment-note { font-size: 12.5px; font-weight: 600; color: #555b66; }
+.conditions-summary__down-payment-value { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* El resumen de "Confirmar condiciones": un dato por fila. */
 .issue-summary--single { grid-template-columns: 1fr; }
+/* Los datos de "Confirmar condiciones" en un recuadro gris (prototipo 3.2). */
+.issue-summary--boxed { padding: 16px 18px; border-radius: 8px; background: #f4f6fa; }
 
 @media (max-width: 760px) {
   .conditions-row { grid-template-columns: minmax(0, 1fr); }
-  .conditions-row__remove { margin-top: 0; justify-self: start; }
+  .conditions-row__remove { margin-top: 0; justify-self: start; width: auto; }
   .conditions-row__gap { display: none; }
 }

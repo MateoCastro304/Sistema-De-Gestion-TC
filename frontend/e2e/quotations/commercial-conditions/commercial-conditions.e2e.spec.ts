@@ -95,13 +95,30 @@ test.describe('[DTC-229][CU-14.3] Aplicar condiciones comerciales', { tag: '@spr
       page.getByText('$ 100.000,00 − 3 % = $ 97.000,00 − 10 % = $ 87.300,00 ÷ 1 = $ 87.300,00 c/u · total $ 87.300,00'),
     ).toBeVisible()
     await expect(page.getByText('$ 50.000,00 − 3 % = $ 48.500,00 ÷ 4 = $ 12.125,00 c/u · total $ 48.500,00')).toBeVisible()
-    await expect(aside(page).getByText('Ítem 1 · $ 87.300,00 c/u')).toBeVisible()
-    await expect(aside(page).getByText('Ítem 2 · $ 12.125,00 c/u')).toBeVisible()
-    await expect(aside(page).getByText('$ 150.000,00')).toBeVisible()
-    await expect(aside(page).getByText('− $ 14.200,00')).toBeVisible()
-    await expect(aside(page).getByText('$ 135.800,00')).toBeVisible()
-    await expect(aside(page).getByText('Seña · 30 %')).toBeVisible()
-    await expect(aside(page).getByText('$ 40.740,00')).toBeVisible()
+    const side = aside(page)
+    const exact = (text: string) => side.getByText(text, { exact: true })
+    await expect(exact('Buje de rodillo tensor')).toBeVisible()
+    await expect(exact('1 u. × $ 87.300,00')).toBeVisible()
+    await expect(exact('$ 87.300,00')).toBeVisible()
+    await expect(exact('Descuento 10 % · − $ 9.700,00')).toBeVisible()
+    await expect(exact('Eje de rodillo tensor')).toBeVisible()
+    await expect(exact('4 u. × $ 12.125,00')).toBeVisible()
+    await expect(exact('$ 48.500,00')).toBeVisible()
+    await expect(exact('Sin descuento propio')).toBeVisible()
+    // Descuento general y descuentos por ítem separados; la seña sale del precio final.
+    await expect(exact('Subtotal sin descuentos')).toBeVisible()
+    await expect(exact('$ 150.000,00')).toBeVisible()
+    await expect(exact('Descuento general · 3 %')).toBeVisible()
+    await expect(exact('− $ 4.500,00')).toBeVisible()
+    await expect(exact('Descuentos por ítem')).toBeVisible()
+    await expect(exact('− $ 9.700,00')).toBeVisible()
+    await expect(exact('Total de descuentos')).toBeVisible()
+    await expect(exact('− $ 14.200,00')).toBeVisible()
+    await expect(exact('Precio final')).toBeVisible()
+    await expect(exact('$ 135.800,00')).toBeVisible()
+    await expect(exact('Seña · 30 %')).toBeVisible()
+    await expect(exact('A cobrar por adelantado')).toBeVisible()
+    await expect(exact('$ 40.740,00')).toBeVisible()
     expect(puts).toHaveLength(0)
 
     await confirmSummary(page)
@@ -218,9 +235,22 @@ test.describe('[DTC-229][CU-14.3] Aplicar condiciones comerciales', { tag: '@spr
     await paymentField(page).fill('Contado')
 
     await expect(page.getByText('$ 100.000,00 ÷ 3 = $ 33.333,33 c/u · total $ 99.999,99')).toBeVisible()
-    await expect(aside(page).getByText('Ítem 1 · $ 33.333,33 c/u')).toBeVisible()
-    await expect(aside(page).getByText('$ 99.999,99').first()).toBeVisible()
-    await expect(aside(page).getByText('Sin seña')).toBeVisible()
+    const side = aside(page)
+    const exact = (text: string) => side.getByText(text, { exact: true })
+    await expect(exact('3 u. × $ 33.333,33')).toBeVisible()
+    // Contrato Sprint 3: el subtotal es la suma de los precios totales de los ítems sin descuentos (l. 3696) y
+    // grossTotalPrice = r2(grossUnitPrice × quantity) = r2(33.333,33 × 3) = 99.999,99 (l. 4479).
+    // Con ese único ítem, $ 99.999,99 aparece 3 veces: total del ítem, "Subtotal sin descuentos" y precio final.
+    await expect(exact('$ 99.999,99')).toHaveCount(3)
+    await expect(exact('Sin descuento propio')).toBeVisible()
+    await expect(exact('Descuento general')).toBeVisible()
+    await expect(exact('Sin descuento')).toBeVisible()
+    await expect(exact('Descuentos por ítem')).toBeVisible()
+    await expect(exact('Sin descuentos')).toBeVisible()
+    await expect(exact('Total de descuentos')).toBeVisible()
+    await expect(exact('$ 0,00')).toBeVisible()
+    await expect(exact('Seña')).toBeVisible()
+    await expect(exact('Sin seña')).toBeVisible()
 
     // Con seña de 30 %, la seña del precio final 99.999,99 es 30.000,00; se quita después.
     await downPayment(page).fill('30')
@@ -335,6 +365,9 @@ test.describe('[DTC-229][CU-14.3] Aplicar condiciones comerciales', { tag: '@spr
     await confirmSummary(page)
     await dialog(page).getByRole('button', { name: 'Confirmar condiciones' }).click()
     await expect(page).toHaveURL(detail.quotationDraft(8))
+    // La tabla de ítems marca solo el ítem con descuento propio.
+    await expect(page.getByText('Desc. − 10 %', { exact: true })).toHaveCount(1)
+    await expect(page.getByText(/^Desc\. −/)).toHaveCount(1)
 
     await page.getByRole('button', { name: 'Editar condiciones' }).click()
     await expect(percentage(page, 1)).toHaveValue('10')
@@ -347,6 +380,8 @@ test.describe('[DTC-229][CU-14.3] Aplicar condiciones comerciales', { tag: '@spr
     await expect(page).toHaveURL(detail.quotationDraft(8))
     expect(puts).toHaveLength(2)
     expect(puts[1].itemDiscounts).toEqual([{ itemId: expect.any(Number), percentage: 5, reason: 'Volumen' }])
+    await expect(page.getByText('Desc. − 5 %', { exact: true })).toHaveCount(1)
+    await expect(page.getByText('Desc. − 10 %', { exact: true })).toHaveCount(0)
   })
 
   test('"Quitar" el descuento general, el de un ítem y la seña: el cuerpo no los trae y la cotización queda sin ellos (esc. 19, 20, 21 y 30)', async ({ page }) => {

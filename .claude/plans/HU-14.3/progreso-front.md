@@ -1,6 +1,6 @@
 # Progreso del front — HU-14.3 Aplicar Condiciones Comerciales
 
-Estado: cerrada
+Estado: cerrada (ajuste al prototipo 3.2 incluido)
 Plan aprobado: sí (2026-12-06)
 Rama: feature/DTC-229-apply-commercial-conditions-frontend
 HU: `docs/dominio/historias-de-usuario/sprint3/hu-14.3-aplicar-condiciones-comerciales.md` (Jira: DTC-229)
@@ -34,6 +34,23 @@ Mocks → tests → pantalla. Se quitan los pasos que no aplican; nunca se junta
 | 9 | Cierre: `tests-front.md` y `progreso-front.md` finales, resumen | `.claude/plans/HU-14.3/**` | — | ✅ | 2026-12-06 |
 
 Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
+
+## Ajuste al prototipo 3.2 (después del cierre)
+
+Plan aprobado: sí (2026-12-06), sin el ícono de la ventana de confirmación.
+
+Pedido del desarrollador (2026-12-06): igualar la pantalla al prototipo `Castro Torneria - Prototipo (un solo archivo) 3.2.html` (entró el 5/12; `fuente/` es del 4/12 y no tiene estos cambios). Se trabaja en `develop`, a pedido explícito del desarrollador.
+
+| N | Paso | Archivos | Verificación | Estado | Aprobado |
+| --- | --- | --- | --- | --- | --- |
+| A1 | Tests al día con la 3.2 (autor-e2e), en rojo | `e2e/quotations/commercial-conditions/commercial-conditions.e2e.spec.ts` | rápida + E2E de la feature: fallan solo los nuevos | ✅ | plan 2026-12-06 |
+| A2 | Panel Resumen como la 3.2 | `ConditionsPreview.tsx`, `utils/pricing.ts`, `styles.css` | rápida + E2E de la feature | ✅ | 2026-12-06 |
+| A3 | Formulario: ítem en recuadro, botones dentro de la seña, Quitar en celular | `ConditionsForm.tsx`, `ItemDiscountRow.tsx`, `CommercialConditionsPage.tsx`, `styles.css` | rápida + E2E de la feature | ✅ | 2026-12-06 |
+| A4 | Confirmación: datos en recuadro gris | `ConfirmConditionsModal.tsx`, `styles.css` | rápida + E2E de la feature | ✅ | 2026-12-06 |
+| A5 | Etiqueta "Desc. − N %" en la tabla de ítems del borrador | `DraftItems.tsx`, `styles.css` | rápida + E2E de la feature y de HU-14 | ✅ | 2026-12-07 |
+| A6 | Verificación completa, docs y revisor-front | README de la feature, `revision-front.md` | completa | ✅ | 2026-12-07 |
+| A7 | Commit (push y merge los hace el desarrollador) | — | git status limpio | ✅ | 2026-12-07 |
+
 
 ## Decisiones del desarrollador
 
@@ -78,3 +95,10 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 - 2026-12-06 — Paso 9: cierre. tests-front.md final (24 E2E en verde, 4 escenarios sin test más la parte del 400 del 23). Pendiente: comparación visual con el prototipo (manual) y reportar las inconsistencias del contrato.
 - 2026-12-06 — Después del cierre, pedido del desarrollador ("el botón de quitar de la seña está todo roto… que quede igual que los de los descuentos por ítem"): la fila de la seña usa la misma grilla de tres columnas, con el lugar del motivo vacío, como el prototipo. E2E condiciones 24/24.
+- 2026-12-06 — A1: autor-e2e pasó el resumen a la 3.2 (esc. 1 y 9) y agregó la etiqueta "Desc. − N %" (esc. 18). 21/24: fallan los 3 tests tocados, porque los textos nuevos todavía no están en pantalla.
+- 2026-12-06 — A2: Resumen como la 3.2 (ítems numerados con su descuento propio, descuento general y por ítem separados, total de descuentos, seña en recuadro). `pricing.ts` suma `itemDiscountAmount`, `generalDiscountTotal` e `itemDiscountTotal`. El autor-e2e corrigió el conteo de "$ 99.999,99" a 3 (el subtotal también da 99.999,99, contrato l. 3696 y 4479). E2E 23/24: falta solo la etiqueta de la tabla (A5).
+- 2026-12-06 — A3: cada ítem en recuadro con pieza · cantidad · costo a la derecha y la línea en azul; Cancelar y "Ver resumen y confirmar" al pie de la tarjeta de la seña (prop `actions` de `ConditionsForm`); "Quitar" en celular con su ancho. E2E 23/24 (falta A5).
+- 2026-12-06 — A4: datos de "Confirmar condiciones" en recuadro gris (`issue-summary--boxed`, solo en esta ventana). Una corrida dio 17/24 por tiempos con la máquina cargada; repetida, 23/24 (falta A5).
+- 2026-12-07 — A5: etiqueta "Desc. − N %" bajo la descripción del ítem con descuento propio en la tabla del borrador (`DraftItems.tsx`). E2E de cotizaciones 53/53 (incluye HU-14).
+- 2026-12-07 — A6: verificación completa 155/155; README de la feature al día (sigue la 3.2). Revisor-front: requirió cambios por una copia cortada en `tests-front.md` (resto de un `printf` fallido); corregido, segunda vuelta "lista para cerrar".
+- 2026-12-07 — A7: commit del ajuste en develop; push lo hace el desarrollador.

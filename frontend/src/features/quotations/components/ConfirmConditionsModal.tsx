@@ -68,7 +68,7 @@ export function ConfirmConditionsModal({ input, preview, amount, saving, onBack,
       }
     >
       <p>Revisá el resumen. Recién al confirmar se registran la condición de pago, los descuentos, la seña y los precios.</p>
-      <dl className="issue-summary issue-summary--single">
+      <dl className="issue-summary issue-summary--single issue-summary--boxed">
         {rows.map((row) => (
           <div key={row.label} className="issue-summary__row">
             <dt>{row.label}</dt>

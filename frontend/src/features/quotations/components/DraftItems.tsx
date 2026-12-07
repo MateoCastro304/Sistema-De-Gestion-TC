@@ -1,6 +1,6 @@
 import { Table, type Column } from '@/shared/components/ui'
 import type { Quotation, QuotationItem } from '../types/quotation'
-import { formatAmount, itemCountLabel, partReference } from '../utils/format'
+import { formatAmount, formatPercentage, itemCountLabel, partReference } from '../utils/format'
 
 interface DraftItemsProps {
   quotation: Quotation
@@ -37,6 +37,10 @@ export function DraftItems({ quotation }: DraftItemsProps) {
           <span className="quotation-item__detail">
             {item.description} · plazo {item.deliveryDays} d. háb.
           </span>
+          {/* El descuento propio del ítem (HU-14.3, prototipo 3.2). */}
+          {item.discount && (
+            <span className="quotation-item__discount">Desc. − {formatPercentage(item.discount.percentage)}</span>
+          )}
         </div>
       ),
     },

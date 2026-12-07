@@ -39,10 +39,10 @@ Rutas, solo para `EC` (módulo `quoting` de `MODULE_ROLES`). No tienen entrada e
 
 | Qué | Cómo | Dónde |
 | --- | --- | --- |
-| Propuesta | Las condiciones registradas o, la primera vez, la condición de pago de la fábrica con su ayuda ("Sugerida según…" o "…ingresala manualmente.") | `schemas/commercial-conditions.schema.ts`, `components/ConditionsForm.tsx` |
-| Descuentos y seña | Descuento general, uno por ítem (todos son de primer nivel) y seña, cada uno con "Quitar" | `ConditionsForm.tsx`, `components/ItemDiscountRow.tsx` |
+| Propuesta | Las condiciones registradas o, la primera vez, la condición de pago de la fábrica con su ayuda ("Sugerida según…" o "…ingresala manualmente."). La pantalla sigue el prototipo 3.2 (`docs/prototipo/Castro Torneria - Prototipo (un solo archivo) 3.2.html`), más nuevo que `fuente/` | `schemas/commercial-conditions.schema.ts`, `components/ConditionsForm.tsx` |
+| Descuentos y seña | Descuento general, uno por ítem (todos son de primer nivel, cada uno en su recuadro) y seña, cada uno con "Quitar". En la tabla del borrador, el ítem con descuento propio lleva "Desc. − N %" | `ConditionsForm.tsx`, `components/ItemDiscountRow.tsx` |
 | Validación | Condición de pago obligatoria (solo espacios es vacía); porcentaje y motivo van juntos; porcentajes de 0,01 a 99,99 con hasta dos decimales (con tres, el mensaje de rango); condición de pago y motivo hasta 200 caracteres (el campo no deja escribir más). Con errores: "Revisá los datos marcados: las condiciones no se registraron." | `commercial-conditions.schema.ts` |
-| Vista previa | Precios de cada ítem, subtotal, descuentos, precio final y seña mientras se escribe, con las fórmulas del contrato; lo que vale es lo que devuelve la API | `utils/pricing.ts`, `components/ConditionsPreview.tsx` |
+| Vista previa | El "Resumen" del prototipo 3.2 mientras se escribe: cada ítem con "N u. × precio" y su descuento propio, subtotal sin descuentos, descuento general y por ítem por separado, total de descuentos, precio final y seña. Usa las fórmulas del contrato; lo que vale es lo que devuelve la API | `utils/pricing.ts`, `components/ConditionsPreview.tsx` |
 | Confirmar | "Ver resumen y confirmar" abre "Confirmar condiciones"; recién ahí se llama al `PUT` (reemplazo completo) y se vuelve al borrador con "Condiciones comerciales registradas. Precio final: …" | `components/ConfirmConditionsModal.tsx`, `pages/CommercialConditionsPage.tsx` |
 | Cancelar | Sin cambios vuelve al borrador; con cambios, "Salir sin guardar" ("Seguir acá" / "Salir sin guardar") | `CommercialConditionsPage.tsx` |
 | Rechazos | Un `400` va a su campo (`itemDiscounts[i]` es el i-ésimo descuento enviado); `409` y `422` como aviso | `toFormField` en el schema, `utils/errorMessages.ts` |

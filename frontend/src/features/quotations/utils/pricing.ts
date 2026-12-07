@@ -28,6 +28,8 @@ export interface ItemPrice {
   afterGeneral: number
   /** Con los dos descuentos. */
   net: number
+  /** Lo que le saca el descuento propio del ítem, después del general. */
+  itemDiscountAmount: number
   unitPrice: number
   totalPrice: number
   grossTotalPrice: number
@@ -36,6 +38,10 @@ export interface ItemPrice {
 export interface PricePreview {
   items: ItemPrice[]
   subtotal: number
+  /** Lo que sacó el descuento general en todos los ítems. */
+  generalDiscountTotal: number
+  /** Lo que sacaron los descuentos propios de los ítems. */
+  itemDiscountTotal: number
   discountTotal: number
   finalPrice: number
   downPaymentAmount: number | null
@@ -59,6 +65,7 @@ function priceItem(item: QuotationItem, discounts: PreviewDiscounts): ItemPrice 
     itemPercentage,
     afterGeneral,
     net,
+    itemDiscountAmount: roundMoney(afterGeneral - net),
     unitPrice,
     totalPrice: roundMoney(unitPrice * item.quantity),
     grossTotalPrice: roundMoney(grossUnitPrice * item.quantity),
@@ -72,6 +79,8 @@ export function previewPrices(items: QuotationItem[], discounts: PreviewDiscount
   return {
     items: priced,
     subtotal,
+    generalDiscountTotal: roundMoney(priced.reduce((sum, p) => sum + p.cost - p.afterGeneral, 0)),
+    itemDiscountTotal: roundMoney(priced.reduce((sum, p) => sum + p.itemDiscountAmount, 0)),
     discountTotal: roundMoney(subtotal - finalPrice),
     finalPrice,
     downPaymentAmount: discounts.downPayment === null ? null : roundMoney((finalPrice * discounts.downPayment) / 100),

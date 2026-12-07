@@ -98,3 +98,11 @@ Selectores tomados del prototipo que la pantalla tiene que respetar: los "Porcen
 
 - Pendiente del desarrollador (no se pudo tomar la captura: permiso denegado). Comparar con el prototipo la pantalla de condiciones, el resumen "Confirmar condiciones" y la
   sección de condiciones de la carga del borrador.
+
+## Ajuste al prototipo 3.2 (2026-12-07)
+
+Siguen siendo 24 tests.
+- Esc. 1 y 9: el resumen se verifica con las filas de la 3.2 (ítems con "N u. × precio" y su descuento propio, descuento general y por ítem, total de descuentos, seña en recuadro).
+- Esc. 18: la tabla del borrador muestra "Desc. − N %" en el ítem con descuento propio.
+
+Verificación completa: 155/155.

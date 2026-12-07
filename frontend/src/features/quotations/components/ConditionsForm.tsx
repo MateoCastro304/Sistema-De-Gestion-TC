@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useWatch, type UseFormReturn } from 'react-hook-form'
 import { Button, Input } from '@/shared/components/ui'
 import type { Quotation } from '../types/quotation'
@@ -10,6 +11,8 @@ interface ConditionsFormProps {
   quotation: Quotation
   preview: PricePreview
   amount: (value: number) => string
+  /** Cancelar y "Ver resumen y confirmar": van al pie de la tarjeta de la seña (prototipo 3.2). */
+  actions: ReactNode
 }
 
 /**
@@ -28,7 +31,7 @@ function paymentTermsHint(quotation: Quotation): string {
  * el prototipo: condición de pago, descuento general, descuentos por ítem y
  * seña. Validan al intentar confirmar y, desde ahí, mientras se escribe.
  */
-export function ConditionsForm({ form, quotation, preview, amount }: ConditionsFormProps) {
+export function ConditionsForm({ form, quotation, preview, amount, actions }: ConditionsFormProps) {
   const {
     register,
     control,
@@ -127,6 +130,7 @@ export function ConditionsForm({ form, quotation, preview, amount }: ConditionsF
             </Button>
           )}
         </div>
+        <div className="form-actions">{actions}</div>
       </section>
     </>
   )

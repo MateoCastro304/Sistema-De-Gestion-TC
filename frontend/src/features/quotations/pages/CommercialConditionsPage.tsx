@@ -152,13 +152,20 @@ function ConditionsEditor({ quotation }: { quotation: Quotation }) {
 
       <form noValidate onSubmit={(event) => void review(event)} className="detail-layout">
         <div className="detail-main">
-          <ConditionsForm form={form} quotation={quotation} preview={preview} amount={amount} />
-          <div className="form-actions">
-            <Button variant="outline" onClick={cancel}>
-              Cancelar
-            </Button>
-            <Button type="submit">Ver resumen y confirmar</Button>
-          </div>
+          <ConditionsForm
+            form={form}
+            quotation={quotation}
+            preview={preview}
+            amount={amount}
+            actions={
+              <>
+                <Button variant="outline" onClick={cancel}>
+                  Cancelar
+                </Button>
+                <Button type="submit">Ver resumen y confirmar</Button>
+              </>
+            }
+          />
         </div>
         <ConditionsPreview preview={preview} downPaymentPercentage={discounts.downPayment} amount={amount} />
       </form>

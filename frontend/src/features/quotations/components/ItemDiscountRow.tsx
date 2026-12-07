@@ -35,6 +35,7 @@ export function ItemDiscountRow({ form, index, price, amount }: ItemDiscountRowP
     setValue(`items.${index}.reason`, '', options)
   }
 
+  // Recuadro con borde, y pieza, cantidad y costo a la derecha del título (prototipo 3.2).
   return (
     <div className="conditions-item">
       <div className="conditions-item__head">

@@ -29,3 +29,28 @@ mantienen como estaban.
 ✅ cumple · ❌ no cumple (con evidencia) · ➖ no aplica
 
 **Veredicto:** lista para cerrar
+
+## Ajuste al prototipo 3.2
+
+Escrito por: revisor-front · 2026-12-07 (segunda vuelta: se revisó de nuevo solo el punto 6)
+Archivos revisados (`git diff HEAD`, todos modificados): `e2e/quotations/commercial-conditions/commercial-conditions.e2e.spec.ts`,
+`features/quotations/README.md`, `components/ConditionsForm.tsx`, `components/ConditionsPreview.tsx`,
+`components/ConfirmConditionsModal.tsx`, `components/DraftItems.tsx`, `components/ItemDiscountRow.tsx`,
+`pages/CommercialConditionsPage.tsx`, `utils/pricing.ts`, `styles/styles.css`; plan: `progreso-front.md`
+(sección "Ajuste al prototipo 3.2", l. 38-52) y `tests-front.md`. Prototipo:
+`docs/prototipo/Castro Torneria - Prototipo (un solo archivo) 3.2.html` (búsquedas puntuales).
+
+| # | Punto | Resultado | Evidencia |
+| --- | --- | --- | --- |
+| 1 | Estructura: `index.ts` entre features, `app/providers`, imports `@/`, nombres, ruta/menú/panel | ✅ | Imports nuevos con `@/` (`ConditionsPreview.tsx:1` `@/shared/lib/cn`) o de la misma feature (`DraftItems.tsx:3` `../utils/format`). Sin archivos, rutas ni entradas de menú nuevas. |
+| 2 | `rules/frontend.md`: `shared/`, `http`, `ApiError`, `canAccess()`/`MODULE_ROLES`, estilos, accesibilidad, castellano | ✅ | Clases elegidas con `cn()` (`ConditionsPreview.tsx`, `conditions-summary__item-discount--on`); estilos nuevos en `styles.css` (`.quotation-item__discount`, `.conditions-item*`, `.conditions-summary__*`, `.issue-summary--boxed`), sin estilos en línea. Los botones siguen siendo `Button` de `shared/` y ahora se pasan por la prop `actions` (`CommercialConditionsPage.tsx:155-168`, `ConditionsForm.tsx:133`). Comentarios y textos en castellano. |
+| 3 | Contrato: endpoints, campos, parámetros, errores tratados, nada fuera del alcance (§8) | ✅ | Sin cambios en llamadas ni errores. `pricing.ts:82-83` suma el descuento general (`cost − afterGeneral`) y el de ítem (`afterGeneral − net`) con las mismas fórmulas y redondeo que ya usaba (contrato §3.13); `discountTotal` no cambió. La etiqueta del borrador lee `item.discount.percentage`, que ya devolvía la API (`DraftItems.tsx:41-43`). |
+| 4 | Mocks: responden como el contrato, helpers de `shared/mocks/`, `authorize`, registrados, no exportados | ➖ | El ajuste no tocó mocks. |
+| 5 | Prototipo: títulos, rótulos, botones, mensajes y avisos (salvo §8 o decisión registrada) | ✅ | Coinciden con la 3.2: "Subtotal sin descuentos", "Total de descuentos", "Descuento general · N %" / "Descuento general" y "Sin descuento" (`dgLbl`/`dg`), "Descuentos por ítem" con "Sin descuentos" (`di`), "Descuento N % · − $ …" / "Sin descuento propio" (`diTxt`), "N u. × precio", "Seña · N %" / "Seña" / "Sin seña" y "A cobrar por adelantado" (`cc.res`), "Ítems"; en el formulario "Ítem N · descripción" y "pieza · N u. · costo total …" (`ItemDiscountRow.tsx:42-47`); en la tabla "Desc. − N %" (`diTxt` del borrador). Los montos del resumen usan la misma cuenta que el prototipo (`K.items.reduce(… x.k.total - x.con.trasG …)` y `… x.con.trasG - x.con.neto …`). El ícono de la ventana de confirmación queda afuera por decisión (`progreso-front.md:40`). |
+| 6 | Escenarios y tests: cada escenario en `tests-front.md`, ninguno borrado ni reescrito, `rules/frontend-tests.md`, ningún test debilitado | ✅ | Tests: los cambios del spec reemplazan las aserciones del resumen viejo ("Ítem 1 · … c/u") por las filas de la 3.2 con `exact: true`, y agregan las de "Desc. − N %" (esc. 18); no se borró ni se aflojó ninguna aserción de comportamiento, y el conteo de "$ 99.999,99" a 3 está justificado con el contrato en el propio test. Siguen 24 tests, misma etiqueta y describe. Plan: corregida la copia truncada; `tests-front.md:102-108` tiene la sección "Ajuste al prototipo 3.2 (2026-12-07)" una sola vez y completa, y `git diff HEAD -- tests-front.md` solo agrega esas líneas, sin tocar la tabla de escenarios (`:14-55`). |
+| 7 | Documentación descriptiva al día (`rules/docs.md`); la normativa sin editar | ✅ | README de la feature (`features/quotations/README.md:42-45`) describe el resumen de la 3.2, el recuadro por ítem y "Desc. − N %", sin bitácora. `frontend-estructura.md`, `frontend-shared.md`, `frontend-mocks.md` y `pruebas-frontend.md` no describen estos detalles (sin rutas, componentes de `shared/`, mocks ni tests nuevos). `git diff HEAD -- docs/` vacío. |
+| 8 | Alcance: nada fuera de la HU ni del backend; sin dependencias ni configuración nuevas sin decisión | ✅ | Los diez archivos son los de los pasos A1-A6 (`progreso-front.md:46-51`). Trabajo sobre `develop` a pedido explícito del desarrollador (`progreso-front.md:42`). Sin cambios en `backend/`, `package.json` ni configuración. |
+
+✅ cumple · ❌ no cumple (con evidencia) · ➖ no aplica
+
+**Veredicto:** lista para cerrar
