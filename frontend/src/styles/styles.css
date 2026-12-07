@@ -1970,7 +1970,6 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 /* Condiciones comerciales (HU-14.3): porcentaje, motivo y "Quitar" en una fila,
    como el prototipo (160px · resto · 120px); cada ítem con su línea de precio. */
 .conditions-row { display: grid; grid-template-columns: 160px minmax(0, 1fr) 120px; gap: 16px; align-items: start; }
-.conditions-row--single { grid-template-columns: 160px 120px; }
 .conditions-row__remove { margin-top: 28px; padding: 12px 16px; font-size: 13px; color: var(--rp-azul); }
 .conditions-item { display: flex; flex-direction: column; gap: 12px; padding-top: 18px; border-top: 1px solid #eef0f3; }
 .conditions-item__head { display: flex; flex-direction: column; gap: 4px; }
@@ -1982,6 +1981,7 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .issue-summary--single { grid-template-columns: 1fr; }
 
 @media (max-width: 760px) {
-  .conditions-row, .conditions-row--single { grid-template-columns: minmax(0, 1fr); }
+  .conditions-row { grid-template-columns: minmax(0, 1fr); }
   .conditions-row__remove { margin-top: 0; justify-self: start; }
+  .conditions-row__gap { display: none; }
 }

@@ -110,7 +110,8 @@ export function ConditionsForm({ form, quotation, preview, amount }: ConditionsF
           <h2 className="card__title">Seña</h2>
           <p className="card__subtitle">Opcional. Se calcula sobre el precio final, después de los descuentos.</p>
         </div>
-        <div className="conditions-row conditions-row--single">
+        {/* Misma grilla que los descuentos, con el lugar del motivo vacío (prototipo): "Quitar" queda alineado. */}
+        <div className="conditions-row">
           <Input
             label="Porcentaje de seña"
             inputMode="decimal"
@@ -119,6 +120,7 @@ export function ConditionsForm({ form, quotation, preview, amount }: ConditionsF
             error={errors.downPayment?.message}
             {...register('downPayment')}
           />
+          <span className="conditions-row__gap" aria-hidden="true" />
           {hasDownPayment && (
             <Button variant="outline" className="conditions-row__remove" onClick={() => clear('downPayment')}>
               Quitar

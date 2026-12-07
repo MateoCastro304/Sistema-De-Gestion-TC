@@ -77,3 +77,4 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-06 — Paso 8a hecho: frase de NO_PREVIEW devuelta a su bullet. verificar.mjs --front 155/155 (antes, 2-3 timeouts del Sprint 2 en process-types que pasan solos: inestables con carga, ajenos a la HU). revisor-front, segunda vuelta: "Lista para cerrar".
 
 - 2026-12-06 — Paso 9: cierre. tests-front.md final (24 E2E en verde, 4 escenarios sin test más la parte del 400 del 23). Pendiente: comparación visual con el prototipo (manual) y reportar las inconsistencias del contrato.
+- 2026-12-06 — Después del cierre, pedido del desarrollador ("el botón de quitar de la seña está todo roto… que quede igual que los de los descuentos por ítem"): la fila de la seña usa la misma grilla de tres columnas, con el lugar del motivo vacío, como el prototipo. E2E condiciones 24/24.
