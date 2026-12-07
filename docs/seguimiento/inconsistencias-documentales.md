@@ -23,7 +23,7 @@ Diferencias entre documentos detectadas durante la reorganización de la documen
 | DOC-15 | Estado `PteCotizacion` en la funcionalidad de cotizaciones | Abierta |
 | DOC-16 | Desglose de costos para el Encargado de Recepción: prototipo frente a RN42 y CU-14.1 | Decidida en el contrato (D-65) |
 | DOC-17 | Email del encargado: prototipo frente a HU-01 | Abierta |
-| DOC-18 | Fábricas: HU-58 y HU-61 frente al prototipo V3.1 | Decidida en el contrato (D-68) |
+| DOC-18 | Fábricas: HU-58 y HU-61 frente al prototipo V3.1 | Decidida en el contrato (D-68, D-69, D-96) |
 | DOC-19 | Presentaciones del material: modelo de dominio frente al prototipo V3.1 | Abierta |
 | DOC-20 | Alta de proveedores por el Jefe de Taller: matriz de permisos frente a lo implementado | Abierta |
 | DOC-21 | Formatos de la documentación: HU-13, CU-13 y RNF17 frente al flujo de vistas previas | Decidida en el contrato (D-59) |
@@ -138,7 +138,7 @@ El prototipo exige el email del encargado; [HU-01](../dominio/historias-de-usuar
 
 ### DOC-18 · Fábricas
 
-[HU-58](../dominio/historias-de-usuario/sprint1/hu-58-registrar-fabrica.md) pide «al menos una forma de pago»; [HU-61](../dominio/historias-de-usuario/sprint1/hu-61-registrar-baja-de-fabrica.md) bloquea la baja con cotizaciones vigentes u órdenes de trabajo, pide un motivo y permite reactivar. El prototipo V3.1 tiene una condición de pago de texto opcional, CUIT opcional y modificable, baja en cascada sin motivo ni bloqueo y sin reactivación. Lo implementado tiene el CUIT inmutable. El contrato sigue al prototipo a través del [fix de fábricas](../dominio/historias-de-usuario/sprint3/fix-fabricas-codigo-condicion-de-pago-y-baja.md) (D-68).
+[HU-58](../dominio/historias-de-usuario/sprint1/hu-58-registrar-fabrica.md) pide «al menos una forma de pago»; [HU-61](../dominio/historias-de-usuario/sprint1/hu-61-registrar-baja-de-fabrica.md) bloquea la baja con cotizaciones vigentes u órdenes de trabajo, pide un motivo y permite reactivar. El prototipo V3.1 tiene una condición de pago de texto opcional, CUIT opcional y modificable, baja en cascada sin motivo ni bloqueo y sin reactivación. Lo implementado tiene el CUIT inmutable. El contrato sigue al prototipo a través del [fix de fábricas](../dominio/historias-de-usuario/sprint3/fix-fabricas-codigo-condicion-de-pago-y-baja.md) (D-68). El 07/12/2026 el equipo decidió además: la baja lleva un motivo opcional y se bloquea con cotizaciones sin estado final (el bloqueo por órdenes de trabajo queda para cuando existan), la baja de la fábrica es `DELETE /factories/{id}`, y la fábrica se reactiva al registrarla de nuevo con su CUIT, con los encargados que se dieron de baja con ella (D-69, D-96). La lectura de fábricas para el EC (matrices de permisos y CU-60) pasa a coincidir con el contrato (D-67).
 
 ### DOC-19 · Presentaciones del material
 

@@ -38,7 +38,7 @@ más el ajuste de fábricas que el prototipo incorpora, descripto en
 | DTC-229 | 14.3  | Aplicar condiciones comerciales   | `PUT /quotations/{quotationId}/commercial-conditions`                                                                                           |
 | DTC-3   | 15    | Consultar cotizaciones            | `GET /quotations`, `GET /quotations/{quotationId}`, `GET /quotation-responsibles`                                                               |
 | DTC-214 | 54    | Cambiar contraseña                | `POST /auth/change-password`                                                                                                                    |
-| —       | 58–61 | Fix de fábricas                   | `POST`, `PATCH` y `GET /factories…`, `PATCH …/deactivate`, `GET /managers`, `POST …/managers/{managerId}/restore`                              |
+| —       | 58–61 | Fix de fábricas                   | `POST`, `PATCH` y `GET /factories…`, `DELETE /factories/{factoryId}`, `GET /managers`                                                           |
 
 El detalle de lo que el Sprint 2 había definido (alcance, decisiones D-01 a
 D-53) se conserva en las secciones 7 y 8.
@@ -111,13 +111,12 @@ D-53) se conserva en las secciones 7 y 8.
 | `GET`    | `/factories`                                                         |      Sí       | `ERP` o `EC`              | Consultar fábricas                            | 60, 15         |  1 ²   |
 | `GET`    | `/factories/{factoryId}`                                             |      Sí       | `ERP` o `EC`              | Consultar fábrica                             | 60             |  1 ²   |
 | `PATCH`  | `/factories/{factoryId}`                                             |      Sí       | `ERP`                     | Modificar fábrica                             | 59             |  1 ²   |
-| `PATCH`  | `/factories/{factoryId}/deactivate`                                  |      Sí       | `ERP`                     | Dar de baja fábrica (con sus encargados)      | 61             |  1 ²   |
+| `DELETE` | `/factories/{factoryId}`                                             |      Sí       | `ERP`                     | Dar de baja fábrica (con sus encargados)      | 61             |  1 ²   |
 | `POST`   | `/factories/{factoryId}/managers`                                    |      Sí       | `ERP`                     | Registrar encargado                           | 01             |   1    |
 | `GET`    | `/managers`                                                          |      Sí       | `ERP` o `EC`              | Consultar encargados                          | 03, 13, 15     |  1 ²   |
 | `GET`    | `/factories/{factoryId}/managers/{managerId}`                        |      Sí       | `ERP`                     | Consultar encargado                           | 03             |   1    |
 | `PATCH`  | `/factories/{factoryId}/managers/{managerId}`                        |      Sí       | `ERP`                     | Modificar encargado                           | 02             |   1    |
-| `PATCH`  | `/factories/{factoryId}/managers/{managerId}/deactivate`             |      Sí       | `ERP`                     | Dar de baja encargado                         | 04             |   1    |
-| `POST`   | `/factories/{factoryId}/managers/{managerId}/restore`                |      Sí       | `ERP`                     | Reactivar encargado                           | 04             |   3    |
+| `DELETE` | `/factories/{factoryId}/managers/{managerId}`                        |      Sí       | `ERP`                     | Dar de baja encargado                         | 04             |   1    |
 | `GET`    | `/factories/{factoryId}/parts`                                       |      Sí       | `EC`                      | Buscar piezas por número de plano             | 14.1           |   3    |
 | `GET`    | `/factories/{factoryId}/parts/without-drawing`                       |      Sí       | `EC`                      | Consultar piezas sin plano                    | 14.1           |   3    |
 | `POST`   | `/quotation-requests`                                                |      Sí       | `ERP`                     | Registrar solicitud de cotización             | 13             |   3    |
@@ -2909,12 +2908,32 @@ la fábrica y enseguida su encargado con
 | -------------- | ---------------- | :-------: | -------------------------------------------------------------------------------------------------------------------------- |
 | `legalName`    | String           |    Sí     | "Nombre". No vacío. Hasta 100 caracteres. Único entre las activas                                                          |
 | `code`         | String           |    Sí     | **(Sprint 3)** "Código". Exactamente 3 letras o números (`^[A-Za-z0-9]{3}$`). Se guarda en mayúsculas. Único sin distinguir mayúsculas entre **todas** las fábricas, incluidas las dadas de baja |
-| `cuit`         | String \| `null` |    No     | "CUIT". **(Sprint 3)** Opcional. Formato `XX-XXXXXXXX-X` con dígito verificador válido. Único entre **todas** las fábricas (D-81) |
+| `cuit`         | String \| `null` |    No     | "CUIT". **(Sprint 3)** Opcional. Formato `XX-XXXXXXXX-X` con dígito verificador válido. Único entre **todas** las fábricas (D-81); si coincide con el de una fábrica **dada de baja**, no se rechaza: se la reactiva (ver "Efectos del alta") |
 | `categoryId`   | Integer          |    Sí     | "Rubro". Un rubro activo                                                                                                   |
 | `address`      | String \| `null` |    No     | "Dirección". Hasta 200 caracteres                                                                                          |
 | `paymentTerms` | String \| `null` |    No     | **(Sprint 3)** "Condición de pago". Hasta 200 caracteres                                                                   |
 
 **Efectos del alta:** la fábrica queda **activa** y sin encargados.
+
+**Reactivación automática (Sprint 3, D-96):** si el `cuit` del cuerpo coincide con
+el de una fábrica **dada de baja**, no se crea otra: se **reactiva** esa misma
+fábrica, en una sola transacción:
+
+- Conserva su `id` y su código. El `code` del cuerpo es obligatorio y tiene que
+  coincidir con el de la fábrica (sin distinguir mayúsculas); si no, `409
+  FACTORY_CODE_TAKEN`.
+- Sus datos pasan a ser los del cuerpo: `legalName`, `categoryId`, `address` y
+  `paymentTerms`. Lo que no llega queda en `null`. Se aplican las mismas
+  validaciones que en el alta (nombre único entre las activas, rubro activo).
+- Se reactivan **solo** los encargados que se dieron de baja junto con la fábrica
+  (motivo de baja "fábrica dada de baja" y la misma fecha de baja que ella). Los
+  que se habían dado de baja por separado siguen inactivos, y ya no se pueden
+  reactivar.
+- Se limpian la fecha, el motivo y el responsable de la baja de la fábrica y de
+  los encargados reactivados.
+- Una fábrica sin CUIT no se reactiva nunca: el alta crea una nueva (si repite el
+  código de la dada de baja, `409 FACTORY_CODE_TAKEN`).
+- Si falla cualquier paso, no cambia nada.
 
 **Respuestas**
 
@@ -2933,6 +2952,10 @@ la fábrica y enseguida su encargado con
 	"activeManagerCount": 0
 }
 ```
+
+**`200 OK`** **(Sprint 3)**: se reactivó una fábrica dada de baja. El cuerpo es el
+mismo recurso fábrica, con su `id` anterior, `active: true` y
+`activeManagerCount` con los encargados reactivados.
 
 **`400 Bad Request`**
 
@@ -2966,7 +2989,17 @@ con `details` sobre el campo:
 ```
 
 El mensaje de `FACTORY_CUIT_TAKEN` es "Ya existe una fábrica registrada con ese
-CUIT XX-XXXXXXXX-X."
+CUIT XX-XXXXXXXX-X." En el alta solo se informa si el CUIT es de una fábrica
+**activa** (si es de una dada de baja, se reactiva).
+
+`FACTORY_NAME_TAKEN` informa `field: "legalName"` y el mensaje "Ya existe una
+fábrica activa con ese nombre". En la reactivación, `FACTORY_CODE_TAKEN` con el
+`code` distinto del de la fábrica dada de baja lleva el mensaje "El código no
+coincide con el de la fábrica dada de baja".
+
+El rubro inactivo o inexistente responde `400 VALIDATION_ERROR` sobre
+`categoryId`, con "Elegí un rubro activo". Los campos desconocidos del cuerpo se
+ignoran.
 
 ---
 
@@ -3044,22 +3077,41 @@ Cualquiera de estos campos, con las restricciones del alta: `legalName`,
 
 ---
 
-#### `PATCH /factories/{factoryId}/deactivate`
+#### `DELETE /factories/{factoryId}`
 
 Da de baja una fábrica (CU-61). La baja es lógica: el registro se conserva.
+**(Sprint 3, D-69)** Reemplaza a `PATCH /factories/{factoryId}/deactivate`, que deja
+de existir.
 
-**Cuerpo de la petición:** no requiere cuerpo.
+**Cuerpo de la petición:** opcional.
+
+```json
+{ "reason": "Dejó de operar" }
+```
+
+| Campo    | Tipo             | Requerido | Restricciones                                                                  |
+| -------- | ---------------- | :-------: | ------------------------------------------------------------------------------ |
+| `reason` | String \| `null` |    No     | "Motivo de la baja". Hasta 255 caracteres. Vacío o solo espacios: se guarda sin motivo |
 
 **Efectos** **(Sprint 3)**
 
-- La fábrica queda `active: false` y **todos sus encargados activos se dan de
-  baja en la misma operación** (RN01, HU-04 escenario 2). Antes, la baja se
-  rechazaba si tenía encargados activos (`FACTORY_HAS_ACTIVE_MANAGERS`, que deja
-  de existir).
+- La fábrica queda `active: false`. Se registran la **fecha**, el **motivo** (si
+  llegó) y el **responsable** (el usuario de la sesión) de la baja. Estos datos no
+  viajan en el recurso fábrica.
+- **Todos sus encargados activos se dan de baja en la misma operación** (RN01,
+  HU-04 escenario 2), con la misma fecha, el mismo responsable y el motivo "fábrica
+  dada de baja". Los encargados que ya estaban de baja conservan sus datos. Si
+  falla cualquier paso, no cambia nada.
+- **Se rechaza si la fábrica tiene cotizaciones que no están en un estado final**
+  (`DRAFT` o `QUOTED`; los finales son `EXPIRED`, `AWARDED` y `PARTIALLY_AWARDED`,
+  ver `06-maquinas-de-estado.md`): `409 FACTORY_HAS_ACTIVE_QUOTATIONS`. El bloqueo por órdenes de trabajo no está
+  incluido todavía: las órdenes de trabajo no existen en este sprint.
 - Su código **no se vuelve a usar**.
 - Sus encargados dejan de ofrecerse al registrar una solicitud y **no se pueden
-  reactivar** mientras la fábrica esté dada de baja.
-- No hay reactivación de fábricas.
+  reactivar** por separado.
+- **Reactivación:** no hay una operación para reactivar. Registrar una fábrica con
+  el CUIT de una dada de baja la reactiva, junto con los encargados que se dieron de
+  baja con ella (ver [`POST /factories`](#post-factories)).
 
 **Cómo lo usa el prototipo**
 
@@ -3072,10 +3124,20 @@ cliente arma la lista con [`GET /managers?factoryId=…`](#get-managers).
 
 **`204 No Content`**: sin cuerpo.
 
-**`400`** `INVALID_PATH_PARAMETER` · **`401`** · **`403`** · **`404`**
-`FACTORY_NOT_FOUND`.
+**`400`** `VALIDATION_ERROR` (`reason` de más de 255 caracteres o que no es texto:
+`field: "reason"`, "Hasta 255 caracteres") · `INVALID_PATH_PARAMETER` · **`401`** ·
+**`403`** · **`404`** `FACTORY_NOT_FOUND`.
 
-**`409 Conflict`**: `FACTORY_INACTIVE`, si ya estaba dada de baja.
+**`409 Conflict`**
+
+- `FACTORY_INACTIVE`, si ya estaba dada de baja.
+- `FACTORY_HAS_ACTIVE_QUOTATIONS`: tiene cotizaciones sin estado final. El
+  mensaje es "No es posible dar de baja el cliente: tiene N cotizaciones en
+  curso" y el cuerpo agrega `blockingQuotations`, la lista de esas cotizaciones
+  (`id` y `number`). Ni la fábrica ni sus encargados cambian.
+
+Orden de las validaciones: `404`, `FACTORY_INACTIVE`, `400` del cuerpo, bloqueo por
+cotizaciones.
 
 ---
 
@@ -3161,9 +3223,9 @@ por nombre y apellido.
 | `includeInactive` | Boolean |    No     | `false`           | `true` o `false`     | `true` incluye a los encargados dados de baja                                                            |
 
 Sin `includeInactive`, el listado trae **solo encargados activos de fábricas
-activas**: como la baja de una fábrica da de baja a sus encargados y estos no se
-reactivan mientras la fábrica siga de baja, un encargado activo siempre es de
-una fábrica activa.
+activas**: como la baja de una fábrica da de baja a sus encargados, un encargado
+activo siempre es de una fábrica activa. Un `factoryId` inexistente responde `200`
+con la lista vacía.
 
 **Cómo lo usa el prototipo**
 
@@ -3220,14 +3282,21 @@ Modifica un encargado (CU-02). La fábrica no se cambia.
 
 **`200 OK`** con el recurso encargado · **`400`** `VALIDATION_ERROR` ·
 **`401`** · **`403`** · **`404`** `MANAGER_NOT_FOUND` · **`409`**
-`MANAGER_MAIL_TAKEN`, si el email es de otro encargado activo de la fábrica.
+`MANAGER_MAIL_TAKEN`, si el email es de otro encargado activo de la fábrica, o
+`FACTORY_INACTIVE` **(Sprint 3)**, si su fábrica está dada de baja.
 
 ---
 
-#### `PATCH /factories/{factoryId}/managers/{managerId}/deactivate`
+#### `DELETE /factories/{factoryId}/managers/{managerId}`
 
 Da de baja un encargado (CU-04). La baja es lógica: conserva su historial y las
 solicitudes que lo referencian.
+
+**(Sprint 3, D-69)** Reemplaza a `PATCH …/managers/{managerId}/deactivate`, que deja de existir. Se registran la fecha, el motivo y el responsable (el usuario de la
+sesión) de la baja; estos datos no viajan en el recurso encargado. El cuerpo es
+opcional: `{ "reason": string }`, con el motivo hasta 255 caracteres. **No hay
+reactivación individual de encargados** (D-69): la reactivación de una fábrica
+reactiva a los que se dieron de baja con ella.
 
 **`204 No Content`** · **`400`** `INVALID_PATH_PARAMETER` · **`401`** ·
 **`403`** · **`404`** `MANAGER_NOT_FOUND` · **`409`** `MANAGER_INACTIVE`, si ya
@@ -3235,30 +3304,14 @@ estaba dado de baja.
 
 ---
 
-#### `POST /factories/{factoryId}/managers/{managerId}/restore`
+#### Reactivación de encargados
 
-**(Sprint 3)** Reactiva un encargado dado de baja. Es la acción "Reactivar" del
-listado y del detalle de encargados.
-
-**Cuerpo de la petición:** no requiere cuerpo.
-
-**Efectos:** el encargado vuelve a `isActive: true`. Si ya estaba activo,
-responde `200` sin cambios.
-
-**Respuestas**
-
-**`200 OK`**: el recurso encargado.
-
-**`400`** `INVALID_PATH_PARAMETER` · **`401`** · **`403`** · **`404`**
-`MANAGER_NOT_FOUND`.
-
-**`409 Conflict`**
-
-- `FACTORY_INACTIVE`: su fábrica está dada de baja. El prototipo muestra "Este
-  encargado está inactivo porque su fábrica fue dada de baja: no se puede
-  reactivar." y no ofrece la acción.
-- `MANAGER_MAIL_TAKEN`: mientras estuvo de baja, otro encargado activo de la
-  fábrica tomó su email.
+**(Sprint 3, D-69)** No existe `POST …/managers/{managerId}/restore`: un encargado
+dado de baja no se reactiva por separado. Los encargados que se dieron de baja
+junto con su fábrica vuelven a estar activos cuando la fábrica se reactiva (ver
+[`POST /factories`](#post-factories)). El prototipo muestra, para un encargado de
+una fábrica dada de baja, "Este encargado está inactivo porque su fábrica fue dada
+de baja: no se puede reactivar." y no ofrece "Reactivar".
 
 ---
 
@@ -5618,8 +5671,8 @@ espacios ni guiones: "p450", "P 450" y "P-450" son el mismo plano (RN06, ver
 | Material        | No en este sprint (CU-40)                  | -                                                                                        |
 | Proveedor       | Lógica, sin reactivación (CU-36)           | No aparece: el listado lo excluye y su `GET` responde `404`                              |
 | Rubro           | Lógica, con reactivación (CU-44)           | `active: false`; aparece con `active=false` y en su `GET`                                |
-| Fábrica         | Lógica, en cascada, sin reactivación (CU-61) | `active: false`; aparece con `includeInactive=true` y en su `GET`                      |
-| Encargado       | Lógica, con reactivación (CU-04)           | `isActive: false`; aparece con `includeInactive=true` y en su `GET`                      |
+| Fábrica         | Lógica, en cascada; se reactiva al registrarla de nuevo con su CUIT (CU-61) | `active: false`; aparece con `includeInactive=true` y en su `GET` |
+| Encargado       | Lógica; solo se reactiva con su fábrica (CU-04) | `isActive: false`; aparece con `includeInactive=true` y en su `GET`                      |
 | Solicitud       | No se elimina; se desestima (CU-62, posterior) | `status: DISMISSED`                                                                  |
 | Cotización      | Solo el borrador, y es física (CU-14)      | Deja de existir; su número no se reutiliza                                               |
 | Pieza           | Física, con su último ítem (RN47)          | Deja de existir                                                                          |
@@ -5802,13 +5855,13 @@ backend; lo único nuevo es el `code` (y `details` en los `409` de unicidad).
 | `CATEGORY_INACTIVE`               | 409  | `PATCH /categories/{id}`                                                    | Modificar un rubro dado de baja: hay que restaurarlo antes                                     |
 | `CATEGORY_HAS_ACTIVE_FACTORIES`   | 409  | `DELETE /categories/{id}`                                                   | Baja de un rubro con fábricas activas. El cuerpo trae `factories` (`id`, `name`)               |
 | `FACTORY_NOT_FOUND`               | 404  | `/factories/{id}`, `POST /factories/{factoryId}/managers`                   | Fábrica inexistente                                                                            |
-| `FACTORY_CUIT_TAKEN`              | 409  | `POST /factories`                                                           | CUIT ya registrado en otra fábrica, aunque esté dada de baja (Sprint 3, D-81)                  |
+| `FACTORY_CUIT_TAKEN`              | 409  | `POST /factories`, `PATCH /factories/{id}`                                  | CUIT ya registrado en otra fábrica. En el alta, solo si es de una activa (si es de una dada de baja, se la reactiva); al modificar, también si es de una dada de baja (Sprint 3, D-81) |
 | `FACTORY_NAME_TAKEN`              | 409  | `POST /factories`, `PATCH /factories/{id}`                                  | Nombre ya registrado en otra fábrica activa                                                    |
-| `FACTORY_INACTIVE`                | 409  | `PATCH /factories/{id}`, `PATCH /factories/{id}/deactivate`, `POST /factories/{factoryId}/managers`, `POST …/managers/{id}/restore` | La fábrica está dada de baja (modificarla y reactivar un encargado, desde el Sprint 3) |
+| `FACTORY_INACTIVE`                | 409  | `PATCH /factories/{id}`, `DELETE /factories/{id}`, `POST /factories/{factoryId}/managers`, `PATCH /factories/{factoryId}/managers/{id}` | La fábrica está dada de baja (modificarla, darla de baja de nuevo o modificar a un encargado, desde el Sprint 3) |
 | ~~`FACTORY_HAS_ACTIVE_MANAGERS`~~ | 409  | -                                                                           | **Deja de usarse en el Sprint 3**: la baja de la fábrica da de baja a sus encargados (D-68)    |
-| `MANAGER_NOT_FOUND`               | 404  | `/factories/{factoryId}/managers/{id}` y su `restore`                       | Encargado inexistente en esa fábrica                                                           |
-| `MANAGER_MAIL_TAKEN`              | 409  | `POST`, `PATCH` y `restore` de encargados                                   | Mail ya usado por otro encargado activo de la misma fábrica                                    |
-| `MANAGER_INACTIVE`                | 409  | `PATCH /factories/{factoryId}/managers/{id}/deactivate`                     | El encargado ya está dado de baja                                                              |
+| `MANAGER_NOT_FOUND`               | 404  | `/factories/{factoryId}/managers/{id}`                                      | Encargado inexistente en esa fábrica                                                           |
+| `MANAGER_MAIL_TAKEN`              | 409  | `POST` y `PATCH` de encargados                                              | Mail ya usado por otro encargado activo de la misma fábrica                                    |
+| `MANAGER_INACTIVE`                | 409  | `DELETE /factories/{factoryId}/managers/{id}`                                  | El encargado ya está dado de baja                                                              |
 | `SUPPLIER_NOT_FOUND`              | 404  | `/suppliers/{id}`                                                           | Proveedor inexistente o dado de baja                                                           |
 | `SUPPLIER_CUIT_TAKEN`             | 409  | `POST /suppliers`, `PATCH /suppliers/{id}`                                  | CUIT ya registrado en otro proveedor activo                                                    |
 | `SUPPLIER_LEGAL_NAME_TAKEN`       | 409  | `POST /suppliers`, `PATCH /suppliers/{id}`                                  | Razón social ya registrada en otro proveedor activo                                            |
@@ -5822,7 +5875,8 @@ backend; lo único nuevo es el `code` (y `details` en los `409` de unicidad).
 | `QUOTATION_REQUEST_NOT_FOUND` | 404  | `/quotation-requests/{requestId}` y sus subrutas                             | Solicitud inexistente                                                                                  |
 | `QUOTATION_NOT_FOUND`         | 404  | `/quotations/{quotationId}` y sus subrutas                                   | Cotización inexistente (o borrador eliminado)                                                          |
 | `QUOTATION_ITEM_NOT_FOUND`    | 404  | `PATCH` y `DELETE /quotations/{quotationId}/items/{itemId}`                  | Ítem inexistente o de otra cotización                                                                  |
-| `FACTORY_CODE_TAKEN`          | 409  | `POST /factories`                                                            | Código ya usado por otra fábrica, aunque esté dada de baja. Lleva `details` sobre `code`              |
+| `FACTORY_CODE_TAKEN`          | 409  | `POST /factories`                                                            | Código ya usado por otra fábrica, aunque esté dada de baja; o, al reactivar una fábrica, un código distinto del suyo. Lleva `details` sobre `code` |
+| `FACTORY_HAS_ACTIVE_QUOTATIONS`   | 409  | `DELETE /factories/{id}`                                                    | Baja de una fábrica con cotizaciones sin estado final (`DRAFT`, `QUOTED`). El cuerpo trae `blockingQuotations` (`id`, `number`) (Sprint 3, D-96) |
 | `QUOTATION_REQUEST_CLOSED`    | 409  | `POST /quotations`, `POST /quotation-requests/{requestId}/documents`          | La solicitud está `CONCLUDED` o `DISMISSED`: no admite cotizaciones ni documentación nueva            |
 | `QUOTATION_NOT_DRAFT`         | 409  | `PATCH`, `DELETE` y `POST …/issue` de cotizaciones; ítems; condiciones        | La cotización no está en `DRAFT`                                                                       |
 | `PART_ALREADY_EXISTS`         | 409  | `POST /quotations/{quotationId}/items`                                       | Ya existe una pieza con ese plano, revisión y variante en la fábrica. Lleva `details`                  |
@@ -5893,7 +5947,6 @@ cambiar la forma de los cuerpos.
 | Endpoint                                                                                 | CU          | Motivo                                                        |
 | ---------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------- |
 | `POST /auth/change-password`                                                             | 54          | Cambio de contraseña propia                                   |
-| `POST /factories/{factoryId}/managers/{managerId}/restore`                               | 04          | "Reactivar" encargado, que el prototipo muestra (D-68)        |
 | `GET /factories/{factoryId}/parts`, `GET /factories/{factoryId}/parts/without-drawing`   | 14.1        | Identificación de la pieza del ítem                           |
 | `POST /quotation-requests`                                                               | 13          | Alta de solicitud; la documentación se sube después           |
 | `GET /quotation-requests`, `GET /quotation-requests/{requestId}`                         | 13, 14      | Listado y detalle de solicitudes                              |
@@ -5918,8 +5971,9 @@ Sprint 2 solo figuraban en el OpenAPI (D-54).
 | `POST /factories`                          | Sin `code` ni `paymentTerms`                                  | `code` **obligatorio**; `paymentTerms` y `cuit` opcionales                                          |       **Sí**       | D-68       |
 | `PATCH /factories/{factoryId}`             | CUIT inmutable (`400`)                                        | CUIT modificable; `paymentTerms`; `code` inmutable; `409 FACTORY_INACTIVE` si está de baja         | No                 | D-68       |
 | `GET /factories`, `GET /factories/{id}`    | Solo `ERP`; sin filtros documentados                          | También `EC`; `search`, `categoryId`, `includeInactive`; campos `code`, `paymentTerms`, `active` y `activeManagerCount`; el detalle devuelve las dadas de baja | No (suma)          | D-67, D-68 |
-| `PATCH /factories/{factoryId}/deactivate`  | Rechazada con encargados activos (`FACTORY_HAS_ACTIVE_MANAGERS`) | Da de baja a sus encargados en la misma operación                                               | No (cambia el efecto) | D-68    |
-| `GET /managers`                            | Solo `ERP`; sin filtros documentados                          | También `EC`; `search`, `factoryId`, `includeInactive`; resumen `factory` en cada elemento         | No (suma)          | D-67, D-68 |
+| `PATCH /factories/{factoryId}/deactivate`  | Rechazada con encargados activos (`FACTORY_HAS_ACTIVE_MANAGERS`) | **Deja de existir**: es `DELETE /factories/{factoryId}`, que da de baja a sus encargados en la misma operación, acepta un `reason` opcional y se rechaza con cotizaciones sin estado final | **Sí** | D-69 |
+| `POST /factories`                          | Un CUIT repetido es siempre `409`                             | Con el CUIT de una fábrica dada de baja la reactiva (`200`) y reactiva a los encargados que se dieron de baja con ella | No (suma) | D-96 |
+| `GET /managers`                            | Solo `ERP`; sin filtros documentados                          | También `EC`; `search`, `factoryId`, `includeInactive`; resumen `factory` en cada elemento         | No (suma)          | D-67, D-68 | D-96 |
 | Unicidad del CUIT de fábrica               | Entre las activas                                             | Entre todas, incluidas las dadas de baja                                                           | No                 | D-81       |
 | `GET /materials`                           | `name` y `quality`                                            | Suma `search` (nombre y calidad juntos)                                                            | No (suma)          | D-76       |
 | Sesiones                                   | Motivos de cierre `MANUAL`, `INACTIVITY`, `EXPIRED`, `REVOKED` | Suma `PASSWORD_CHANGED`                                                                           | No                 | D-55       |
@@ -5944,11 +5998,11 @@ Ningún cuerpo ni respuesta exitosa del Sprint 2 cambia.
 
 ### 7.4 Códigos de error y códigos HTTP
 
-**Códigos de error incorporados:** los veintiuno de "Del Sprint 3" en
+**Códigos de error incorporados:** los veintidós de "Del Sprint 3" en
 [§5.3](#53-catálogo-de-códigos-de-error). **Deja de usarse:**
 `FACTORY_HAS_ACTIVE_MANAGERS`. **Cambian de alcance:** `FACTORY_CUIT_TAKEN`
-(compara con todas las fábricas) y `FACTORY_INACTIVE` (también en la modificación
-de la fábrica y en la reactivación de un encargado).
+(compara con todas las fábricas al modificar, y con las activas al registrar) y
+`FACTORY_INACTIVE` (también en la modificación de la fábrica y de sus encargados).
 
 **Códigos HTTP:** no se incorporan. `409` se usa también para las operaciones que
 el estado del registro no admite (D-70).
@@ -6007,8 +6061,8 @@ El resto suma campos a la respuesta de error o endpoints nuevos.
 | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------- | :----------------: | -------- |
 | `/suppliers`, `/suppliers/{id}`                                                                             | Público                                          | Sesión y rol `AT` o `EC`                             |       **Sí**       | D-40     |
 | `/categories`, `/categories/{id}`, `/categories/{id}/restore`                                               | Público                                          | Sesión y rol `ERP`                                   |       **Sí**       | D-40     |
-| `/factories`, `/factories/{id}`, `/factories/{id}/deactivate`                                               | Público                                          | Sesión y rol `ERP`                                   |       **Sí**       | D-40     |
-| `/managers`, `/factories/{factoryId}/managers`, `/factories/{factoryId}/managers/{id}` y su `deactivate`    | Público                                          | Sesión y rol `ERP`                                   |       **Sí**       | D-40     |
+| `/factories`, `/factories/{id}`, `/factories/{id}/deactivate` (hoy `DELETE /factories/{id}`)                | Público                                          | Sesión y rol `ERP`                                   |       **Sí**       | D-40     |
+| `/managers`, `/factories/{factoryId}/managers`, `/factories/{factoryId}/managers/{id}` (la baja es hoy `DELETE`) | Público                                          | Sesión y rol `ERP`                                   |       **Sí**       | D-40     |
 | Todas las respuestas de error                                                                               | Sin `code`; el campo de un `409` según el módulo | Con `code`; los `409` informan el campo en `details` | No (suma un campo) | D-41     |
 
 Ningún cuerpo ni respuesta exitosa del Sprint 1 cambia. Lo que cambia es que sin
@@ -6124,8 +6178,8 @@ Sprint 3. Cuando una decisión del Sprint 3 reemplaza a una anterior, lo dice.
 | D-65 | El `ERP` recibe la cotización **sin el desglose de costos** de los ítems (material, procesos, tercerizados, pintura, repuestos y costos): los campos no viajan | Definido por el equipo (05/12/2026): RN42 y CU-14.1 (observaciones) por sobre el prototipo, que se lo muestra |
 | D-66 | El ERP obtiene los Encargados de Cotización activos de `GET /quotation-assignees` y los responsables de `GET /quotation-responsibles`, que devuelven solo `id` y nombre. No accede a `/users` | Definido por el equipo (05/12/2026): `/users` expone datos de acceso de todos los usuarios |
 | D-67 | El `EC` tiene lectura de `GET /factories`, `GET /factories/{id}` y `GET /managers` | Definido por el equipo (05/12/2026): la necesita para los filtros de HU-15 |
-| D-68 | Fábricas y encargados siguen el fix del Sprint 3 (`fix-fabricas-codigo-condicion-de-pago-y-baja.md`), descripto a partir del prototipo: código, condición de pago, CUIT opcional y modificable, baja en cascada, listado con dadas de baja y reactivación de encargados de fábricas activas | Definido por el equipo (05/12/2026). RN01 y RN02 |
-| D-69 | La baja de fábricas y encargados sigue siendo `PATCH …/deactivate`, como está implementado; la reactivación de encargados es `POST …/restore`, como la de rubros | Definido por el equipo (05/12/2026): se respeta lo que muestran los tests. El pase a `DELETE` (A-04) queda pendiente |
+| D-68 | Fábricas y encargados siguen el fix del Sprint 3 (`fix-fabricas-codigo-condicion-de-pago-y-baja.md`), descripto a partir del prototipo: código, condición de pago, CUIT opcional y modificable, baja en cascada y listado con dadas de baja | Definido por el equipo (05/12/2026). RN01 y RN02. La reactivación de encargados por separado queda reemplazada por D-69 y D-96 (07/12/2026) |
+| D-69 | La baja de una fábrica es `DELETE /factories/{factoryId}`, con `reason` opcional, fecha y responsable; se rechaza si tiene cotizaciones sin estado final. La baja de un encargado es `DELETE /factories/{factoryId}/managers/{managerId}` (reemplaza a `PATCH …/deactivate`) y registra fecha, motivo opcional y responsable. No hay `POST …/restore`: los encargados no se reactivan por separado | Definido por el equipo (07/12/2026): reemplaza la decisión del 05/12/2026 (baja con `PATCH …/deactivate` y reactivación con `POST …/restore`). El bloqueo por órdenes de trabajo y la advertencia por órdenes entregadas sin facturar (HU-61, escenarios 2 y 3) quedan para cuando existan las órdenes |
 | D-70 | `409` cuando el estado no admite la operación (cotización emitida, solicitud cerrada, fábrica dada de baja); `422` cuando falta algo para hacerla (ítems, condición de pago) o un dato elegido ya no está disponible (encargado dado de baja, EC inactivo) | `06-maquinas-de-estado.md` pide rechazar las transiciones ilegales con `409`. `422` mantiene su sentido del Sprint 2 |
 | D-71 | Cada resultado intermedio del cálculo se redondea a dos decimales (mitad hacia arriba), en el orden de [3.13](#cálculo-de-costos-y-precios) | Es el cálculo del prototipo (`costosItem`, `precioDe`). Da los resultados de HU-14.1 (escenarios 24 a 26) y HU-14.3 (escenario 1) |
 | D-72 | El alta de ítem declara cómo se identifica la pieza (`PartMode`) y la API verifica que coincida con lo que existe | HU-14.1 pide confirmar explícitamente "revisión nueva" y "variante nueva" (escenarios 7 y 8); sin el modo, la API no podría distinguir una confirmación de un error |
@@ -6152,6 +6206,7 @@ Sprint 3. Cuando una decisión del Sprint 3 reemplaza a una anterior, lo dice.
 | D-93 | Los totales y cada ítem informan por separado el descuento general y el del ítem (`generalDiscountAmount`, `itemDiscountAmount`, `itemDiscountsAmount`) | El prototipo V3.2 los muestra separados en el resumen de las condiciones comerciales |
 | D-94 | Un archivo se asocia **como máximo a una pieza**, al vincularlo por primera vez a un ítem. Un archivo de otra pieza no se vincula (`409 FILE_BELONGS_TO_OTHER_PART`). Los planos de una pieza a lo largo del tiempo son los archivos con su `partId`; qué archivos usó cada ítem queda en su propia vinculación | Definido por el equipo (05/12/2026): la pieza acumula su documentación (RN06, RN47) y el ítem conserva la suya (opción b) |
 | D-95 | La modificación de un ítem es un **`PATCH`**: solo cambia lo que llega; las listas de componentes que llegan son completas y se identifican por número. Los procesos propios, los tercerizados y los repuestos se numeran dentro de su ítem, cada tipo por separado, y **los números no se reutilizan** | Definido por el equipo (05/12/2026). Un solo `PATCH` al confirmar respeta HU-14.1 (escenario 31): cancelar no guarda nada |
+| D-96 | Registrar una fábrica con el CUIT de una dada de baja la reactiva (`200`) con los datos del cuerpo y su código, y reactiva a los encargados que se dieron de baja junto con ella (motivo "fábrica dada de baja" y la misma fecha). Una fábrica sin CUIT no se reactiva | Definido por el equipo (07/12/2026): reemplaza "no hay reactivación de fábricas" (HU-61, escenario 4, la reactivaba desde la ficha) |
 
 ### 8.2 Puntos abiertos
 
@@ -6219,9 +6274,10 @@ necesitan un código al migrar (P-07).
 - **Subsistemas:** el dueño de cada tabla nueva se decide con ADR-014 antes de
   implementar; si hace falta un subsistema nuevo, se propone primero.
 - **Fábricas y encargados:** código, condición de pago, CUIT opcional y
-  modificable, unicidad del CUIT entre todas, baja en cascada, filtros de los
-  listados, `activeManagerCount`, resumen `factory` en `GET /managers`, lectura
-  para `EC` y reactivación de encargados.
+  modificable, unicidad del CUIT entre todas, baja con `DELETE`, motivo opcional
+  y bloqueo por cotizaciones, baja en cascada, reactivación automática al
+  registrar el CUIT de una fábrica dada de baja, filtros de los listados,
+  `activeManagerCount`, resumen `factory` en `GET /managers` y lectura para `EC`.
 - **Archivos:** URLs firmadas de subida y de lectura de S3; verificación de la
   subida al confirmar; worker que genera miniaturas y vistas web (con su cola y
   sus conversores, que requieren un ADR, P-09); limpieza de las subidas sin
@@ -6249,7 +6305,7 @@ necesitan un código al migrar (P-07).
   cotizaciones (consulta con filtros, datos generales, borrador, detalle), carga
   guiada del ítem, condiciones comerciales y cambio de contraseña.
 - Fábricas y encargados: código, condición de pago, "Incluir dadas de baja",
-  baja en cascada y "Reactivar".
+  baja en cascada con motivo opcional y reactivación al registrar de nuevo la fábrica.
 - Vista previa de precios con las fórmulas de [3.13](#cálculo-de-costos-y-precios).
 
 **Documentación**
@@ -6338,7 +6394,7 @@ incorporar la autenticación a la vez.
 | DTC-229 | 14.3  | `PUT …/commercial-conditions`: condición de pago, descuento general y por ítem, seña y recálculo                                                                                      |
 | DTC-3   | 15    | `GET /quotations` con siete filtros y `GET /quotations/{quotationId}` según el rol; `GET /quotation-responsibles`                                                                      |
 | DTC-214 | 54    | `POST /auth/change-password`, que cierra las demás sesiones                                                                                                                           |
-| —       | 58–61 | Fix de fábricas: código, condición de pago, CUIT opcional, baja en cascada, listado con dadas de baja, lectura para `EC` y reactivación de encargados                                   |
+| —       | 58–61 | Fix de fábricas: código, condición de pago, CUIT opcional, baja en cascada, listado con dadas de baja, baja con `DELETE` y reactivación automática, lectura para `EC`                      |
 
 Además: el contrato describe los endpoints del Sprint 1 (D-54) y `GET /materials`
 suma `search`.

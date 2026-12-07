@@ -1,10 +1,12 @@
-// Seed de datos de demo para desarrollo: 5 rubros, 5 proveedores y 8 fabricas
+// Datos de demo para desarrollo: 5 rubros, 5 proveedores y 8 fabricas
 // con 1 a 3 encargados cada una, y un usuario por rol (admin, recepcion,
 // cotizacion, tecnico, taller, reportes) y un superadmin con todos los roles,
 // para probar la sesion y los permisos.
 // Idempotente: se puede ejecutar varias veces.
+// Lo minimo para que el sistema funcione (los estados) esta en `prisma/seed/minimal.sql`
+// y corre con `npx prisma db seed`: este comando es aparte y solo para desarrollo.
 //
-//   npx prisma db seed        (o `make seed`)
+//   npm run populate        (o `make populate`)
 //
 // Cada usuario tiene su contrasenia fija en DEV_USERS (se guarda solo el hash).
 // Son publicas: sirven unicamente en bases de desarrollo descartables.
@@ -105,26 +107,29 @@ type ManagerSeed = { name: string; lastName: string; phone?: string; mail?: stri
 
 const FACTORIES: {
   name: string;
+  code: string;
   cuitBase: string;
   category: string;
   address: string;
-  payMethod: string;
+  paymentTerms: string;
   managers: ManagerSeed[];
 }[] = [
   {
     name: 'OxyCAM S.A.',
+    code: 'OXY',
     cuitBase: '3071234001',
     category: 'Metalúrgica',
     address: 'Ruta 9 Km 12, Córdoba',
-    payMethod: 'Transferencia a 30 días',
+    paymentTerms: 'Transferencia a 30 días',
     managers: [{ name: 'Marcela', lastName: 'Ríos', phone: '+54 9 351 555-2001', mail: 'mrios@oxycam.com.ar' }],
   },
   {
     name: 'Autopartes Mediterránea S.R.L.',
+    code: 'AMD',
     cuitBase: '3071234002',
     category: 'Automotriz',
     address: 'Parque Industrial Ferreyra, Córdoba',
-    payMethod: 'Cheque a 60 días',
+    paymentTerms: 'Cheque a 60 días',
     managers: [
       { name: 'Hernán', lastName: 'Acosta', phone: '+54 9 351 555-2002', mail: 'hacosta@automediterranea.com.ar' },
       { name: 'Silvia', lastName: 'Luna', mail: 'compras@automediterranea.com.ar' },
@@ -132,10 +137,11 @@ const FACTORIES: {
   },
   {
     name: 'Agroinsumos del Litoral S.A.',
+    code: 'AGL',
     cuitBase: '3071234003',
     category: 'Agroindustria',
     address: 'Ruta 8 Km 410, Río Cuarto',
-    payMethod: 'Contado contra entrega',
+    paymentTerms: 'Contado contra entrega',
     managers: [
       { name: 'Pablo', lastName: 'Giménez', phone: '+54 9 358 555-2003', mail: 'pgimenez@agroinsumos.com.ar' },
       { name: 'Carla', lastName: 'Domínguez', phone: '+54 9 358 555-2004' },
@@ -144,18 +150,20 @@ const FACTORIES: {
   },
   {
     name: 'Petroservicios Cuyo S.A.',
+    code: 'FAB',
     cuitBase: '3071234004',
     category: 'Petróleo y Gas',
     address: 'Av. Costanera 800, Neuquén',
-    payMethod: 'Transferencia a 45 días',
+    paymentTerms: 'Transferencia a 45 días',
     managers: [{ name: 'Raúl', lastName: 'Cabrera', phone: '+54 9 299 555-2005', mail: 'rcabrera@petrocuyo.com.ar' }],
   },
   {
     name: 'Lácteos La Serrana S.A.',
+    code: 'MET',
     cuitBase: '3071234009',
     category: 'Alimenticia',
     address: 'Ruta 19 Km 220, San Francisco',
-    payMethod: 'Transferencia a 30 días',
+    paymentTerms: 'Transferencia a 30 días',
     managers: [
       { name: 'Natalia', lastName: 'Ferreyra', phone: '+54 9 3564 55-2006', mail: 'nferreyra@laserrana.com.ar' },
       { name: 'Gustavo', lastName: 'Peralta', phone: '+54 9 3564 55-2007' },
@@ -163,10 +171,11 @@ const FACTORIES: {
   },
   {
     name: 'Matricería Bustos e Hijos',
+    code: 'PLA',
     cuitBase: '3071234006',
     category: 'Metalúrgica',
     address: 'Barrio Parque Vélez Sarsfield, Córdoba',
-    payMethod: 'Contado',
+    paymentTerms: 'Contado',
     managers: [
       { name: 'Alberto', lastName: 'Bustos', phone: '+54 9 351 555-2008', mail: 'abustos@matriceriabustos.com.ar' },
       { name: 'Mariana', lastName: 'Bustos', mail: 'mbustos@matriceriabustos.com.ar' },
@@ -175,10 +184,11 @@ const FACTORIES: {
   },
   {
     name: 'Transmisiones Argentinas S.A.',
+    code: 'TEX',
     cuitBase: '3071234007',
     category: 'Automotriz',
     address: 'Av. Fuerza Aérea 5100, Córdoba',
-    payMethod: 'Cheque a 30 días',
+    paymentTerms: 'Cheque a 30 días',
     managers: [
       { name: 'Verónica', lastName: 'Sosa', phone: '+54 9 351 555-2010', mail: 'vsosa@transmisiones.com.ar' },
       { name: 'Daniel', lastName: 'Arias', mail: 'darias@transmisiones.com.ar' },
@@ -186,17 +196,18 @@ const FACTORIES: {
   },
   {
     name: 'Frigorífico Río Tercero S.A.',
+    code: 'ALI',
     cuitBase: '3071234008',
     category: 'Alimenticia',
     address: 'Ruta 36 Km 80, Río Tercero',
-    payMethod: 'Transferencia a 15 días',
+    paymentTerms: 'Transferencia a 15 días',
     managers: [{ name: 'Lucía', lastName: 'Montenegro', phone: '+54 9 3571 55-2011', mail: 'lmontenegro@frigorio3.com.ar' }],
   },
 ];
 
 async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production') {
-    throw new Error('El seed carga datos de demostracion: no se ejecuta con NODE_ENV=production.');
+    throw new Error('populate carga datos de demostracion: no se ejecuta con NODE_ENV=production.');
   }
 
   // Rubros: Category.name no es unico en el schema, se busca por nombre.
@@ -216,9 +227,9 @@ async function main(): Promise<void> {
   let managersCreated = 0;
   for (const { cuitBase, category, managers, ...rest } of FACTORIES) {
     const cuit = cuitDigits(cuitBase); // las fabricas guardan el CUIT en 11 digitos
-    // Idem proveedores: unicidad de cuit solo entre activas (indice parcial), sin upsert.
+    // El CUIT es unico entre todas las fabricas (activas o no).
     const factory =
-      (await prisma.factory.findFirst({ where: { cuit, isActive: true } })) ??
+      (await prisma.factory.findUnique({ where: { cuit } })) ??
       (await prisma.factory.create({ data: { cuit, categoryId: categoryIds.get(category)!, ...rest } }));
 
     // `id` es correlativo por fabrica (lo generaria el trigger fn_gen_id_manager).

@@ -29,7 +29,7 @@ backend/test/
     └── factories/  <entidad>.factory.ts → a<Entidad>Body() y create<Entidad>()
 ```
 
-- **Base de datos:** `global-setup` levanta un PostgreSQL efímero con Testcontainers y aplica las migraciones. Hay **un contenedor por corrida**.
+- **Base de datos:** `global-setup` levanta un PostgreSQL efímero con Testcontainers, aplica las migraciones y corre el seed mínimo (`prisma db seed`: los estados de la tabla `status`, sin datos de demostración). Hay **un contenedor por corrida**.
 - **Aplicación:** `startTestApp()`, `stopTestApp()` y `getPrisma()` están en `shared/harness/test-app.ts`.
 - **Datos:**
   - `a<Entidad>Body()` arma el **cuerpo de la petición** con los nombres del contrato y no toca la base.
@@ -48,7 +48,7 @@ backend/test/
   - Un `2xx` no alcanza: hay que confirmar que se guardó.
   - Un `4xx` tampoco: hay que confirmar que **no** se guardó nada.
 - **Qué se prueba:** solo lo que necesita HTTP y una base real. Las reglas del dominio ya están probadas en las unitarias, así que acá alcanza con un caso representativo por regla, sin recorrer todas las combinaciones de validación.
-- **Limpieza:** en `beforeEach`, `deleteMany()` de las tablas del spec, empezando por las hijas (`customer` → `factory` → `category`). Se borran datos, no el contenedor. La suite corre en serie (`maxWorkers: 1`).
+- **Limpieza:** en `beforeEach`, `deleteMany()` de las tablas del spec, empezando por las hijas (`customer` → `factory` → `category`; en fábricas y encargados, `clearCustomersTables()` suma antes las cotizaciones y solicitudes). Se borran datos, no el contenedor. La suite corre en serie (`maxWorkers: 1`).
 - **Rutas sin prefijo:** nginx quita `/api` antes de llegar al backend.
 - **Errores:** se distinguen por `statusCode`, `error` y `details`, nunca por el texto de `message`. La forma esperada es `{ statusCode, error, message, path, timestamp, details? }`.
 - **La base es real:** no se mockean repositorios ni `PrismaService`.

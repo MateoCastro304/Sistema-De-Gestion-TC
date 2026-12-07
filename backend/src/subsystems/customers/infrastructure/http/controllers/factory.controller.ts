@@ -1,19 +1,21 @@
-import { RequirePermissions } from '../../../../../shared/http/auth/auth.decorators';
 import {
-  Controller,
-  Get,
-  Post,
   Body,
-  Param,
-  Patch,
+  Controller,
+  Delete,
+  Get,
   HttpCode,
   HttpStatus,
-  ParseIntPipe,
-  ParseBoolPipe,
-  UseFilters,
+  Param,
+  Patch,
+  Post,
   Query,
-  DefaultValuePipe,
+  Res,
+  UseFilters,
 } from '@nestjs/common';
+import type { Response } from 'express';
+import { CurrentUser, RequirePermissions } from '../../../../../shared/http/auth/auth.decorators';
+import { ParseIntegerPathPipe } from '../../../../../shared/http/parse-integer-path.pipe';
+import type { AuthenticatedUser } from '../../../../../shared/domain/authenticated-user';
 import { CreateFactory } from '../../../core/application/use-cases/create-factory.use-case';
 import { GetFactoryById } from '../../../core/application/use-cases/get-factory-by-id.use-case';
 import { ListFactories } from '../../../core/application/use-cases/list-factories.use-case';
@@ -21,12 +23,15 @@ import { UpdateFactory } from '../../../core/application/use-cases/update-factor
 import { DeactivateFactory } from '../../../core/application/use-cases/deactivate-factory.use-case';
 import { CreateFactoryDto } from '../dto/create-factory.dto';
 import { UpdateFactoryDto } from '../dto/update-factory.dto';
-import { FactoryResponseDto } from '../dto/factory-response.dto';
-import { FactoryExceptionFilter } from '../filters/factory-exception.filter';
+import { ListFactoriesQueryDto } from '../dto/list-factories-query.dto';
+import { DeactivationRequestDto } from '../dto/deactivation-request.dto';
+import { CustomersDomainErrorFilter } from '../filters/customers-domain-error.filter';
+import { FactoryMapper } from '../mappers/factory.mapper';
+
+const factoryIdPipe = new ParseIntegerPathPipe('factoryId', 'El identificador de la fábrica no es válido.');
 
 @Controller('factories')
-@RequirePermissions('factory:manage')
-@UseFilters(FactoryExceptionFilter)
+@UseFilters(CustomersDomainErrorFilter)
 export class FactoryController {
   constructor(
     private readonly createFactory: CreateFactory,
@@ -36,51 +41,42 @@ export class FactoryController {
     private readonly deactivateFactory: DeactivateFactory,
   ) {}
 
+  /** `201` si se creó una fábrica; `200` si el CUIT era de una dada de baja y se la reactivó. */
   @Post()
-  @HttpCode(HttpStatus.CREATED)
-  async create(@Body() createDto: CreateFactoryDto) {
-    const factory = await this.createFactory.execute(createDto);
-    return FactoryResponseDto.fromDomain(factory);
+  @RequirePermissions('factory:manage')
+  async create(@Body() body: CreateFactoryDto, @Res({ passthrough: true }) response: Response) {
+    const { reactivated, ...result } = await this.createFactory.execute(body);
+    response.status(reactivated ? HttpStatus.OK : HttpStatus.CREATED);
+    return FactoryMapper.toResponse(result);
   }
 
   @Get()
-  async findAll(
-    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
-    @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit: number,
-    @Query('categoryId', new ParseIntPipe({ optional: true })) categoryId?: number,
-    @Query('nameContains') nameContains?: string,
-    @Query('active', new ParseBoolPipe({ optional: true })) active?: boolean,
-  ) {
-    const { items, total } = await this.listFactories.execute({
-      page,
-      limit,
-      categoryId,
-      nameContains,
-      active,
-    });
-    return {
-      items: items.map((factory) => FactoryResponseDto.fromDomain(factory)),
-      total,
-      page,
-      limit,
-    };
+  @RequirePermissions('factory:read')
+  async list(@Query() query: ListFactoriesQueryDto) {
+    const { items, total } = await this.listFactories.execute(query);
+    return { items: items.map((item) => FactoryMapper.toResponse(item)), total, page: query.page, limit: query.limit };
   }
 
-  @Get(':id')
-  async findOne(@Param('id', ParseIntPipe) id: number) {
-    const factory = await this.getFactoryById.execute(id);
-    return FactoryResponseDto.fromDomain(factory);
+  @Get(':factoryId')
+  @RequirePermissions('factory:read')
+  async findOne(@Param('factoryId', factoryIdPipe) factoryId: number) {
+    return FactoryMapper.toResponse(await this.getFactoryById.execute(factoryId));
   }
 
-  @Patch(':id')
-  async update(@Param('id', ParseIntPipe) id: number, @Body() updateDto: UpdateFactoryDto) {
-    const factory = await this.updateFactory.execute(id, updateDto);
-    return FactoryResponseDto.fromDomain(factory);
+  @Patch(':factoryId')
+  @RequirePermissions('factory:manage')
+  async update(@Param('factoryId', factoryIdPipe) factoryId: number, @Body() body: UpdateFactoryDto) {
+    return FactoryMapper.toResponse(await this.updateFactory.execute(factoryId, body));
   }
 
-  @Patch(':id/deactivate')
+  @Delete(':factoryId')
+  @RequirePermissions('factory:manage')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async deactivate(@Param('id', ParseIntPipe) id: number) {
-    await this.deactivateFactory.execute(id);
+  async deactivate(
+    @Param('factoryId', factoryIdPipe) factoryId: number,
+    @Body() body: DeactivationRequestDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<void> {
+    await this.deactivateFactory.execute(factoryId, { reason: body.reason, userId: user.userId });
   }
 }

@@ -10,7 +10,10 @@ El flujo habitual ejecuta el backend dentro de Docker junto con el frontend y Po
 make dev-up
 make migrate-dev
 make seed
+make populate
 ```
+
+`make seed` carga lo mínimo (los estados) y es el mismo que corre el deploy y los tests de integración; `make populate` carga los datos de demostración (solo desarrollo).
 
 La API queda disponible en `http://localhost:3000` (o en `http://localhost/api` a través de Nginx).
 

@@ -1,4 +1,7 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { ClockPort } from '../../../shared/clock/clock.port';
+import { SystemClock } from '../../../shared/clock/system-clock';
 
 import { CategoriesController } from './http/controllers/categories.controller';
 import { ManagersController } from './http/controllers/managers.controller';
@@ -7,13 +10,13 @@ import { FactoryController } from './http/controllers/factory.controller';
 import { CategoriesRepository } from '../core/domain/ports/categories.repository';
 import { ManagerRepository } from '../core/domain/ports/manager.repository';
 import { FactoryRepository } from '../core/domain/ports/factory.repository';
-import { ManagerQuery } from '../core/domain/ports/manager-query.port';
+import { FactoryActiveQuotationsPort } from '../core/domain/ports/factory-active-quotations.port';
 import { FactoryQuery } from '../core/domain/ports/factory-query.port';
 
 import { CategoriesPrismaRepository } from './persistence/prisma/categories-prisma.repository';
-import { ManagerPrismaRepository } from './persistence/prisma/managers-prisma.repository';
-import { FactoryPrismaRepository } from './persistence/prisma/factory-prisma.repository';
-import { ManagerQueryAdapter } from './adapters/manager-query.adapter';
+import { PrismaManagerRepository } from './persistence/prisma/prisma-manager.repository';
+import { PrismaFactoryRepository } from './persistence/prisma/prisma-factory.repository';
+import { FactoryActiveQuotationsAdapter } from './acl/factory-active-quotations.adapter';
 import { FactoryQueryAdapter } from './adapters/factory-query.adapter';
 
 import { ActivateCategory } from '../core/application/use-cases/activate-category.use-case';
@@ -37,9 +40,8 @@ import { DeactivateFactory } from '../core/application/use-cases/deactivate-fact
 
 /**
  * Rubro (Category), Encargado (Manager) y Fábrica (Factory) son un único
- * subsystem: comparten reglas de negocio (RN: una fábrica no se desactiva con
- * encargados activos, un rubro no se desactiva con fábricas activas) y antes
- * vivían en 3 módulos de Nest separados conectados por forwardRef.
+ * subsystem: comparten reglas de negocio (la baja de una fábrica da de baja a
+ * sus encargados; un rubro no se da de baja con fábricas activas).
  */
 @Module({
   controllers: [CategoriesController, ManagersController, FactoryController],
@@ -61,10 +63,15 @@ import { DeactivateFactory } from '../core/application/use-cases/deactivate-fact
     UpdateFactory,
     DeactivateFactory,
     { provide: CategoriesRepository, useClass: CategoriesPrismaRepository },
-    { provide: ManagerRepository, useClass: ManagerPrismaRepository },
-    { provide: FactoryRepository, useClass: FactoryPrismaRepository },
-    { provide: ManagerQuery, useClass: ManagerQueryAdapter },
+    { provide: ManagerRepository, useClass: PrismaManagerRepository },
+    { provide: FactoryRepository, useClass: PrismaFactoryRepository },
+    { provide: FactoryActiveQuotationsPort, useClass: FactoryActiveQuotationsAdapter },
     { provide: FactoryQuery, useClass: FactoryQueryAdapter },
+    {
+      provide: ClockPort,
+      useFactory: (config: ConfigService) => new SystemClock(config.get<string>('APP_TIMEZONE') || undefined),
+      inject: [ConfigService],
+    },
   ],
 })
 export class CustomersModule {}

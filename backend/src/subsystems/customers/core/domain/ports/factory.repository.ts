@@ -5,29 +5,32 @@ export type FactoryListParams = {
   page: number;
   limit: number;
   categoryId?: number;
-  // Case-insensitive partial match on name.
-  nameContains?: string;
-  active?: boolean;
+  // Busca en el nombre, el código y el CUIT, sin distinguir mayúsculas ni acentos (el CUIT, con o sin guiones).
+  search?: string;
+  // `true` suma las dadas de baja; por defecto, solo las activas.
+  includeInactive: boolean;
 };
 
 export type FactoryListResult = {
-  items: Factory[]; // Factories encontradas
-  total: number; // cuantas
+  items: Factory[]; // Fábricas de la página, ordenadas por nombre
+  total: number; // Cuántas hay en total con esos filtros
 };
 
 export abstract class FactoryRepository {
   abstract save(factory: Factory): Promise<Factory>;
   abstract findById(id: number): Promise<Factory | null>;
+  /** La fábrica con ese CUIT (11 dígitos), esté activa o dada de baja. */
+  abstract findByCuit(cuit: string): Promise<Factory | null>;
   abstract findAll(): Promise<Factory[]>;
   abstract update(factory: Factory): Promise<void>;
 
-  /*
-   Whether any ACTIVE factory already uses this cuit (las dadas de baja se ignoran). excludeId lets the update
-   flow skip the record being modified so it does not clash with itself.
-  */
+  /** Si alguna fábrica, activa o dada de baja, ya usa este código (RN01: no se reutiliza). */
+  abstract existsByCode(code: string, excludeId?: number): Promise<boolean>;
+
+  /** Si alguna fábrica, activa o dada de baja, ya usa este CUIT (D-81). */
   abstract existsByCuit(cuit: string, excludeId?: number): Promise<boolean>;
 
-  /** Whether any ACTIVE factory already uses this name (case-insensitive). */
+  /** Si alguna fábrica ACTIVA ya usa este nombre, sin distinguir mayúsculas ni acentos. */
   abstract existsByName(name: string, excludeId?: number): Promise<boolean>;
 
   abstract list(params: FactoryListParams): Promise<FactoryListResult>;

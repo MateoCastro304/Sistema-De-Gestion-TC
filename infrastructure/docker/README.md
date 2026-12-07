@@ -289,8 +289,11 @@ make prod-down
 # Run Prisma migrations (backend must be up)
 make migrate-dev
 
-# Execute database seed
+# Execute the minimal seed (statuses)
 make seed
+
+# Load demo data (development only)
+make populate
 
 # Connect to PostgreSQL shell
 make shell-db

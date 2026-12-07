@@ -1,13 +1,20 @@
-import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { FactoryRepository } from '../../domain/ports/factory.repository';
+import { ManagerRepository } from '../../domain/ports/manager.repository';
 import { CategoriesRepository } from '../../domain/ports/categories.repository';
-import { Factory } from '../../domain/entities/factory';
-import { FactoryNameAlreadyExists } from '../../domain/errors/factory-name-already-exists.error';
+import { ClockPort } from '../../../../../shared/clock/clock.port';
+import { FactoryChanges } from '../../domain/entities/factory';
+import { FactoryNotFound } from '../../domain/errors/factory-not-found.error';
+import { FactoryValidationError } from '../../domain/errors/factory-validation.error';
+import { FactoryCuitTaken } from '../../domain/errors/factory-cuit-taken.error';
+import { FactoryNameTaken } from '../../domain/errors/factory-name-taken.error';
+import { FactoryWithManagerCount } from './factory-with-manager-count';
 
 export type UpdateFactoryInput = {
   legalName?: string;
+  cuit?: string | null;
   address?: string | null;
-  payMethod?: string | null;
+  paymentTerms?: string | null;
   categoryId?: number;
 };
 
@@ -15,43 +22,50 @@ export type UpdateFactoryInput = {
 export class UpdateFactory {
   constructor(
     private readonly factoryRepository: FactoryRepository,
+    private readonly managerRepository: ManagerRepository,
     private readonly categoriesRepository: CategoriesRepository,
+    private readonly clock: ClockPort,
   ) {}
 
-  async execute(id: number, input: UpdateFactoryInput): Promise<Factory> {
-    if (Object.values(input).every((value) => value === undefined)) {
-      throw new BadRequestException('At least one field must be provided');
-    }
-
+  /** Orden de los chequeos: la fábrica existe, está activa, el cuerpo es válido y no choca con otra. */
+  async execute(id: number, input: UpdateFactoryInput): Promise<FactoryWithManagerCount> {
     const factory = await this.factoryRepository.findById(id);
     if (!factory) {
-      throw new NotFoundException(`Factory with ID ${id} not found`);
+      throw new FactoryNotFound(id);
+    }
+    factory.assertActive();
+
+    const changes: FactoryChanges = {
+      name: input.legalName,
+      cuit: input.cuit,
+      address: input.address,
+      paymentTerms: input.paymentTerms,
+      categoryId: input.categoryId,
+    };
+    if (Object.values(changes).every((value) => value === undefined)) {
+      throw new FactoryValidationError('body', 'Indicá al menos un dato para modificar');
     }
 
     if (input.categoryId !== undefined) {
       const category = await this.categoriesRepository.findById(input.categoryId);
       if (!category || !category.getActive()) {
-        throw new BadRequestException(`Category with ID ${input.categoryId} not found or inactive`);
+        throw new FactoryValidationError('categoryId', 'Elegí un rubro activo');
       }
     }
 
-    if (input.legalName !== undefined) {
-      const nameTaken = await this.factoryRepository.existsByName(input.legalName.trim(), id);
-      if (nameTaken) {
-        throw new ConflictException(new FactoryNameAlreadyExists(input.legalName.trim()).message);
-      }
-    }
+    factory.modify(changes, this.clock.now());
 
-    // El CUIT no se modifica.
-    factory.update(
-      input.legalName ?? factory.getName(),
-      input.address === undefined ? factory.getAddress() : input.address,
-      input.payMethod === undefined ? factory.getPaymentDescription() : input.payMethod,
-      input.categoryId ?? factory.getCategoryId(),
-    );
+    if (input.legalName !== undefined && (await this.factoryRepository.existsByName(factory.getName(), id))) {
+      throw new FactoryNameTaken();
+    }
+    const cuit = factory.getCuit();
+    if (input.cuit !== undefined && cuit !== null && (await this.factoryRepository.existsByCuit(cuit, id))) {
+      throw new FactoryCuitTaken(cuit);
+    }
 
     await this.factoryRepository.update(factory);
 
-    return factory;
+    const counts = await this.managerRepository.countActiveByFactories([id]);
+    return { factory, activeManagerCount: counts.get(id) ?? 0 };
   }
 }

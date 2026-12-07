@@ -13,9 +13,10 @@ export type ManagerListParams = {
   page: number;
   limit: number;
   factoryId?: number;
-  // Case-insensitive partial match on name or lastName.
-  nameContains?: string;
-  active?: boolean;
+  // Busca en nombre, apellido, mail y nombre de la fábrica, sin distinguir mayúsculas ni acentos.
+  search?: string;
+  // `true` suma los encargados dados de baja; por defecto, solo los activos.
+  includeInactive: boolean;
 };
 
 /** A page of managers together with the total count matching the filter. */
@@ -46,6 +47,12 @@ export abstract class ManagerRepository {
    * lets the update flow skip the record being modified.
    */
   abstract existsByMail(mail: string, factoryId: number, excludeId?: number): Promise<boolean>;
+
+  /** Todos los encargados de la fábrica, activos o dados de baja. */
+  abstract findByFactory(factoryId: number): Promise<Manager[]>;
+
+  /** Cuántos encargados activos tiene cada fábrica; una sin encargados activos figura con 0. */
+  abstract countActiveByFactories(factoryIds: readonly number[]): Promise<Map<number, number>>;
 
   abstract list(params: ManagerListParams): Promise<ManagerListResult>;
 }

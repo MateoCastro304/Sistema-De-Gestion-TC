@@ -44,25 +44,55 @@ export function aCuit(): string {
   return `${d.slice(0, 2)}-${d.slice(2, 10)}-${d.slice(10)}`;
 }
 
-type FactoryBodyOverrides = { legalName?: string; cuit?: string; categoryId?: number; address?: string };
+let codeSequence = 0;
+
+/** Unique 3-character code (letters and digits), always uppercase. */
+export function aFactoryCode(): string {
+  codeSequence += 1;
+  return codeSequence.toString(36).toUpperCase().padStart(3, 'A');
+}
+
+type FactoryBodyOverrides = {
+  legalName?: string;
+  code?: string;
+  cuit?: string;
+  categoryId?: number;
+  address?: string;
+  paymentTerms?: string;
+};
 
 /**
- * Request body for POST /factories, with the field names of the API contract
- * (FactoryCreate.yaml). `categoryId` has no valid default: pass the id of a
- * category created with createCategory().
+ * Request body for POST /factories, with the field names of the API contract.
+ * `categoryId` has no valid default: pass the id of a category created with
+ * createCategory(). Pass a key as `undefined` to leave it out of the body.
  */
 export function aFactoryBody(overrides: FactoryBodyOverrides = {}) {
   const n = nextSequence();
   return {
     legalName: `Fabrica de Prueba ${n}`,
+    code: aFactoryCode(),
     cuit: aCuit(),
     categoryId: 1,
     address: `Av. Siempre Viva ${n}`,
+    paymentTerms: '30 días fecha factura',
     ...overrides,
   };
 }
 
-type FactoryOverrides = { name?: string; cuit?: string; categoryId?: number; address?: string; isActive?: boolean };
+type FactoryOverrides = {
+  name?: string;
+  code?: string;
+  /** `null` = sin CUIT. */
+  cuit?: string | null;
+  categoryId?: number;
+  address?: string;
+  paymentTerms?: string | null;
+  isActive?: boolean;
+  /** Datos de baja. Con `isActive: false` y sin fecha, se usa la fecha actual. */
+  deactivatedAt?: Date;
+  deactivationReason?: string | null;
+  deactivatedByUserId?: number | null;
+};
 
 /**
  * Persists a factory. The CUIT is stored as 11 digits, which is how the
@@ -71,14 +101,20 @@ type FactoryOverrides = { name?: string; cuit?: string; categoryId?: number; add
 export async function createFactory(overrides: FactoryOverrides = {}) {
   const categoryId = overrides.categoryId ?? (await createCategory()).id;
   const n = nextSequence();
+  const isActive = overrides.isActive ?? true;
 
   return getPrisma().factory.create({
     data: {
       name: overrides.name ?? `Fabrica Almacenada ${n}`,
-      cuit: overrides.cuit ?? aCuitDigits(),
+      code: overrides.code ?? aFactoryCode(),
+      cuit: overrides.cuit === undefined ? aCuitDigits() : overrides.cuit,
       address: overrides.address ?? `Av. Siempre Viva ${n}`,
+      paymentTerms: overrides.paymentTerms === undefined ? 'Cheque a 60 días' : overrides.paymentTerms,
       categoryId,
-      isActive: overrides.isActive ?? true,
+      isActive,
+      deactivatedAt: isActive ? null : (overrides.deactivatedAt ?? new Date()),
+      deactivationReason: isActive ? null : (overrides.deactivationReason ?? null),
+      deactivatedByUserId: isActive ? null : (overrides.deactivatedByUserId ?? null),
     },
   });
 }
