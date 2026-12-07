@@ -5,8 +5,8 @@ HU: `docs/dominio/historias-de-usuario/sprint3/fix-fabricas-codigo-condicion-de-
 Contrato vigente: `docs/api-contract/API_CONTRACT_SPRINT_3.md`
 
 > Qué se tiene que cumplir. Alcance: backend de fábricas y lo que toca de encargados.
-> Abreviaturas: FIX = HU del fix (escenario n); C = contrato (línea); ERP = Encargado de Recepción; EC = Encargado de Cotización.
-> **DEC n** = decisión del desarrollador (mensaje del 2026-12-07, punto n; DEC 2 incluye la corrección posterior: el motivo de la baja de la fábrica es opcional). Prevalece sobre las fuentes donde las contradice; cada contradicción figura en "Decisiones que cambian la fuente". Los documentos normativos se actualizan en un paso propio.
+> Abreviaturas: FIX = HU del fix (escenario n); C = contrato (línea; el contrato se actualizó el 2026-12-07 y las líneas citadas de §3.9 y §3.10 pueden haberse corrido); ERP = Encargado de Recepción; EC = Encargado de Cotización.
+> **DEC n** = decisión del desarrollador (mensaje del 2026-12-07, punto n; DEC 2 incluye la corrección posterior: el motivo de la baja de la fábrica es opcional; DEC 5 incluye la corrección posterior: la baja individual de encargado es `DELETE /factories/{factoryId}/managers/{managerId}`). Prevalece sobre las fuentes donde las contradice; cada contradicción figura en "Decisiones que cambian la fuente". Los documentos normativos se actualizan en un paso propio.
 > **[mío]** = valor decidido razonablemente por el analista porque la decisión no lo fija; está repetido en Dudas para confirmación.
 
 ## Fuentes leídas
@@ -20,22 +20,23 @@ Contrato vigente: `docs/api-contract/API_CONTRACT_SPRINT_3.md`
 | Reglas de negocio | `02-reglas-de-negocio.md` RN01 (25-34), RN02 (36-42) | código 3 caracteres, único, no se modifica ni reutiliza; baja de encargados con la fábrica; condición de pago |
 | Máquina de estados | `06-maquinas-de-estado.md` 28-36 (estados de cotización) | `Borrador` y `Cotizado` no finales; `Vencido`, `Adjudicado`, `AdjudicadoParcial` finales. No define estados de fábrica ni de encargado |
 | Permisos | `07-matriz-rbac.md` 26, `Matriz de permisos.md` 24-31 | CU-58..61 solo ERP |
-| Contrato | `API_CONTRACT_SPRINT_3.md` §3.9 (2854-3080), §3.10 (3082-3261), catálogo (5780-5785), D-67, D-68, D-69, D-79, D-81 (6101-6115), 5871, 5893-5898 | campos, restricciones, efectos, respuestas |
+| Contrato | `API_CONTRACT_SPRINT_3.md` §3.9, §3.10 (`DELETE …/managers/{managerId}` `:3290-3303`; "Reactivación de encargados" `:3307-3314`), tabla de endpoints `:117-119`, D-67, D-68, D-69, D-79, D-81, `:5949` | campos, restricciones, efectos, respuestas |
 | Inconsistencias | `inconsistencias-documentales.md` DOC-17, DOC-18 | ya registradas |
 
 ## Decisiones que cambian la fuente
 
 | # | Decisión | Fuente que contradice |
 | --- | --- | --- |
-| a | DEC 1: EC lee fábricas y `GET /managers`; escritura solo ERP | `07-matriz-rbac.md:26`, `Matriz de permisos.md:28-31` y `04-actores-y-casos-de-uso.md:58` (CU-60 actor ERP) dan CU-58..61 solo a ERP. El contrato (`:2857`, D-67) ya coincide con la decisión |
-| b | DEC 2: la baja es `DELETE /factories/{factoryId}`, 204, con cuerpo opcional `{reason}` (el cuerpo entero puede omitirse) | C `:3047-3078` (`PATCH …/deactivate`, "no requiere cuerpo"); D-69 (`:6103`: sigue `PATCH …/deactivate`, el pase a `DELETE` pendiente); fix `:155` (motivo fuera de alcance); HU-61 esc. 1 (`:16`, "indica el motivo", sin decir que sea opcional) |
-| c | DEC 2: se registran siempre fecha y responsable de la baja, y el motivo si llega | fix `:155` (motivo fuera de alcance); C `:3049` ("el registro se conserva", sin datos de baja) |
-| d | DEC 3: la baja se rechaza con 409 si hay cotizaciones no finales | fix `:155` ("bloquear la baja por cotizaciones… fuera de alcance"); C `:3053-3062` (sin bloqueo). HU-61 esc. 2 coincide |
-| e | DEC 4: la cascada guarda en cada encargado fecha, responsable y motivo fijo "fábrica dada de baja", independiente del motivo de la fábrica | C `:3055` (solo "se dan de baja") |
-| f | DEC 5: se elimina `POST …/managers/{id}/restore` (no hay reactivación individual) | C `:3238-3261`, `:5782`, `:5784`, `:5871`; D-68 (`:6102`, "reactivación de encargados de fábricas activas"); D-69; fix esc. 14 (`:117`, "un encargado dado de baja de una fábrica activa sí se puede reactivar") |
-| g | DEC 6: `POST /factories` con CUIT de fábrica dada de baja la reactiva (200) | C `:3062` ("No hay reactivación de fábricas"); fix `:153` ("sin reactivación") y `:155`; D-81 y fix esc. 6 (`:59`: el CUIT no puede coincidir "aunque esté dada de baja"); C `:5780`, `:2912` (409 `FACTORY_CUIT_TAKEN` aunque esté dada de baja). HU-61 esc. 4 (reactivación con "Reactivar") coincide en el fin, no en el medio |
-| h | DEC 6: nombre único solo entre activas; la reactivación lo respeta | C `:2910` ya lo dice; fix no menciona unicidad de nombre |
+| a | DEC 1: EC lee fábricas y `GET /managers`; escritura solo ERP | `07-matriz-rbac.md:26`, `Matriz de permisos.md:28-31` y `04-actores-y-casos-de-uso.md:58` (CU-60 actor ERP) dan CU-58..61 solo a ERP. El contrato (D-67) ya coincide con la decisión |
+| b | DEC 2: la baja de fábrica es `DELETE /factories/{factoryId}`, 204, con cuerpo opcional `{reason}` (el cuerpo entero puede omitirse) | Documentación normativa de dominio: fix `:155` (motivo fuera de alcance); HU-61 esc. 1 (`:16`, "indica el motivo", sin decir que sea opcional). El contrato ya la refleja (`:5949`) |
+| c | DEC 2: se registran siempre fecha y responsable de la baja, y el motivo si llega | fix `:155` (motivo fuera de alcance) |
+| d | DEC 3: la baja de fábrica se rechaza con 409 si hay cotizaciones no finales | fix `:155` ("bloquear la baja por cotizaciones… fuera de alcance"). HU-61 esc. 2 coincide |
+| e | DEC 4: la cascada guarda en cada encargado fecha, responsable y motivo fijo "fábrica dada de baja", independiente del motivo de la fábrica | HU-04 esc. 2 (solo "da de baja lógicamente") |
+| f | DEC 5: se elimina `POST …/managers/{id}/restore` (no hay reactivación individual) | fix esc. 14 (`:117`, "un encargado dado de baja de una fábrica activa sí se puede reactivar"); HU-04 no la menciona. El contrato ya la elimina (`:3307-3314`) |
+| g | DEC 6: `POST /factories` con CUIT de fábrica dada de baja la reactiva (200) | fix `:153` ("sin reactivación") y `:155`; fix esc. 6 (`:59`: el CUIT no puede coincidir "aunque esté dada de baja"); HU-61 esc. 4 (reactivación con "Reactivar") coincide en el fin, no en el medio |
+| h | DEC 6: nombre único solo entre activas; la reactivación lo respeta | fix no menciona unicidad de nombre |
 | i | DEC 7.3: CUIT con dígito verificador inválido da el mensaje de formato | C `:2912` exige verificador; `:2946` solo define el mensaje de formato |
+| j | DEC 5 (corregida): la baja individual de encargado es `DELETE /factories/{factoryId}/managers/{managerId}`, 204, cuerpo opcional `{reason}` (hasta 255 caracteres); `PATCH …/deactivate` deja de existir (404). Se registran fecha, motivo y responsable | HU-04 esc. 1 (no define ruta ni motivo); CU-04 "Registrar Baja de Cliente" (`04-actores-y-casos-de-uso.md:51`). El contrato ya lo refleja (`:3290-3303`, `:119`) |
 
 ## Fuera de alcance de este paso
 
@@ -86,7 +87,7 @@ Contrato vigente: `docs/api-contract/API_CONTRACT_SPRINT_3.md`
 | 29 | DEC 6, FIX esc. 3 | ídem | sin `code` | validación del cuerpo previa | `400`, igual que 6 |
 | 30 | DEC 6 | EDASA dada de baja en cascada con Laura y Sofía (misma fecha de baja, motivo "fábrica dada de baja") y Carlos dado de baja antes por separado | POST con el CUIT de EDASA | se reactivan solo Laura y Sofía, en la misma transacción | `200` con `activeManagerCount:2`; Carlos sigue `isActive:false` |
 | 31 | DEC 6 | encargado con motivo "fábrica dada de baja" pero con fecha de baja distinta a la de la baja vigente de la fábrica (de una baja anterior) | POST de reactivación | no se reactiva | el encargado sigue inactivo |
-| 32 | DEC 6 | encargado dado de baja individualmente, con cualquier motivo | POST de reactivación | sigue inactivo | `200`; el encargado sigue `isActive:false` |
+| 32 | DEC 6 | encargado dado de baja individualmente (`DELETE` del encargado), con cualquier motivo | POST de reactivación | sigue inactivo | `200`; el encargado sigue `isActive:false` |
 | 33 | DEC 6, DEC 4 | falla la reactivación de un encargado | POST de reactivación | no cambia nada | la fábrica sigue dada de baja y los encargados no cambian (forma del error no definida) |
 | 34 | DEC 6, DEC 7.4 | fábrica dada de baja y otra fábrica ACTIVA con el mismo `legalName` del cuerpo | POST con el CUIT de la de baja | el nombre es único entre activas | `409 FACTORY_NAME_TAKEN`; no reactiva |
 | 35 | DEC 6, DEC 7.5 | fábrica dada de baja | POST con CUIT coincidente y `categoryId` inactivo o inexistente | no reactiva | `400 VALIDATION_ERROR` sobre `categoryId` |
@@ -172,17 +173,19 @@ La ruta reemplaza a `PATCH /factories/{id}/deactivate`. Cuerpo opcional `{ "reas
 | 93 | DEC 3 | fábrica con cotizaciones solo en `Vencido`, `Adjudicado` o `AdjudicadoParcial` | DELETE | no bloquean | `204` |
 | 94 | DEC 3 | cotización no final de OTRA fábrica | DELETE | no bloquea | `204` |
 | 95 | DEC 3 | fábrica con encargados activos y cotización bloqueante | DELETE | no se da de baja ni la fábrica ni los encargados | `409`; encargados siguen `isActive:true` |
-| 96 | C 3055-3058 | fábrica con encargados activos | DELETE | no se rechaza por encargados (`FACTORY_HAS_ACTIVE_MANAGERS` no existe) | `204` |
-| 97 | FIX esc. 13, C 3078 | fábrica ya dada de baja | DELETE | | `409 FACTORY_INACTIVE` |
+| 96 | RN01 | fábrica con encargados activos | DELETE | no se rechaza por encargados (`FACTORY_HAS_ACTIVE_MANAGERS` no existe) | `204` |
+| 97 | FIX esc. 13 | fábrica ya dada de baja | DELETE | | `409 FACTORY_INACTIVE` |
 | 98 | DEC 7.8 | fábrica dada de baja | DELETE con cuerpo inválido | `FACTORY_INACTIVE` va antes que el 400 del cuerpo | `409 FACTORY_INACTIVE` |
 | 99 | DEC 7.8 [mío] | fábrica activa con cotización bloqueante | DELETE con `reason` inválido (256 caracteres) | el 400 va antes que el 409 de bloqueo | `400 VALIDATION_ERROR` |
-| 100 | C 3076 | id inexistente | DELETE | | `404 FACTORY_NOT_FOUND` |
-| 101 | C 3075 | id no numérico | DELETE | | `400 INVALID_PATH_PARAMETER` |
-| 102 | DEC 1, C 3075 | sesión de EC, JT, ER, AT o AS | DELETE | | `403 FORBIDDEN` |
-| 103 | C 3075 | sin sesión | DELETE | | `401 UNAUTHENTICATED` |
-| 104 | FIX esc. 13, C 3049, HU-04 esc. 1 | fábrica dada de baja | GET por id y `GET /managers?factoryId&includeInactive=true` | historial conservado | `200`; encargados con `isActive:false` |
+| 100 | DEC 2 | id inexistente | DELETE | | `404 FACTORY_NOT_FOUND` |
+| 101 | DEC 2 | id no numérico | DELETE | | `400 INVALID_PATH_PARAMETER` |
+| 102 | DEC 1 | sesión de EC, JT, ER, AT o AS | DELETE | | `403 FORBIDDEN` |
+| 103 | DEC 2 | sin sesión | DELETE | | `401 UNAUTHENTICATED` |
+| 104 | FIX esc. 13, HU-04 esc. 1 | fábrica dada de baja | GET por id y `GET /managers?factoryId&includeInactive=true` | historial conservado | `200`; encargados con `isActive:false` |
 
 ### Encargados: efectos de la baja de la fábrica y baja individual (CU-01..04)
+
+`DELETE /factories/{factoryId}/managers/{managerId}`: cuerpo opcional `{ "reason": string }` (hasta 255 caracteres, C `:3295-3297`); se registran fecha, motivo (si llega) y responsable (usuario de la sesión), que no viajan en el recurso encargado.
 
 | # | Origen | Dado | Cuando | Entonces | Respuesta esperada |
 | --- | --- | --- | --- | --- | --- |
@@ -190,14 +193,14 @@ La ruta reemplaza a `PATCH /factories/{id}/deactivate`. Cuerpo opcional `{ "reas
 | 106 | C 3141 | fábrica inexistente | POST /factories/{id}/managers | | `404 FACTORY_NOT_FOUND` |
 | 107 | FIX esc. 14, C 3207 | encargado inactivo por la baja de su fábrica | GET /factories/{f}/managers/{m} | se devuelve | `200` con `isActive:false` |
 | 108 | DEC 7.9 | fábrica dada de baja | PATCH /factories/{f}/managers/{m} | no se modifica | `409 FACTORY_INACTIVE` |
-| 109 | HU-04 esc. 1, C 3233, DEC 5 | encargado activo de fábrica activa | PATCH …/deactivate | queda inactivo; se registran fecha y responsable (usuario autenticado) | `204` |
-| 110 | DEC 5 | ídem | PATCH …/deactivate con `reason` | se guarda el motivo | `204` (obligatoriedad no definida) |
-| 111 | C 3233 | encargado ya inactivo (por ejemplo, el de la cascada) | PATCH …/deactivate | | `409 MANAGER_INACTIVE` |
-| 112 | C 3233 | encargado inexistente | PATCH …/deactivate | | `404 MANAGER_NOT_FOUND` |
-| 113 | C 3233 | ids no numéricos | PATCH …/deactivate | | `400 INVALID_PATH_PARAMETER` |
-| 114 | C 3085 | sesión de EC (u otro distinto de ERP) | PATCH …/deactivate | | `403 FORBIDDEN` |
-| 115 | C 3233 | sin sesión | PATCH …/deactivate | | `401 UNAUTHENTICATED` |
-| 116 | DEC 5 | encargado inactivo | POST …/managers/{id}/restore | la ruta no existe: no hay reactivación individual | respuesta no definida (se espera que no exista la ruta) |
+| 109 | HU-04 esc. 1, DEC 5 (corregida), C 3295 | encargado activo de fábrica activa | DELETE /factories/{f}/managers/{m} sin cuerpo | queda inactivo; se registran fecha y responsable (usuario autenticado), sin motivo; las solicitudes que lo referencian siguen resolviendo | `204`; GET del encargado devuelve `isActive:false` |
+| 110 | DEC 5 (corregida), C 3295-3297 | ídem | DELETE con `reason` "Cambió de área"; y con `reason` de 256 caracteres [mío] | se guarda el motivo; el de 256 se rechaza | `204`; `400 VALIDATION_ERROR` sobre `reason` (mensaje no definido) |
+| 111 | DEC 5, C 3302 | encargado ya inactivo (por ejemplo, el de la cascada) | DELETE | | `409 MANAGER_INACTIVE` |
+| 112 | DEC 5, C 3302 | encargado inexistente en esa fábrica | DELETE | | `404 MANAGER_NOT_FOUND` |
+| 113 | DEC 5, C 3301 | ids no numéricos | DELETE | | `400 INVALID_PATH_PARAMETER` |
+| 114 | DEC 5, C 3302, matriz | sesión de EC, JT, ER, AT o AS | DELETE | | `403 FORBIDDEN` |
+| 115 | DEC 5, C 3301 | sin sesión | DELETE | | `401 UNAUTHENTICATED` |
+| 116 | DEC 5 (corregida), C 3295, 3309 | encargado activo e inactivo | `PATCH /factories/{f}/managers/{m}/deactivate` y `POST /factories/{f}/managers/{m}/restore` | las rutas ya no existen: no hay reactivación individual ni baja por `PATCH` | `404` en ambas; el encargado no cambia |
 
 ### GET /managers
 
@@ -216,7 +219,7 @@ La ruta reemplaza a `PATCH /factories/{id}/deactivate`. Cuerpo opcional `{ "reas
 | 127 | DEC 1, D-67 | sesión de ERP; sesión de EC | GET /managers | | `200` |
 | 128 | C 3201 | sesión de JT, ER, AT o AS | GET /managers | | `403 FORBIDDEN` |
 | 129 | C 3201 | sin sesión | GET /managers | | `401 UNAUTHENTICATED` |
-| 130 | DEC 1, C 3085 | sesión de EC | resto de rutas de `/managers` (POST, PATCH, deactivate, GET por id) | | `403 FORBIDDEN` |
+| 130 | DEC 1, C 3085 | sesión de EC | resto de rutas de `/managers` (POST, PATCH, DELETE, GET por id) | | `403 FORBIDDEN` |
 
 ## Respuestas textuales del contrato
 
@@ -228,6 +231,7 @@ La ruta reemplaza a `PATCH /factories/{id}/deactivate`. Cuerpo opcional `{ "reas
 | 401 | Unauthorized | UNAUTHENTICATED | — | |
 | 403 | Forbidden | FORBIDDEN | — | |
 | 404 | Not Found | FACTORY_NOT_FOUND / MANAGER_NOT_FOUND | — | |
+| 404 | Not Found | rutas `PATCH …/deactivate` y `POST …/restore` de encargado (ya no existen) | no definido | |
 | 409 | Conflict | FACTORY_CODE_TAKEN | `[{field:"code", message:"El código ya está en uso"}]` | "El código ya está en uso" |
 | 409 | Conflict | FACTORY_CUIT_TAKEN | `details` sobre `cuit` | "Ya existe una fábrica registrada con ese CUIT XX-XXXXXXXX-X." |
 | 409 | Conflict | FACTORY_NAME_TAKEN | `field:"legalName"` (DEC 7.4); `message` no definido | |
@@ -236,37 +240,36 @@ La ruta reemplaza a `PATCH /factories/{id}/deactivate`. Cuerpo opcional `{ "reas
 | 409 | Conflict | bloqueo de baja por cotizaciones | no definido (cantidad y lista) | no definido |
 
 Sobre de error (C 2957-2965): `statusCode`, `error`, `code`, `message`, `path`, `timestamp`, `details`.
-`FACTORY_HAS_ACTIVE_MANAGERS` y `MANAGER_MAIL_TAKEN` por `restore` dejan de existir con DEC 5.
+`FACTORY_HAS_ACTIVE_MANAGERS` y `MANAGER_MAIL_TAKEN` por `restore` dejan de existir.
 
 ## Forma del recurso de éxito
 
 Fábrica, claves ordenadas alfabéticamente: `[active, activeManagerCount, address, categoryId, code, cuit, id, legalName, paymentTerms]`. `id` y `categoryId` como texto (D-79); `cuit` 11 dígitos sin guiones o `null`. La reactivación (200) devuelve el mismo recurso.
-Encargado: `[factoryId, firstName, id, isActive, lastName, mail, phone]` más `factory: {active, code, id, legalName}` solo en `GET /managers`.
+Encargado: `[factoryId, firstName, id, isActive, lastName, mail, phone]` más `factory: {active, code, id, legalName}` solo en `GET /managers`. Fecha, motivo y responsable de baja del encargado no viajan en el recurso (C `:3295-3296`).
 Listados: `{ items, total, page, limit }`.
 
 ## Permisos
 
 - Fábricas: lectura (`GET /factories`, `GET /factories/{id}`) ERP y EC; escritura (POST, incluida la reactivación, PATCH, DELETE) solo ERP.
-- Encargados: todo ERP; `GET /managers` también EC.
+- Encargados: todo ERP (incluido `DELETE`); `GET /managers` también EC.
 - Denegados (`403 FORBIDDEN`): JT, ER, AT, AS en todo; EC en escrituras.
 - Sin sesión: `401 UNAUTHENTICATED`.
 
 ## Datos fijos
 
 - Reloj: la fecha de baja de la cascada y la de la fábrica deben ser idénticas; el reloj se fija en la prueba.
-- Otros: EDASA/EDA con Laura Gómez, Sofía Herrera y Carlos Díaz; OxyCAM/OXY; Tornería Del Valle/TDV; Metalúrgica San Justo/MSJ. Estados no finales de cotización: `Borrador`, `Cotizado`. Finales: `Vencido`, `Adjudicado`, `AdjudicadoParcial`. Largo máximo de `reason`: 255 [mío]. Motivo de cascada de los encargados: "fábrica dada de baja" (valor exacto, ver duda 3).
+- Otros: EDASA/EDA con Laura Gómez, Sofía Herrera y Carlos Díaz; OxyCAM/OXY; Tornería Del Valle/TDV; Metalúrgica San Justo/MSJ. Estados no finales de cotización: `Borrador`, `Cotizado`. Finales: `Vencido`, `Adjudicado`, `AdjudicadoParcial`. Largo máximo de `reason`: 255 (encargado: C `:3297`; fábrica [mío]). Motivo de cascada de los encargados: "fábrica dada de baja" (valor exacto, ver duda 3).
 
 ## Dudas e inconsistencias
 
-1. Código y forma del 409 por cotizaciones bloqueantes (DEC 3): `API_CONTRACT_SPRINT_3.md:5780-5785` no tiene `code` para ello; HU-61 esc. 2 (`hu-61…:26`) dice "No es posible dar de baja el cliente: tiene 1 cotización vigente y 2 órdenes de trabajo en curso" y "ofrece el listado". Falta el `code`, dónde van la cantidad y la lista (`details`) y qué campos de cada cotización se listan.
+1. Código y forma del 409 por cotizaciones bloqueantes (DEC 3): el catálogo de errores del contrato no tiene `code` para ello; HU-61 esc. 2 (`hu-61…:26`) dice "No es posible dar de baja el cliente: tiene 1 cotización vigente y 2 órdenes de trabajo en curso" y "ofrece el listado". Falta el `code`, dónde van la cantidad y la lista (`details`) y qué campos de cada cotización se listan.
 2. "Cotización vigente" frente a "no final": HU-61 `:15` dice "cotizaciones vigentes"; `06-maquinas-de-estado.md:32-33` define `Borrador` (sin plazo corriendo) y `Cotizado` (vigente). La decisión usa "no finales", que incluye `Borrador`. Se tomó `Borrador` y `Cotizado`; confirmar.
 3. Valor exacto del motivo de cascada (DEC 4): la decisión dice "fábrica dada de baja" como valor fijo, pero ninguna fuente fija el texto o código exacto ni si se guarda como texto libre o constante; la reactivación lo usa para reconocer a los encargados.
-4. Motivo en la baja individual de encargado (DEC 5): `API_CONTRACT_SPRINT_3.md:3227-3234` dice que `PATCH …/deactivate` de encargado no tiene cuerpo; DEC 5 dice que guarda fecha, motivo y responsable. No está claro si el motivo viaja en un `reason` (opcional como el de la fábrica, obligatorio o inexistente), su largo ni su respuesta ante falta (escenarios 109-110).
-5. Mensajes `details` no definidos: `reason` inválido (89, 99), `FACTORY_NAME_TAKEN` (`legalName`, mensaje; `:2953`), `categoryId` inválido (19, 35, 72), cuerpo vacío de PATCH (70, `:3028`), `legalName`/`address`/`paymentTerms` demasiado largos (15, 20, 21).
-6. `reason` opcional de la fábrica: no se dice qué pasa con `reason` `""` o solo espacios (¿400 o se guarda sin motivo?) ni el largo máximo; se tomó 255 [mío] y no se escribió escenario para el vacío.
-7. Orden de validaciones de `DELETE` entre el 400 de `reason` y el 409 de bloqueo (escenario 99): DEC 7.8 solo fija el orden para PATCH (404, `FACTORY_INACTIVE`, 400, 409 de unicidad). Se asumió el mismo.
-8. Reactivación, datos omitidos: DEC 6 dice "se actualizan sus datos con los del cuerpo", pero `address` y `paymentTerms` son opcionales (`:2914-2915`). No se dice si un campo omitido se pone en `null` o se conserva.
-9. Reactivación, limpieza de la baja: no se dice si se borran fecha, motivo y responsable de baja de la fábrica y de los encargados reactivados (ni cómo distinguir una baja anterior, escenario 31). Tampoco si las bajas guardadas aparecen en el recurso fábrica o encargado (`:2872-2882`, `:3096-3105` no los traen).
-10. Reactivación con código distinto (escenario 28): la decisión pide `FACTORY_CODE_TAKEN`, y `API_CONTRACT_SPRINT_3.md:2961` dice "El código ya está en uso", pero el código del cuerpo puede estar libre; falta el mensaje apropiado. Además, `code` sigue siendo obligatorio en el cuerpo (escenario 29): confirmar.
-11. Ruta eliminada (escenario 116) y ruta vieja `PATCH /factories/{id}/deactivate`: no se define qué responde el sistema (404, 405). D-69 (`:6103`) sigue diciendo `PATCH` y `restore`; DEC 2 y 5 lo reemplazan.
-12. Falla a medias de baja y reactivación (86, 33): no hay respuesta definida (HU-04 esc. 2 y DEC 4 solo piden atomicidad).
+4. Mensajes `details` no definidos: `reason` inválido (de fábrica 89, 99; de encargado 110), `FACTORY_NAME_TAKEN` (`legalName`, mensaje; `:2953`), `categoryId` inválido (19, 35, 72), cuerpo vacío de PATCH (70, `:3028`), `legalName`/`address`/`paymentTerms` demasiado largos (15, 20, 21).
+5. `reason` opcional: no se dice qué pasa con `reason` `""` o solo espacios (¿400 o se guarda sin motivo?), en la fábrica ni en el encargado. Largo máximo de la fábrica: se tomó 255 [mío] (el del encargado sí lo fija el contrato `:3297`). No se escribió escenario para el vacío.
+6. Orden de validaciones de `DELETE` de fábrica entre el 400 de `reason` y el 409 de bloqueo (escenario 99): DEC 7.8 solo fija el orden para PATCH (404, `FACTORY_INACTIVE`, 400, 409 de unicidad). Se asumió el mismo.
+7. Reactivación, datos omitidos: DEC 6 dice "se actualizan sus datos con los del cuerpo", pero `address` y `paymentTerms` son opcionales (`:2914-2915`). No se dice si un campo omitido se pone en `null` o se conserva.
+8. Reactivación, limpieza de la baja: no se dice si se borran fecha, motivo y responsable de baja de la fábrica y de los encargados reactivados (ni cómo distinguir una baja anterior, escenario 31). Para la fábrica tampoco se dice si esos datos aparecen en el recurso (`:2872-2882` no los trae); para el encargado el contrato dice que no viajan.
+9. Reactivación con código distinto (escenario 28): la decisión pide `FACTORY_CODE_TAKEN`, y `API_CONTRACT_SPRINT_3.md:2961` dice "El código ya está en uso", pero el código del cuerpo puede estar libre; falta el mensaje apropiado. Además, `code` sigue siendo obligatorio en el cuerpo (escenario 29): confirmar.
+10. Falla a medias de baja y reactivación (86, 33): no hay respuesta definida (HU-04 esc. 2 y DEC 4 solo piden atomicidad).
+11. `PATCH …/deactivate` de fábrica (ruta vieja): el escenario 116 fija el `404` para las rutas viejas de encargado; para la de fábrica no hay escenario ni respuesta definida (el contrato `:5949` solo dice que "deja de existir").
