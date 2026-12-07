@@ -1,50 +1,40 @@
-import { BadRequestException } from '@nestjs/common';
 import { CreateFactory } from './create-factory.use-case';
-import { FactoryInMemoryRepository } from '../../../infrastructure/persistence/in-memory/factory.repository';
-import { CategoriesInMemoryRepository } from '../../../infrastructure/persistence/in-memory/categories-in-memory.repository';
 import { CreateCategory } from './create-category.use-case';
 import { DeactivateCategory } from './deactivate-category.use-case';
+import { CustomersWorld, VALID_CUIT } from './test-support/customers-fakes';
+import { FactoryValidationError } from '../../domain/errors/factory-validation.error';
 
-describe('Factory <-> Category business rule (integration)', () => {
+describe('Factory <-> Category business rule', () => {
+  let world: CustomersWorld;
   let createFactory: CreateFactory;
   let createCategory: CreateCategory;
   let deactivateCategory: DeactivateCategory;
 
   beforeEach(() => {
-    const categoriesRepository = new CategoriesInMemoryRepository();
-    const factoryRepository = new FactoryInMemoryRepository();
-
-    createCategory = new CreateCategory(categoriesRepository);
-    deactivateCategory = new DeactivateCategory(categoriesRepository);
-    createFactory = new CreateFactory(factoryRepository, categoriesRepository);
+    world = new CustomersWorld();
+    createCategory = new CreateCategory(world.categories);
+    createFactory = new CreateFactory(world.factories, world.managers, world.categories, world.transactions, world.clock);
+    deactivateCategory = new DeactivateCategory(world.categories);
   });
 
-  const validFactoryDto = (categoryId: number) => ({
-    cuit: '20-12345678-6',
-    legalName: 'Fabrica Test',
-    address: 'Calle Falsa 123',
-    payMethod: undefined,
-    categoryId,
-  });
+  const input = (categoryId: number) => ({ legalName: 'Fabrica Test', code: 'FTE', cuit: VALID_CUIT, categoryId });
 
-  it('creates a factory when the category exists and is active', async () => {
+  it('crea una fábrica cuando el rubro existe y está activo', async () => {
     const category = await createCategory.execute({ name: 'Metalurgica' });
 
-    const factory = await createFactory.execute(validFactoryDto(category.getId() as number));
+    const { factory } = await createFactory.execute(input(category.getId() as number));
 
     expect(factory.getCategoryId()).toBe(category.getId());
   });
 
-  it('rejects creating a factory when the category does not exist', async () => {
-    await expect(createFactory.execute(validFactoryDto(999))).rejects.toThrow(BadRequestException);
+  it('rechaza un rubro inexistente', async () => {
+    await expect(createFactory.execute(input(999))).rejects.toThrow(FactoryValidationError);
   });
 
-  it('rejects creating a factory when the category is inactive', async () => {
+  it('rechaza un rubro dado de baja', async () => {
     const category = await createCategory.execute({ name: 'Metalurgica' });
     await deactivateCategory.execute(category.getId() as number);
 
-    await expect(createFactory.execute(validFactoryDto(category.getId() as number))).rejects.toThrow(
-      BadRequestException,
-    );
+    await expect(createFactory.execute(input(category.getId() as number))).rejects.toThrow(FactoryValidationError);
   });
 });

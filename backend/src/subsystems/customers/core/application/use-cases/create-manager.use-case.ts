@@ -1,7 +1,8 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Manager } from '../../domain/entities/manager';
 import { ManagerRepository } from '../../domain/ports/manager.repository';
 import { FactoryRepository } from '../../domain/ports/factory.repository';
+import { FactoryNotFound } from '../../domain/errors/factory-not-found.error';
 import { ManagerAlreadyExists } from '../../domain/errors/manager-already-exists.error';
 
 export type CreateManagerInput = {
@@ -18,14 +19,13 @@ export class CreateManager {
     private readonly factoryRepository: FactoryRepository,
   ) {}
 
+  /** Orden de los chequeos: la fábrica existe, está activa, los datos son válidos y el mail no está en uso. */
   async execute(factoryId: number, input: CreateManagerInput): Promise<Manager> {
     const factory = await this.factoryRepository.findById(factoryId);
     if (!factory) {
-      throw new NotFoundException(`Factory with ID ${factoryId} not found`);
+      throw new FactoryNotFound(factoryId);
     }
-    if (!factory.isActive()) {
-      throw new ConflictException(`Factory with ID ${factoryId} is inactive`);
-    }
+    factory.assertActive();
 
     const manager = Manager.create(
       input.firstName,
@@ -36,11 +36,8 @@ export class CreateManager {
     );
 
     const mail = manager.getMail();
-    if (mail) {
-      const mailTaken = await this.managersRepository.existsByMail(mail, factoryId);
-      if (mailTaken) {
-        throw new ConflictException(new ManagerAlreadyExists(mail).message);
-      }
+    if (mail && (await this.managersRepository.existsByMail(mail, factoryId))) {
+      throw new ManagerAlreadyExists(mail);
     }
 
     return await this.managersRepository.save(manager);

@@ -1,4 +1,6 @@
 import { Manager } from './manager';
+import { Deactivation, FACTORY_DEACTIVATED_REASON } from '../value-objects/deactivation.vo';
+import { ManagerInactive } from '../errors/manager-inactive.error';
 
 describe('Manager Entity', () => {
   const validName = 'Juan';
@@ -170,15 +172,100 @@ describe('Manager Entity', () => {
   });
 
   describe('deactivate()', () => {
-    it('debería desactivar un cliente activo', () => {
+    const at = new Date('2026-12-07T15:00:00.000Z');
+    const deactivation = Deactivation.create({ at, reason: 'Ya no es contacto', userId: 4 });
+
+    it('debería dar de baja a un encargado activo y guardar los datos de la baja', () => {
       const manager = Manager.create(validName, validLastName, validPhone, validMail, validFactoryId);
-      manager.deactivate();
+
+      manager.deactivate(deactivation);
+
       expect(manager.isActive()).toBe(false);
+      expect(manager.getDeactivation()).toBe(deactivation);
+      expect(manager.getUpdatedAt()).toBe(at);
     });
 
-    it('debería lanzar un error si se intenta desactivar un cliente ya inactivo', () => {
+    it('debería rechazar dar de baja a un encargado ya inactivo', () => {
       const manager = Manager.reconstruct(1, validName, validLastName, validPhone, validMail, validFactoryId, false);
-      expect(() => manager.deactivate()).toThrow('Manager is already inactive');
+      expect(() => manager.deactivate(deactivation)).toThrow(ManagerInactive);
+    });
+  });
+
+  describe('baja y reactivación junto con la fábrica', () => {
+    const factoryAt = new Date('2026-12-07T15:00:00.000Z');
+    const factoryDeactivation = Deactivation.create({ at: factoryAt, reason: 'Cerró', userId: 4 });
+    const later = new Date('2026-12-09T10:00:00.000Z');
+
+    const anInactiveManager = (deactivation: Deactivation | null) =>
+      Manager.reconstruct(
+        1,
+        validName,
+        validLastName,
+        validPhone,
+        validMail,
+        validFactoryId,
+        false,
+        factoryAt,
+        factoryAt,
+        deactivation,
+      );
+
+    it('debería darse de baja con el instante y el responsable de la fábrica y el motivo fijo', () => {
+      const manager = Manager.create(validName, validLastName, validPhone, validMail, validFactoryId);
+
+      expect(manager.deactivateWithFactory(factoryDeactivation)).toBe(true);
+
+      expect(manager.isActive()).toBe(false);
+      expect(manager.getDeactivation()?.getAt()).toBe(factoryAt);
+      expect(manager.getDeactivation()?.getUserId()).toBe(4);
+      expect(manager.getDeactivation()?.getReason()).toBe(FACTORY_DEACTIVATED_REASON);
+    });
+
+    it('debería conservar los datos de una baja anterior en lugar de pisarlos', () => {
+      const previous = Deactivation.create({ at: new Date('2026-01-01T00:00:00.000Z'), reason: 'Se fue', userId: 9 });
+      const manager = anInactiveManager(previous);
+
+      expect(manager.deactivateWithFactory(factoryDeactivation)).toBe(false);
+
+      expect(manager.getDeactivation()).toBe(previous);
+    });
+
+    it('debería reactivarse si se dio de baja con esa baja de la fábrica', () => {
+      const manager = anInactiveManager(Deactivation.cascadeOf(factoryDeactivation));
+
+      expect(manager.reactivateWithFactory(factoryDeactivation, later)).toBe(true);
+
+      expect(manager.isActive()).toBe(true);
+      expect(manager.getDeactivation()).toBeNull();
+      expect(manager.getUpdatedAt()).toBe(later);
+    });
+
+    it.each([
+      ['de baja individual', Deactivation.create({ at: factoryAt, reason: 'Se fue', userId: 4 })],
+      [
+        'de una baja anterior de la fábrica',
+        Deactivation.reconstruct({
+          at: new Date('2026-01-01T00:00:00.000Z'),
+          reason: FACTORY_DEACTIVATED_REASON,
+          userId: 4,
+        }),
+      ],
+      ['sin datos de baja', null],
+    ])('no debería reactivarse si está %s', (_label, deactivation) => {
+      const manager = anInactiveManager(deactivation);
+
+      expect(manager.reactivateWithFactory(factoryDeactivation, later)).toBe(false);
+
+      expect(manager.isActive()).toBe(false);
+      expect(manager.getDeactivation()).toBe(deactivation);
+    });
+
+    it('no debería hacer nada si ya está activo', () => {
+      const manager = Manager.create(validName, validLastName, validPhone, validMail, validFactoryId);
+
+      expect(manager.reactivateWithFactory(factoryDeactivation, later)).toBe(false);
+
+      expect(manager.isActive()).toBe(true);
     });
   });
 });

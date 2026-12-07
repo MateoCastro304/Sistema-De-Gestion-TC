@@ -1,6 +1,6 @@
 # Progreso — HU-58 Fix de fábricas: código, condición de pago, baja y reactivación (CU-58 a CU-61)
 
-Estado: esperando-aprobacion (paso 2)
+Estado: esperando-aprobacion (paso 6)
 Plan aprobado: sí (2026-12-07)
 Rama: fix/code-factories
 HU: `docs/dominio/historias-de-usuario/sprint3/fix-fabricas-codigo-condicion-de-pago-y-baja.md`
@@ -13,10 +13,10 @@ Parte 1 de 3 del trabajo pedido (2: tabla `status`; 3: seed mínima + `populate`
 | # | Paso | Archivos previstos | Verificación del corte | Estado | Aprobado |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Documentación normativa (autorizada): fix, contrato §3.9/§3.10/catálogo/D-68/D-69/D-81, HU-61, HU-04, CU-60, matrices de permisos, `inconsistencias-documentales.md` | `docs/dominio/**`, `docs/api-contract/API_CONTRACT_SPRINT_3.md` | relectura cruzada contra `escenarios.md` | ✅ | |
-| 2 | Dominio de fábrica: `FactoryCode`, CUIT opcional, `Factory` (baja con datos, reactivación), errores con `code` + specs | `core/domain/value-objects/**`, `entities/factory*`, `errors/**` | `verificar.mjs --rapido` | ⏳ | |
-| 3 | Dominio de encargado: baja con fecha, motivo y responsable, reactivación por cascada + specs | `core/domain/entities/manager*` | `verificar.mjs --rapido` | ⏳ | |
-| 4 | Puertos y casos de uso de fábrica (alta con reactivación, modificar, consultar, listar, baja en cascada) + specs con fakes | `core/domain/ports/**`, `core/application/use-cases/*factory*`, `persistence/in-memory/**` | `verificar.mjs --rapido` | ⏳ | |
-| 5 | Casos de uso de encargado (alta/modificación rechazadas en fábrica de baja, baja con datos, listado con resumen de fábrica) + specs | `core/application/use-cases/*manager*`, puertos, in-memory | `verificar.mjs --rapido` | ⏳ | |
+| 2 | Dominio de fábrica: `FactoryCode`, CUIT opcional, `Factory` (baja con datos, reactivación), errores con `code` + specs | `core/domain/value-objects/**`, `entities/factory*`, `errors/**` | `verificar.mjs --rapido` | ✅ | |
+| 3 | Dominio de encargado: baja con fecha, motivo y responsable, reactivación por cascada + specs | `core/domain/entities/manager*` | `verificar.mjs --rapido` | ✅ | |
+| 4 | Puertos y casos de uso de fábrica (alta con reactivación, modificar, consultar, listar, baja en cascada) + specs con fakes | `core/domain/ports/**`, `core/application/use-cases/*factory*`, `persistence/in-memory/**` | `verificar.mjs --rapido` | ✅ | |
+| 5 | Casos de uso de encargado (alta/modificación rechazadas en fábrica de baja, baja con datos, listado con resumen de fábrica) + specs | `core/application/use-cases/*manager*`, puertos, in-memory | `verificar.mjs --rapido` | ✅ | |
 | 6 | Esquema: `schema.prisma` → el desarrollador corre `make migrate-create` y `make migrate-dev` (SQL manual: CHECK del código) + ajuste mínimo de `prisma/seed.ts` para que compile | `backend/prisma/schema.prisma`, migración nueva, `backend/prisma/seed.ts` | migraciones al día (`init.mjs`) | ⏳ | |
 | 7 | Persistencia: repositorios Prisma de fábrica y encargado, transacción, ACL de cotizaciones bloqueantes | `persistence/prisma/**`, `infrastructure/acl/**` | `verificar.mjs --rapido` | ⏳ | |
 | 8 | HTTP y módulo: DTO, controllers (`DELETE`), permisos EC, filtros con `code`, módulo | `infrastructure/http/**`, `customers.module.ts` | `verificar.mjs --rapido` | ⏳ | |

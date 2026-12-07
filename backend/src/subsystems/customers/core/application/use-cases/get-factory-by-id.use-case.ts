@@ -1,16 +1,23 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { FactoryRepository } from '../../domain/ports/factory.repository';
-import { Factory } from '../../domain/entities/factory';
+import { ManagerRepository } from '../../domain/ports/manager.repository';
+import { FactoryNotFound } from '../../domain/errors/factory-not-found.error';
+import { FactoryWithManagerCount } from './factory-with-manager-count';
 
 @Injectable()
 export class GetFactoryById {
-  constructor(private readonly factoryRepository: FactoryRepository) {}
+  constructor(
+    private readonly factoryRepository: FactoryRepository,
+    private readonly managerRepository: ManagerRepository,
+  ) {}
 
-  async execute(id: number): Promise<Factory> {
+  /** Devuelve la fábrica también si está dada de baja. */
+  async execute(id: number): Promise<FactoryWithManagerCount> {
     const factory = await this.factoryRepository.findById(id);
     if (!factory) {
-      throw new NotFoundException(`Factory with ID ${id} not found`);
+      throw new FactoryNotFound(id);
     }
-    return factory;
+    const counts = await this.managerRepository.countActiveByFactories([id]);
+    return { factory, activeManagerCount: counts.get(id) ?? 0 };
   }
 }

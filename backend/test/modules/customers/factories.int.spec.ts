@@ -114,10 +114,10 @@ describe('Factories (lectura)', () => {
     it.each([
       ['nombre sin acentos ni mayúsculas', 'METALURGICA'],
       ['código en minúsculas', 'msj'],
-      ['CUIT con guiones', '30-71555999-4'],
-      ['CUIT sin guiones', '30715559994'],
+      ['CUIT con guiones', '30-71234567-1'],
+      ['CUIT sin guiones', '30712345671'],
     ])('busca por %s', async (_name, search) => {
-      await createFactory({ name: 'Metalúrgica San Justo', code: 'MSJ', cuit: '30715559994' });
+      await createFactory({ name: 'Metalúrgica San Justo', code: 'MSJ', cuit: '30712345671' });
       await createFactory({ name: 'Otra Fábrica', code: 'OTR' });
 
       const res = await api.get('/factories').query({ search });

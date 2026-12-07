@@ -3,6 +3,8 @@ import { FactoryId } from '../value-objects/factory-id';
 import { Mail } from '../../../../../shared/domain/mail';
 import { Phone } from '../../../../../shared/domain/phone';
 import { DomainValidationError } from '../../../../../shared/domain/errors/domain-validation.error';
+import { Deactivation } from '../value-objects/deactivation.vo';
+import { ManagerInactive } from '../errors/manager-inactive.error';
 
 export class Manager {
   private constructor(
@@ -15,6 +17,7 @@ export class Manager {
     private _active: boolean,
     private readonly _createdAt: Date,
     private _updatedAt: Date,
+    private _deactivation: Deactivation | null = null,
   ) {}
 
   // OPERATIONS
@@ -57,6 +60,7 @@ export class Manager {
     active: boolean,
     createdAt: Date = new Date(),
     updatedAt: Date = new Date(),
+    deactivation: Deactivation | null = null,
   ): Manager {
     return new Manager(
       ManagerId.create(id),
@@ -68,6 +72,7 @@ export class Manager {
       active,
       createdAt,
       updatedAt,
+      deactivation,
     );
   }
 
@@ -88,13 +93,40 @@ export class Manager {
     this._updatedAt = new Date();
   }
 
-  // DELETE (baja logica)
-  deactivate(): void {
+  // DELETE (baja logica): guarda la fecha, el motivo y el responsable.
+  deactivate(deactivation: Deactivation): void {
     if (!this._active) {
-      throw new Error('Manager is already inactive');
+      throw new ManagerInactive();
     }
     this._active = false;
-    this._updatedAt = new Date();
+    this._deactivation = deactivation;
+    this._updatedAt = deactivation.getAt();
+  }
+
+  /**
+   * Baja que acompaña a la de su fábrica (RN01): mismo instante y responsable, con el motivo fijo. Un encargado
+   * que ya estaba de baja la conserva tal cual. Devuelve si lo dio de baja.
+   */
+  deactivateWithFactory(factoryDeactivation: Deactivation): boolean {
+    if (!this._active) {
+      return false;
+    }
+    this.deactivate(Deactivation.cascadeOf(factoryDeactivation));
+    return true;
+  }
+
+  /**
+   * Vuelve a estar activo solo si se dio de baja junto con su fábrica, en esa baja. Los dados de baja por
+   * separado, o en una baja anterior de la fábrica, siguen inactivos. Devuelve si lo reactivó.
+   */
+  reactivateWithFactory(factoryDeactivation: Deactivation, now: Date): boolean {
+    if (this._active || !this._deactivation?.wasCausedBy(factoryDeactivation)) {
+      return false;
+    }
+    this._active = true;
+    this._deactivation = null;
+    this._updatedAt = now;
+    return true;
   }
 
   // VALIDATION HELPERS
@@ -177,6 +209,10 @@ export class Manager {
   }
   isActive(): boolean {
     return this._active;
+  }
+  /** Los datos de la baja; `null` si está activo (o si se dio de baja antes de que se guardaran). */
+  getDeactivation(): Deactivation | null {
+    return this._deactivation;
   }
   getCreatedAt(): Date {
     return this._createdAt;

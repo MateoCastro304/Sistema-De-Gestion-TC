@@ -58,7 +58,7 @@ describe('POST /factories', () => {
       const body = aFactoryBody({
         legalName: 'Metalúrgica San Justo',
         code: 'msj',
-        cuit: '30-71555999-4',
+        cuit: '30-71234567-1',
         categoryId: category.id,
         address: 'Ruta 9 km 12',
         paymentTerms: '30 días fecha factura',
@@ -72,7 +72,7 @@ describe('POST /factories', () => {
         id: expect.any(String),
         legalName: 'Metalúrgica San Justo',
         code: 'MSJ',
-        cuit: '30715559994',
+        cuit: '30712345671',
         categoryId: String(category.id),
         address: 'Ruta 9 km 12',
         paymentTerms: '30 días fecha factura',
@@ -85,7 +85,7 @@ describe('POST /factories', () => {
         id: Number(factory.id),
         name: 'Metalúrgica San Justo',
         code: 'MSJ',
-        cuit: '30715559994',
+        cuit: '30712345671',
         paymentTerms: '30 días fecha factura',
         isActive: true,
       });
