@@ -78,7 +78,9 @@ describe('GET /managers', () => {
       const unknown = await api.get('/managers?factoryId=999999');
 
       expect(onlyActive.body.items.map((m: { id: string }) => m.id)).toEqual([String(active.id)]);
-      expect(all.body.items.map((m: { id: string }) => m.id).sort()).toEqual([String(active.id), String(inactive.id)].sort());
+      expect(all.body.items.map((m: { id: string }) => m.id).sort()).toEqual(
+        [String(active.id), String(inactive.id)].sort(),
+      );
       expect(unknown.status).toBe(200);
       expect(unknown.body.items).toEqual([]);
       expect(unknown.body.total).toBe(0);
@@ -91,7 +93,12 @@ describe('GET /managers', () => {
       ['nombre de la fábrica', 'ELECTRODOMÉSTICOS'],
     ])('busca por %s sin distinguir mayúsculas', async (_name, search) => {
       const factory = await createFactory({ name: 'Electrodomésticos SA' });
-      const wanted = await createManager({ factoryId: factory.id, name: 'José', lastName: 'Gómez', mail: 'jose.gomez@edasa.test' });
+      const wanted = await createManager({
+        factoryId: factory.id,
+        name: 'José',
+        lastName: 'Gómez',
+        mail: 'jose.gomez@edasa.test',
+      });
       const otherFactory = await createFactory({ name: 'Otra Fábrica' });
       const stranger = await createManager({
         factoryId: otherFactory.id,

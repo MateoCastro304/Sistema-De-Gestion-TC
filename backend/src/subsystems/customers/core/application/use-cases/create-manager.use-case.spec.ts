@@ -1,5 +1,5 @@
 import { CreateManager } from './create-manager.use-case';
-import { CustomersWorld } from './test-support/customers-fakes';
+import { CustomersWorld } from '../../../infrastructure/persistence/in-memory/customers-world';
 import { Deactivation } from '../../domain/value-objects/deactivation.vo';
 import { FactoryNotFound } from '../../domain/errors/factory-not-found.error';
 import { FactoryInactive } from '../../domain/errors/factory-inactive.error';

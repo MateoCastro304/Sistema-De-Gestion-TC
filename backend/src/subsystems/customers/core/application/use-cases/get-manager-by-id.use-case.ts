@@ -11,7 +11,7 @@ export class GetManagerById {
   async execute(factoryId: number, id: number): Promise<Manager> {
     const manager = await this.managersRepository.findById(factoryId, id);
     if (!manager) {
-      throw new ManagerNotFound(id);
+      throw new ManagerNotFound(factoryId, id);
     }
     return manager;
   }

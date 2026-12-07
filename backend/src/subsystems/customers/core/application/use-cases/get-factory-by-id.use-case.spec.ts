@@ -1,5 +1,5 @@
 import { GetFactoryById } from './get-factory-by-id.use-case';
-import { CustomersWorld } from './test-support/customers-fakes';
+import { CustomersWorld } from '../../../infrastructure/persistence/in-memory/customers-world';
 import { FactoryNotFound } from '../../domain/errors/factory-not-found.error';
 import { Deactivation } from '../../domain/value-objects/deactivation.vo';
 

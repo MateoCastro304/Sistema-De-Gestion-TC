@@ -1,5 +1,5 @@
 import { GetManagerById } from './get-manager-by-id.use-case';
-import { CustomersWorld } from './test-support/customers-fakes';
+import { CustomersWorld } from '../../../infrastructure/persistence/in-memory/customers-world';
 import { ManagerNotFound } from '../../domain/errors/manager-not-found.error';
 
 describe('GetManagerById', () => {

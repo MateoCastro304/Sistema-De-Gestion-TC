@@ -1,5 +1,5 @@
 import { ListFactories } from './list-factories.use-case';
-import { CustomersWorld } from './test-support/customers-fakes';
+import { CustomersWorld } from '../../../infrastructure/persistence/in-memory/customers-world';
 import { Deactivation } from '../../domain/value-objects/deactivation.vo';
 
 describe('ListFactories', () => {

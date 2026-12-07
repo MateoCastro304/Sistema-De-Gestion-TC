@@ -4,6 +4,7 @@ import { Mail } from '../../../../../shared/domain/mail';
 import { Phone } from '../../../../../shared/domain/phone';
 import { DomainValidationError } from '../../../../../shared/domain/errors/domain-validation.error';
 import { Deactivation } from '../value-objects/deactivation.vo';
+import { ManagerValidationError } from '../errors/manager-validation.error';
 import { ManagerInactive } from '../errors/manager-inactive.error';
 
 export class Manager {
@@ -134,7 +135,7 @@ export class Manager {
   private static requireName(name: string): string {
     const normalized = name.trim();
     if (!normalized) {
-      throw new DomainValidationError('Manager name cannot be empty');
+      throw new ManagerValidationError('firstName', 'Ingresá el nombre del encargado');
     }
     return normalized;
   }
@@ -145,20 +146,36 @@ export class Manager {
 
   private static toMail(mail: string | null): Mail | null {
     const trimmed = mail?.trim();
-    return trimmed ? Mail.create(trimmed) : null;
+    if (!trimmed) return null;
+    try {
+      return Mail.create(trimmed);
+    } catch (error) {
+      if (error instanceof DomainValidationError) {
+        throw new ManagerValidationError('mail', 'El email no tiene un formato válido');
+      }
+      throw error;
+    }
   }
 
   // El teléfono se valida y se guarda normalizado (sin separadores). Sólo al
   // crear o modificar: reconstruct() no revalida lo que ya está en la base.
   private static toPhone(phone: string | null): string | null {
     const trimmed = phone?.trim();
-    return trimmed ? Phone.create(trimmed).getValue() : null;
+    if (!trimmed) return null;
+    try {
+      return Phone.create(trimmed).getValue();
+    } catch (error) {
+      if (error instanceof DomainValidationError) {
+        throw new ManagerValidationError('phone', 'El teléfono no es válido: usá entre 8 y 15 dígitos');
+      }
+      throw error;
+    }
   }
 
   // Regla de negocio: el informe se envía por mail o por teléfono, hace falta al menos uno.
   private static assertHasContact(phone: string | null, mail: Mail | null): void {
     if (!phone && !mail) {
-      throw new DomainValidationError('Manager must have at least one contact: phone or mail');
+      throw new ManagerValidationError('mail', 'Ingresá al menos un email o un teléfono');
     }
   }
 

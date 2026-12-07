@@ -104,7 +104,13 @@ describe('POST /factories', () => {
 
       const factory = expectData(res, 201);
       expect(Object.keys(factory).sort()).toEqual(FACTORY_KEYS);
-      expect(factory).toMatchObject({ cuit: null, address: null, paymentTerms: null, active: true, activeManagerCount: 0 });
+      expect(factory).toMatchObject({
+        cuit: null,
+        address: null,
+        paymentTerms: null,
+        active: true,
+        activeManagerCount: 0,
+      });
       const saved = await getPrisma().factory.findUnique({ where: { id: Number(factory.id) } });
       expect(saved).toMatchObject({ cuit: null, address: null, paymentTerms: null });
     });
@@ -167,7 +173,9 @@ describe('POST /factories', () => {
 
       const res = await api
         .post('/factories')
-        .send(aFactoryBody({ categoryId: category.id, cuit: `${cuit.slice(0, 2)}-${cuit.slice(2, 10)}-${cuit.slice(10)}` }));
+        .send(
+          aFactoryBody({ categoryId: category.id, cuit: `${cuit.slice(0, 2)}-${cuit.slice(2, 10)}-${cuit.slice(10)}` }),
+        );
 
       expectErrorCode(res, 409, 'Conflict', 'FACTORY_CUIT_TAKEN', [{ field: 'cuit', message: expect.any(String) }]);
       expect(await snapshotCustomersDb()).toEqual(before);
@@ -218,7 +226,9 @@ describe('POST /factories', () => {
       const category = await createCategory();
       const before = await snapshotCustomersDb();
 
-      const res = await request(app.getHttpServer()).post('/factories').send(aFactoryBody({ categoryId: category.id }));
+      const res = await request(app.getHttpServer())
+        .post('/factories')
+        .send(aFactoryBody({ categoryId: category.id }));
 
       expectError(res, 401, 'Unauthorized');
       expect(res.body.code).toBe('UNAUTHENTICATED');

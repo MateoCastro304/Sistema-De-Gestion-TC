@@ -146,3 +146,12 @@ Ninguno: no hay puertos externos; el bloqueo por cotizaciones lee la base de la 
 ## Revisión manual
 
 - Migración (paso 6): el desarrollador revisa el SQL generado, el relleno de `code` de las filas existentes y la eliminación del índice parcial del CUIT.
+
+## Cobertura real al cierre (2026-12-07)
+
+Tras `verificar.mjs`: 795 unitarias y 418 de integración (≈ 108 unitarias y 66 de integración en fábricas y encargados, sin contar rubros ni el resto).
+No se crearon los specs `*.dto.spec.ts` previstos arriba: la forma del cuerpo y de la query se cubre desde integración.
+
+Escenarios que **todavía no tienen un test propio** (los marcó la revisión): 14 y 18 (mensajes de forma del DTO), 29, 33 y 86 (rollback de la cascada y de la reactivación; el fake de transacción no revierte, hay que probarlo en integración), 49, 50 y 51 (validación de la query del listado), 78, 98 y 99 (orden de los chequeos con cuerpo inválido), 125 y 126 (query de `GET /managers`).
+Además, `FACTORY_CUIT_TAKEN` se compara con `expect.any(String)` en vez del mensaje del contrato, y `blockingQuotations` solo verifica `id`, no `number`.
+

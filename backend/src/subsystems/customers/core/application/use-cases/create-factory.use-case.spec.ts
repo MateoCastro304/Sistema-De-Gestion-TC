@@ -1,5 +1,5 @@
 import { CreateFactory, CreateFactoryInput } from './create-factory.use-case';
-import { CustomersWorld, VALID_CUIT } from './test-support/customers-fakes';
+import { CustomersWorld, VALID_CUIT } from '../../../infrastructure/persistence/in-memory/customers-world';
 import { Deactivation, FACTORY_DEACTIVATED_REASON } from '../../domain/value-objects/deactivation.vo';
 import { FactoryValidationError } from '../../domain/errors/factory-validation.error';
 import { FactoryCodeTaken } from '../../domain/errors/factory-code-taken.error';
@@ -120,9 +120,12 @@ describe('CreateFactory', () => {
       const managers = await world.managers.findByFactory(id);
       expect(managers.filter((m) => m.isActive()).map((m) => m.getMail())).toEqual(['cascada@x.com']);
       expect(world.transactions.runs).toBe(1);
-      expect(managers.find((m) => m.getMail() === 'manual@x.com')!.getDeactivation()!.getReason()).not.toBe(
-        FACTORY_DEACTIVATED_REASON,
-      );
+      expect(
+        managers
+          .find((m) => m.getMail() === 'manual@x.com')!
+          .getDeactivation()!
+          .getReason(),
+      ).not.toBe(FACTORY_DEACTIVATED_REASON);
     });
 
     it('rechaza un código distinto al de la fábrica dada de baja', async () => {

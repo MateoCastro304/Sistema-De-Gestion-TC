@@ -90,7 +90,12 @@ export class ManagerInMemoryRepository implements ManagerRepository {
       const matching: Manager[] = [];
       for (const manager of items) {
         const factory = await this.factoryRepository.findById(manager.getFactoryId());
-        const haystacks = [manager.getName(), manager.getLastName() ?? '', manager.getMail() ?? '', factory?.getName() ?? ''];
+        const haystacks = [
+          manager.getName(),
+          manager.getLastName() ?? '',
+          manager.getMail() ?? '',
+          factory?.getName() ?? '',
+        ];
         if (haystacks.some((text) => TextKey.create(text).getValue().includes(needle))) matching.push(manager);
       }
       items = matching;

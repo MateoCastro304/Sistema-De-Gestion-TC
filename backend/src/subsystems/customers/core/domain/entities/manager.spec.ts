@@ -45,16 +45,16 @@ describe('Manager Entity', () => {
 
     it('debería rechazar un teléfono inválido', () => {
       expect(() => Manager.create(validName, validLastName, 'abc', validMail, validFactoryId)).toThrow(
-        'Phone must contain only digits and separators',
+        'El teléfono no es válido: usá entre 8 y 15 dígitos',
       );
       expect(() => Manager.create(validName, validLastName, '123', validMail, validFactoryId)).toThrow(
-        'Phone must have between 8 and 15 digits',
+        'El teléfono no es válido: usá entre 8 y 15 dígitos',
       );
     });
 
     it('debería lanzar un error si el nombre está vacío', () => {
       expect(() => Manager.create('   ', validLastName, validPhone, validMail, validFactoryId)).toThrow(
-        'Manager name cannot be empty',
+        'Ingresá el nombre del encargado',
       );
     });
 
@@ -87,16 +87,16 @@ describe('Manager Entity', () => {
 
     it('debería lanzar un error si no hay teléfono ni mail', () => {
       expect(() => Manager.create(validName, validLastName, null, null, validFactoryId)).toThrow(
-        'Manager must have at least one contact: phone or mail',
+        'Ingresá al menos un email o un teléfono',
       );
       expect(() => Manager.create(validName, validLastName, '   ', '   ', validFactoryId)).toThrow(
-        'Manager must have at least one contact: phone or mail',
+        'Ingresá al menos un email o un teléfono',
       );
     });
 
     it('debería lanzar un error si el mail tiene un formato inválido', () => {
       expect(() => Manager.create(validName, validLastName, validPhone, 'no-es-un-mail', validFactoryId)).toThrow(
-        'Invalid email format',
+        'El email no tiene un formato válido',
       );
     });
 
@@ -152,7 +152,7 @@ describe('Manager Entity', () => {
       const manager = Manager.create(validName, validLastName, validPhone, validMail, validFactoryId);
 
       expect(() => manager.update('Otro', 'Nombre', null, null, validFactoryId)).toThrow(
-        'Manager must have at least one contact: phone or mail',
+        'Ingresá al menos un email o un teléfono',
       );
       expect(manager.getName()).toBe(validName);
       expect(manager.getPhone()).toBe(normalizedPhone);

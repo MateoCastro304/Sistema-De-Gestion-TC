@@ -1,12 +1,12 @@
-import { ClockPort } from '../../../../../../shared/clock/clock.port';
-import { InMemoryTransactionManager } from '../../../../../../shared/infrastructure/in-memory/in-memory-transaction-manager';
-import { FactoryInMemoryRepository } from '../../../../infrastructure/persistence/in-memory/factory.repository';
-import { ManagerInMemoryRepository } from '../../../../infrastructure/persistence/in-memory/managers.repository';
-import { CategoriesInMemoryRepository } from '../../../../infrastructure/persistence/in-memory/categories-in-memory.repository';
-import { FactoryActiveQuotationsFake } from '../../../../infrastructure/persistence/in-memory/factory-active-quotations.fake';
-import { Category } from '../../../domain/entities/category';
-import { Factory } from '../../../domain/entities/factory';
-import { Manager } from '../../../domain/entities/manager';
+import { ClockPort } from '../../../../../shared/clock/clock.port';
+import { InMemoryTransactionManager } from '../../../../../shared/infrastructure/in-memory/in-memory-transaction-manager';
+import { FactoryInMemoryRepository } from './factory.repository';
+import { ManagerInMemoryRepository } from './managers.repository';
+import { CategoriesInMemoryRepository } from './categories-in-memory.repository';
+import { FactoryActiveQuotationsFake } from './factory-active-quotations.fake';
+import { Category } from '../../../core/domain/entities/category';
+import { Factory } from '../../../core/domain/entities/factory';
+import { Manager } from '../../../core/domain/entities/manager';
 
 export const T0 = new Date('2026-12-01T10:00:00.000Z');
 export const VALID_CUIT = '30-71234567-1';
@@ -60,6 +60,8 @@ export class CustomersWorld {
   }
 
   async manager(factoryId: number, mail = 'laura@edasa.com', name = 'Laura', lastName = name): Promise<Manager> {
-    return await this.managers.save(Manager.create(name, lastName === name ? `${name}ez` : lastName, null, mail, factoryId));
+    return await this.managers.save(
+      Manager.create(name, lastName === name ? `${name}ez` : lastName, null, mail, factoryId),
+    );
   }
 }

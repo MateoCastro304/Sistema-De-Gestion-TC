@@ -20,7 +20,7 @@ export class DeactivateManager {
   async execute(factoryId: number, id: number, input: DeactivateManagerInput): Promise<void> {
     const manager = await this.managersRepository.findById(factoryId, id);
     if (!manager) {
-      throw new ManagerNotFound(id);
+      throw new ManagerNotFound(factoryId, id);
     }
     manager.deactivate(Deactivation.create({ at: this.clock.now(), reason: input.reason, userId: input.userId }));
     await this.managersRepository.update(manager);

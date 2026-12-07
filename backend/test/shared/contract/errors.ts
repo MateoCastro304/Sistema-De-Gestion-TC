@@ -11,7 +11,7 @@ export function expectErrorCode(
   status: number,
   errorName: string,
   code: string,
-  details?: Array<{ field: string; message: string | unknown }>,
+  details?: Array<{ field: string; message: unknown }>,
 ): void {
   expectError(res, status, errorName);
   expect(res.body.code).toBe(code);

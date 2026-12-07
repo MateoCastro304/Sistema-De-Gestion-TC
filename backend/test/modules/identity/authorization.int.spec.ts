@@ -18,8 +18,8 @@ const RESOURCES = [
   { name: 'process types', path: '/process-types', roles: ['AT', 'EC'] },
   { name: 'exchange rate', path: '/exchange-rate', roles: ['AT', 'EC'] },
   { name: 'categories', path: '/categories', roles: ['ERP'] },
-  { name: 'factories', path: '/factories', roles: ['ERP'] },
-  { name: 'managers', path: '/managers', roles: ['ERP'] },
+  { name: 'factories', path: '/factories', roles: ['ERP', 'EC'] },
+  { name: 'managers', path: '/managers', roles: ['ERP', 'EC'] },
   { name: 'employees', path: '/employees', roles: ['AS'] },
 ];
 

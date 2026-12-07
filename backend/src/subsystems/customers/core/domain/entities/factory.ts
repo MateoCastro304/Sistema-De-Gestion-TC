@@ -63,7 +63,7 @@ export class Factory {
       Factory.requireName(props.name),
       Factory.optionalText('address', props.address, MAX_ADDRESS_LENGTH),
       Factory.optionalText('paymentTerms', props.paymentTerms, MAX_PAYMENT_TERMS_LENGTH),
-      CategoryId.create(props.categoryId),
+      Factory.toCategoryId(props.categoryId),
       true,
       null,
       props.now,
@@ -116,7 +116,7 @@ export class Factory {
       changes.paymentTerms === undefined
         ? this._paymentTerms
         : Factory.optionalText('paymentTerms', changes.paymentTerms, MAX_PAYMENT_TERMS_LENGTH);
-    const categoryId = changes.categoryId === undefined ? this._categoryId : CategoryId.create(changes.categoryId);
+    const categoryId = changes.categoryId === undefined ? this._categoryId : Factory.toCategoryId(changes.categoryId);
 
     this._name = name;
     this._cuit = cuit;
@@ -149,7 +149,7 @@ export class Factory {
     const name = Factory.requireName(data.name);
     const address = Factory.optionalText('address', data.address, MAX_ADDRESS_LENGTH);
     const paymentTerms = Factory.optionalText('paymentTerms', data.paymentTerms, MAX_PAYMENT_TERMS_LENGTH);
-    const categoryId = CategoryId.create(data.categoryId);
+    const categoryId = Factory.toCategoryId(data.categoryId);
 
     this._name = name;
     this._address = address;
@@ -166,6 +166,15 @@ export class Factory {
   assertActive(): void {
     if (!this._active) {
       throw new FactoryInactive(this.getId());
+    }
+  }
+
+  /** Un rubro que no es un identificador válido se informa como dato inválido, no como error interno. */
+  private static toCategoryId(value: number): CategoryId {
+    try {
+      return CategoryId.create(value);
+    } catch {
+      throw new FactoryValidationError('categoryId', 'Elegí un rubro activo');
     }
   }
 

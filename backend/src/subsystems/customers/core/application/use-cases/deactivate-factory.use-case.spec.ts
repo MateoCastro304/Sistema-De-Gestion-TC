@@ -1,5 +1,5 @@
 import { DeactivateFactory } from './deactivate-factory.use-case';
-import { CustomersWorld, T0 } from './test-support/customers-fakes';
+import { CustomersWorld, T0 } from '../../../infrastructure/persistence/in-memory/customers-world';
 import { FACTORY_DEACTIVATED_REASON } from '../../domain/value-objects/deactivation.vo';
 import { Deactivation } from '../../domain/value-objects/deactivation.vo';
 import { FactoryNotFound } from '../../domain/errors/factory-not-found.error';

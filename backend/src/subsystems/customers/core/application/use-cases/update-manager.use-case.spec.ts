@@ -1,9 +1,10 @@
 import { UpdateManager } from './update-manager.use-case';
-import { CustomersWorld } from './test-support/customers-fakes';
+import { CustomersWorld } from '../../../infrastructure/persistence/in-memory/customers-world';
 import { Deactivation } from '../../domain/value-objects/deactivation.vo';
 import { ManagerNotFound } from '../../domain/errors/manager-not-found.error';
 import { FactoryInactive } from '../../domain/errors/factory-inactive.error';
 import { FactoryValidationError } from '../../domain/errors/factory-validation.error';
+import { ManagerValidationError } from '../../domain/errors/manager-validation.error';
 import { ManagerAlreadyExists } from '../../domain/errors/manager-already-exists.error';
 
 describe('UpdateManager', () => {
@@ -50,5 +51,11 @@ describe('UpdateManager', () => {
       ManagerAlreadyExists,
     );
     await expect(useCase.execute(factoryId, managerId, { mail: 'laura@edasa.com' })).resolves.toBeDefined();
+  });
+
+  it('rechaza un mail mal formado como dato inválido, no como error interno', async () => {
+    await expect(useCase.execute(factoryId, managerId, { mail: 'no-es-un-mail' })).rejects.toThrow(
+      ManagerValidationError,
+    );
   });
 });

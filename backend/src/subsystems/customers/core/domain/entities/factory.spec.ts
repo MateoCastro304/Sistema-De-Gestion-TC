@@ -90,6 +90,13 @@ describe('Factory', () => {
     });
   });
 
+  describe('rubro inválido', () => {
+    it.each([0, -1, 1.5])('rechaza el rubro %s como dato inválido, no como error interno', (categoryId) => {
+      expect(() => Factory.create({ ...validProps, categoryId })).toThrow(FactoryValidationError);
+      expect(() => Factory.create({ ...validProps, categoryId })).toThrow('Elegí un rubro activo');
+    });
+  });
+
   describe('reconstruct()', () => {
     it('rehidrata una fábrica dada de baja con los datos de su baja', () => {
       const factory = anInactiveFactory();

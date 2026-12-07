@@ -6,6 +6,8 @@ import { ManagerAlreadyExists } from '../../domain/errors/manager-already-exists
 import { ManagerNotFound } from '../../domain/errors/manager-not-found.error';
 import { FactoryNotFound } from '../../domain/errors/factory-not-found.error';
 import { FactoryValidationError } from '../../domain/errors/factory-validation.error';
+import { ManagerValidationError } from '../../domain/errors/manager-validation.error';
+import { DomainValidationError } from '../../../../../shared/domain/errors/domain-validation.error';
 import { Mail } from '../../../../../shared/domain/mail';
 
 export type UpdateManagerInput = {
@@ -26,7 +28,7 @@ export class UpdateManager {
   async execute(factoryId: number, id: number, input: UpdateManagerInput): Promise<Manager> {
     const manager = await this.managersRepository.findById(factoryId, id);
     if (!manager) {
-      throw new ManagerNotFound(id);
+      throw new ManagerNotFound(factoryId, id);
     }
     const factory = await this.factoryRepository.findById(factoryId);
     if (!factory) {
@@ -39,7 +41,7 @@ export class UpdateManager {
     }
 
     if (input.mail) {
-      const normalizedMail = Mail.create(input.mail).getValue();
+      const normalizedMail = UpdateManager.normalizedMail(input.mail);
       if (await this.managersRepository.existsByMail(normalizedMail, factoryId, manager.getId() ?? undefined)) {
         throw new ManagerAlreadyExists(normalizedMail);
       }
@@ -56,5 +58,17 @@ export class UpdateManager {
 
     await this.managersRepository.update(manager);
     return manager;
+  }
+
+  /** El mail con el formato de la base, para compararlo con el de los otros encargados antes de modificar. */
+  private static normalizedMail(mail: string): string {
+    try {
+      return Mail.create(mail).getValue();
+    } catch (error) {
+      if (error instanceof DomainValidationError) {
+        throw new ManagerValidationError('mail', 'El email no tiene un formato válido');
+      }
+      throw error;
+    }
   }
 }

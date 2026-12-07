@@ -50,7 +50,11 @@ describe('PATCH /factories/:id', () => {
     it('modifica nombre, rubro, dirección y condición de pago sin cambiar el código', async () => {
       const oldCategory = await createCategory();
       const newCategory = await createCategory();
-      const factory = await createFactory({ code: 'ABC', categoryId: oldCategory.id, paymentTerms: 'Cheque a 60 días' });
+      const factory = await createFactory({
+        code: 'ABC',
+        categoryId: oldCategory.id,
+        paymentTerms: 'Cheque a 60 días',
+      });
 
       const res = await api.patch(`/factories/${factory.id}`).send({
         legalName: 'Nombre Nuevo SA',

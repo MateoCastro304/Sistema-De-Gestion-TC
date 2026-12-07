@@ -115,20 +115,23 @@ describe('DELETE /factories/:id', () => {
       expectErrorCode(res, 404, 'Not Found', 'FACTORY_NOT_FOUND');
     });
 
-    it.each(['EC', ...ROLES_WITHOUT_ACCESS, 'sin sesión'])('responde 403 o 401 con la sesión de %s y no cambia nada', async (who) => {
-      const factory = await createFactory();
-      await createManager({ factoryId: factory.id });
-      const before = await snapshotCustomersDb();
+    it.each(['EC', ...ROLES_WITHOUT_ACCESS, 'sin sesión'])(
+      'responde 403 o 401 con la sesión de %s y no cambia nada',
+      async (who) => {
+        const factory = await createFactory();
+        await createManager({ factoryId: factory.id });
+        const before = await snapshotCustomersDb();
 
-      if (who === 'sin sesión') {
-        const res = await request(app.getHttpServer()).delete(`/factories/${factory.id}`);
-        expectErrorCode(res, 401, 'Unauthorized', 'UNAUTHENTICATED');
-      } else {
-        const res = await others[who].delete(`/factories/${factory.id}`);
-        expectErrorCode(res, 403, 'Forbidden', 'FORBIDDEN');
-      }
-      expect(await snapshotCustomersDb()).toEqual(before);
-    });
+        if (who === 'sin sesión') {
+          const res = await request(app.getHttpServer()).delete(`/factories/${factory.id}`);
+          expectErrorCode(res, 401, 'Unauthorized', 'UNAUTHENTICATED');
+        } else {
+          const res = await others[who].delete(`/factories/${factory.id}`);
+          expectErrorCode(res, 403, 'Forbidden', 'FORBIDDEN');
+        }
+        expect(await snapshotCustomersDb()).toEqual(before);
+      },
+    );
   });
 
   describe('cotizaciones', () => {
@@ -146,7 +149,9 @@ describe('DELETE /factories/:id', () => {
         expect(res.body.code).toBe('FACTORY_HAS_ACTIVE_QUOTATIONS');
         expect(res.body.blockingQuotations.map((q: { id: unknown }) => String(q.id))).toEqual([String(quote.id)]);
         expect(await snapshotCustomersDb()).toEqual(before);
-        expect((await getPrisma().customer.findMany({ where: { factoryId: factory.id } })).every((m) => m.isActive)).toBe(true);
+        expect(
+          (await getPrisma().customer.findMany({ where: { factoryId: factory.id } })).every((m) => m.isActive),
+        ).toBe(true);
       },
     );
 

@@ -63,8 +63,7 @@ export class FactoryInMemoryRepository implements FactoryRepository {
   async existsByName(name: string, excludeId?: number): Promise<boolean> {
     const key = TextKey.create(name);
     return Array.from(this.factories.values()).some(
-      (factory) =>
-        factory.isActive() && TextKey.create(factory.getName()).equals(key) && factory.getId() !== excludeId,
+      (factory) => factory.isActive() && TextKey.create(factory.getName()).equals(key) && factory.getId() !== excludeId,
     );
   }
 

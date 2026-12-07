@@ -1,5 +1,5 @@
 import { DeactivateManager } from './deactivate-manager.use-case';
-import { CustomersWorld, T0 } from './test-support/customers-fakes';
+import { CustomersWorld, T0 } from '../../../infrastructure/persistence/in-memory/customers-world';
 import { ManagerNotFound } from '../../domain/errors/manager-not-found.error';
 import { ManagerInactive } from '../../domain/errors/manager-inactive.error';
 

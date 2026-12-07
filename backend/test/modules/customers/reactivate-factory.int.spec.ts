@@ -104,7 +104,12 @@ describe('POST /factories con el CUIT de una fábrica dada de baja', () => {
       .post('/factories')
       .send(aFactoryBody({ code: 'TDV', cuit, categoryId: category.id, address: undefined, paymentTerms: undefined }));
 
-    expect(expectData(res, 200)).toMatchObject({ id: String(dead.id), address: null, paymentTerms: null, active: true });
+    expect(expectData(res, 200)).toMatchObject({
+      id: String(dead.id),
+      address: null,
+      paymentTerms: null,
+      active: true,
+    });
     expect(await getPrisma().factory.findUnique({ where: { id: dead.id } })).toMatchObject({
       address: null,
       paymentTerms: null,
@@ -141,7 +146,12 @@ describe('POST /factories con el CUIT de una fábrica dada de baja', () => {
       deactivatedAt: bajaDate,
       deactivatedByUserId: api.userId,
     });
-    const cascade = { isActive: false, deactivatedAt: bajaDate, deactivationReason: CASCADE_REASON, deactivatedByUserId: api.userId };
+    const cascade = {
+      isActive: false,
+      deactivatedAt: bajaDate,
+      deactivationReason: CASCADE_REASON,
+      deactivatedByUserId: api.userId,
+    };
     const laura = await createManager({ factoryId: edasa.id, name: 'Laura', lastName: 'Gómez', ...cascade });
     const sofia = await createManager({ factoryId: edasa.id, name: 'Sofía', lastName: 'Herrera', ...cascade });
     // Baja individual previa, con otro motivo.
@@ -177,7 +187,8 @@ describe('POST /factories con el CUIT de una fábrica dada de baja', () => {
 
     expect(expectData(res, 200)).toMatchObject({ id: String(edasa.id), active: true, activeManagerCount: 2 });
     const state = async (m: { factoryId: number; id: number }) =>
-      (await getPrisma().customer.findUnique({ where: { factoryId_id: { factoryId: m.factoryId, id: m.id } } }))?.isActive;
+      (await getPrisma().customer.findUnique({ where: { factoryId_id: { factoryId: m.factoryId, id: m.id } } }))
+        ?.isActive;
     expect(await state(laura)).toBe(true);
     expect(await state(sofia)).toBe(true);
     expect(await state(carlos)).toBe(false);
