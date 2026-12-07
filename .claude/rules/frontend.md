@@ -14,8 +14,11 @@ Las guías completas están en `docs/arquitectura/`: `frontend.md` (visión gene
 - **El contrato vigente manda** (`docs/api-contract/API_CONTRACT_SPRINT_<n>.md` con el `<n>` más alto):
   endpoints, campos, reglas, códigos de error y permisos. Si choca con la HU o el prototipo, el contrato ya
   lo resolvió (§8). Si no lo resuelve, **se frena y se pregunta**; nunca se programan las dos versiones.
-- **El prototipo** (`docs/prototipo/`, empezar por `fuente/CONTEXTO.md`) es la fuente de las pantallas y sus
-  textos. El `.dc.html` es muy grande: se busca la pantalla con grep, no se lee entero.
+- **El prototipo vigente** (el HTML de un solo archivo de `docs/prototipo/` con la versión más alta:
+  `node scripts/lib/fuentes.mjs prototipo`) es la fuente de las pantallas, sus textos y sus estilos (colores,
+  tamaños, espaciados). Es enorme y casi sin saltos de línea: no se lee entero; se busca con
+  `node scripts/lib/fuentes.mjs prototipo buscar <texto>` (sin consola, con Grep en modo `-o` y un patrón
+  `.{0,300}<texto>.{0,300}`). `docs/prototipo/fuente/` puede estar desactualizada: no se usa.
 - **No se inventa nada**: ni endpoints, ni campos, ni reglas, ni textos de pantalla, ni roles. Si algo no está
   en el contrato ni en el prototipo, se frena y se pregunta.
 - **Solo la HU pedida.** Lo que el prototipo muestra y el contrato deja afuera (§8) no se programa, ni

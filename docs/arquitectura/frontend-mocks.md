@@ -71,8 +71,8 @@ los junta todos:
   `*.db.ts` (por ejemplo `users.db.ts` lee `employees.db.ts`), pero no los dos a la vez.
 - **Los datos se resetean al recargar la página.** Cada recarga vuelve a la
   semilla: es lo que hace independientes a los tests.
-- **La semilla es la del prototipo** (`semilla()` en
-  `docs/prototipo/fuente/Castro Tornería - Prototipo.dc.html`), con las fechas
+- **La semilla es la del prototipo** (`semilla()` en el prototipo vigente:
+  `node scripts/lib/fuentes.mjs prototipo buscar "semilla()"`), con las fechas
   pasadas de la hora de Córdoba a UTC. Si se cambia una semilla, revisar los tests
   que nombran esos datos.
 

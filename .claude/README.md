@@ -277,7 +277,7 @@ Playwright, te lo dice.
 | `docs/arquitectura/frontend-shared.md` | Componentes compartidos, `http`, `ApiError` |
 | `docs/arquitectura/frontend-mocks.md` | Mocks, helpers, usuarios de prueba y decisiones de los mocks |
 | `docs/testing/pruebas-frontend.md` | Cómo se escriben y se corren los E2E |
-| `docs/prototipo/` | Las pantallas y sus textos (empezar por `fuente/CONTEXTO.md`) |
+| `docs/prototipo/` | Las pantallas, sus textos y sus estilos: el HTML de un solo archivo con la versión más alta (`node scripts/lib/fuentes.mjs prototipo`, y `prototipo buscar <texto>` para buscar en él). `fuente/` puede estar desactualizada |
 
 ---
 

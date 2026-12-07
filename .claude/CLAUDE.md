@@ -15,7 +15,7 @@ Se leen bajo demanda; no se asume su contenido ni se copian acá.
 | Contrato de la API | **el vigente**: `docs/api-contract/API_CONTRACT_SPRINT_<n>.md` con el `<n>` más alto. El OpenAPI (`docs/api-contract/openapi/`) no se consulta |
 | Arquitectura del backend | `docs/arquitectura/backend.md` (anatomía del subsistema, errores, nombres, desvíos conocidos) |
 | Arquitectura del frontend | `docs/arquitectura/frontend.md` y sus guías: `frontend-estructura.md` (carpetas, reglas entre carpetas, nombres, roles), `frontend-shared.md` (componentes, `http`, `ApiError`) y `frontend-mocks.md` (mocks y usuarios de prueba) |
-| Pantallas y sus textos | el prototipo, `docs/prototipo/` (empezar por `fuente/CONTEXTO.md`; el `.dc.html` se busca con grep, no se lee entero) |
+| Pantallas, textos y estilos | **el prototipo vigente**: el HTML de un solo archivo de `docs/prototipo/` con la versión más alta (`node scripts/lib/fuentes.mjs prototipo`). Es enorme y casi sin saltos de línea: no se lee entero ni se le pasa grep; se busca con `node scripts/lib/fuentes.mjs prototipo buscar <texto>`. `docs/prototipo/fuente/` puede estar desactualizada: no se usa |
 | Decisiones | `docs/decisiones/` — ADR-013 (hexágono por subsistema) y ADR-014 (subsistemas y dueño de cada tabla) para fronteras |
 | Pruebas | Back: `docs/testing/pruebas-backend.md` y `backend/test/README.md`. Front: `docs/testing/pruebas-frontend.md` |
 
@@ -33,6 +33,7 @@ No asumir que un subsistema, módulo, puerto o modelo existe: verificarlo en `ba
 | Verificación rápida del front (en cada corte de paso) | `node scripts/verificar.mjs --front --rapido [--e2e e2e/<area>/<feature>]` |
 | Verificación completa del front (antes de revisar y de cerrar) | `node scripts/verificar.mjs --front` |
 | Contrato vigente / ruta de una HU | `node scripts/lib/fuentes.mjs contrato` · `node scripts/lib/fuentes.mjs hu <nn>` |
+| Prototipo vigente / buscar en él | `node scripts/lib/fuentes.mjs prototipo` · `node scripts/lib/fuentes.mjs prototipo buscar <texto> [--contexto <n>] [--max <n>]` |
 | Fronteras de todo el backend | `node .claude/hooks/fronteras.mjs --todo` |
 | Implementar una HU de backend | `/implementar-hu-backend HU-<nn>` |
 | Levantar el entorno (usuario) | `make dev-up` |

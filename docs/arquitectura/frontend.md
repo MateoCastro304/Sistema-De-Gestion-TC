@@ -80,7 +80,7 @@ Esta suite prueba el frontend, no la integración con el backend real ([ADR-012]
 
 ## Principios y restricciones
 
-- **El contrato manda.** Endpoints, campos, reglas y códigos de error salen del contrato vigente de la API (`docs/api-contract/API_CONTRACT_SPRINT_<n>.md` con el `<n>` más alto); los textos de las pantallas, del [prototipo](../prototipo/fuente/CONTEXTO.md). Lo ya implementado del Sprint 1 sigue al backend.
+- **El contrato manda.** Endpoints, campos, reglas y códigos de error salen del contrato vigente de la API (`docs/api-contract/API_CONTRACT_SPRINT_<n>.md` con el `<n>` más alto); los textos y los estilos de las pantallas, del prototipo vigente (el HTML de un solo archivo de [`docs/prototipo/`](../prototipo/) con la versión más alta: `node scripts/lib/fuentes.mjs prototipo`). Lo ya implementado del Sprint 1 sigue al backend.
 - **Los permisos los aplica el backend.** El frontend oculta lo que un rol no puede usar (la matriz de permisos vive en `domain/roles.ts` y se consulta con `canAccess()`), pero eso es solo interfaz: el filtrado real lo hace el backend ([ADR-005](../decisiones/005-autentication.md), [visión general de arquitectura](overview.md#principios-y-restricciones)).
 - **Un solo sistema de diseño.** Los componentes visuales comunes están en `shared/` y se reutilizan; las pantallas no definen botones, tablas o diálogos propios.
 - **Accesibilidad.** Todo campo tiene su rótulo y todo botón de ícono, su descripción. Las pruebas dependen de eso.
