@@ -23,6 +23,7 @@ npx playwright install chromium   # una sola vez por máquina
 | `npm run test:e2e`         | Todos los tests                                                   |
 | `npm run test:e2e:sprint1` | Sólo el Sprint 1                                                  |
 | `npm run test:e2e:sprint2` | Sólo el Sprint 2                                                  |
+| `npm run test:e2e:sprint3` | Sólo el Sprint 3                                                  |
 
 Los sprints cerrados (hoy el 1 y el 2) **tienen que estar siempre en verde**. Los
 tests de una historia en curso nacen en rojo y pasan a verde con su pantalla.
@@ -48,7 +49,7 @@ Los tests siguen la misma estructura de `src/features/`: un archivo por feature.
 
 ```
 frontend/
-├── playwright.config.ts           # proyectos sprint-1 / sprint-2, dev server con mocks
+├── playwright.config.ts           # proyectos sprint-1 / sprint-2 / sprint-3, dev server con mocks
 ├── tsconfig.e2e.json              # TypeScript de los tests (lo chequea `npm run build`)
 └── e2e/
     ├── support/                   # lo compartido por todos los tests
@@ -57,6 +58,8 @@ frontend/
     │   └── routes.ts              # todas las URLs que usan los tests
     ├── auth/
     │   └── session.e2e.spec.ts            # Sprint 2: ingreso, cierre de sesión, acceso por rol
+    ├── requests/
+    │   └── quotation-requests/quotation-requests.e2e.spec.ts  # Sprint 3: solicitudes de cotización
     └── catalogs/
         ├── categories/categories.e2e.spec.ts      # Sprint 1: rubros
         ├── customers/customers.e2e.spec.ts        # Sprint 1: encargados
@@ -150,6 +153,12 @@ y cada feature se dio por terminada al llevar su archivo a verde.
 | Usuarios         | `catalogs/users/users.e2e.spec.ts`                  | CU-05, CU-07       | Listado con bloqueados, filtro por rol, dados de baja, alta con nombre propuesto, validaciones, usuario repetido, empleado que ya tiene usuario, aviso de bloqueado. Con `[DTC-129]`: buscador de empleado que se abre al hacer clic, "+ Registrar empleado" sin perder lo cargado y llegada con `?employeeId=`. Con `[DTC-131]`: orden por nombre de usuario, búsqueda sin acentos, sin resultados, detalle desde el listado, inactivo, inexistente y acceso denegado (`mrios`) |
 | Tipos de proceso | `catalogs/process-types/process-types.e2e.spec.ts`  | CU-09, CU-10, CU-11 | Un `describe` por historia (DTC-203/204/205). Listado ordenado, búsqueda y sin resultados; detalle con historial; alta con precios vinculados, cotización precargada y "Restablecer", sin cotización (502), obligatorios, precios inválidos y nombre repetido; modificación por dólar y por pesos con "Confirmar cambios", sólo descripción, nombre de otro tipo y "No hay cambios para guardar"; acceso denegado a JT, ER, ERP y AS |
 | Materiales       | `catalogs/materials/materials.e2e.spec.ts`          | CU-37, CU-39       | Filtro por material con orden natural, búsqueda por calidad, alta con la grafía existente, obligatorios y combinación repetida. Con `[DTC-116]`: nombre nuevo escrito a mano que entra al filtro y sugerencias del campo "Material" (`<datalist>`). Con `[DTC-118]`: filtro y búsqueda combinados, orden del catálogo, sin resultados, opciones del filtro y acceso denegado (`wcastro`) |
+
+### Sprint 3 — 16 tests, en verde
+
+| Feature     | Archivo                                                   | Casos de uso | Qué cubre |
+| ----------- | --------------------------------------------------------- | ------------ | --------- |
+| Solicitudes | `requests/quotation-requests/quotation-requests.e2e.spec.ts` | CU-13 (DTC-2) | Alta con PDF y planos (aviso con el número COT-n, vuelve al listado y la ve Pendiente), sin N.º de pedido, sin documentación, con fecha anterior y rechazo de fecha futura, obligatorios vacíos, encargado cliente dado de baja fuera del buscador, solo Encargados de Cotización activos, sin Encargados de Cotización activos, cancelar con datos cargados, varios archivos de varios grupos (subida en 3 pasos), formato no permitido y más de 50 MB en su grupo, listado y búsqueda. Permisos: el EC ve el listado sin "Registrar" y no abre el alta; el AT ve acceso denegado. Detalle en [`src/features/requests/README.md`](../../frontend/src/features/requests/README.md) |
 
 ## Tests antes que la pantalla
 

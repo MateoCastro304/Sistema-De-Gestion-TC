@@ -65,7 +65,9 @@ export const usersDb = {
     user(6, 'gtorres', 6, ['ER'], '2026-09-30T12:12:00.000Z'),
     user(7, 'dcastro', 7, ['ERP', 'EC'], '2026-10-14T11:02:00.000Z'),
     user(8, 'hfunes', 8, ['AT'], '2026-10-06T11:40:00.000Z', { blocked: true, failedAttempts: 5 }),
-    user(9, 'ogimenez', 12, ['ERP'], '2026-08-03T11:05:00.000Z', { active: false }),
+    // Encargado de Cotización dado de baja (prototipo): no se ofrece para asignar
+    // una solicitud (HU-13, escenario 2).
+    user(9, 'ogimenez', 12, ['EC'], '2026-08-03T11:05:00.000Z', { active: false }),
   ],
   nextId: 10,
 }

@@ -2,7 +2,7 @@
 
 Este documento describe cómo está organizado el frontend del sistema de gestión: sus partes, cómo se relacionan entre sí y con el backend, y los criterios que lo ordenan. Complementa la [visión general de arquitectura](overview.md). Cómo se programa una feature, paso a paso, está en las guías de desarrollo del frontend (ver [Documentación relacionada](#documentación-relacionada)).
 
-Estado: están hechas la sesión y todos los catálogos (Sprints 1 y 2). Las áreas del Sprint 3 en adelante (solicitudes, cotizaciones, piezas, órdenes de trabajo y reportes) tienen solo la estructura de carpetas.
+Estado: están hechas la sesión, todos los catálogos (Sprints 1 y 2) y, de solicitudes, el listado y el alta con su documentación (CU-13). Cotizaciones, piezas, órdenes de trabajo y reportes tienen solo la estructura de carpetas.
 
 ---
 
@@ -44,7 +44,7 @@ Todas las features tienen la misma forma interna (pantallas, componentes, llamad
 
 ### Navegación
 
-El menú lateral lleva a **paneles de tarjetas** que agrupan catálogos: Clientes (encargados, fábricas y rubros), Gestión (proveedores, materiales y tipos de proceso) y Administración (empleados y usuarios). Cada rol ve solo los paneles y las tarjetas que la matriz de permisos le habilita. Los paneles, el ítem marcado del menú y la miga de pan salen de una única configuración.
+El menú lateral lleva a **paneles de tarjetas** que agrupan catálogos: Clientes (encargados, fábricas y rubros), Gestión (proveedores, materiales y tipos de proceso) y Administración (empleados y usuarios). Solicitudes, en el grupo Cotizaciones, es un ítem directo a su listado, sin panel. Cada rol ve solo los paneles, las tarjetas y los ítems que la matriz de permisos le habilita. Los paneles, el ítem marcado del menú y la miga de pan salen de una única configuración.
 
 ---
 

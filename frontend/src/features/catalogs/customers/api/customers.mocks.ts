@@ -2,11 +2,12 @@ import { http, HttpResponse } from 'msw'
 import { normalizeText } from '@/shared/lib/normalizeText'
 import { cuitDigits, cuitError } from '@/shared/lib/cuit'
 import { apiError } from '@/shared/mocks/errors'
-import { PAGE_LIMIT_ERROR, paginate, readPageParams } from '@/shared/mocks/paging'
+import { PAGE_LIMIT_ERROR, paginate, readPageOrError, readPageParams } from '@/shared/mocks/paging'
+import { containsText } from '@/shared/mocks/text'
 import { findCategory } from '@/features/catalogs/categories/api/categories.db'
 import type { Customer, CustomerInput } from '../types/customer'
 import type { Factory, FactoryInput } from '../types/factory'
-import { customersDb, findFactory } from './customers.db'
+import { FACTORY_CODES, customersDb, findFactory } from './customers.db'
 
 /**
  * MSW handlers that stand in for the backend's customers subsystem
@@ -82,6 +83,45 @@ function mailTaken(factoryId: string, mail: string, exceptId?: string): boolean 
   )
 }
 
+/**
+ * `GET /managers` del contrato vigente (§3.10): `search` en nombre, apellido,
+ * email y nombre de la fábrica; sin `includeInactive=true`, solo encargados
+ * activos de fábricas activas; orden por nombre y apellido; cada elemento con
+ * el resumen de su fábrica.
+ */
+function listManagers(request: Request, url: URL) {
+  const pageParams = readPageOrError(request)
+  if (pageParams instanceof Response) return pageParams
+  const search = url.searchParams.get('search')?.trim() ?? ''
+  const factoryId = url.searchParams.get('factoryId')
+  const includeInactive = url.searchParams.get('includeInactive') === 'true'
+
+  const matching = customersDb.customers
+    .map((customer) => ({ customer, factory: findFactory(customer.factoryId) }))
+    .filter(({ customer, factory }) => includeInactive || (customer.isActive && factory?.isActive))
+    .filter(({ customer }) => !factoryId || customer.factoryId === factoryId)
+    .filter(
+      ({ customer, factory }) =>
+        !search ||
+        [customer.firstName, customer.lastName, customer.mail, factory?.name ?? ''].some((text) =>
+          containsText(text, search),
+        ),
+    )
+    .sort((a, b) =>
+      `${a.customer.firstName} ${a.customer.lastName}`.localeCompare(`${b.customer.firstName} ${b.customer.lastName}`, 'es'),
+    )
+    .map(({ customer, factory }) => ({
+      ...customer,
+      factory: {
+        id: customer.factoryId,
+        legalName: factory?.name ?? '',
+        code: FACTORY_CODES[customer.factoryId] ?? '',
+        active: factory?.isActive ?? false,
+      },
+    }))
+  return HttpResponse.json(paginate(matching, pageParams))
+}
+
 function customerNotFound(request: Request, factoryId: string, id: string) {
   return apiError(request, 404, `Manager ${id} not found in factory ${factoryId}`)
 }
@@ -130,6 +170,9 @@ export const customerHandlers = [
   // flat global list only.
   http.get('/api/managers', ({ request }) => {
     const url = new URL(request.url)
+    // Sin `active` es el listado del contrato vigente (§3.10, Sprint 3). Las
+    // pantallas de encargados y fábricas todavía mandan los filtros del Sprint 1.
+    if (!url.searchParams.has('active')) return listManagers(request, url)
     const pageParams = readPageParams(url)
     if (!pageParams) return apiError(request, 400, PAGE_LIMIT_ERROR)
     const factoryId = url.searchParams.get('factoryId')

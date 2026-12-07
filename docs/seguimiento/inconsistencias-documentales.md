@@ -28,6 +28,8 @@ Diferencias entre documentos detectadas durante la reorganización de la documen
 | DOC-20 | Alta de proveedores por el Jefe de Taller: matriz de permisos frente a lo implementado | Abierta |
 | DOC-21 | Formatos de la documentación: HU-13, CU-13 y RNF17 frente al flujo de vistas previas | Decidida en el contrato (D-59) |
 | DOC-22 | Documentación de una solicitud cancelada: HU-13 frente a la subida previa | Resuelta (05/12/2026): la documentación se sube después del alta (D-57, D-87) |
+| DOC-23 | Mensajes de validación que el contrato no define en el alta de solicitudes y la subida de documentos | Abierta |
+| DOC-24 | Número de la solicitud antes de registrarla: prototipo frente al contrato | Abierta |
 
 ---
 
@@ -158,3 +160,11 @@ La [matriz de permisos](../dominio/Matriz%20de%20permisos.md) da al JT el alta d
 
 > **Resuelta el 05/12/2026.** El equipo definió que la solicitud se registra primero y la documentación se sube después, ya asociada a ella: si se cancela antes de confirmar, no se guarda nada y no hay archivos sueltos (D-57 y D-87 del contrato).
 
+
+### DOC-23 · Mensajes de validación sin definir en Solicitudes
+
+El contrato vigente (§3.11 y §3.15) da el mensaje de cada error de `POST /quotation-requests` y de la subida de documentos, salvo estos: `factoryId` ausente, `customerReference` de más de 60 caracteres, `description` de más de 1000, `requestDate` con formato inválido, `sizeBytes` menor o igual a 0, `fileName` vacío o de más de 255 caracteres, y los parámetros inválidos de `GET /quotation-requests`. El frontend (HU-13) muestra en esos casos el `400 VALIDATION_ERROR` genérico ("Los datos enviados no son válidos.") en el campo. Falta que el contrato defina el texto de cada uno.
+
+### DOC-24 · Número de la solicitud antes de registrarla
+
+El prototipo V3.2 muestra el número de la solicitud (COT-n) en el formulario y en la confirmación, antes de registrarla. En el contrato el número lo asigna el backend al crearla y llega en la respuesta de `POST /quotation-requests`. El frontend (HU-13) no lo muestra hasta registrar y lo informa en el aviso "Solicitud registrada correctamente. Número: COT-n.".

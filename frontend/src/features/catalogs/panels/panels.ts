@@ -168,6 +168,9 @@ const MODULE_PATHS: Record<AppModule, string> = {
   users: '/administracion/usuarios',
   processTypes: '/catalogos/tipos-de-proceso',
   materials: '/catalogos/materiales',
+  // El alta va antes que el listado: `canOpen` toma la primera URL que coincide.
+  requestsCreate: '/solicitudes/nueva',
+  requests: '/solicitudes',
 }
 
 function isUnder(pathname: string, base: string): boolean {

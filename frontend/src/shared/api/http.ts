@@ -118,9 +118,18 @@ export const http = axios.create({
     headers: { 'Content-Type': 'application/json' },
 })
 
+/**
+ * Una URL absoluta no es de nuestra API: es, por ejemplo, la URL firmada del
+ * almacenamiento a la que se sube un archivo (contrato §3.15). Esa va sin
+ * Authorization: la firma ya la autoriza y el token no debe salir de la API.
+ */
+function isExternalUrl(url: string | undefined): boolean {
+    return /^https?:\/\//i.test(url ?? '')
+}
+
 http.interceptors.request.use(config => {
     // El refresh se identifica con la cookie: va sin Authorization (contrato)
-    if (accessToken && config.url !== '/auth/refresh') {
+    if (accessToken && config.url !== '/auth/refresh' && !isExternalUrl(config.url)) {
         config.headers.Authorization = `Bearer ${accessToken}`
     }
     return config

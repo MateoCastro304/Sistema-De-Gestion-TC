@@ -63,7 +63,29 @@ export const customersDb = {
       factoryId: '2',
       isActive: true,
     },
+    {
+      // Dado de baja (prototipo): no se ofrece como solicitante (HU-13, escenario 4).
+      id: '2',
+      firstName: 'Carlos',
+      lastName: 'Díaz',
+      phone: '+5493515550099',
+      mail: 'cdiaz@edasa.com',
+      factoryId: '1',
+      isActive: false,
+    },
   ] as Customer[],
+}
+
+/**
+ * Código de cada fábrica (contrato §3.9, Sprint 3), el de la semilla del
+ * prototipo. Lo usa el resumen `factory` de `GET /managers` y la solicitud de
+ * cotización. Vive aparte porque el código todavía no está en la tabla de
+ * fábricas: llega con el ajuste de fábricas del Sprint 3.
+ */
+export const FACTORY_CODES: Record<string, string> = {
+  '1': 'EDA',
+  '2': 'OXY',
+  '3': 'AGP',
 }
 
 export function findFactory(id: string): Factory | undefined {

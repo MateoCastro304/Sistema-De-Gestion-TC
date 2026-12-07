@@ -65,6 +65,10 @@ export const MODULE_ROLES = {
   users: ['AS'],
   processTypes: ['AT', 'EC'],
   materials: ['AT', 'EC'],
+  // Sprint 3: las solicitudes las leen el ERP y el EC; las registra solo el ERP
+  // (contrato vigente, §3.11 y "Matriz por recurso").
+  requestsCreate: ['ERP'],
+  requests: ['ERP', 'EC'],
 } as const satisfies Record<string, readonly Rol[]>;
 
 export type AppModule = keyof typeof MODULE_ROLES;

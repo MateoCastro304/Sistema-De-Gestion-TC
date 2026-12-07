@@ -43,6 +43,7 @@ los junta todos:
 | Usuarios           | `catalogs/users/api/users.{db,mocks}.ts`                       | `/users`                                      |
 | Tipos de proceso   | `catalogs/process-types/api/process-types.{db,mocks}.ts`       | `/process-types`, `/exchange-rate`            |
 | Materiales         | `catalogs/materials/api/materials.mocks.ts`                    | `/materials`, `/materials/names`              |
+| Solicitudes        | `requests/api/quotation-requests.{db,mocks}.ts`                | `/quotation-requests`, `/quotation-requests/{id}/documents` (y `…/{fileId}/confirm`), `/quotation-assignees` |
 
 ## Reglas
 
@@ -173,7 +174,7 @@ En el backend la sesión vive en el servidor y el refresh token viaja en la cook
 | `gtorres`  | ER       | Sin módulos               |
 | `dcastro`  | ERP + EC | Dos roles                 |
 | `hfunes`   | AT       | Bloqueado                 |
-| `ogimenez` | ERP      | Dado de baja              |
+| `ogimenez` | EC       | Dado de baja (no aparece entre los Encargados de Cotización asignables) |
 
 ### El Sprint 1 pide sesión
 
@@ -218,6 +219,26 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   `localStorage` responde el `502 EXCHANGE_RATE_UNAVAILABLE`, como si el backend
   nunca hubiera podido obtener la cotización (lo usan los tests E2E).
 - **Materiales** no tiene `.db.ts` porque ningún otro mock lo lee todavía.
+- **`GET /managers` del contrato:** con `search`, `includeInactive` o `factoryId`
+  (y sin el parámetro viejo `active`) responde como el contrato vigente: por
+  defecto solo encargados activos de fábricas activas, búsqueda por nombre,
+  apellido, mail o fábrica, y el resumen `factory` (`id`, `legalName`, `code`,
+  `active`) en cada uno. Con `active` sigue respondiendo como el backend del
+  Sprint 1, para no romper las pantallas de Encargados. La semilla suma a
+  **Carlos Díaz** (EDASA), dado de baja, y el `code` de cada fábrica
+  (`FACTORY_CODES` de `customers.db.ts`).
+- **Solicitudes:** la semilla es la del prototipo (COT-117 a COT-121 y
+  COT-123); la próxima es COT-124. El alta crea la solicitud `PENDING` sin
+  archivos; los mensajes de error son los del contrato. Lo que el contrato no
+  define (por ejemplo, los topes de 60 y 1000 caracteres) responde el
+  `400 VALIDATION_ERROR` genérico en el campo.
+- **Subida de archivos:** `POST …/documents` valida formato, tamaño y "un solo
+  PDF", y devuelve una URL firmada de un host ficticio,
+  `https://mock-storage.local`, que también responde MSW: el `PUT` guarda cuántos
+  bytes llegaron y `…/confirm` los compara con los declarados.
+- **Sin Encargados de Cotización activos:** con la clave
+  `castro-mock-no-active-assignees` en `localStorage`, `GET /quotation-assignees`
+  responde la lista vacía (lo usan los tests E2E).
 
 ### Lo que no está mockeado
 

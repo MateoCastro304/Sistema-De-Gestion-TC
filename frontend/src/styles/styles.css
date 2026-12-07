@@ -1871,3 +1871,51 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
   /* Fijo al borde de la pantalla, bajo la topbar (74px): anclado al avatar se salía por la izquierda. */
   .user-menu__panel { position: fixed; top: 82px; right: 16px; width: min(330px, calc(100vw - 32px)); }
 }
+
+/* ============================================================
+   Solicitudes de cotización (CU-13): documentación por grupo,
+   ventana de revisión y celdas del listado.
+   ============================================================ */
+.form-section__notice { margin: -4px 0 14px; font-size: 14px; font-weight: 500; color: var(--rp-texto-sec); }
+
+/* La alerta de "no hay Encargados de Cotización activos", con su botón. */
+.field-alert--block { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.field-alert--block p { margin: 0; }
+
+.documents { display: flex; flex-direction: column; gap: 12px; }
+.documents__group {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 14px 16px; border: 1.5px dashed #c9d1e0; border-radius: var(--rp-r-tarjeta);
+  background: #fafbfd;
+}
+.documents__group--over { border-color: #0f3483; background: #eef2fa; }
+.documents__group--error { border-color: var(--rp-peligro); }
+.documents__head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.documents__text { display: flex; flex-direction: column; gap: 3px; min-width: 0; color: var(--rp-navy); }
+.documents__formats,
+.documents__help { font-size: 13px; font-weight: 500; color: var(--rp-texto-sec); }
+.documents__files { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.documents__file {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 10px; border: 1px solid var(--rp-linea); border-radius: var(--rp-r-control); background: #fff;
+}
+.documents__file-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.documents__file-name { font-size: 14px; font-weight: 600; color: var(--rp-navy); overflow-wrap: anywhere; }
+.documents__file-meta { font-size: 12px; font-weight: 500; color: var(--rp-texto-sec); }
+
+/* Los datos de la ventana "Confirmar solicitud", en dos columnas. */
+.review-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; margin: 12px 0 0; }
+.review-list__item { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.review-list__item--full { grid-column: 1 / -1; }
+.review-list dt { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--rp-texto-sec); }
+.review-list dd { margin: 0; font-size: 15px; font-weight: 600; color: var(--rp-navy); overflow-wrap: anywhere; }
+
+/* Celda con dos líneas (encargado y su fábrica) y descripción cortada. */
+.cell-stack { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cell-stack__sub { font-size: 13px; color: var(--rp-texto-sec); }
+.table__cell--clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+@media (max-width: 760px) {
+  .documents__head { flex-direction: column; align-items: flex-start; }
+  .review-list { grid-template-columns: 1fr; }
+}

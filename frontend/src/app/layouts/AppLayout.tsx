@@ -1,10 +1,10 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState, type ComponentType } from 'react'
 import { Outlet, Link, useLocation } from 'react-router'
 import { UserMenu } from '@/app/layouts/UserMenu'
 import { BreadcrumbContext } from '@/app/providers/BreadcrumbContext'
 import { UnsavedChangesContext } from '@/app/providers/UnsavedChangesContext'
 import { useSession } from '@/app/providers/SessionContext'
-import { PANELS, canOpen, panelOf, visibleItems } from '@/features/catalogs/panels'
+import { PANELS, canOpen, panelOf, visibleItems, type Panel } from '@/features/catalogs/panels'
 import { cn } from '@/shared/lib/cn'
 import logoBlanco from '@/assets/logo-castro-white.png'
 import logoMarino from '@/assets/logo-castro-navy.png'
@@ -33,22 +33,35 @@ import logoMarino from '@/assets/logo-castro-navy.png'
  * El menú va agrupado y cada ítem es un panel de tarjetas, no un
  * listado: "Clientes" lleva a Encargados, Fábricas y Rubros; "Gestión",
  * a Proveedores. Un listado marca en el menú el panel del que cuelga.
- * Cotizaciones y Administración son del sprint 2: se suman acá como
- * grupos nuevos.
+ * Un ítem que no es un panel (Cotizaciones › Solicitudes) lleva directo a
+ * su listado: se ve si los roles lo pueden abrir y queda marcado en sus
+ * pantallas de abajo.
  */
-const NAV_GROUPS = [
+type NavItem = { to: string; label: string; icon: ComponentType; panel?: Panel }
+
+const panelItem = (panel: Panel, icon: ComponentType): NavItem => ({ to: panel.to, label: panel.label, icon, panel })
+
+const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
+  {
+    label: 'Cotizaciones',
+    items: [{ to: '/solicitudes', label: 'Solicitudes', icon: IconSolicitud }],
+  },
   {
     label: 'Catálogos',
-    items: [
-      { panel: PANELS.clientes, icon: IconFabrica },
-      { panel: PANELS.gestion, icon: IconEngranaje },
-    ],
+    items: [panelItem(PANELS.clientes, IconFabrica), panelItem(PANELS.gestion, IconEngranaje)],
   },
   {
     label: 'Administración',
-    items: [{ panel: PANELS.administracion, icon: IconEscudo }],
+    items: [panelItem(PANELS.administracion, IconEscudo)],
   },
 ]
+
+const isUnder = (pathname: string, base: string) => pathname === base || pathname.startsWith(base + '/')
+
+/** El ítem del menú que no es un panel y del que cuelga la URL. */
+function linkItemOf(pathname: string): NavItem | undefined {
+  return NAV_GROUPS.flatMap((group) => group.items).find((item) => !item.panel && isUnder(pathname, item.to))
+}
 
 /** Un tramo de la miga de pan. Con `to` es un enlace. */
 type Crumb = { label: string; to?: string }
@@ -64,6 +77,16 @@ type Crumb = { label: string; to?: string }
 function breadcrumb(pathname: string, title: string | null, allowed: boolean): Crumb[] {
   if (pathname === '/') return [{ label: 'Sistema' }, { label: 'Inicio' }]
   if (!allowed) return [{ label: 'Sistema' }, { label: 'Acceso denegado' }]
+
+  // Un listado que cuelga del menú directo: COTIZACIONES / SOLICITUDES, y
+  // su alta SOLICITUDES / REGISTRAR, como el prototipo.
+  const link = linkItemOf(pathname)
+  if (link) {
+    const group = NAV_GROUPS.find((g) => g.items.includes(link))
+    if (pathname === link.to) return [{ label: group?.label ?? '' }, { label: link.label }]
+    return [{ label: link.label, to: link.to }, { label: pathname.endsWith('/nueva') ? 'Registrar' : (title ?? '') }]
+  }
+
   const panel = panelOf(pathname)
   if (!panel) return [{ label: 'Sistema' }, { label: 'Página no encontrada' }]
   if (pathname === panel.to) {
@@ -91,7 +114,9 @@ export function AppLayout() {
   const roles = useSession().user?.roles ?? []
   const navGroups = NAV_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter(({ panel }) => visibleItems(panel, roles).length > 0),
+    items: group.items.filter((item) =>
+      item.panel ? visibleItems(item.panel, roles).length > 0 : canOpen(item.to, roles),
+    ),
   })).filter((group) => group.items.length > 0)
 
   /** Nombre del registro abierto, para la miga de pan (ver BreadcrumbContext). */
@@ -169,29 +194,32 @@ export function AppLayout() {
             <div key={group.label} className="sidebar__section">
               <span className="sidebar__section-label">{group.label}</span>
               <ul className="sidebar__list">
-                {group.items.map(({ panel, icon: Icon }) => (
-                  <li key={panel.to}>
+                {group.items.map(({ to, label, panel, icon: Icon }) => {
+                  const active = panel ? activePanel === panel : isUnder(pathname, to)
+                  return (
+                  <li key={to}>
                     <Link
-                      to={panel.to}
+                      to={to}
                       /* El title es lo que queda cuando la barra está
                          colapsada y sólo se ve el ícono. */
-                      title={panel.label}
+                      title={label}
                       /* En celular, entrar a una sección cierra el
                          cajón; en escritorio no hay cajón abierto, así
                          que esto no hace nada. */
                       onClick={() => setDrawerOpen(false)}
                       /* Activo también dentro de sus listados: en
                          Encargados queda marcado "Clientes". */
-                      aria-current={activePanel === panel ? 'page' : undefined}
-                      className={cn('sidebar__link', activePanel === panel && 'sidebar__link--active')}
+                      aria-current={active ? 'page' : undefined}
+                      className={cn('sidebar__link', active && 'sidebar__link--active')}
                     >
                       <Icon />
                       {/* El span es necesario: el CSS lo esconde en modo
                           riel sin tocar el ícono. */}
-                      <span className="sidebar__link-text">{panel.label}</span>
+                      <span className="sidebar__link-text">{label}</span>
                     </Link>
                   </li>
-                ))}
+                  )
+                })}
               </ul>
             </div>
           ))}
@@ -274,6 +302,15 @@ function IconFabrica() {
   return (
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M3 17V8.5l4.5 3V8.5l4.5 3V5h5v12z" />
+    </svg>
+  )
+}
+
+/** El ícono de solicitud del prototipo (`IC.sol`). */
+function IconSolicitud() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M7 3h6v2.5H7zM5.5 4.2H4v13.3h12V4.2h-1.5M7 9.5h6M7 12.5h6M7 15.5h3.5" />
     </svg>
   )
 }

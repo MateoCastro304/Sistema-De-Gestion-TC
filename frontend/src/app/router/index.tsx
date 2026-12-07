@@ -28,6 +28,7 @@ import { EmployeesPage, NewEmployeePage, EmployeeDetailPage } from '@/features/c
 import { UsersPage, NewUserPage, UserDetailPage } from '@/features/catalogs/users'
 import { CategoriesPage } from '@/features/catalogs/categories'
 import { PanelPage } from '@/features/catalogs/panels'
+import { QuotationRequestsPage, NewQuotationRequestPage } from '@/features/requests'
 
 export const router = createBrowserRouter([
   // Ingreso (CU-53): fuera del layout, sin menú.
@@ -120,6 +121,15 @@ export const router = createBrowserRouter([
                       { index: true, element: <UsersPage /> },
                       { path: 'nuevo', element: <NewUserPage /> },
                       { path: ':id', element: <UserDetailPage /> },
+                    ],
+                  },
+                  {
+                    // Solicitudes de cotización: listado y alta (CU-13, DTC-2).
+                    // El detalle es de otra historia.
+                    path: '/solicitudes',
+                    children: [
+                      { index: true, element: <QuotationRequestsPage /> },
+                      { path: 'nueva', element: <NewQuotationRequestPage /> },
                     ],
                   },
                   // Cualquier otra URL.
