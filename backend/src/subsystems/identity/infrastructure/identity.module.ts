@@ -23,6 +23,8 @@ import { UserAuthRepository } from '../core/domain/ports/user-auth.repository';
 import { CreateUser } from '../core/application/use-cases/create-user.use-case';
 import { GetUserById } from '../core/application/use-cases/get-user-by-id.use-case';
 import { ListUsers } from '../core/application/use-cases/list-users.use-case';
+import { ListActiveUsersByRole } from '../core/application/use-cases/list-active-users-by-role.use-case';
+import { FindUserFullName } from '../core/application/use-cases/find-user-full-name.use-case';
 import { UserRepository } from '../core/domain/ports/user.repository';
 import { ConfigSessionPolicy } from './config/config-session-policy';
 import { loginLockTiers } from './config/login-lock-tiers';
@@ -69,6 +71,8 @@ const readerOf = (config: ConfigService) => (key: string) => {
     CreateUser,
     GetUserById,
     ListUsers,
+    ListActiveUsersByRole,
+    FindUserFullName,
     // Guards globales (D-40): primero la sesión, después los permisos. El orden de
     // registro es el orden de ejecución.
     { provide: APP_GUARD, useClass: SessionAuthGuard },
@@ -111,5 +115,6 @@ const readerOf = (config: ConfigService) => (key: string) => {
       inject: [ConfigService],
     },
   ],
+  exports: [ListActiveUsersByRole, FindUserFullName],
 })
 export class IdentityModule {}

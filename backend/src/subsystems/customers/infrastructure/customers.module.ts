@@ -34,6 +34,7 @@ import { GetFactoryById } from '../core/application/use-cases/get-factory-by-id.
 import { ListFactories } from '../core/application/use-cases/list-factories.use-case';
 import { UpdateFactory } from '../core/application/use-cases/update-factory.use-case';
 import { DeactivateFactory } from '../core/application/use-cases/deactivate-factory.use-case';
+import { FindRequester } from '../core/application/use-cases/find-requester.use-case';
 
 /**
  * Rubro (Category), Encargado (Manager) y Fábrica (Factory) son un único
@@ -60,11 +61,13 @@ import { DeactivateFactory } from '../core/application/use-cases/deactivate-fact
     ListFactories,
     UpdateFactory,
     DeactivateFactory,
+    FindRequester,
     { provide: CategoriesRepository, useClass: CategoriesPrismaRepository },
     { provide: ManagerRepository, useClass: ManagerPrismaRepository },
     { provide: FactoryRepository, useClass: FactoryPrismaRepository },
     { provide: ManagerQuery, useClass: ManagerQueryAdapter },
     { provide: FactoryQuery, useClass: FactoryQueryAdapter },
   ],
+  exports: [FindRequester],
 })
 export class CustomersModule {}
