@@ -133,9 +133,26 @@ console.log(`\n✅ Verificación ${rapido ? 'rápida' : 'completa'} en verde. Ma
 function conteoPlaywright(salida) {
   const pasaron = /(\d+) passed/.exec(salida)?.[1];
   const fallaron = /(\d+) failed/.exec(salida)?.[1];
-  if (!pasaron && !fallaron) return null;
-  const total = Number(pasaron || 0) + Number(fallaron || 0);
-  return fallaron ? `${pasaron || 0}/${total} (${fallaron} fallan)` : `${pasaron}/${total}`;
+  // Los que pasaron recién al reintentarse (retries en playwright.config.ts): Playwright
+  // no los cuenta en "passed" ni en "failed", así que van aparte para que no se pierdan.
+  const reintentados = /(\d+) flaky/.exec(salida)?.[1];
+  if (!pasaron && !fallaron && !reintentados) return null;
+  const total = Number(pasaron || 0) + Number(fallaron || 0) + Number(reintentados || 0);
+  const notas = [fallaron && `${fallaron} fallan`, reintentados && `${reintentados} pasaron al reintentarse`].filter(Boolean);
+  return `${pasaron || 0}/${total}${notas.length ? ` (${notas.join(', ')})` : ''}`;
+}
+
+/** Los nombres de los tests que pasaron al reintentarse, como los lista Playwright debajo de "N flaky". */
+function reintentadosPlaywright(salida) {
+  const lineas = salida.split('\n');
+  const desde = lineas.findIndex((l) => /^\s*\d+ flaky\s*$/.test(l));
+  if (desde < 0) return [];
+  const nombres = [];
+  for (const l of lineas.slice(desde + 1)) {
+    if (!/^\s+\[/.test(l)) break;
+    nombres.push(l.trim());
+  }
+  return nombres;
 }
 
 function borrarReportes(dir) {
@@ -185,6 +202,10 @@ function verificarFront() {
     if (r.status === 0) {
       resultadosFront[paso.nombre] = conteo || 'ok';
       console.log(`✅ ${paso.nombre}${conteo ? ` ${conteo}` : ''} (${segundos}s)`);
+      const reintentados = paso.playwright ? reintentadosPlaywright(salida) : [];
+      if (reintentados.length) {
+        console.log(`   Pasaron al reintentarse (si se repiten, investigarlos):\n${reintentados.map((n) => `   - ${n}`).join('\n')}`);
+      }
     } else {
       resultadosFront[paso.nombre] = conteo ? `falla ${conteo}` : 'falla';
       sinNavegador = Boolean(paso.playwright) && /Executable doesn't exist/.test(salida);

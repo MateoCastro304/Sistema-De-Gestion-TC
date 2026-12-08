@@ -23,7 +23,10 @@ export default defineConfig({
   outputDir: './e2e/.results',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 1 : 0,
+  // Un reintento también en la máquina de desarrollo: Chrome corta los pedidos en curso
+  // (net::ERR_NETWORK_CHANGED) cuando Windows avisa un cambio de red, aunque vayan a
+  // localhost, y eso hace fallar un test al azar en las corridas largas.
+  retries: 1,
   workers: process.env.CI ? 2 : undefined,
   reporter: process.env.CI
     ? [['list'], ['html', { outputFolder: './e2e/.report', open: 'never' }]]
