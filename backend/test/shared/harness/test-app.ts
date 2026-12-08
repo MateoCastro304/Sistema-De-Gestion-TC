@@ -20,7 +20,9 @@ export async function startTestApp(overrides: ProviderOverride[] = []): Promise<
   app = moduleRef.createNestApplication();
   configureApp(app);
 
-  await app.init();
+  // El servidor queda escuchando hasta `stopTestApp`. Si no, supertest lo abre con
+  // el primer pedido y lo cierra cuando ese termina, cortando a los simultáneos.
+  await app.listen(0, '127.0.0.1');
   await getPrisma().$connect();
 
   return app;
