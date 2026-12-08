@@ -9,6 +9,7 @@ export const casosReglas = [
   ['F1 permite ACL → caso de uso', `${S}/quoting/infrastructure/acl/material-catalog.adapter.ts`, "import { GetMaterial } from '../../../technical-catalog/core/application/use-cases/get-material.use-case';", []],
   ['F1 ACL → entidad de otro: no', `${S}/quoting/infrastructure/acl/material-catalog.adapter.ts`, "import { Material } from '../../../technical-catalog/core/domain/entities/material.entity';", ['F1']],
   ['F1 permite módulo → módulo', `${S}/quoting/quoting.module.ts`, "import { TechnicalCatalogModule } from '../technical-catalog/technical-catalog.module';", []],
+  ['F1 permite módulo → módulo en infrastructure/', `${S}/quoting/infrastructure/quoting.module.ts`, "import { TechnicalCatalogModule } from '../../technical-catalog/infrastructure/technical-catalog.module';", []],
   ['F1 permite shared', `${S}/quoting/core/domain/entities/quote.entity.ts`, "import { DomainError } from '../../../../../shared/domain/errors/domain.error';", []],
   ['F1 permite el propio subsistema', `${S}/quoting/core/application/use-cases/x.use-case.ts`, "import { Quote } from '../../domain/entities/quote.entity';", []],
 

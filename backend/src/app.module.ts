@@ -5,6 +5,7 @@ import { HealthModule } from './health/health.module';
 import { IdentityModule } from './subsystems/identity/infrastructure/identity.module';
 import { CustomersModule } from './subsystems/customers/infrastructure/customers.module';
 import { TechnicalCatalogModule } from './subsystems/technical-catalog/infrastructure/technical-catalog.module';
+import { QuotingModule } from './subsystems/quoting/infrastructure/quoting.module';
 import { SuppliersModule } from './subsystems/supplier/infrastructure/suppliers.module';
 
 import { validate } from './config/env.validation';
@@ -21,6 +22,7 @@ import { validate } from './config/env.validation';
     CustomersModule,
     SuppliersModule,
     TechnicalCatalogModule,
+    QuotingModule,
   ],
   controllers: [],
   providers: [],

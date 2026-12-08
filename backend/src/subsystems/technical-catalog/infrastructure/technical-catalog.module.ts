@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { ClockPort } from '../../../shared/clock/clock.port';
 import { SystemClock } from '../../../shared/clock/system-clock';
 import { GetExchangeRate } from '../core/application/use-cases/get-exchange-rate.use-case';
+import { GetMaterialById } from '../core/application/use-cases/get-material-by-id.use-case';
 import { GetProcessTypeById } from '../core/application/use-cases/get-process-type-by-id.use-case';
 import { GetProcessTypeHistory } from '../core/application/use-cases/get-process-type-history.use-case';
 import { ModifyProcessType } from '../core/application/use-cases/modify-process-type.use-case';
@@ -35,6 +36,7 @@ import { PrismaProcessTypeRepository } from './persistence/prisma/prisma-process
     RegisterMaterial,
     ListMaterials,
     ListMaterialNames,
+    GetMaterialById,
     { provide: ProcessTypeRepository, useClass: PrismaProcessTypeRepository },
     { provide: ExchangeRateRepository, useClass: PrismaExchangeRateRepository },
     { provide: MaterialRepository, useClass: PrismaMaterialRepository },
@@ -45,5 +47,7 @@ import { PrismaProcessTypeRepository } from './persistence/prisma/prisma-process
       inject: [ConfigService],
     },
   ],
+  // Los consume `quoting` por su adaptador ACL.
+  exports: [GetMaterialById, GetProcessTypeById],
 })
 export class TechnicalCatalogModule {}

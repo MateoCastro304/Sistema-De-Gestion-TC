@@ -10,7 +10,7 @@ Relevamiento del 15 de octubre de 2026 sobre `develop`. Reemplaza en la práctic
 | A-02 | Tests de integración y API sin verificar | P1 | Pendiente |
 | A-03 | Borrar ramas remotas ya mergeadas u obsoletas | P2 | Pendiente |
 | A-04 | Baja con `DELETE` en fábricas y encargados | P2 | Pendiente |
-| A-05 | Mover `supplier` a `technical-catalog` | P2 | Pendiente |
+| A-05 | Mover `supplier` a `technical-catalog` | P2 | Cancelado |
 | A-06 | Unificar los tests de proveedores y quitar el nivel de API | P2 | Pendiente |
 | A-07 | CI de `develop` en rojo: formato del backend | P1 | Pendiente |
 | H-01 | Contrato y documentación desactualizados | P1 | Pendiente |
@@ -118,6 +118,8 @@ Hay que pasarlos a `DELETE /factories/{id}` y `DELETE /factories/{factoryId}/man
 **Riesgo.** Es un cambio que rompe a los clientes de la API: backend, contrato y frontend tienen que salir juntos.
 
 ## A-05 · P2 · Mover `supplier` a `technical-catalog`
+
+**Cancelado (2026-12-07).** El equipo decidió que `supplier` es un subsistema propio, porque muchos subsistemas dependen de los proveedores ([ADR-014](../decisiones/014-subsistemas.md)). Lo que sigue es el planteo original.
 
 El [ADR-014](../decisiones/014-subsistemas.md) ubica a los proveedores dentro del subsistema `technical-catalog`, junto con materiales, tipos de proceso y tipo de cambio. Hoy viven en `backend/src/subsystems/supplier` (en singular), con su propio `SuppliersModule`.
 
