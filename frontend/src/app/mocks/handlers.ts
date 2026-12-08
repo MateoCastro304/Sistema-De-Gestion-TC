@@ -11,6 +11,7 @@ import { processTypeHandlers } from '@/features/catalogs/process-types/api/proce
 import { materialHandlers } from '@/features/catalogs/materials/api/materials.mocks'
 import { requestHandlers } from '@/features/requests/api/requests.mocks'
 import { quotationHandlers } from '@/features/quotations/api/quotations.mocks'
+import { partHandlers } from '@/features/parts/api/parts.mocks'
 
 /**
  * Los endpoints del Sprint 1 piden sesión y rol (contrato del Sprint 2, §7.2,
@@ -45,6 +46,9 @@ const sprint1Guards = SPRINT_1_ROLES.map(([path, roles]) =>
  * their handler arrays here.
  */
 export const handlers = [
+  // Las búsquedas de piezas (`/api/factories/{id}/parts…`, HU-14.1) son para
+  // el EC: van antes de la guardia de `/api/factories*`, que es del ERP.
+  ...partHandlers,
   ...sprint1Guards,
   // Sprint 1
   ...customerHandlers,

@@ -69,6 +69,7 @@ frontend/
         └── materials/materials.e2e.spec.ts        # Sprint 2: materiales
     └── quotations/
         ├── quotations/quotations.e2e.spec.ts      # Sprint 3: registrar cotización
+        ├── items/items.e2e.spec.ts                # Sprint 3: registrar ítem de cotización
         └── commercial-conditions/commercial-conditions.e2e.spec.ts # Sprint 3: condiciones comerciales
 ```
 
@@ -161,7 +162,13 @@ y cada feature se dio por terminada al llevar su archivo a verde.
 | ------------ | --------------------------------------------- | ------------ | --------- |
 | Cotizaciones | `quotations/quotations/quotations.e2e.spec.ts` | CU-14 (DTC-1) | 29 tests. Datos generales: alta desde una solicitud Pendiente, asignada a otro EC, segunda cotización, número no reutilizado, solicitud cerrada, campos vacíos e inválidos, valor del dólar propuesto o caído (502), cancelar, datos y documentación de la solicitud, acceso denegado (ERP y JT, un test por usuario). Carga del borrador: retomar, salir, editar datos generales (con y sin cambios, inválidos), emitida sin acciones, eliminar (única o no, cancelar), emitir (vencimiento en días hábiles con el reloj fijo en el viernes 20/11/2026, sin ítems, sin condición de pago, cancelar). Escenarios sin test, en `.claude/plans/HU-14/tests-front.md` |
 | Condiciones comerciales | `quotations/commercial-conditions/commercial-conditions.e2e.spec.ts` | CU-14.3 (DTC-229) | 24 tests. Condición sugerida de la fábrica o a mano, carga completa con vista previa y resumen (escenario 1), sin descuentos ni seña con redondeo, validaciones (obligatoria, solo espacios, motivo y porcentaje juntos, rango, 0,01 y 99,99, tres decimales, tope de 200), recálculo de la seña, modificar y quitar descuentos, cancelar con y sin cambios, sin ítems (botón deshabilitado), emitida, inexistente y acceso denegado (ERP, JT, ER, AT y AS, un test por usuario). Escenarios sin test, en `.claude/plans/HU-14.3/tests-front.md` |
+| Ítems | `quotations/items/items.e2e.spec.ts` | CU-14.1 (DTC-228) | 41 tests. Búsqueda de la pieza por número de plano (sin distinguir mayúsculas ni guiones, existente, revisión nueva, variante, plano inexistente) y sin plano (lista y código propuesto); alta con pieza nueva o existente, con y sin archivos, misma pieza en dos ítems; archivo de otra pieza y costo total en cero rechazados; validaciones de cada paso e importes inválidos; costo hora propuesto del catálogo en pesos y en dólares; costos de lote y por unidad, y redondeo del unitario; la pregunta por tercerizaciones antes de confirmar; material, proveedor y tipo de proceso nuevos sin salir de la carga; cancelar; editar (bloqueados, cantidad, solo descripción, procesos, quitar pintura, cancelar); eliminar (la pieza se conserva o también se elimina, renumeración); emitida sin acciones y acceso denegado (ERP). Escenarios sin test, en `.claude/plans/HU-14.1/tests-front.md` |
 
+- Cada test que falla se reintenta una vez, también fuera de CI (`retries: 1` en
+  `playwright.config.ts`): Chrome corta los pedidos en curso cuando Windows avisa
+  un cambio de red (`net::ERR_NETWORK_CHANGED`) y eso hacía fallar un test al azar
+  en las corridas largas. Un test que pasa recién al reintentarse sale como
+  "flaky" en el informe: si se repite, se investiga.
 - Los mocks vuelven a la semilla con cada `page.goto`. Para seguir en la misma
   sesión de mocks después de navegar (por ejemplo, eliminar y volver a cotizar),
   el test navega dentro de la app sin recargar (`goInApp`).

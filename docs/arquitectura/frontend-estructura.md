@@ -66,8 +66,9 @@ frontend/
 Las carpetas vacías se mantienen con un `.gitkeep` para que la estructura exista desde el principio. Estado actual:
 
 - **Con pantallas, mocks y tests:** `auth` y todos los de `catalogs/` (`panels`, `categories`, `customers`, `suppliers`, `employees`, `users`, `process-types` y `materials`).
-- **Con las primeras pantallas:** `quotations` (CU-14 Registrar cotización: "Cotizar" y la carga del borrador; CU-14.3 Aplicar condiciones comerciales; ver [su README](../../frontend/src/features/quotations/README.md)) y `requests` (por ahora solo la consulta de una solicitud, `GET /quotation-requests/{id}`, que usa la cotización; las pantallas son de HU-13).
-- **Solo el esqueleto:** `parts`, `work-orders` y `reports`.
+- **Con las primeras pantallas:** `quotations` (CU-14 Registrar cotización: "Cotizar" y la carga del borrador; CU-14.1 Registrar ítem de cotización: el alta, la modificación y la baja de ítems; CU-14.3 Aplicar condiciones comerciales; ver [su README](../../frontend/src/features/quotations/README.md)) y `requests` (por ahora solo la consulta de una solicitud, `GET /quotation-requests/{id}`, que usa la cotización; las pantallas son de HU-13).
+- **Sin pantallas propias:** `parts`, con las búsquedas de piezas (por número de plano y sin plano) que usa la carga del ítem de cotización (CU-14.1). El historial de una pieza (CU-16) es de otra historia.
+- **Solo el esqueleto:** `work-orders` y `reports`.
 
 ### 1.1 Roles y permisos (`domain/roles.ts`)
 
@@ -145,7 +146,7 @@ Para sumar un catálogo nuevo a un panel, alcanza con agregar una entrada en `it
 | `/catalogos/proveedores`               | `SuppliersPage`, `nuevo`, `:id` |
 | `/catalogos/materiales`                | `MaterialsPage` (el alta es una ventana del listado, sin ruta propia) |
 | `/catalogos/tipos-de-proceso`          | `ProcessTypesPage`, `nuevo`, `:id` |
-| `/cotizar`                             | `:requestId` → `NewQuotationPage` (datos generales de una cotización nueva), `borrador/:id` → `QuotationDraftPage` (carga del borrador), `borrador/:id/condiciones` → `CommercialConditionsPage` (condiciones comerciales; se entra con "Cargar/Editar condiciones" del borrador). Solo `EC`. Sin entrada en el menú: se llega desde la solicitud (HU-13) y desde el detalle de la cotización (HU-15) |
+| `/cotizar`                             | `:requestId` → `NewQuotationPage` (datos generales de una cotización nueva), `borrador/:id` → `QuotationDraftPage` (carga del borrador), `borrador/:id/condiciones` → `CommercialConditionsPage` (condiciones comerciales; se entra con "Cargar/Editar condiciones" del borrador), `borrador/:id/items/nuevo` y `borrador/:id/items/:itemId` → `ItemPage` (alta y modificación de un ítem; se entra con "+ Agregar ítem" y con el lápiz de la fila). Solo `EC`. Sin entrada en el menú: se llega desde la solicitud (HU-13) y desde el detalle de la cotización (HU-15) |
 | `*`                                    | `NotFoundPage` (sin foto, el texto centrado) |
 
 Salvo `/ingresar`, todas cuelgan de un único `AppLayout`, así el menú no se vuelve a crear al cambiar de sección. Los guards de `app/router/guards.tsx` las protegen: sin sesión llevan al ingreso (`RequireSession`) y una pantalla que no permiten los roles muestra "Acceso denegado" (`RequireAccess`, con `canOpen()` de `catalogs/panels`). Cómo funciona la sesión está en [`src/features/auth/README.md`](../../frontend/src/features/auth/README.md).

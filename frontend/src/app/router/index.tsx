@@ -28,7 +28,7 @@ import { EmployeesPage, NewEmployeePage, EmployeeDetailPage } from '@/features/c
 import { UsersPage, NewUserPage, UserDetailPage } from '@/features/catalogs/users'
 import { CategoriesPage } from '@/features/catalogs/categories'
 import { PanelPage } from '@/features/catalogs/panels'
-import { CommercialConditionsPage, NewQuotationPage, QuotationDraftPage } from '@/features/quotations'
+import { CommercialConditionsPage, ItemPage, NewQuotationPage, QuotationDraftPage } from '@/features/quotations'
 
 export const router = createBrowserRouter([
   // Ingreso (CU-53): fuera del layout, sin menú.
@@ -125,13 +125,16 @@ export const router = createBrowserRouter([
                   },
                   {
                     // Cotizar (CU-14, DTC-1): datos generales de una cotización nueva, carga del
-                    // borrador y sus condiciones comerciales (CU-14.3, DTC-229). Solo el EC (módulo
+                    // borrador, sus ítems (CU-14.1, DTC-228) y sus condiciones comerciales (CU-14.3, DTC-229). Solo el EC (módulo
                     // `quoting`). El detalle de la solicitud (/solicitudes/:id), adonde vuelven
                     // Cancelar y Salir, es de HU-13.
                     path: '/cotizar',
                     children: [
                       { path: 'borrador/:id', element: <QuotationDraftPage /> },
                       { path: 'borrador/:id/condiciones', element: <CommercialConditionsPage /> },
+                      // Alta y modificación de un ítem del borrador (CU-14.1, DTC-228).
+                      { path: 'borrador/:id/items/nuevo', element: <ItemPage /> },
+                      { path: 'borrador/:id/items/:itemId', element: <ItemPage /> },
                       { path: ':requestId', element: <NewQuotationPage /> },
                     ],
                   },

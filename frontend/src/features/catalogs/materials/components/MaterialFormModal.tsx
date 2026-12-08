@@ -11,6 +11,7 @@ import {
   toMaterialCreate,
   type MaterialFormValues,
 } from '../schemas/material.schema'
+import type { Material } from '../types/material'
 
 /** El botón del pie envía el formulario por su id: están en lugares distintos del Modal. */
 const FORM_ID = 'material-form'
@@ -22,13 +23,23 @@ const FORM_FIELDS = new Set<string>(['name', 'quality'])
 interface MaterialFormModalProps {
   open: boolean
   onClose: () => void
+  /** Ya registrado: quien lo abrió lo puede usar (la carga del ítem lo deja elegido). */
+  onCreated?: (material: Material) => void
+  /** El aviso al registrarlo; cambia según desde dónde se abrió. */
+  successMessage?: string
 }
 
 /**
  * Ventana "Nuevo material" del listado (CU-37). "Material" sugiere los
- * nombres que ya existen y deja escribir uno nuevo, como el prototipo.
+ * nombres que ya existen y deja escribir uno nuevo, como el prototipo. La
+ * carga del ítem de cotización (CU-14.1) la usa para el alta rápida.
  */
-export function MaterialFormModal({ open, onClose }: MaterialFormModalProps) {
+export function MaterialFormModal({
+  open,
+  onClose,
+  onCreated,
+  successMessage = 'Material registrado correctamente',
+}: MaterialFormModalProps) {
   const showToast = useToast()
   const create = useCreateMaterial()
   // La misma caché que el filtro del listado: las sugerencias ya están.
@@ -52,8 +63,9 @@ export function MaterialFormModal({ open, onClose }: MaterialFormModalProps) {
 
   const submit = handleSubmit((values) => {
     create.mutate(toMaterialCreate(values), {
-      onSuccess: () => {
-        showToast('success', 'Material registrado correctamente')
+      onSuccess: (material) => {
+        showToast('success', successMessage)
+        onCreated?.(material)
         onClose()
       },
       onError: (error) => {

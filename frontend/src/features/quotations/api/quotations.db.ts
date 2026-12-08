@@ -1,3 +1,4 @@
+import { PARTS, partsDb, toPart } from '@/features/parts/api/parts.db'
 import { findRequestDocument, findRequestRow, personName } from '@/features/requests/api/requests.db'
 import type { QuotationRequestStatus, RequestQuotationSummary } from '@/features/requests/types/request'
 import type {
@@ -7,11 +8,13 @@ import type {
   ItemMaterial,
   OutsourcedProcess,
   OwnProcess,
+  Painting,
   Part,
   Quotation,
   QuotationItem,
   QuotationStatus,
   QuotationTotals,
+  SparePart,
 } from '../types/quotation'
 
 /**
@@ -36,6 +39,13 @@ export interface ItemRow {
   material: Omit<ItemMaterial, 'cost'>
   ownProcesses: Omit<OwnProcess, 'costPerUnit'>[]
   outsourcedProcesses: OutsourcedProcess[]
+  painting: Omit<Painting, 'supplyCost' | 'laborCostPerUnit'> | null
+  spareParts: Omit<SparePart, 'costPerUnit'>[]
+  /**
+   * Último número asignado a cada tipo de componente del ítem: los números no
+   * se reutilizan aunque el componente se elimine (D-95).
+   */
+  lastComponentIds: { ownProcesses: number; outsourcedProcesses: number; spareParts: number }
   discount: Discount | null
 }
 
@@ -81,12 +91,33 @@ export function addBusinessDays(date: string, days: number): string {
 const r2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
 
-function priceItem(row: ItemRow, generalDiscount: Discount | null) {
+/** Los costos del ítem, en el orden del contrato (§3.13, "Cálculo de costos y precios"). */
+function costItem(row: Pick<ItemRow, 'quantity' | 'material' | 'ownProcesses' | 'outsourcedProcesses' | 'painting' | 'spareParts'>) {
   const materialCost = r2(row.material.quantity * row.material.unitPrice)
   const ownProcesses = row.ownProcesses.map((p) => ({ ...p, costPerUnit: r2(p.hoursPerUnit * p.hourlyRate) }))
-  const batchCost = r2(materialCost + sum(row.outsourcedProcesses.map((p) => p.totalCost)))
-  const unitCost = r2(sum(ownProcesses.map((p) => p.costPerUnit)))
+  const spareParts = row.spareParts.map((s) => ({ ...s, costPerUnit: r2(s.quantityPerUnit * s.unitPrice) }))
+  const painting = row.painting
+    ? {
+        ...row.painting,
+        supplyCost: r2(row.painting.liters * row.painting.pricePerLiter),
+        laborCostPerUnit: r2(row.painting.hoursPerUnit * row.painting.hourlyRate),
+      }
+    : null
+  const batchCost = r2(materialCost + sum(row.outsourcedProcesses.map((p) => p.totalCost)) + (painting?.supplyCost ?? 0))
+  const unitCost = r2(
+    sum(ownProcesses.map((p) => p.costPerUnit)) + (painting?.laborCostPerUnit ?? 0) + sum(spareParts.map((s) => s.costPerUnit)),
+  )
   const totalCost = r2(batchCost + row.quantity * unitCost)
+  return { materialCost, ownProcesses, spareParts, painting, batchCost, unitCost, totalCost }
+}
+
+/** El costo total del ítem: `ITEM_WITHOUT_COST` si da 0,00 (CU-14.1, A15). */
+export function itemTotalCost(row: Parameters<typeof costItem>[0]): number {
+  return costItem(row).totalCost
+}
+
+function priceItem(row: ItemRow, generalDiscount: Discount | null) {
+  const { materialCost, ownProcesses, spareParts, painting, batchCost, unitCost, totalCost } = costItem(row)
 
   const withGeneral = generalDiscount ? r2(totalCost * (1 - generalDiscount.percentage / 100)) : totalCost
   const withItem = row.discount ? r2(withGeneral * (1 - row.discount.percentage / 100)) : withGeneral
@@ -96,6 +127,8 @@ function priceItem(row: ItemRow, generalDiscount: Discount | null) {
   return {
     material: { ...row.material, cost: materialCost },
     ownProcesses,
+    painting,
+    spareParts,
     costs: { batchCost, unitCost, totalCost },
     generalDiscountAmount: r2(totalCost - withGeneral),
     itemDiscountAmount: r2(withGeneral - withItem),
@@ -111,7 +144,7 @@ function toItem(row: ItemRow, position: number, quotation: QuotationRow, withBre
   const documents = row.documentNames
     .map((name) => findRequestDocument(quotation.requestId, name))
     .filter((doc) => doc !== undefined)
-    .map((doc) => ({ ...doc, partId: row.part.id }))
+    .map((doc) => ({ ...doc, partId: partsDb.fileParts.get(doc.id) ?? row.part.id }))
   const prices = {
     discount: row.discount,
     generalDiscountAmount: priced.generalDiscountAmount,
@@ -125,7 +158,7 @@ function toItem(row: ItemRow, position: number, quotation: QuotationRow, withBre
     id: row.id,
     position,
     type: 'SINGLE_PART' as const,
-    part: row.part,
+    part: { ...row.part, otherItemCount: otherItemCount(row) },
     description: row.description,
     quantity: row.quantity,
     deliveryDays: row.deliveryDays,
@@ -138,8 +171,8 @@ function toItem(row: ItemRow, position: number, quotation: QuotationRow, withBre
     material: priced.material,
     ownProcesses: priced.ownProcesses,
     outsourcedProcesses: row.outsourcedProcesses,
-    painting: null,
-    spareParts: [],
+    painting: priced.painting,
+    spareParts: priced.spareParts,
     costs: priced.costs,
     ...prices,
   }
@@ -164,18 +197,7 @@ function totalsOf(items: QuotationItem[], conditions: CommercialConditions | nul
 const FPAZ = 3
 const DCASTRO = 7
 
-const PARTS = {
-  p450A: { id: 1, drawingNumber: 'P-450', revision: 'A', variant: null, internalCode: null, name: 'Brida ciega 4"' },
-  p450B: { id: 2, drawingNumber: 'P-450', revision: 'B', variant: null, internalCode: null, name: 'Brida ciega 4"' },
-  p4501: { id: 3, drawingNumber: 'P-4501', revision: null, variant: null, internalCode: null, name: 'Camisa de bomba de extracción' },
-  oxy0001: { id: 4, drawingNumber: null, revision: null, variant: null, internalCode: 'OXY-0001', name: 'Buje de bronce' },
-  oxy0002: { id: 5, drawingNumber: null, revision: null, variant: null, internalCode: 'OXY-0002', name: 'Tapa de inspección' },
-  oxyPl210: { id: 6, drawingNumber: 'OXY-PL-210', revision: 'C', variant: null, internalCode: null, name: 'Eje porta buje' },
-  // De EDASA y de Metalúrgica Tecnovial, para los borradores de HU-14.3.
-  edaPl1101: { id: 7, drawingNumber: 'EDA-PL-1101', revision: null, variant: null, internalCode: null, name: 'Buje de rodillo tensor' },
-  edaPl1102: { id: 8, drawingNumber: 'EDA-PL-1102', revision: null, variant: null, internalCode: null, name: 'Eje de rodillo tensor' },
-  mtv0001: { id: 9, drawingNumber: null, revision: null, variant: null, internalCode: 'MTV-0001', name: 'Separador de chasis' },
-} satisfies Record<string, Part>
+// Las piezas son de `parts.db.ts` (las busca el mock de piezas).
 
 const SUPPLIERS = {
   acerosDelSur: { id: 1, legalName: 'Aceros del Sur S.A.' },
@@ -213,26 +235,37 @@ const material = (
 
 let itemSeq = 1
 const item = (
-  part: Part,
+  part: (typeof PARTS)[keyof typeof PARTS],
   description: string,
   quantity: number,
   deliveryDays: number,
   itemMaterial: ItemRow['material'],
   ownProcesses: ItemRow['ownProcesses'],
   extra: Partial<Pick<ItemRow, 'documentNames' | 'outsourcedProcesses'>> = {},
-): ItemRow => ({
-  id: itemSeq++,
-  part,
-  description,
-  quantity,
-  deliveryDays,
-  documentNames: [],
-  material: itemMaterial,
-  ownProcesses,
-  outsourcedProcesses: [],
-  discount: null,
-  ...extra,
-})
+): ItemRow => {
+  const row: ItemRow = {
+    id: itemSeq++,
+    part: toPart(part),
+    description,
+    quantity,
+    deliveryDays,
+    documentNames: [],
+    material: itemMaterial,
+    ownProcesses,
+    outsourcedProcesses: [],
+    painting: null,
+    spareParts: [],
+    lastComponentIds: { ownProcesses: 0, outsourcedProcesses: 0, spareParts: 0 },
+    discount: null,
+    ...extra,
+  }
+  row.lastComponentIds = {
+    ownProcesses: row.ownProcesses.length,
+    outsourcedProcesses: row.outsourcedProcesses.length,
+    spareParts: 0,
+  }
+  return row
+}
 
 const conditions = (
   paymentTerms: string,
@@ -345,12 +378,46 @@ export const quotationsDb = {
     ]),
   ] as QuotationRow[],
   nextId: quotationSeq,
+  nextItemId: itemSeq,
+}
+
+// Los archivos de los ítems de la semilla son de la pieza de su ítem (§3.15,
+// "Archivo y pieza"): por ejemplo, "P-450 rev B Brida ciega.pdf" de COT-120 es
+// de P-450 rev. B y no se puede vincular a otra pieza (HU-14.1, escenario 59).
+for (const row of quotationsDb.quotations) {
+  for (const it of row.items) linkDocuments(row, it)
 }
 
 // ── Consultas ──────────────────────────────────────────────────────────
 
 export function findQuotationRow(id: number): QuotationRow | undefined {
   return quotationsDb.quotations.find((q) => q.id === id)
+}
+
+/** Los archivos del ítem pasan a ser de su pieza (los que ya eran de ella no cambian). */
+export function linkDocuments(row: QuotationRow, it: ItemRow): void {
+  for (const name of it.documentNames) {
+    const doc = findRequestDocument(row.requestId, name)
+    if (doc && !partsDb.fileParts.has(doc.id)) partsDb.fileParts.set(doc.id, it.part.id)
+  }
+}
+
+/** Cotizaciones emitidas (cualquier estado distinto de `DRAFT`) con algún ítem de la pieza (§3.13). */
+export function issuedQuotationCount(partId: number): number {
+  return quotationsDb.quotations.filter((q) => q.status !== 'DRAFT' && q.items.some((it) => it.part.id === partId)).length
+}
+
+/** Cuántos otros ítems, de cualquier cotización y en cualquier estado, tienen la pieza del ítem (D-97). */
+function otherItemCount(item: ItemRow): number {
+  return quotationsDb.quotations.reduce(
+    (count, q) => count + q.items.filter((it) => it !== item && it.part.id === item.part.id).length,
+    0,
+  )
+}
+
+/** La pieza figura en algún ítem, de cualquier cotización (RN47). */
+export function partInUse(partId: number): boolean {
+  return quotationsDb.quotations.some((q) => q.items.some((it) => it.part.id === partId))
 }
 
 function quotationsOf(requestId: number): QuotationRow[] {

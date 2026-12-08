@@ -21,6 +21,13 @@ y cada petición respondida por un mock.
 Los mocks **nunca llegan a producción**: `main.tsx` los carga sólo en dev y con
 esa variable, y el código está en un `import()` dinámico que el build descarta.
 
+Si ese `import()` falla, `main.tsx` recarga la página **una sola vez**; si vuelve
+a fallar, la app arranca sin mocks y lo avisa en la consola (`[mocks] No se
+pudieron iniciar…`). La recarga existe porque Chrome corta los pedidos en curso
+cuando Windows avisa un cambio de red (`net::ERR_NETWORK_CHANGED`), aunque vayan
+a `localhost`, y recuerda el `import()` que falló: reintentarlo sin recargar no
+sirve. Sin la recarga, los E2E fallaban al azar en las corridas largas.
+
 ## Dónde están
 
 Cada feature tiene sus mocks en su carpeta `api/`, y `src/app/mocks/handlers.ts`
@@ -42,7 +49,8 @@ los junta todos:
 | Empleados          | `catalogs/employees/api/employees.{db,mocks}.ts`               | `/employees`                                  |
 | Usuarios           | `catalogs/users/api/users.{db,mocks}.ts`                       | `/users`                                      |
 | Tipos de proceso   | `catalogs/process-types/api/process-types.{db,mocks}.ts`       | `/process-types`, `/exchange-rate`            |
-| Materiales         | `catalogs/materials/api/materials.mocks.ts`                    | `/materials`, `/materials/names`              |
+| Materiales         | `catalogs/materials/api/materials.{db,mocks}.ts`               | `/materials`, `/materials/names`              |
+| Piezas             | `parts/api/parts.{db,mocks}.ts`                                | `/factories/{id}/parts`, `/factories/{id}/parts/without-drawing` |
 
 ## Reglas
 
@@ -218,7 +226,6 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   09:30, el del prototipo. Con la clave `castro-mock-exchange-rate-down` en
   `localStorage` responde el `502 EXCHANGE_RATE_UNAVAILABLE`, como si el backend
   nunca hubiera podido obtener la cotización (lo usan los tests E2E).
-- **Materiales** no tiene `.db.ts` porque ningún otro mock lo lee todavía.
 
 ### Solicitudes y cotizaciones (Sprint 3)
 
@@ -248,6 +255,29 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   exista, que cada `itemId` sea suyo y sin repetir, que sea un borrador (`409`) y que
   tenga ítems (`422`). Un porcentaje con más de dos decimales usa el mensaje de rango
   (decisión del desarrollador).
+- **Ítems (HU-14.1, §3.13):** el alta, el `PATCH` y la baja validan en el orden
+  que fija el contrato ("Orden de las validaciones"). Los mensajes de los campos
+  que el contrato resume con "…" son los del prototipo 3.2; los que no están en
+  ninguno de los dos llevan "(mock)" en el código. Los costos se calculan en el
+  orden del contrato ("Cálculo de costos y precios") y un ítem con costo total
+  0,00 se rechaza con `ITEM_WITHOUT_COST`. Los números de los componentes
+  (proceso propio, tercerizado, repuesto) no se reutilizan aunque se eliminen
+  (D-95).
+- **Piezas** (`parts.db.ts`): la semilla del prototipo con la fábrica de cada
+  pieza, más la variante de P-450 rev. B (HU-14.1, escenario 5) y las piezas de los
+  borradores de HU-14.3. La lee el mock de cotizaciones: un ítem con una pieza
+  nueva la registra, y al eliminar el último ítem de una pieza, la pieza también
+  se elimina (RN47). Cada ítem trae `part.otherItemCount` (D-97), contado sobre
+  todas las cotizaciones de la semilla. Las búsquedas van antes de la guardia de
+  `/api/factories*` del Sprint 1, que es para el `ERP` (`app/mocks/handlers.ts`).
+- **Archivos de los ítems:** al registrar un ítem, sus archivos pasan a ser de su
+  pieza (§3.15, "Archivo y pieza"). Los de los ítems de la semilla ya son de la
+  pieza de su ítem: "P-450 rev B Brida ciega.pdf" de COT-120 no se puede vincular
+  a otra pieza (escenario 59).
+- **Materiales y proveedores:** `materials.db.ts` existe porque el mock de ítems
+  valida el material y devuelve su nombre y calidad. En `suppliers.db.ts`, los
+  proveedores 7 a 12 son los del prototipo (`semilla().prov`), con un solo tipo
+  cada uno, para que cada paso del ítem tenga a quién elegir.
 - **Mensajes que el contrato no tiene** (el tope de 365 días hábiles, las 1000
   letras de las observaciones, la moneda inválida, los 200 caracteres de la
   condición de pago y del motivo, el `409` de las condiciones): son propios, en el

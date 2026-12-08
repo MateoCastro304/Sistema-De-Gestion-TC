@@ -1,0 +1,93 @@
+import { requestsDb } from '@/features/requests/api/requests.db'
+import { comparable } from '@/shared/mocks/text'
+import type { Part } from '@/features/quotations/types/quotation'
+
+/**
+ * Tabla de piezas del mock (semilla del prototipo, `semilla().pz`), con la
+ * fábrica de cada una. La usan el mock de piezas (búsquedas) y el de
+ * cotizaciones (los ítems registran piezas y vinculan archivos). Se resetea
+ * al recargar la página.
+ *
+ * Cambios respecto de la semilla del prototipo: la variante de P-450 rev. B
+ * (HU-14.1, escenario 5) y las piezas de EDASA y de Metalúrgica Tecnovial de
+ * los borradores de HU-14.3.
+ */
+
+export interface PartRow extends Part {
+  /** Fábrica dueña de la pieza (`request.factory.id` de la cotización). */
+  factoryId: string
+}
+
+const OXY = '2'
+const EDA = '1'
+const MTV = '5'
+
+const part = (
+  id: number,
+  factoryId: string,
+  drawingNumber: string | null,
+  revision: string | null,
+  name: string,
+  extra: Partial<Pick<Part, 'variant' | 'internalCode'>> = {},
+): PartRow => ({ id, factoryId, drawingNumber, revision, variant: null, internalCode: null, name, ...extra })
+
+export const PARTS = {
+  p450A: part(1, OXY, 'P-450', 'A', 'Brida ciega 4"'),
+  p450B: part(2, OXY, 'P-450', 'B', 'Brida ciega 4"'),
+  p4501: part(3, OXY, 'P-4501', null, 'Camisa de bomba de extracción'),
+  oxy0001: part(4, OXY, null, null, 'Buje de bronce', { internalCode: 'OXY-0001' }),
+  oxy0002: part(5, OXY, null, null, 'Tapa de inspección', { internalCode: 'OXY-0002' }),
+  oxyPl210: part(6, OXY, 'OXY-PL-210', 'C', 'Eje porta buje'),
+  edaPl1101: part(7, EDA, 'EDA-PL-1101', null, 'Buje de rodillo tensor'),
+  edaPl1102: part(8, EDA, 'EDA-PL-1102', null, 'Eje de rodillo tensor'),
+  mtv0001: part(9, MTV, null, null, 'Separador de chasis', { internalCode: 'MTV-0001' }),
+  // No está en el prototipo: una variante de P-450 rev. B, para que la
+  // búsqueda devuelva la pieza y su variante juntas (escenario 5).
+  p450BThreaded: part(10, OXY, 'P-450', 'B', 'Brida ciega 4" roscada', { variant: 'Con agujero roscado central' }),
+} satisfies Record<string, PartRow>
+
+export const partsDb = {
+  parts: Object.values(PARTS),
+  nextId: 11,
+  /**
+   * De qué pieza es cada archivo (`fileId` → `partId`), con la regla de
+   * "Archivo y pieza" (§3.15): un archivo vinculado a un ítem pasa a ser de la
+   * pieza del ítem y no se puede vincular a otra.
+   */
+  fileParts: new Map<string, number>(),
+}
+
+/** La pieza como viaja en el ítem: sin la fábrica. */
+export function toPart(row: PartRow): Part {
+  const { id, drawingNumber, revision, variant, internalCode, name } = row
+  return { id, drawingNumber, revision, variant, internalCode, name }
+}
+
+export function findPartRow(id: number): PartRow | undefined {
+  return partsDb.parts.find((p) => p.id === id)
+}
+
+/**
+ * Comparación de números de plano, revisiones y variantes (§3.13): sin
+ * mayúsculas, acentos, espacios ni guiones. "p450", "P 450" y "P-450 " son el
+ * mismo plano.
+ */
+export function samePlanText(a: string | null, b: string | null): boolean {
+  const normalize = (value: string | null) => comparable(value ?? '').replace(/[\s-]/g, '')
+  return normalize(a) === normalize(b)
+}
+
+/** Código de la fábrica (`OXY`), de las solicitudes del mock: el de fábricas todavía no lo tiene. */
+export function factoryCode(factoryId: string): string | undefined {
+  return requestsDb.requests.find((r) => r.factory.id === factoryId)?.factory.code
+}
+
+/** El código interno que recibiría una pieza sin plano nueva de la fábrica (`OXY-0003`). */
+export function nextInternalCode(factoryId: string): string {
+  const code = factoryCode(factoryId) ?? ''
+  const used = partsDb.parts
+    .filter((p) => p.factoryId === factoryId && p.internalCode)
+    .map((p) => Number(p.internalCode!.split('-').pop()))
+  const next = (used.length ? Math.max(...used) : 0) + 1
+  return `${code}-${String(next).padStart(4, '0')}`
+}
