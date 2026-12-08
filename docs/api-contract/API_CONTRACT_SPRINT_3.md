@@ -4030,7 +4030,7 @@ Para un usuario con rol `EC`:
 			"id": 2,
 			"position": 1,
 			"type": "SINGLE_PART",
-			"part": { "id": 2, "drawingNumber": "P-450", "revision": "B", "variant": null, "internalCode": null, "name": "Brida ciega 4\"" },
+			"part": { "id": 2, "drawingNumber": "P-450", "revision": "B", "variant": null, "internalCode": null, "name": "Brida ciega 4\"", "otherItemCount": 1 },
 			"description": "Brida ciega 4\" galvanizada",
 			"quantity": 4,
 			"deliveryDays": 20,
@@ -4091,7 +4091,7 @@ Para un usuario con rol `ERP` (sin `EC`), el mismo ítem llega así:
 	"id": 2,
 	"position": 1,
 	"type": "SINGLE_PART",
-	"part": { "id": 2, "drawingNumber": "P-450", "revision": "B", "variant": null, "internalCode": null, "name": "Brida ciega 4\"" },
+	"part": { "id": 2, "drawingNumber": "P-450", "revision": "B", "variant": null, "internalCode": null, "name": "Brida ciega 4\"", "otherItemCount": 1 },
 	"description": "Brida ciega 4\" galvanizada",
 	"quantity": 4,
 	"deliveryDays": 20,
@@ -4322,6 +4322,7 @@ El recurso pieza:
 | `internalCode`         | String \| `null` |  Sí  | Código interno de una pieza sin plano: código de la fábrica + correlativo de 4 dígitos por fábrica (`OXY-0001`). `null` si tiene plano |
 | `name`                 | String           |  No  | "Nombre de la pieza" (`Brida ciega 4"`)                                                                                           |
 | `issuedQuotationCount` | Integer          |  No  | Solo en las búsquedas de piezas: cantidad de cotizaciones **emitidas** con algún ítem de esta pieza, en cualquier estado distinto de `DRAFT` (`QUOTED`, `EXPIRED`, `AWARDED`, `PARTIALLY_AWARDED`). Los borradores no cuentan (HU-14.1, escenarios 5 y 6) |
+| `otherItemCount`       | Integer          |  No  | Solo en la pieza de un ítem (`items[].part`): cantidad de **otros** ítems con esta pieza, de esta o de otra cotización y en cualquier estado, borradores incluidos. `0` quiere decir que, si se elimina el ítem, la pieza también se elimina (RN47; HU-14.1, escenarios 99 y 100). Es lo que usa el cliente para la confirmación de la baja (D-97) |
 
 **Comparación de números de plano:** se pasan a minúsculas y se quitan los
 acentos, los espacios y los guiones: "p450", "P 450" y "P-450 " son el mismo
@@ -4430,7 +4431,7 @@ Viene en `items` de la cotización. Para el `EC`:
 | `id`                  | Integer          |  No  | Identificador único                                                                          |
 | `position`            | Integer          |  No  | Número del ítem en la cotización (`1`, `2`, …). Se renumera al eliminar uno                  |
 | `type`                | `ItemType`       |  No  | Siempre `SINGLE_PART` en este sprint                                                         |
-| `part`                | Object           |  No  | La pieza (sin `issuedQuotationCount`)                                                        |
+| `part`                | Object           |  No  | La pieza, sin `issuedQuotationCount` y con `otherItemCount`                                  |
 | `description`         | String           |  No  | "Descripción del ítem"                                                                       |
 | `quantity`            | Integer          |  No  | "Cantidad", en unidades                                                                      |
 | `deliveryDays`        | Integer          |  No  | "Plazo de entrega", en días hábiles                                                          |
@@ -4923,7 +4924,9 @@ Elimina un ítem de un borrador (CU-14, A6; HU-14.1, escenario 32).
   comerciales registradas se conservan.
 
 La confirmación ("¿Seguro que querés eliminar el ítem …? La pieza P-450 rev. B no
-figura en ningún otro ítem: también se elimina.") es del cliente.
+figura en ningún otro ítem: también se elimina.") es del cliente: la arma con
+`part.otherItemCount` del ítem (`0`: la pieza también se elimina; mayor a `0`:
+se conserva) (D-97).
 
 **Respuestas**
 
@@ -6259,6 +6262,7 @@ Sprint 3. Cuando una decisión del Sprint 3 reemplaza a una anterior, lo dice.
 | D-94 | Un archivo se asocia **como máximo a una pieza**, al vincularlo por primera vez a un ítem. Un archivo de otra pieza no se vincula (`409 FILE_BELONGS_TO_OTHER_PART`). Los planos de una pieza a lo largo del tiempo son los archivos con su `partId`; qué archivos usó cada ítem queda en su propia vinculación | Definido por el equipo (05/12/2026): la pieza acumula su documentación (RN06, RN47) y el ítem conserva la suya (opción b) |
 | D-95 | La modificación de un ítem es un **`PATCH`**: solo cambia lo que llega; las listas de componentes que llegan son completas y se identifican por número. Los procesos propios, los tercerizados y los repuestos se numeran dentro de su ítem, cada tipo por separado, y **los números no se reutilizan** | Definido por el equipo (05/12/2026). Un solo `PATCH` al confirmar respeta HU-14.1 (escenario 31): cancelar no guarda nada |
 | D-96 | Registrar una fábrica con el CUIT de una dada de baja la reactiva (`200`) con los datos del cuerpo y su código, y reactiva a los encargados que se dieron de baja junto con ella (motivo "fábrica dada de baja" y la misma fecha). Una fábrica sin CUIT no se reactiva | Definido por el equipo (07/12/2026): reemplaza "no hay reactivación de fábricas" (HU-61, escenario 4, la reactivaba desde la ficha) |
+| D-97 | La pieza de cada ítem trae `otherItemCount`: cuántos otros ítems, de cualquier cotización y en cualquier estado, tienen la misma pieza | La confirmación de la baja de un ítem (HU-14.1, escenarios 99 y 100) dice si la pieza también se elimina (RN47). El cliente no ve los ítems de otros borradores, y `issuedQuotationCount` no cuenta los borradores |
 
 ### 8.2 Puntos abiertos
 
@@ -6453,7 +6457,7 @@ suma `search`.
 
 En números: **65 endpoints** (25 nuevos del Sprint 3), 14 enumerados (11 nuevos o
 documentados en el Sprint 3), 57 códigos de error (21 nuevos, 1 que deja de
-usarse), ningún código HTTP nuevo, 95 decisiones (D-54 a D-95 nuevas) y 10 puntos
+usarse), ningún código HTTP nuevo, 97 decisiones (D-54 a D-97 nuevas) y 10 puntos
 abiertos.
 
 ### Resumen del Sprint 2 (historial)
