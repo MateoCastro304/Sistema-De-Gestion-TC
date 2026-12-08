@@ -112,16 +112,23 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
   3. Índice único parcial `file_request_pdf_key` aprobado (SQL del corte del paso 4). Autorizado actualizar `cambios-bdd-sprint3.md`. Verificar antes columnas, tipos e `is_active` contra el esquema real de PostgreSQL. `P2002` → `SLOT_OCCUPIED` solo si es de este índice. La migración la genera el desarrollador en el paso 6; no ejecutar ni aplicar nada.
   4. Solo el paso 5. Al terminar: archivos, qué hace cada caso de uso, tests y verificación, cómo se resuelve el usuario de baja, cómo quedó documentado `factory.code`, y confirmar que no hubo migraciones ni paso 6.
 
+- 2026-12-07 — Antes del paso 6: el desarrollador pide aclarar el manejo de migraciones (ramas en paralelo). No empezar el paso 6 ni aplicar nada hasta aclararlo.
+  Hallazgo: `origin/develop` (ffcc658) trae el fix de fábricas (HU-58) y la tabla `status` (ADR-016), con 3 migraciones. Falta integrarlo; afecta `FindRequester`, DOC-23, la búsqueda sin acentos y los repositorios del paso 6. A la espera de decisión.
+
+- 2026-12-07 — El desarrollador pide integrar `origin/develop`, adaptar `FindRequester` y actualizar DOC-23, sin push, sin migraciones, sin `make db-reset` y sin avanzar al paso 6. Reemplaza la limitación `factory.code` = `null` del paso 5.
+
+- 2026-12-07 — Revisados los cambios posteriores al merge: aprobados. Aprobado `immutable_unaccent` para el escenario 59. Sin operaciones destructivas sobre la base local: ni `make db-reset` ni migraciones, por ahora.
+
 ## Pendientes
 
 - Paso 12: documentar en `backend.md` la excepción de borrado físico (autorizada).
 - Paso 9: las 24 h como constante configurable.
-- Antes del paso 11: `authorization.int.spec.ts` › route inventory falla con `read ECONNRESET` también con el filtro de HEAD (previo a la HU).
 - autor-tests: lanzarlo en el paso 10 (aprobado).
 - Paso 12: sumar a la excepción de borrado físico el `REQUEST_PDF` pendiente reemplazado.
-- Limitación `factory.code` = `null` (DOC-23 en inconsistencias): corregir con el fix de fábricas. La entrada DOC prevista para los ids del alta pasa a ser DOC-24.
-- Paso 8: el adaptador a `customers` pone `code: null` y toma `paymentTerms` de `payMethod`; los DTO acotan los ids al rango de un entero.
-- Antes del paso 6: `search` sin acentos sobre encargado y fábrica (escenario 59) contra BD3-P2 (`ILIKE`).
+- La entrada DOC prevista para los ids del alta es DOC-24.
+- Paso 8: el adaptador a `customers` pasa `code`, `cuit` y `paymentTerms` de `FindRequester`; los DTO acotan los ids al rango de un entero.
+- Paso 6: `search` sin acentos sobre nombre de encargado y de fábrica (escenario 59) con `immutable_unaccent`, sin migración nueva (aprobado).
+- Paso 6: los repositorios usan la tabla `status` (ADR-016), buscando por `(scope, name)`.
 - Paso 6: índice `file_request_pdf_key` (aprobado). Verificar columnas, tipos e `is_active` en PostgreSQL antes; el desarrollador genera la migración; actualizar `cambios-bdd-sprint3.md` L472.
 - Paso 8: el filtro global no emite `code: INTERNAL_SERVER_ERROR` en los 500; propuesta de agregarlo, a la espera de aprobación.
 
@@ -132,3 +139,6 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-07 — Paso 3 hecho: subsistema `files` (core y fakes). `--rapido` en verde (766/766). Se sumó `ListConfirmedFiles`.
 - 2026-12-07 — Paso 4 hecho: puertos y casos de uso de `quoting`. `--rapido` en verde (793/793). Escenarios 114-117.
 - 2026-12-07 — Paso 5 hecho: `FindRequester`, `ListActiveUsersByRole`, `FindUserFullName`. `--rapido` en verde (805/805); completa: integración 339/341 (ECONNRESET previo y un timeout intermitente de `supplier`, que solo pasa).
+- 2026-12-07 — Integrado `origin/develop` (merge `8b0bbce`, sin conflictos). `FindRequester` adaptado, DOC-23 resuelta. Cliente de Prisma regenerado. `--rapido` en verde (918/918), lint y formato en verde; integración sin correr.
+- 2026-12-07 — Integración autorizada y corrida sobre la base descartable (con `DATABASE_URL` inválida como respaldo): 417/418; falla solo el `ECONNRESET` previo de `authorization.int.spec.ts`. Base local sin cambios.
+- 2026-12-07 — `ECONNRESET` corregido (aprobado): `startTestApp` usa `app.listen(0, '127.0.0.1')`; lo aplicó `autor-tests` por el guardia G10. `authorization.int.spec.ts` 5/5 y la integración completa 418/418. Sin commitear: va en un commit aparte de HU-13.

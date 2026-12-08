@@ -1,8 +1,7 @@
 export type FactoryProfile = {
   id: number;
   legalName: string;
-  /** Siempre `null` hasta que el fix de fábricas agregue la columna (DOC-23). */
-  code: string | null;
+  code: string;
   cuit: string | null;
   categoryName: string;
   paymentTerms: string | null;

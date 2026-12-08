@@ -8,18 +8,15 @@ export type FindRequesterInput = {
   managerId: number;
 };
 
-/**
- * Datos vigentes de una fábrica y de uno de sus encargados, para otros
- * subsistemas. La fábrica todavía no tiene código: lo agrega el fix de fábricas
- * (DOC-23 en `docs/seguimiento/inconsistencias-documentales.md`).
- */
+/** Datos vigentes de una fábrica y de uno de sus encargados, para otros subsistemas. */
 export type RequesterData = {
   factory: {
     id: number;
+    code: string;
     name: string;
-    cuit: string;
+    cuit: string | null;
     categoryName: string;
-    payMethod: string | null;
+    paymentTerms: string | null;
     active: boolean;
   };
   /** `null` si la fábrica no tiene un encargado con ese identificador. */
@@ -60,10 +57,11 @@ export class FindRequester {
     return {
       factory: {
         id: factory.getId()!,
+        code: factory.getCode(),
         name: factory.getName(),
         cuit: factory.getCuit(),
         categoryName: category.getName(),
-        payMethod: factory.getPaymentDescription(),
+        paymentTerms: factory.getPaymentTerms(),
         active: factory.isActive(),
       },
       manager: manager && {
