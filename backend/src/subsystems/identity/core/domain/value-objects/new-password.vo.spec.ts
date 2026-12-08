@@ -20,10 +20,11 @@ describe('NewPassword', () => {
     expect(NewPassword.create(value).getValue()).toBe(value);
   });
 
-  it('measures the 72 limit in bytes: 72 bytes of accented letters are accepted', () => {
-    const value = `${'é'.repeat(35)}1`;
+  it('measures the 72 limit in bytes: exactly 72 bytes of accented letters are accepted', () => {
+    const value = `${'é'.repeat(35)}12`;
 
-    expect(value.length).toBe(36);
+    expect(value.length).toBe(37);
+    expect(new TextEncoder().encode(value).length).toBe(72);
     expect(NewPassword.create(value).getValue()).toBe(value);
   });
 

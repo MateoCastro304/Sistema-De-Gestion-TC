@@ -49,6 +49,7 @@ Archivos (rutas dentro de `backend/`):
 | 31 | I | `change-password.int.spec.ts` › `POST /users` sigue aceptando 8 caracteres sin número | ✅ |
 | 32 | U | `new-password.vo.spec.ts` › `newPassword` de solo espacios: la política dice qué falta (8 espacios y 3 espacios) | ✅ |
 | 33 | I | `change-password.int.spec.ts` › la contraseña con espacios se guarda tal cual (se ingresa con ella exacta) | ✅ |
+| 34 | U | `new-password.vo.spec.ts` › el tope de 72 se mide en bytes: 72 bytes exactos se aceptan y 73 bytes (37 caracteres) se rechazan | ✅ |
 
 Niveles: **U** unitario · **I** integración (lo escribe el autor-tests) · **—** sin test, con motivo · **→** ya
 cubierto, con la cita.
