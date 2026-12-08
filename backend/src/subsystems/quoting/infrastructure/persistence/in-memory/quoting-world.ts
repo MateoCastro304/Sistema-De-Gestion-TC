@@ -3,7 +3,7 @@ import { InMemoryTransactionManager } from '../../../../../shared/infrastructure
 import { Quotation, QuotationStatus } from '../../../core/domain/entities/quotation';
 import { NewItemProps, QuoteItem } from '../../../core/domain/entities/quote-item';
 import { QuotationInMemoryRepository } from './quotation.repository';
-import { FakeCatalogDirectory, FakeItemDocuments, FakePartDirectory, FakeQuotationHeaderReader } from './quoting-fakes';
+import { FakeCatalogDirectory, FakeClock, FakeItemDocuments, FakePartDirectory, FakeQuotationHeaderReader } from './quoting-fakes';
 
 export const QUOTATION_ID = 1;
 export const REQUEST_ID = 10;
@@ -17,6 +17,7 @@ export class QuotingWorld {
   readonly catalog = new FakeCatalogDirectory();
   readonly documents = new FakeItemDocuments();
   readonly headers = new FakeQuotationHeaderReader();
+  readonly clock = new FakeClock();
 
   constructor() {
     this.catalog.materialRefs.push({ id: 2, name: 'Acero', quality: '1045' });

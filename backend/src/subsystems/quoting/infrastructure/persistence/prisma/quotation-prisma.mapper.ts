@@ -1,0 +1,199 @@
+import { Prisma } from '../../../../../generated/prisma/client';
+import { Quotation, QuotationCurrency, QuotationStatus } from '../../../core/domain/entities/quotation';
+import { ItemPricing, QuoteItem } from '../../../core/domain/entities/quote-item';
+
+/** Qué se lee de la cotización para armar la entidad. */
+export const QUOTATION_INCLUDE = {
+  status: true,
+  quoteRequest: { select: { managerFactoryId: true } },
+  items: {
+    orderBy: { id: 'asc' },
+    include: {
+      material: true,
+      ownProcesses: { orderBy: { id: 'asc' } },
+      outsourcedProcesses: { orderBy: { id: 'asc' } },
+      painting: true,
+      spareParts: { orderBy: { id: 'asc' } },
+      files: { orderBy: { fileId: 'asc' } },
+    },
+  },
+} satisfies Prisma.QuoteInclude;
+
+export type QuotationRow = Prisma.QuoteGetPayload<{ include: typeof QUOTATION_INCLUDE }>;
+type ItemRow = QuotationRow['items'][number];
+
+const num = (value: Prisma.Decimal): number => value.toNumber();
+const numOrNull = (value: Prisma.Decimal | null): number | null => (value === null ? null : value.toNumber());
+
+export class QuotationPrismaMapper {
+  static toDomain(row: QuotationRow): Quotation {
+    return Quotation.reconstruct({
+      id: row.id,
+      quoteRequestId: row.quoteRequestId,
+      factoryId: row.quoteRequest.managerFactoryId,
+      status: row.status.name as QuotationStatus,
+      currency: row.currency as QuotationCurrency,
+      generalDiscountPercentage: numOrNull(row.generalDiscountPercentage),
+      downPaymentPercentage: numOrNull(row.downPaymentPercentage),
+      items: row.items.map((item) => QuotationPrismaMapper.itemToDomain(item)),
+    });
+  }
+
+  private static itemToDomain(row: ItemRow): QuoteItem {
+    // La base garantiza que un ítem tiene material (tabla 1 a 1 creada junto con el ítem).
+    const material = row.material!;
+    return QuoteItem.reconstruct({
+      id: row.id,
+      partId: row.partId,
+      description: row.description,
+      quantity: row.quantity,
+      deliveryDays: row.deliveryDays,
+      documentIds: row.files.map((file) => file.fileId),
+      material: {
+        materialId: material.materialId,
+        presentation: material.presentation,
+        unit: material.unit,
+        supplierId: material.supplierId,
+        quantity: num(material.quantity),
+        unitPrice: num(material.unitPrice),
+      },
+      ownProcesses: row.ownProcesses.map((process) => ({
+        id: process.id,
+        processTypeId: process.processTypeId,
+        description: process.description,
+        hoursPerUnit: num(process.hoursPerUnit),
+        hourlyRate: num(process.hourlyRate),
+      })),
+      outsourcedProcesses: row.outsourcedProcesses.map((process) => ({
+        id: process.id,
+        name: process.name,
+        description: process.description,
+        supplierId: process.supplierId,
+        totalCost: num(process.totalCost),
+      })),
+      painting: row.painting
+        ? {
+            paintType: row.painting.paintType,
+            supplierId: row.painting.supplierId,
+            liters: num(row.painting.liters),
+            pricePerLiter: num(row.painting.pricePerLiter),
+            hoursPerUnit: num(row.painting.hoursPerUnit),
+            hourlyRate: num(row.painting.hourlyRate),
+          }
+        : null,
+      spareParts: row.spareParts.map((part) => ({
+        id: part.id,
+        description: part.description,
+        supplierId: part.supplierId,
+        quantityPerUnit: num(part.quantityPerUnit),
+        unitPrice: num(part.unitPrice),
+      })),
+      discount:
+        row.discountPercentage === null || row.discountReason === null
+          ? null
+          : { percentage: num(row.discountPercentage), reason: row.discountReason },
+      lastOwnProcessId: row.lastOwnProcessId,
+      lastOutsourcedProcessId: row.lastOutsourcedProcessId,
+      lastSparePartId: row.lastSparePartId,
+    });
+  }
+
+  /** Columnas propias del ítem, con los costos y precios que calcula la cotización. */
+  static itemColumns(quotation: Quotation, item: QuoteItem) {
+    const pricing: ItemPricing = quotation.pricingOf(item);
+    const discount = item.getDiscount();
+    return {
+      itemType: 'SINGLE_PART' as const,
+      partId: item.getPartId(),
+      description: item.getDescription(),
+      quantity: item.getQuantity(),
+      deliveryDays: item.getDeliveryDays(),
+      discountPercentage: discount?.percentage ?? null,
+      discountReason: discount?.reason ?? null,
+      batchCost: pricing.batchCost,
+      unitCost: pricing.unitCost,
+      totalCost: pricing.totalCost,
+      generalDiscountAmount: pricing.generalDiscountAmount,
+      itemDiscountAmount: pricing.itemDiscountAmount,
+      grossUnitPrice: pricing.grossUnitPrice,
+      grossTotalPrice: pricing.grossTotalPrice,
+      unitPrice: pricing.unitPrice,
+      totalPrice: pricing.totalPrice,
+      lastOwnProcessId: item.getLastOwnProcessId(),
+      lastOutsourcedProcessId: item.getLastOutsourcedProcessId(),
+      lastSparePartId: item.getLastSparePartId(),
+    };
+  }
+
+  /** Columnas de los componentes del ítem, con el costo de cada uno. */
+  static componentColumns(item: QuoteItem, itemId: number) {
+    const costs = item.componentCosts();
+    const material = item.getMaterial();
+    const painting = item.getPainting();
+    return {
+      material: {
+        quoteItemId: itemId,
+        materialId: material.materialId,
+        supplierId: material.supplierId,
+        presentation: material.presentation,
+        unit: material.unit,
+        quantity: material.quantity,
+        unitPrice: material.unitPrice,
+        cost: costs.material,
+      },
+      ownProcesses: item.getOwnProcesses().map((process, index) => ({
+        quoteItemId: itemId,
+        id: process.id,
+        processTypeId: process.processTypeId,
+        description: process.description,
+        hoursPerUnit: process.hoursPerUnit,
+        hourlyRate: process.hourlyRate,
+        costPerUnit: costs.ownProcesses[index],
+      })),
+      outsourcedProcesses: item.getOutsourcedProcesses().map((process) => ({
+        quoteItemId: itemId,
+        id: process.id,
+        supplierId: process.supplierId,
+        name: process.name,
+        description: process.description,
+        totalCost: process.totalCost,
+      })),
+      painting:
+        painting && costs.painting
+          ? {
+              quoteItemId: itemId,
+              supplierId: painting.supplierId,
+              paintType: painting.paintType,
+              liters: painting.liters,
+              pricePerLiter: painting.pricePerLiter,
+              supplyCost: costs.painting.supply,
+              hoursPerUnit: painting.hoursPerUnit,
+              hourlyRate: painting.hourlyRate,
+              laborCostPerUnit: costs.painting.laborPerUnit,
+            }
+          : null,
+      spareParts: item.getSpareParts().map((part, index) => ({
+        quoteItemId: itemId,
+        id: part.id,
+        supplierId: part.supplierId,
+        description: part.description,
+        quantityPerUnit: part.quantityPerUnit,
+        unitPrice: part.unitPrice,
+        costPerUnit: costs.spareParts[index],
+      })),
+      files: item.getDocumentIds().map((fileId) => ({ quoteItemId: itemId, fileId })),
+    };
+  }
+
+  /** Columnas de los totales de la cotización. */
+  static totalsColumns(quotation: Quotation) {
+    const totals = quotation.totals();
+    return {
+      subtotal: totals.subtotal,
+      generalDiscountAmount: totals.generalDiscountAmount,
+      itemDiscountsAmount: totals.itemDiscountsAmount,
+      finalPrice: totals.finalPrice,
+      downPaymentAmount: totals.downPaymentAmount,
+    };
+  }
+}

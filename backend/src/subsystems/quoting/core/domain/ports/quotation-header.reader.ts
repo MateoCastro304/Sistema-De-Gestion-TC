@@ -23,7 +23,6 @@ export type QuotationHeader = {
   createdAt: string;
   quotedAt: string | null;
   expiresAt: string | null;
-  projectedExpiresAt: string | null;
   commercialConditions: {
     paymentTerms: string | null;
     generalDiscount: { percentage: number; reason: string } | null;

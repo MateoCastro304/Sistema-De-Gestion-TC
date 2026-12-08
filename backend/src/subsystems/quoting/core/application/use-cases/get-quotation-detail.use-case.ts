@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { ClockPort } from '../../../../../shared/clock/clock.port';
+import { BusinessDays } from '../../domain/value-objects/business-days.vo';
 import { Quotation, QuotationTotals } from '../../domain/entities/quotation';
 import { ItemDiscount, ItemPricing, OutsourcedProcess, OwnProcess, QuoteItem, SparePart } from '../../domain/entities/quote-item';
 import { QuotationNotFound } from '../../domain/errors/quotation-not-found.error';
@@ -29,6 +31,8 @@ export type ItemDetail = {
 /** La cotización completa: el recurso que devuelven la consulta y los endpoints de ítems (D-75). */
 export type QuotationDetail = {
   header: QuotationHeader;
+  /** Solo en borrador: el vencimiento si se emitiera hoy (RN30). */
+  projectedExpiresAt: string | null;
   items: ItemDetail[];
   totals: QuotationTotals;
 };
@@ -41,6 +45,7 @@ export class GetQuotationDetail {
     private readonly parts: PartDirectory,
     private readonly catalog: CatalogDirectory,
     private readonly documents: ItemDocuments,
+    private readonly clock: ClockPort,
   ) {}
 
   /** Une lo que `quoting` calcula (costos, precios, totales) con lo que le informan los otros subsistemas. */
@@ -63,7 +68,8 @@ export class GetQuotationDetail {
       const documents = await this.documents.describe(item.getDocumentIds());
       details.push(GetQuotationDetail.itemDetail(quotation, item, parts, catalog, documents));
     }
-    return { header, items: details, totals: quotation.totals() };
+    const projectedExpiresAt = quotation.isDraft() ? BusinessDays.add(this.clock.today(), header.validityDays) : null;
+    return { header, projectedExpiresAt, items: details, totals: quotation.totals() };
   }
 
   private static itemDetail(

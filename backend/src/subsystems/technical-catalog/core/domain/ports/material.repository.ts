@@ -7,6 +7,8 @@ export type MaterialListParams = { page: number; limit: number; name?: string; q
 export type MaterialListResult = { items: Material[]; total: number };
 
 export abstract class MaterialRepository {
+  abstract findById(id: number): Promise<Material | null>;
+
   /** Si ya hay un material con esa combinación de claves de nombre y calidad (D-36). */
   abstract existsByKeys(nameKey: string, qualityKey: string): Promise<boolean>;
 

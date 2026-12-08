@@ -1,3 +1,4 @@
+import { ClockPort } from '../../../../../shared/clock/clock.port';
 import {
   CatalogDirectory,
   CatalogReferences,
@@ -104,6 +105,19 @@ export class FakeItemDocuments extends ItemDocuments {
   }
 }
 
+/** Reloj fijo: hoy es el viernes 04/12/2026. */
+export class FakeClock extends ClockPort {
+  now(): Date {
+    return new Date('2026-12-04T12:00:00.000Z');
+  }
+  today(): string {
+    return '2026-12-04';
+  }
+  endOfDay(date: string): Date {
+    return new Date(`${date}T23:59:59.999Z`);
+  }
+}
+
 export class FakeQuotationHeaderReader extends QuotationHeaderReader {
   async read(quotationId: number): Promise<QuotationHeader> {
     return {
@@ -130,7 +144,6 @@ export class FakeQuotationHeaderReader extends QuotationHeaderReader {
       createdAt: '2026-12-01T10:00:00.000Z',
       quotedAt: null,
       expiresAt: null,
-      projectedExpiresAt: null,
       commercialConditions: { paymentTerms: null, generalDiscount: null, downPaymentPercentage: null },
     };
   }

@@ -10,7 +10,7 @@ describe('GetQuotationDetail', () => {
 
   beforeEach(() => {
     world = new QuotingWorld();
-    useCase = new GetQuotationDetail(world.quotations, world.headers, world.parts, world.catalog, world.documents);
+    useCase = new GetQuotationDetail(world.quotations, world.headers, world.parts, world.catalog, world.documents, world.clock);
   });
 
   it('une los ítems con la pieza, el catálogo y los archivos, con los costos de cada componente', async () => {
@@ -63,6 +63,14 @@ describe('GetQuotationDetail', () => {
 
     expect(detail.items).toEqual([]);
     expect(detail.totals.finalPrice).toBe(0);
+  });
+
+  it('proyecta el vencimiento en días hábiles solo mientras es borrador', async () => {
+    world.quotation();
+    expect((await useCase.execute(QUOTATION_ID)).projectedExpiresAt).toBe('2026-12-18');
+
+    world.quotation({ status: 'QUOTED' });
+    expect((await useCase.execute(QUOTATION_ID)).projectedExpiresAt).toBeNull();
   });
 
   it('rechaza una cotización inexistente', async () => {

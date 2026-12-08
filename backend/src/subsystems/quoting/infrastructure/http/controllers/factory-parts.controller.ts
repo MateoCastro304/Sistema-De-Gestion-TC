@@ -1,0 +1,33 @@
+import { Controller, Get, Param, Query, UseFilters } from '@nestjs/common';
+import { RequirePermissions } from '../../../../../shared/http/auth/auth.decorators';
+import { ParseIntegerPathPipe } from '../../../../../shared/http/parse-integer-path.pipe';
+import { SearchFactoryParts } from '../../../core/application/use-cases/search-factory-parts.use-case';
+import { ByDrawingCriteria, WithoutDrawingCriteria } from '../../../core/domain/part-search-criteria';
+import { SearchFactoryPartsRequestDto } from '../dto/search-factory-parts.request.dto';
+import { QuotingDomainErrorFilter } from '../filters/quoting-domain-error.filter';
+import { FactoryPartsResponse } from '../mappers/factory-parts-response.mapper';
+
+const FACTORY_ID = () => new ParseIntegerPathPipe('factoryId', 'El identificador de la fábrica no es válido.');
+
+/** Búsqueda de las piezas de una fábrica para el paso "Pieza" de la carga del ítem (contrato §3.13). Rol: EC. */
+@Controller('factories/:factoryId/parts')
+@RequirePermissions('quote:manage')
+@UseFilters(QuotingDomainErrorFilter)
+export class FactoryPartsController {
+  constructor(private readonly searchFactoryParts: SearchFactoryParts) {}
+
+  @Get()
+  async byDrawing(@Param('factoryId', FACTORY_ID()) factoryId: number, @Query() query: SearchFactoryPartsRequestDto) {
+    const result = await this.searchFactoryParts.execute({
+      factoryId,
+      criteria: new ByDrawingCriteria(query.drawingNumber, query.revision),
+    });
+    return FactoryPartsResponse.byDrawing(result);
+  }
+
+  @Get('without-drawing')
+  async withoutDrawing(@Param('factoryId', FACTORY_ID()) factoryId: number) {
+    const result = await this.searchFactoryParts.execute({ factoryId, criteria: new WithoutDrawingCriteria() });
+    return FactoryPartsResponse.withoutDrawing(result);
+  }
+}

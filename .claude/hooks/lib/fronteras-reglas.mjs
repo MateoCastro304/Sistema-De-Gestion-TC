@@ -137,8 +137,8 @@ export function analizar(rel, contenido) {
         const desdeAcl = rel.startsWith(`backend/src/subsystems/${propio}/infrastructure/acl/`);
         const aCasoDeUso = destino.startsWith(`backend/src/subsystems/${ajeno}/core/application/use-cases/`);
         const entreModulos =
-          new RegExp(`^backend/src/subsystems/${propio}/[^/]+\\.module\\.ts$`).test(rel) &&
-          new RegExp(`^backend/src/subsystems/${ajeno}/[^/]+\\.module$`).test(destino);
+          new RegExp(`^backend/src/subsystems/${propio}/(?:infrastructure/)?[^/]+\\.module\\.ts$`).test(rel) &&
+          new RegExp(`^backend/src/subsystems/${ajeno}/(?:infrastructure/)?[^/]+\\.module$`).test(destino);
         if (!((desdeAcl && aCasoDeUso) || entreModulos)) {
           agregar('F1', imp.linea, `importa ${imp.especificador} (subsistema ${ajeno})`);
         }

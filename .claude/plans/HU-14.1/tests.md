@@ -112,7 +112,7 @@ Estados: ⏳ pendiente · ✅ pasa · ❌ falla · 👀 revisión manual.
 
 - Archivos: el puerto `FileStoragePort` (subsistema `files`, `core/domain/ports/file-storage.port.ts`) con la firma `signedReadUrl(key: string, ttlSeconds: number): Promise<string>`; los tests de integración lo reemplazan por un fake que devuelve `https://files.test/<key>`.
 - Los datos de base (cotización, archivos de la solicitud, piezas, material, proveedores, tipos de proceso) se siembran con Prisma en `test/shared/factories/` (existen `quotation`, `material`, `supplier`, `process-type`, `factory`, `manager`; faltan `file` y `part`, que crea el autor-tests).
-- Rutas: `POST/PATCH/DELETE /quotations/:quotationId/items[/:itemId]` y `GET /factories/:factoryId/parts[/without-drawing]`.
+- Rutas: `POST/PATCH/DELETE /quotations/:quotationId/items[/:itemId]`, `GET /factories/:factoryId/parts[/without-drawing]` y `GET /quotations/:quotationId` (lo usa el test de eliminar para verificar la renumeración).
 
 ## Conteo (referencia 70/30 por caso de uso)
 
@@ -126,3 +126,4 @@ Estados: ⏳ pendiente · ✅ pasa · ❌ falla · 👀 revisión manual.
 - Redondeo y cálculo del ejemplo 41 contra el contrato (4600-4602).
 - `thumbnailUrl` real contra SeaweedFS (`make storage-up`): cargar un objeto a mano y verificar que la URL abre la miniatura.
 - Unitario del adaptador `S3FileStorage` con credenciales y fecha fijas: `files/infrastructure/external/s3-file-storage.adapter.spec.ts` (sin escenario propio; cubre el contrato D-84).
+- Unitarios sin escenario propio, de piezas que pide el diseño: `technical-catalog/…/get-material-by-id.use-case.spec.ts`, `supplier/…/find-suppliers-by-ids.use-case.spec.ts`, `quoting/…/business-days.vo.spec.ts` (RN30) y la proyección del vencimiento en `get-quotation-detail.use-case.spec.ts`.
