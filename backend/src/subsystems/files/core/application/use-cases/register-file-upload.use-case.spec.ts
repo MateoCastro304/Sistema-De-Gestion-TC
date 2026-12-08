@@ -66,7 +66,7 @@ describe('RegisterFileUpload', () => {
   it('no admite otro si hay uno confirmado, aunque sea viejo', async () => {
     const { file } = await registered();
     const stored = (await files.findById(file.id))!;
-    stored.confirmUpload(clock.now());
+    stored.confirmUpload(clock.now(), 'test-files');
     await files.saveConfirmation(stored);
     clock.advanceSeconds(48 * 3600);
 

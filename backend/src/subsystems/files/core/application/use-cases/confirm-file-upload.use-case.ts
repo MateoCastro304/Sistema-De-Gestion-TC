@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ClockPort } from '../../../../../shared/clock/clock.port';
-import type { FileOwner } from '../../domain/entities/stored-file.entity';
+import type { FileOwner, StoredFile } from '../../domain/entities/stored-file.entity';
 import { FileNotFound } from '../../domain/errors/file-not-found.error';
 import { FileNotUploaded } from '../../domain/errors/file-not-uploaded.error';
 import { FileSizeMismatch } from '../../domain/errors/file-size-mismatch.error';
@@ -14,9 +14,11 @@ export type ConfirmFileUploadInput = {
 };
 
 /**
- * Confirma que el contenido llegó al almacenamiento. Confirmar dos veces
- * devuelve el estado actual. La antigüedad del registro no lo impide: las 24
- * horas son el criterio de la limpieza, no un vencimiento.
+ * Confirma que el contenido llegó al almacenamiento y lo copia al lugar
+ * definitivo: la URL de subida puede seguir vigente, y así lo que se suba
+ * después no cambia el archivo confirmado. Confirmar dos veces devuelve el
+ * estado actual. La antigüedad del registro no lo impide: las 24 horas son el
+ * criterio de la limpieza, no un vencimiento.
  */
 @Injectable()
 export class ConfirmFileUpload {
@@ -40,16 +42,26 @@ export class ConfirmFileUpload {
       throw new FileNotUploaded();
     }
     if (!file.matchesUpload(uploaded.sizeBytes)) {
-      // Primero el objeto: si falla, el registro se conserva.
-      await this.storage.deleteObject(file.getKey());
-      await this.files.deleteUnconfirmed(file.getId());
-      throw new FileSizeMismatch();
+      return this.discard(file);
     }
 
-    file.confirmUpload(this.clock.now());
+    const kept = await this.storage.keepObject(file.getKey());
+    // Lo subido pudo cambiar entre la verificación y la copia.
+    if (!file.matchesUpload(kept.sizeBytes)) {
+      return this.discard(file);
+    }
+
+    file.confirmUpload(this.clock.now(), kept.bucket);
     if (!(await this.files.saveConfirmation(file))) {
       throw new FileNotFound();
     }
     return FileViewMapper.from(file);
+  }
+
+  /** Primero el contenido: si falla, el registro se conserva. */
+  private async discard(file: StoredFile): Promise<never> {
+    await this.storage.deleteObject(file.getKey());
+    await this.files.deleteUnconfirmed(file.getId());
+    throw new FileSizeMismatch();
   }
 }

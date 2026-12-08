@@ -78,8 +78,9 @@ export class StoredFile {
     return uploadedSizeBytes === this.fields.sizeBytes;
   }
 
-  confirmUpload(now: Date): void {
-    this.fields = { ...this.fields, uploadConfirmedAt: now };
+  /** Al confirmarse, el contenido pasa a estar en el contenedor definitivo. La clave no cambia. */
+  confirmUpload(now: Date, bucket: string): void {
+    this.fields = { ...this.fields, uploadConfirmedAt: now, bucket };
   }
 
   getCategory(): FileCategory {

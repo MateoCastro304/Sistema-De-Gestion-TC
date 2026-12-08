@@ -15,7 +15,7 @@ const file = (id: string, entityId: number, confirmed: boolean): StoredFile => {
     uploadedByUserId: 2,
     createdAt: new Date('2026-11-20T12:00:00.000Z'),
   });
-  if (confirmed) stored.confirmUpload(new Date('2026-11-20T12:01:00.000Z'));
+  if (confirmed) stored.confirmUpload(new Date('2026-11-20T12:01:00.000Z'), 'files');
   return stored;
 };
 

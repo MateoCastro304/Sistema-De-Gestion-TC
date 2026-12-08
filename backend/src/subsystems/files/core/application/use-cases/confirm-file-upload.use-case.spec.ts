@@ -52,6 +52,37 @@ describe('ConfirmFileUpload', () => {
     expect((await files.findById(fileId))?.isConfirmed()).toBe(true);
   });
 
+  it('al confirmar, copia lo subido al contenedor definitivo y lo registra ahí', async () => {
+    expect((await files.findById(fileId))?.toSnapshot().bucket).toBe('test-uploads');
+    upload(100);
+
+    await run();
+
+    expect(storage.kept.get(`files/${fileId}/original`)).toBe(100);
+    expect((await files.findById(fileId))?.toSnapshot().bucket).toBe('test-files');
+  });
+
+  it('si falla la copia, el registro sigue sin confirmar y en subidas', async () => {
+    upload(100);
+    storage.failing.add('keepObject');
+
+    await expect(run()).rejects.toThrow('Falló el almacenamiento');
+    expect((await files.findById(fileId))?.toSnapshot()).toMatchObject({
+      uploadConfirmedAt: null,
+      bucket: 'test-uploads',
+    });
+  });
+
+  it('descarta el archivo si lo subido cambió entre la verificación y la copia', async () => {
+    upload(100);
+    storage.sizeAtCopy = 101;
+
+    await expect(run()).rejects.toThrow(FileSizeMismatch);
+    expect(await files.findById(fileId)).toBeNull();
+    expect(storage.objects.size).toBe(0);
+    expect(storage.kept.size).toBe(0);
+  });
+
   it('confirmar dos veces devuelve el mismo archivo sin volver a mirar el almacenamiento', async () => {
     upload(100);
     await run();
@@ -85,6 +116,7 @@ describe('ConfirmFileUpload', () => {
     await expect(run()).rejects.toThrow(FileSizeMismatch);
     expect(await files.findById(fileId)).toBeNull();
     expect(storage.objects.size).toBe(0);
+    expect(storage.kept.size).toBe(0);
     await expect(registerPdf()).resolves.not.toBe(fileId);
   });
 
