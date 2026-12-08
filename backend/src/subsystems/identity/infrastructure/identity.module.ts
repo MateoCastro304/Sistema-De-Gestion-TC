@@ -11,6 +11,7 @@ import { CreateEmployee } from '../core/application/use-cases/create-employee.us
 import { GetEmployeeById } from '../core/application/use-cases/get-employee-by-id.use-case';
 import { ListEmployees } from '../core/application/use-cases/list-employees.use-case';
 import { AuthenticateUser } from '../core/application/use-cases/authenticate-user.use-case';
+import { ChangePassword } from '../core/application/use-cases/change-password.use-case';
 import { Logout } from '../core/application/use-cases/logout.use-case';
 import { RefreshSession } from '../core/application/use-cases/refresh-session.use-case';
 import { EmployeeRepository } from '../core/domain/ports/employee.repository';
@@ -29,6 +30,7 @@ import { loginLockTiers } from './config/login-lock-tiers';
 import { BcryptPasswordHasher, DEFAULT_BCRYPT_COST } from './external/bcrypt-password-hasher';
 import { JwtTokenIssuer } from './external/jwt-token-issuer';
 import { AuthController } from './http/controllers/auth.controller';
+import { ChangePasswordController } from './http/controllers/change-password.controller';
 import { EmployeesController } from './http/controllers/employees.controller';
 import { UsersController } from './http/controllers/users.controller';
 import { PermissionsGuard } from './http/guards/permissions.guard';
@@ -57,12 +59,13 @@ const readerOf = (config: ConfigService) => (key: string) => {
       useFactory: (config: ConfigService) => ({ secret: config.getOrThrow<string>('JWT_SECRET') }),
     }),
   ],
-  controllers: [AuthController, EmployeesController, UsersController],
+  controllers: [AuthController, ChangePasswordController, EmployeesController, UsersController],
   providers: [
     AuthenticateUser,
     AuthenticateRequest,
     RefreshSession,
     Logout,
+    ChangePassword,
     CreateEmployee,
     GetEmployeeById,
     ListEmployees,
