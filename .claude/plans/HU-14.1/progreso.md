@@ -1,6 +1,6 @@
 # Progreso — HU-14.1 Registrar Ítem de Cotización
 
-Estado: esperando-aprobacion (paso 5)
+Estado: esperando-aprobacion (paso 6)
 Plan aprobado: sí (2026-12-07)
 Rama: feature/register-quote-item-back
 HU: `docs/dominio/historias-de-usuario/sprint3/hu-14.1-registrar-item-de-cotizacion.md`
@@ -24,7 +24,7 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 2 | **Módulo `customers` · casos de uso de la pieza:** puerto `PartRepository`, registrar según `mode`, buscar por plano, listar sin plano, eliminar sin uso + fake en memoria + specs | `customers/core/domain/ports/**`, `customers/core/application/**`, `customers/infrastructure/persistence/in-memory/**` | `verificar.mjs --rapido` | ✅ | 2026-12-07 |
 | 3 | **Módulo `quoting` · dominio:** `Quotation`, `QuoteItem`, componentes, cálculo de costos y precios (RN28, D-71), errores + specs | `quoting/core/domain/**` | `verificar.mjs --rapido` | ✅ | 2026-12-07 |
 | 4 | **Módulo `quoting` · casos de uso:** puertos (cotización, piezas, catálogo, documentos del ítem, encabezado), registrar, modificar y eliminar ítem, obtener la cotización completa y buscar piezas de la fábrica (Strategy) + fakes + specs | `quoting/core/domain/ports/**`, `quoting/core/application/**`, `quoting/infrastructure/persistence/in-memory/**` | `verificar.mjs --rapido` | ✅ | 2026-12-07 |
-| 5 | **Módulo `files` · dominio y casos de uso:** `StoredFile`, puerto `FileStoragePort` (`signedReadUrl(key, ttl)`), vincular archivos a una pieza, describir archivos + fake + specs | `files/core/**`, `files/infrastructure/persistence/in-memory/**` | `verificar.mjs --rapido` | ⏳ | |
+| 5 | **Módulo `files` · dominio y casos de uso:** `StoredFile`, puerto `FileStoragePort` (`signedReadUrl(key, ttl)`), vincular archivos a una pieza, describir archivos + fake + specs | `files/core/**`, `files/infrastructure/persistence/in-memory/**` | `verificar.mjs --rapido` | ✅ | 2026-12-08 |
 | 6 | **Infraestructura de `customers`:** repositorio Prisma de la pieza + mapper; el módulo exporta los casos de uso | `customers/infrastructure/persistence/prisma/**`, `customers.module.ts` | `verificar.mjs --rapido` | ⏳ | |
 | 7 | **Infraestructura de `files`:** repositorio Prisma, adaptador `S3FileStorage` (URL firmada de 1 h, con su unitario), instalación de `@aws-sdk/client-s3` y `@aws-sdk/s3-request-presigner`, carga de `storage.config.ts`, módulo | `files/infrastructure/**`, `backend/package.json`, `backend/src/config/**`, `app.module.ts` | `verificar.mjs --rapido` | ⏳ | |
 | 8 | **Infraestructura de `quoting` · persistencia y ACL:** repositorios Prisma, mappers, adaptadores hacia `customers`, `technical-catalog`, `supplier` y `files` (más el caso de uso de material por id en el catálogo) | `quoting/infrastructure/persistence/prisma/**`, `quoting/infrastructure/acl/**`, `technical-catalog/core/application/**`, módulos | `verificar.mjs --rapido` | ⏳ | |
@@ -56,4 +56,5 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-07 — Paso 3 hecho (dominio de `quoting`, 907 unitarios en verde). El desarrollador aprobó los pasos 3 y 4 juntos; se hace el 4 a continuación con su propio corte.
 - 2026-12-07 — Rediseño pedido por el desarrollador, dentro de los pasos 3 y 4: `SearchFactoryParts` con Strategy (`PartSearchCriteria`); la cotización crea sus ítems (`Quotation.registerItem`, Creator); las reglas de proveedor pasaron a `QuoteItem` y la existencia al puerto `CatalogDirectory.resolve`; el ensamblador es el caso de uso `GetQuotationDetail` y los comandos devuelven `{ quotationId }` (el controller compone comando + consulta). 945 unitarios en verde.
 - 2026-12-07 — Paso 4 hecho (puertos, casos de uso y fakes de `quoting`; 936 unitarios en verde).
+- 2026-12-08 — Paso 5 hecho (`files`: `StoredFile`, `FileRepository`, `LinkFilesToPart`, `GetFileViews`, fakes y specs; 964 unitarios en verde). `FileNotInRequest` (400, `documentIds`) para el archivo de otra solicitud; el no confirmado se trata como `FILE_NOT_FOUND`.
 - 2026-12-07 — Paso 1 aprobado. Paso 2 hecho (puerto, casos de uso y fake de la pieza); se adelantó `files/core/domain/ports/file-storage.port.ts` (aprobado) para que compile el `file.factory.ts` del autor-tests. Autor-tests terminó: 5 archivos de integración y 4 factories.

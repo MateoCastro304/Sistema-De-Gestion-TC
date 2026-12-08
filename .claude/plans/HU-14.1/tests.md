@@ -41,9 +41,9 @@ Rutas de unitarios bajo `backend/src/subsystems/`; las de integración bajo `bac
 | 31 | I | `test/modules/quoting/register-quote-item-validation.int.spec.ts` › POST › it.each números ≤ 0 o con 3 decimales | ⏳ |
 | 32 | I | `test/modules/quoting/register-quote-item-validation.int.spec.ts` › POST › it.each largos máximos de textos | ⏳ |
 | 33 | U | `quoting/core/domain/entities/quote-item.spec.ts` › proveedores › rechaza un proveedor de otro tipo o dado de baja (el caso de uso lo propaga: `register-quote-item.use-case.spec.ts`) | ✅ |
-| 34 | U | `files/core/application/use-cases/link-files-to-part.use-case.spec.ts` › archivo que no es de la solicitud | ⏳ |
-| 35 | U | `files/core/application/use-cases/link-files-to-part.use-case.spec.ts` › archivo de otra pieza → FileBelongsToOtherPart | ⏳ |
-| 36 | U | `files/core/application/use-cases/link-files-to-part.use-case.spec.ts` › asocia a la pieza los archivos sin pieza | ⏳ |
+| 34 | U | `files/core/domain/entities/stored-file.spec.ts` › linkToPart › rechaza el archivo de otra solicitud (regla de la entidad) | ✅ |
+| 35 | U | `files/core/domain/entities/stored-file.spec.ts` › linkToPart › rechaza el archivo que ya es de otra pieza; el caso de uso lo cubre en su spec › rechaza el pedido entero | ✅ |
+| 36 | U | `files/core/application/use-cases/link-files-to-part.use-case.spec.ts` › asocia a la pieza los archivos sin pieza y los guarda | ✅ |
 | 37 | U | `quoting/core/domain/entities/quote-item.spec.ts` › create › ítem solo con material | ✅ |
 | 38 | U | `quoting/core/domain/entities/quote-item.spec.ts` › price › lote una vez y por unidad por la cantidad | ✅ |
 | 39 | U | `quoting/core/domain/entities/quote-item.spec.ts` › price › pintura y repuestos | ✅ |
@@ -98,7 +98,7 @@ Rutas de unitarios bajo `backend/src/subsystems/`; las de integración bajo `bac
 | 88 | → | cubierto por el escenario 86 | — |
 | 89 | → | cubierto por el escenario 86 | — |
 | 90 | → | cubierto por el escenario 86 | — |
-| 91 | U | `files/core/application/use-cases/link-files-to-part.use-case.spec.ts` › archivo inexistente (en integración, cubierto por el 86) | ⏳ |
+| 91 | U | `files/core/application/use-cases/link-files-to-part.use-case.spec.ts` › rechaza el archivo inexistente y no guarda nada (en integración, cubierto por el 86) | ✅ |
 | 92 | U | `quoting/core/application/use-cases/modify-quote-item.use-case.spec.ts` › rechaza el material, tipo de proceso o proveedor inexistente | ✅ |
 | 93 | U | `quoting/core/domain/entities/quote-item.spec.ts` › modify › pintura incompleta sin pintura previa | ✅ |
 | 94 | U | `quoting/core/domain/entities/quote-item.spec.ts` › modify › pintura incompleta con pintura previa | ✅ |
