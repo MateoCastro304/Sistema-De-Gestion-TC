@@ -179,7 +179,7 @@ En conjunto hay hoy unas 230 pruebas unitarias contra unas 60 de integración, s
 Otros puntos pendientes de la suite:
 
 - **`expectList` desactualizado.** En `envelopes.ts` espera un array plano, pero los listados devuelven `{ items, total, page, limit }`. No lo usa ningún test.
-- **Sin autenticación.** `test/shared/auth/login-as.ts` está comentado porque todavía no existe el módulo de sesión. Cuando exista, cada endpoint suma un 401 y un 403 representativos.
+- **Autenticación.** Los tests de integración inician sesión de verdad con `signInAs` (`test/shared/harness/auth.ts`). Cada endpoint suma un 401 y, si exige un permiso, un 403 representativos, y `authorization.int.spec.ts` comprueba además que ninguna ruta registrada quede abierta. `test/shared/auth/login-as.ts` sigue comentado y sin uso: es de antes del módulo de sesión y se puede borrar.
 
 ---
 

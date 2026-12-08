@@ -20,6 +20,20 @@ describe('NewPassword', () => {
     expect(NewPassword.create(value).getValue()).toBe(value);
   });
 
+  it('measures the 72 limit in bytes: 72 bytes of accented letters are accepted', () => {
+    const value = `${'é'.repeat(35)}1`;
+
+    expect(value.length).toBe(36);
+    expect(NewPassword.create(value).getValue()).toBe(value);
+  });
+
+  it('rejects a password over 72 bytes even when it has fewer than 72 characters', () => {
+    const value = `${'é'.repeat(36)}1`;
+
+    expect(value.length).toBe(37);
+    expect(rejection(value).message).toBe('La contraseña admite como máximo 72 caracteres');
+  });
+
   it('keeps the text as given, with its spaces', () => {
     expect(NewPassword.create(' Torno 2026 ').getValue()).toBe(' Torno 2026 ');
   });
