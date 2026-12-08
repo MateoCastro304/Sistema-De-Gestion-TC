@@ -84,6 +84,7 @@ Cada escenario va **una sola vez**, en el nivel más bajo que lo puede demostrar
 | 57 | → | ya cubierto por escenario 50 (misma regla de ruta) | — |
 | 58 | I | `INT-REQ` › `GET /quotation-requests` › orden descendente y `documentCounts` | ⏳ |
 | 59 | I | `INT-REQ` › `GET /quotation-requests` › `search` por código, encargado, fábrica, pedido y descripción | ⏳ |
+| 59 | U | `find-matching-managers.use-case.spec.ts` (nombre, apellido, fábrica, acentos y dados de baja) y `list-quote-requests.use-case.spec.ts` (suma las coincidencias) | ✅ |
 | 60 | → | ya cubierto por escenario 59 (fila sin coincidencias) | — |
 | 61 | I | `INT-REQ` › `GET /quotation-requests` › 400 por `page`, `limit` o `search` inválidos | ⏳ |
 | 62 | I | `INT-REQ` › `GET /quotation-requests/{id}` › devuelve el recurso completo | ⏳ |
@@ -157,7 +158,9 @@ tamaño, extensión) lo toma `DP`/DTO antes de leer la solicitud, salvo el segun
   - `bucketName(): string`
   - `createUploadUrl(key: string, contentType: string, expiresInSeconds: number): Promise<{ url: string; headers: Record<string, string>; expiresAt: Date }>`
   - `statObject(key: string): Promise<{ sizeBytes: number } | null>` (`null` si el original no está subido)
-  - `deleteObject(key: string): Promise<void>` (borrar un objeto que no existe no es error)
+  - `keepObject(key: string): Promise<{ bucket: string; sizeBytes: number }>` (al confirmar copia lo subido al
+    contenedor definitivo; `bucketName()` es el de subidas)
+  - `deleteObject(key: string): Promise<void>` (lo subido y su copia; borrar un objeto que no existe no es error)
   El fake debe permitir, por archivo, simular "subido con tamaño X" y "no subido" (escenarios 53, 54, 88, 89,
   100) y registrar qué claves se borraron (46, 97).
 - Cómo se reemplaza: `startTestApp([{ provide: FileStoragePort, useValue: fake }])`.

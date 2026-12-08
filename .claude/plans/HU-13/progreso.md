@@ -1,6 +1,6 @@
 # Progreso — HU-13 Registrar solicitud de cotización
 
-Estado: esperando-aprobacion (paso 6)
+Estado: esperando-aprobacion (paso 7)
 Plan aprobado: sí (2026-12-07)
 Rama: feat/hu-13-registrar-solicitud-cotizacion
 HU: `docs/dominio/historias-de-usuario/sprint3/hu-13-registrar-solicitud-de-cotizacion.md`
@@ -25,8 +25,8 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 3 | Subsistema `files`: entidad, `FileStoragePort`, `FileRepository`, casos de uso de registro y confirmación + specs (fakes en memoria) | `subsystems/files/core/**`, `subsystems/files/infrastructure/persistence/in-memory/**` | `verificar.mjs --rapido` | ✅ | sí |
 | 4 | Puertos y casos de uso de `quoting` + specs con fakes: alta, listado, detalle, asignables, pedir subida, confirmar | `subsystems/quoting/core/domain/ports/**`, `core/application/**`, `infrastructure/persistence/in-memory/**` | `verificar.mjs --rapido` | ✅ | sí |
 | 5 | Casos de uso que `quoting` consume en `customers` e `identity` (`FindRequester`, `ListActiveUsersByRole`) + método de repositorio + specs | `subsystems/customers/**`, `subsystems/identity/**` (ver detalle en el plan) | `verificar.mjs --rapido` | ✅ | |
-| 6 | Persistencia: repositorios Prisma de `quoting` y `files` + mappers (sin cambio de esquema) | `subsystems/quoting/infrastructure/persistence/prisma/**`, `subsystems/files/infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ⏳ | |
-| 7 | Almacenamiento: adaptador de `FileStoragePort` (S3) y configuración. SDK de AWS aprobado | `subsystems/files/infrastructure/external/**`, `config/**`, `package.json` | `verificar.mjs --rapido` | ⏳ | |
+| 6 | Persistencia: repositorios Prisma de `quoting` y `files` + mappers (sin cambio de esquema) | `subsystems/quoting/infrastructure/persistence/prisma/**`, `subsystems/files/infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ✅ | sí |
+| 7 | Almacenamiento: adaptador de `FileStoragePort` (S3) y configuración. SDK de AWS aprobado | `subsystems/files/infrastructure/external/**`, `config/**`, `package.json` | `verificar.mjs --rapido` | 🔄 | |
 | 8 | HTTP y módulos: DTO, controllers, mappers de respuesta, ACL, `QuotingModule`, `FilesModule`, `AppModule` | `subsystems/quoting/infrastructure/{http,acl}/**`, `*.module.ts`, `app.module.ts` | `verificar.mjs --rapido` | ⏳ | |
 | 9 | Limpieza a las 24 h: `PurgeUnconfirmedFiles`, tarea programada, métodos de repositorio (puerto, memoria y Prisma), `@nestjs/schedule` + specs | `subsystems/files/**`, `app.module.ts`, `package.json` | `verificar.mjs --rapido` | ⏳ | |
 | 10 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ⏳ | |
@@ -119,7 +119,18 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 - 2026-12-07 — Revisados los cambios posteriores al merge: aprobados. Aprobado `immutable_unaccent` para el escenario 59. Sin operaciones destructivas sobre la base local: ni `make db-reset` ni migraciones, por ahora.
 
+- 2026-12-07 — Base local actualizada (opción A) y verificada. Aprobado el paso 6, por partes: 6a `files`, 6b `quoting`, 6c índice. Sin aplicar migraciones, sin commits ni push; revisar antes de cada avance.
+
+- 2026-12-07 — Aprobado el paso 6b, solo en `quoting`. Los problemas fuera de la HU se informan y no se corrigen sin consultar.
+
+- 2026-12-07 — Aprobado completar la búsqueda por encargado y fábrica antes del 6c (en `customers` y `quoting`, sin adaptador, sin migraciones y sin operaciones sobre la base local). El respaldo se documenta aparte.
+
 ## Pendientes
+
+- Paso 8: el adaptador `RequesterDirectory` implementa `findMatching` con `FindMatchingManagers` (exportado por `customers`).
+- Incidencia independiente: los respaldos no restauran completos (A-08 en `docs/seguimiento/pendientes-actuales.md`). No resolverla en esta HU.
+- Paso 8: validar que el id de archivo de la ruta sea un UUID antes de llegar al repositorio.
+- Fuera de la HU: `supplier` y `customers` leen `meta.target` en los `P2002`, que con el adaptador `pg` llega vacío. Propuesto como arreglo aparte.
 
 - Paso 12: documentar en `backend.md` la excepción de borrado físico (autorizada).
 - Paso 9: las 24 h como constante configurable.
@@ -129,7 +140,6 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - Paso 8: el adaptador a `customers` pasa `code`, `cuit` y `paymentTerms` de `FindRequester`; los DTO acotan los ids al rango de un entero.
 - Paso 6: `search` sin acentos sobre nombre de encargado y de fábrica (escenario 59) con `immutable_unaccent`, sin migración nueva (aprobado).
 - Paso 6: los repositorios usan la tabla `status` (ADR-016), buscando por `(scope, name)`.
-- Paso 6: índice `file_request_pdf_key` (aprobado). Verificar columnas, tipos e `is_active` en PostgreSQL antes; el desarrollador genera la migración; actualizar `cambios-bdd-sprint3.md` L472.
 - Paso 8: el filtro global no emite `code: INTERNAL_SERVER_ERROR` en los 500; propuesta de agregarlo, a la espera de aprobación.
 
 ## Bitácora
@@ -142,3 +152,13 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-07 — Integrado `origin/develop` (merge `8b0bbce`, sin conflictos). `FindRequester` adaptado, DOC-23 resuelta. Cliente de Prisma regenerado. `--rapido` en verde (918/918), lint y formato en verde; integración sin correr.
 - 2026-12-07 — Integración autorizada y corrida sobre la base descartable (con `DATABASE_URL` inválida como respaldo): 417/418; falla solo el `ECONNRESET` previo de `authorization.int.spec.ts`. Base local sin cambios.
 - 2026-12-07 — `ECONNRESET` corregido (aprobado): `startTestApp` usa `app.listen(0, '127.0.0.1')`; lo aplicó `autor-tests` por el guardia G10. `authorization.int.spec.ts` 5/5 y la integración completa 418/418. Sin commitear: va en un commit aparte de HU-13.
+- 2026-12-07 — Base local: el desarrollador elige la opción A (vaciar fábricas y encargados, `migrate-deploy`, `seed`, `populate`). Respaldo en `~/tc-local.dump`. El borrado y la migración los ejecuta el desarrollador.
+- 2026-12-07 — Paso 6a hecho: `PrismaFileRepository` y `StoredFilePrismaMapper`. Reconocimiento del `P2002` probado en un PostgreSQL temporal. `--rapido` en verde (921/921), lint y formato en verde; las consultas se prueban contra la base en el paso 10.
+- 2026-12-07 — Paso 6b (parte propia) hecho: `PrismaQuoteRequestRepository` y `QuoteRequestPrismaMapper`. `--rapido` 923/923, lint y formato en verde; 24 comprobaciones de 6a y 6b sobre una copia temporal de la base, todas bien.
+- 2026-12-07 — Paso 6b completo: `FindMatchingManagers`, `RequesterDirectory.findMatching` y filtro en el repositorio. `--rapido` 936/936, lint y formato en verde; 13 comprobaciones del SQL en un PostgreSQL temporal.
+- 2026-12-07 — Paso 6c hecho: índice `file_request_pdf_key` en `20261208024144_sprint3_request_pdf_unique` (creada vacía por el desarrollador), comentarios en `schema.prisma` y `cambios-bdd-sprint3.md`. Sin aplicar: la corre el desarrollador. `prisma validate` y `--rapido` (936/936) en verde.
+- 2026-12-07 — El desarrollador aplicó la migración con `make migrate-deploy`. Verificado en solo lectura: 17/17 aplicadas e índice `file_request_pdf_key` único, válido y con la definición acordada.
+- 2026-12-08 — Aprobado el paso 7 con la opción B (dos buckets), por partes: 7a núcleo, 7b paquetes, 7c adaptador. Sin tocar AWS ni producción.
+- 2026-12-08 — Paso 7a escrito (puerto con `keepObject`, entidad, confirmación, repositorio, fake y specs). Verificado: `--rapido` 939/939, lint y formato en verde. Falta aprobar 7b y 7c.
+- 2026-12-08 — Pendiente de despliegue: en AWS, dos buckets, CORS, expiración en el de subidas y permisos de lectura, escritura, borrado y listado en los dos.
+- 2026-12-08 — Paso 7b hecho: `@aws-sdk/client-s3` y `@aws-sdk/s3-request-presigner` 3.1186.0 (26 paquetes nuevos, sin vulnerabilidades nuevas). `--rapido` 939/939, lint y formato en verde. npm 10 quitó 10 campos `libc` del lockfile (a decidir si se restauran).
