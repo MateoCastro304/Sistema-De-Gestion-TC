@@ -11,6 +11,15 @@ export interface LoginRequest {
   password: string
 }
 
+/**
+ * Cuerpo de `POST /auth/change-password` (CU-54). "Repetir nueva contraseña"
+ * se compara en el formulario: a la API llega una sola contraseña nueva.
+ */
+export interface ChangePasswordRequest {
+  currentPassword: string
+  newPassword: string
+}
+
 /** El usuario de la sesión: misma forma que `GET /users/{userId}`. */
 export interface SessionUser {
   id: number

@@ -10,7 +10,7 @@ shared/
 ├── components/
 │   ├── ui/             # Button, Input, FieldLabel, Select, Table, Modal, PageHero... (todo por index.ts)
 │   ├── feedback/       # EmptyState
-│   └── forms/          # (vacía por ahora)
+│   └── forms/          # PasswordField
 ├── hooks/              # usePagedList
 ├── lib/                # cn, cuit, dates, formatPhone, heroPhoto, money, normalizeText, rowTone
 ├── mocks/              # Helpers de los mocks de MSW (solo desarrollo y tests)
@@ -38,6 +38,7 @@ shared/
 | Un botón de eliminar                                         | `<TrashButton />`                     | `@/shared/components/ui`                |
 | El ícono del tacho de basura                                 | `<IconTrash />`                       | `@/shared/components/ui`                |
 | Un campo de texto con label, error y ayuda                   | `<Input />`                           | `@/shared/components/ui`                |
+| Un campo de contraseña con el ojo para mostrarla (y, si hace falta, "Generar") | `<PasswordField />` | `@/shared/components/forms/PasswordField` |
 | El rótulo de un campo que no es `Input` (un `Select`, un textarea, un grupo) | `<FieldLabel />` | `@/shared/components/ui` |
 | Un desplegable                                               | `<Select />` (no `<select>` nativo)   | `@/shared/components/ui`                |
 | Un casillero de selección                                    | `<CheckBox />`                        | `@/shared/components/ui`                |
@@ -457,9 +458,15 @@ No lo uses en un listado que pagina el backend (Encargados, Proveedores): ahí l
 
 El backend guarda los teléfonos sin separadores y el CUIT de las fábricas en 11 dígitos: por eso los formateadores existen. Nunca guardes el valor formateado.
 
+### Componentes de formulario (`shared/components/forms/`)
+
+Campos que usa más de una feature y que no son de `ui/`. Se importan por su archivo, no hay `index.ts`.
+
+- **`PasswordField`**: campo de contraseña con su rótulo, el error debajo y el botón del ojo ("Mostrar contraseña" / "Ocultar contraseña"). `visible` y `onToggleVisible` vienen de afuera, así los campos de un mismo formulario comparten el ojo, como en el prototipo. `onGenerate`, si llega, suma el botón "Generar". `required` pone el "*" y `aria-required`. Recibe `ref`, así que funciona con `register()` de react-hook-form. Lo usan el alta de usuario y "Cambiar contraseña".
+
 ### Carpetas reservadas
 
-`shared/components/forms/` y `shared/types/` existen pero todavía están vacías. Son para componentes de formulario y tipos técnicos que use más de una feature.
+`shared/types/` existe pero todavía está vacía. Es para tipos técnicos que use más de una feature.
 
 ---
 

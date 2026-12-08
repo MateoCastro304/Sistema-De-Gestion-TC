@@ -1,5 +1,5 @@
 import { http } from '@/shared/api/http'
-import type { LoginRequest, SessionResponse } from '../types/session'
+import type { ChangePasswordRequest, LoginRequest, SessionResponse } from '../types/session'
 
 const AUTH = '/auth'
 
@@ -18,4 +18,12 @@ export async function refresh(): Promise<SessionResponse> {
 /** Cierra la sesión en el servidor. Responde 204 siempre y borra la cookie. */
 export async function logout(): Promise<void> {
   await http.post(`${AUTH}/logout`)
+}
+
+/**
+ * Cambia la contraseña del usuario de la sesión (CU-54). Responde 204; la
+ * sesión sigue abierta con el mismo token (D-55).
+ */
+export async function changePassword(input: ChangePasswordRequest): Promise<void> {
+  await http.post(`${AUTH}/change-password`, input)
 }

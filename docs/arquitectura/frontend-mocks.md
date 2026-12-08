@@ -38,7 +38,7 @@ los junta todos:
 | Rubros             | `catalogs/categories/api/categories.{db,mocks}.ts`             | `/categories`                                 |
 | Encargados y fábricas | `catalogs/customers/api/customers.{db,mocks}.ts`            | `/managers`, `/factories`, `/factories/{id}/managers` |
 | Proveedores        | `catalogs/suppliers/api/suppliers.{db,mocks}.ts`               | `/suppliers`                                  |
-| Sesión             | `auth/api/auth.mocks.ts`                                       | `/auth/login`, `/auth/refresh`, `/auth/logout` |
+| Sesión             | `auth/api/auth.mocks.ts`                                       | `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/change-password` |
 | Empleados          | `catalogs/employees/api/employees.{db,mocks}.ts`               | `/employees`                                  |
 | Usuarios           | `catalogs/users/api/users.{db,mocks}.ts`                       | `/users`                                      |
 | Tipos de proceso   | `catalogs/process-types/api/process-types.{db,mocks}.ts`       | `/process-types`, `/exchange-rate`            |
@@ -132,7 +132,9 @@ En `src/shared/mocks/`:
 | `sameText(a, b)` / `containsText(a, b)` / `comparable(texto)` | `text.ts` | Comparar sin mayúsculas, acentos ni espacios repetidos (contrato §4) |
 
 `authorize` recibe los roles de `MODULE_ROLES` (`@/domain/roles`), así los mocks
-usan la misma matriz de permisos que la app.
+usan la misma matriz de permisos que la app. Un endpoint que el contrato deja
+usar a cualquier usuario con sesión, sin importar el rol (por ejemplo
+`POST /auth/change-password`), recibe `ROLE_ORDER`: los seis roles.
 
 Los errores de los endpoints del Sprint 1 no llevan `code` (su backend no lo
 manda); los del contrato sí, con los códigos de su catálogo (§5).

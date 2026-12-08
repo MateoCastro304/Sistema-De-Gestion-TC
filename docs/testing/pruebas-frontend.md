@@ -57,7 +57,8 @@ frontend/
     │   ├── session.ts             # usuarios de ejemplo y sesión precargada
     │   └── routes.ts              # todas las URLs que usan los tests
     ├── auth/
-    │   └── session.e2e.spec.ts            # Sprint 2: ingreso, cierre de sesión, acceso por rol
+    │   ├── session.e2e.spec.ts            # Sprint 2: ingreso, cierre de sesión, acceso por rol
+    │   └── change-password/change-password.e2e.spec.ts # Sprint 3: cambiar contraseña
     └── catalogs/
         ├── categories/categories.e2e.spec.ts      # Sprint 1: rubros
         ├── customers/customers.e2e.spec.ts        # Sprint 1: encargados
@@ -160,6 +161,7 @@ y cada feature se dio por terminada al llevar su archivo a verde.
 | Feature      | Archivo                                       | Casos de uso | Qué cubre |
 | ------------ | --------------------------------------------- | ------------ | --------- |
 | Cotizaciones | `quotations/quotations/quotations.e2e.spec.ts` | CU-14 (DTC-1) | 29 tests. Datos generales: alta desde una solicitud Pendiente, asignada a otro EC, segunda cotización, número no reutilizado, solicitud cerrada, campos vacíos e inválidos, valor del dólar propuesto o caído (502), cancelar, datos y documentación de la solicitud, acceso denegado (ERP y JT, un test por usuario). Carga del borrador: retomar, salir, editar datos generales (con y sin cambios, inválidos), emitida sin acciones, eliminar (única o no, cancelar), emitir (vencimiento en días hábiles con el reloj fijo en el viernes 20/11/2026, sin ítems, sin condición de pago, cancelar). Escenarios sin test, en `.claude/plans/HU-14/tests-front.md` |
+| Cambiar contraseña | `auth/change-password/change-password.e2e.spec.ts` | CU-54 (DTC-214) | 12 tests. Cambio exitoso con aviso, la anterior deja de servir y la nueva sí (cierra sesión y reingresa sin recargar), la sesión sigue abierta, actual incorrecta, confirmación distinta y campos vacíos sin llamar a la API, cada mensaje de la política (8 caracteres, número, los dos, máximo 72), nueva igual a la actual y un rol sin módulos (JT). Escenarios sin test, en `.claude/plans/HU-54/tests-front.md` |
 | Condiciones comerciales | `quotations/commercial-conditions/commercial-conditions.e2e.spec.ts` | CU-14.3 (DTC-229) | 24 tests. Condición sugerida de la fábrica o a mano, carga completa con vista previa y resumen (escenario 1), sin descuentos ni seña con redondeo, validaciones (obligatoria, solo espacios, motivo y porcentaje juntos, rango, 0,01 y 99,99, tres decimales, tope de 200), recálculo de la seña, modificar y quitar descuentos, cancelar con y sin cambios, sin ítems (botón deshabilitado), emitida, inexistente y acceso denegado (ERP, JT, ER, AT y AS, un test por usuario). Escenarios sin test, en `.claude/plans/HU-14.3/tests-front.md` |
 
 - Los mocks vuelven a la semilla con cada `page.goto`. Para seguir en la misma
@@ -190,6 +192,11 @@ archivo pasa a verde (así se hicieron los del Sprint 2).
   [frontend-mocks.md](../arquitectura/frontend-mocks.md#lo-que-no-está-mockeado).
 - Los tests corren sólo en Chromium y en escritorio. El menú de celular no está
   cubierto.
+- **Timeouts por paralelismo:** en algunas máquinas, con la cantidad de workers
+  por defecto (también dentro de `node scripts/verificar.mjs --front`) el dev
+  server no da abasto y muchos tests se cortan en `page.goto`. Con
+  `npx playwright test --workers=1` la suite entera pasa (167 tests, unos 24
+  minutos).
 - **Paginación sin probar** en Empleados, Usuarios y Materiales: las semillas
   tienen menos de 20 registros y no llegan a una segunda página.
 - **Sólo de la API, sin test de pantalla:** el rol inexistente en `GET /users`

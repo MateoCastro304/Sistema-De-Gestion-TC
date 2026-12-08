@@ -19,7 +19,7 @@ frontend/src/
 │   └── mocks/              # Junta los *.mocks.ts de cada feature para MSW (ver docs/arquitectura/frontend-mocks.md)
 │
 ├── features/               # Un módulo por área de negocio
-│   ├── auth/               # Sesión: ingreso y cierre
+│   ├── auth/               # Sesión: ingreso, cierre y cambio de contraseña (ventana del menú de usuario)
 │   ├── catalogs/           # Catálogos (ABM de datos maestros)
 │   │   ├── panels/         # Paneles de tarjetas "Clientes", "Gestión" y "Administración" (navegación)
 │   │   ├── categories/     # Rubros
@@ -39,7 +39,7 @@ frontend/src/
 │   ├── api/                # Cliente HTTP, ApiError, paginación, queryClient
 │   ├── components/
 │   │   ├── ui/             # Button, Input, Table, Modal, PageHero... (exporta por index.ts)
-│   │   ├── forms/          # (vacía por ahora)
+│   │   ├── forms/          # PasswordField
 │   │   └── feedback/       # EmptyState
 │   ├── hooks/              # usePagedList
 │   ├── lib/                # Funciones puras: cn, cuit, formatPhone, normalizeText...

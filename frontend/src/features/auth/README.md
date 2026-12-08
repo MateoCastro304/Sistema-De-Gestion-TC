@@ -1,6 +1,6 @@
-# Sesión: iniciar y cerrar sesión (DTC-33 CU-53, DTC-32 CU-52)
+# Sesión: iniciar y cerrar sesión, cambiar la contraseña (DTC-33 CU-53, DTC-32 CU-52, DTC-214 CU-54)
 
-Este módulo resuelve el ingreso al sistema con nombre de usuario y contraseña, y todo lo que necesita una sesión abierta: guardar el token, renovarlo cuando vence, volver al ingreso cuando la sesión termina, cerrarla a mano y mostrar sólo lo que permiten los roles. La fuente de verdad es el contrato del Sprint 2 ([`API_CONTRACT_SPRINT_2.md`](../../../../docs/api-contract/API_CONTRACT_SPRINT_2.md), §3.1 y §4 "Sesión" y "Autorización").
+Este módulo resuelve el ingreso al sistema con nombre de usuario y contraseña, y todo lo que necesita una sesión abierta: guardar el token, renovarlo cuando vence, volver al ingreso cuando la sesión termina, cerrarla a mano, cambiar la contraseña propia y mostrar sólo lo que permiten los roles. La fuente de verdad es el contrato vigente (`docs/api-contract/API_CONTRACT_SPRINT_<n>.md` con el `<n>` más alto, §3.1 y §4 "Sesión" y "Autorización").
 
 ## Cómo funciona
 
@@ -17,6 +17,7 @@ Este módulo resuelve el ingreso al sistema con nombre de usuario y contraseña,
 | Cierre manual | "Cerrar sesión" está **una sola vez**, en el menú de usuario de la topbar, que es parte del marco (`AppLayout`) y se ve en todas las pantallas. Llama a `POST /auth/logout` (responde `204` siempre), descarta el token, vacía la caché de datos y deja "Cerraste sesión correctamente"; al quedar sin usuario, `RequireSession` lleva al ingreso. Si la llamada falla (sin red), la sesión sigue abierta y se avisa con un toast | `app/layouts/UserMenu.tsx`, `SessionProvider.tsx` (`logout`), `api/auth.api.ts` |
 | Datos sin guardar | Un formulario con cambios avisa con `useUnsavedChanges(isDirty)`. Si el menú ve el aviso, "Cerrar sesión" pide confirmar ("Se van a perder los datos que no guardaste."); si el usuario cancela, no se llama a la API | `app/providers/UnsavedChangesContext.ts`, `UserMenu.tsx` |
 | Menú y paneles | Sólo muestran los módulos que permiten los roles (`canAccess()` de `domain/roles.ts`) | `app/layouts/AppLayout.tsx`, `catalogs/panels/` |
+| Cambiar contraseña | "Cambiar contraseña", en el menú de usuario y para cualquier rol, abre una ventana con "Contraseña actual", "Nueva contraseña" y "Repetir nueva contraseña". En el cliente sólo se marcan los vacíos y la confirmación distinta ("Las contraseñas nuevas no coinciden", también mientras se escribe), sin llamar a la API. La política de la nueva, la actual incorrecta y la reutilizada vienen de `POST /auth/change-password` (`400` con `VALIDATION_ERROR`, `INVALID_CURRENT_PASSWORD` o `PASSWORD_REUSED`) y se marcan en el campo que dice `details`. Con `204` cierra la ventana y avisa "Contraseña actualizada. La anterior ya no sirve para ingresar."; la sesión sigue abierta con el mismo token | `components/ChangePasswordModal.tsx`, `schemas/change-password.schema.ts`, `api/auth.queries.ts` (`useChangePassword`), `app/layouts/UserMenu.tsx` |
 
 `shared/` no puede importar features, así que `http.ts` no conoce `auth/`: `SessionProvider` le pasa con `configureSession()` cómo renovar el token y qué hacer cuando la sesión termina.
 
@@ -104,12 +105,27 @@ Los tests de cerrar sesión están en dos `describe`:
 | 4. Cierre con datos sin guardar | "pide confirmación si hay datos sin guardar" y '"Seguir acá" mantiene la pantalla y los datos' (esperan a DTC-28) |
 | 5. Sesión ya expirada | "con la sesión ya vencida cierra sin mostrar errores" |
 
+### Cobertura de DTC-214 (cambiar contraseña)
+
+Doce tests en `e2e/auth/change-password/change-password.e2e.spec.ts` (`@sprint3`), con `fpaz` (EC) y `rsanchez` (JT, un rol sin módulos). El escenario por escenario está en `.claude/plans/HU-54/tests-front.md`.
+
+| Criterio | Test |
+| --- | --- |
+| CA-3.1 Cambio exitoso | "cambia la contraseña, cierra la ventana y avisa…", "después del cambio, la anterior no sirve para ingresar y la nueva sí" (cierra sesión y reingresa sin recargar, porque los mocks vuelven a la semilla) y "la sesión que hizo el cambio sigue abierta…" |
+| CA-3.2 Actual incorrecta | "con la contraseña actual incorrecta marca el campo y no cierra la ventana" |
+| CA-3.3 Confirmación distinta | "si la confirmación no coincide avisa y no llama a la API" (cuenta los `POST`) |
+| CA-3.4 Política | Tres tests, uno por cada cosa que puede faltar (8 caracteres, un número, los dos), y el máximo de 72 |
+| CA-3.5 Reutilización | "nueva igual a la actual: pide elegir otra" |
+| Campos vacíos y cualquier rol | "con los campos vacíos marca cada uno y no llama a la API" y "un Jefe de Taller también cambia su contraseña desde el menú" |
+
+Sin test en el navegador, porque son del backend: cerrar las demás sesiones del usuario (el mock guarda una sola), que la actual incorrecta no cuente como intento del ingreso, los límites exactos de 8 y 72 y el orden de las validaciones.
+
 ## Límites
 
 - **Escenario 12 en el servidor:** la regla de los 30 segundos de tolerancia después de la rotación (D-47) es del backend y se prueba allá. Del lado del frontend se prueba lo que le toca: un solo refresh a la vez y volver al ingreso si el servidor lo rechaza.
 - **Los tests valen lo que valen los mocks** ([ADR-011](../../../../docs/decisiones/011-frontend-api-mocks.md)): no reemplazan una prueba contra el backend real.
-- **Mostrar u ocultar la contraseña:** el `Input` compartido no admite un botón adentro, así que el campo de contraseña de `LoginPage` se arma con las mismas clases (`form-field`, `form-field__affix`) y lleva el ojito del prototipo.
+- **Mostrar u ocultar la contraseña:** el `Input` compartido no admite un botón adentro, así que el campo de contraseña de `LoginPage` se arma con las mismas clases (`form-field`, `form-field__affix`) y lleva el ojito del prototipo. La ventana de cambiar contraseña usa `PasswordField` de `shared/components/forms/`, el mismo del alta de usuario.
 - **Sin test:** el cambio de roles entre recargas (escenario 10, el mock no puede hacerlo) y el mensaje de respaldo del `403` de `http.ts`.
 - **Contador de inactividad en pantalla:** el contrato describe que el prototipo lo lleva por su cuenta con `inactivityTimeoutSeconds`, pero la historia no lo exige: el cierre llega con el `401 SESSION_EXPIRED` de la siguiente acción.
 - **Administrador del Sistema:** hasta que exista el panel Administración (DTC-28), ve el inicio sin módulos.
-- **Paralelismo:** en algunas máquinas, con la cantidad de workers por defecto el dev server no da abasto y los tests se cortan por tiempo al abrir la página. Con `--workers=2` pasan.
+- **Paralelismo:** en algunas máquinas, con la cantidad de workers por defecto el dev server no da abasto y los tests se cortan por tiempo al abrir la página. Con `--workers=2` suelen pasar; si no, con `--workers=1` pasa la suite entera.
