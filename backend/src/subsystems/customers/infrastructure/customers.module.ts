@@ -38,6 +38,7 @@ import { ListFactories } from '../core/application/use-cases/list-factories.use-
 import { UpdateFactory } from '../core/application/use-cases/update-factory.use-case';
 import { DeactivateFactory } from '../core/application/use-cases/deactivate-factory.use-case';
 import { FindRequester } from '../core/application/use-cases/find-requester.use-case';
+import { FindMatchingManagers } from '../core/application/use-cases/find-matching-managers.use-case';
 
 /**
  * Rubro (Category), Encargado (Manager) y Fábrica (Factory) son un único
@@ -64,6 +65,7 @@ import { FindRequester } from '../core/application/use-cases/find-requester.use-
     UpdateFactory,
     DeactivateFactory,
     FindRequester,
+    FindMatchingManagers,
     { provide: CategoriesRepository, useClass: CategoriesPrismaRepository },
     { provide: ManagerRepository, useClass: PrismaManagerRepository },
     { provide: FactoryRepository, useClass: PrismaFactoryRepository },
@@ -75,6 +77,6 @@ import { FindRequester } from '../core/application/use-cases/find-requester.use-
       inject: [ConfigService],
     },
   ],
-  exports: [FindRequester],
+  exports: [FindRequester, FindMatchingManagers],
 })
 export class CustomersModule {}

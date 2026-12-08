@@ -5,10 +5,7 @@ import {
   QuoteRequestRepository,
 } from '../../../core/domain/ports/quote-request.repository';
 
-/**
- * Fake para los tests unitarios. La búsqueda solo mira los datos de la propia
- * solicitud: la del cliente y la fábrica se prueba contra la base.
- */
+/** Fake para los tests unitarios. */
 export class InMemoryQuoteRequestRepository extends QuoteRequestRepository {
   private readonly rows: QuoteRequestSnapshot[] = [];
 
@@ -41,11 +38,13 @@ export class InMemoryQuoteRequestRepository extends QuoteRequestRepository {
 
   list(query: ListQuoteRequestsQuery): Promise<QuoteRequestPage> {
     const search = query.search?.toLowerCase() ?? '';
+    const requesters = query.matchingRequesters ?? [];
     const found = this.rows
-      .filter((row) =>
-        [`COT-${row.number}`, row.details.getCustomerReference() ?? '', row.details.getDescription()].some((text) =>
-          text.toLowerCase().includes(search),
-        ),
+      .filter(
+        (row) =>
+          [`COT-${row.number}`, row.details.getCustomerReference() ?? '', row.details.getDescription()].some((text) =>
+            text.toLowerCase().includes(search),
+          ) || requesters.some((key) => key.factoryId === row.factoryId && key.managerId === row.managerId),
       )
       .sort((a, b) => b.number - a.number);
     const start = (query.page - 1) * query.limit;

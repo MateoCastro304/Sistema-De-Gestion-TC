@@ -7,7 +7,7 @@ import {
   RequestDocument,
   RequestDocuments,
 } from '../../../domain/ports/request-documents.port';
-import { RequesterDirectory, RequesterProfile } from '../../../domain/ports/requester-directory.port';
+import { RequesterDirectory, RequesterKey, RequesterProfile } from '../../../domain/ports/requester-directory.port';
 import { QuoteRequestDetails } from '../../../domain/value-objects/quote-request-details.vo';
 
 /** Son las 22:00 del 20/11 en Córdoba: en UTC ya es 21/11. */
@@ -50,6 +50,15 @@ export class FakeRequesterDirectory extends RequesterDirectory {
 
   find(): Promise<RequesterProfile | null> {
     return Promise.resolve(this.profile);
+  }
+
+  matching: RequesterKey[] = [];
+  /** Los textos con los que se buscaron encargados. */
+  readonly searches: string[] = [];
+
+  findMatching(search: string): Promise<RequesterKey[]> {
+    this.searches.push(search);
+    return Promise.resolve(this.matching);
   }
 }
 

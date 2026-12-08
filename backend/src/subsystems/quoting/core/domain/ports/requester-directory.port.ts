@@ -23,8 +23,20 @@ export type RequesterProfile = {
   manager: ManagerProfile | null;
 };
 
+/** Un encargado cliente, identificado por su fábrica y su número dentro de ella. */
+export type RequesterKey = {
+  factoryId: number;
+  managerId: number;
+};
+
 /** Los datos vigentes del cliente que pide cotizaciones. */
 export abstract class RequesterDirectory {
   /** `null` si la fábrica no existe. Incluye fábricas y encargados dados de baja. */
   abstract find(factoryId: number, managerId: number): Promise<RequesterProfile | null>;
+
+  /**
+   * Los encargados cuyo nombre y apellido o cuya fábrica contienen el texto, sin
+   * distinguir mayúsculas ni acentos. Incluye a los dados de baja.
+   */
+  abstract findMatching(search: string): Promise<RequesterKey[]>;
 }

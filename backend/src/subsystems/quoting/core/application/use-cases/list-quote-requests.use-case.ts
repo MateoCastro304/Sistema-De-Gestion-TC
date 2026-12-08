@@ -2,8 +2,12 @@ import { Injectable } from '@nestjs/common';
 import type { QuoteRequest } from '../../domain/entities/quote-request.entity';
 import { ListQuoteRequestsQuery, QuoteRequestRepository } from '../../domain/ports/quote-request.repository';
 import { RequestDocument, RequestDocuments } from '../../domain/ports/request-documents.port';
+import { RequesterDirectory } from '../../domain/ports/requester-directory.port';
 import type { DocumentType } from '../../domain/value-objects/document-type';
 import { QuoteRequestAssembler, QuoteRequestParties } from '../quote-request-assembler';
+
+/** Lo que pide el que lista: las coincidencias de encargado las resuelve el caso de uso. */
+export type ListQuoteRequestsInput = Omit<ListQuoteRequestsQuery, 'matchingRequesters'>;
 
 export type QuoteRequestSummary = QuoteRequestParties & {
   request: QuoteRequest;
@@ -24,10 +28,13 @@ export class ListQuoteRequests {
     private readonly requests: QuoteRequestRepository,
     private readonly assembler: QuoteRequestAssembler,
     private readonly documents: RequestDocuments,
+    private readonly requesters: RequesterDirectory,
   ) {}
 
-  async execute(query: ListQuoteRequestsQuery): Promise<QuoteRequestSummaryPage> {
-    const { items, total } = await this.requests.list(query);
+  async execute(query: ListQuoteRequestsInput): Promise<QuoteRequestSummaryPage> {
+    // El nombre del encargado y el de la fábrica son del cliente: se resuelven antes de filtrar.
+    const matchingRequesters = query.search?.trim() ? await this.requesters.findMatching(query.search) : [];
+    const { items, total } = await this.requests.list({ ...query, matchingRequesters });
     const documents = await this.documents.listConfirmed(items.map((request) => request.getId()!));
 
     const summaries = await Promise.all(

@@ -11,9 +11,11 @@ import {
 
 describe('ListQuoteRequests', () => {
   let useCase: ListQuoteRequests;
+  let requests: InMemoryQuoteRequestRepository;
+  let requesters: FakeRequesterDirectory;
 
   beforeEach(() => {
-    const requests = new InMemoryQuoteRequestRepository();
+    requests = new InMemoryQuoteRequestRepository();
     requests.seed(storedRequest(1));
     requests.seed(storedRequest(2, 'PENDING', 'Camisa de bomba'));
     const documents = new FakeRequestDocuments();
@@ -22,8 +24,9 @@ describe('ListQuoteRequests', () => {
       requestDocument({ id: 'b' }),
       requestDocument({ id: 'c' }),
     ];
-    const assembler = new QuoteRequestAssembler(new FakeRequesterDirectory(), new FakeAssigneeDirectory());
-    useCase = new ListQuoteRequests(requests, assembler, documents);
+    requesters = new FakeRequesterDirectory();
+    const assembler = new QuoteRequestAssembler(requesters, new FakeAssigneeDirectory());
+    useCase = new ListQuoteRequests(requests, assembler, documents, requesters);
   });
 
   it('ordena por número descendente y cuenta los documentos por grupo', async () => {
@@ -37,5 +40,24 @@ describe('ListQuoteRequests', () => {
   it('pasa la búsqueda y la paginación al repositorio', async () => {
     await expect(useCase.execute({ page: 1, limit: 20, search: 'camisa' })).resolves.toMatchObject({ total: 1 });
     await expect(useCase.execute({ page: 3, limit: 1 })).resolves.toMatchObject({ items: [], total: 2 });
+  });
+
+  it('suma las solicitudes de los encargados que coinciden, sin repetir y en orden', async () => {
+    requests.seed({ ...storedRequest(3, 'PENDING', 'Buje'), factoryId: 5, managerId: 1 });
+    requests.seed({ ...storedRequest(4, 'PENDING', 'Brida'), factoryId: 5, managerId: 2 });
+    // La 3 coincide por su encargado y la 2 por su descripción.
+    requesters.matching = [{ factoryId: 5, managerId: 1 }];
+
+    const page = await useCase.execute({ page: 1, limit: 20, search: 'camisa' });
+
+    expect(page.items.map((item) => item.request.getId())).toEqual([3, 2]);
+    expect(page.total).toBe(2);
+    expect(requesters.searches).toEqual(['camisa']);
+  });
+
+  it.each([undefined, '', '   '])('no busca encargados si el texto es %j', async (search) => {
+    await useCase.execute({ page: 1, limit: 20, search });
+
+    expect(requesters.searches).toEqual([]);
   });
 });

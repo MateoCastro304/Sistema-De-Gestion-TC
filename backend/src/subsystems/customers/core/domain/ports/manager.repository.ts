@@ -19,6 +19,12 @@ export type ManagerListParams = {
   includeInactive: boolean;
 };
 
+/** Un encargado se identifica por su fábrica y su número dentro de ella. */
+export type ManagerKey = {
+  factoryId: number;
+  managerId: number;
+};
+
 /** A page of managers together with the total count matching the filter. */
 export type ManagerListResult = {
   items: Manager[];
@@ -55,4 +61,10 @@ export abstract class ManagerRepository {
   abstract countActiveByFactories(factoryIds: readonly number[]): Promise<Map<number, number>>;
 
   abstract list(params: ManagerListParams): Promise<ManagerListResult>;
+
+  /**
+   * Todos los encargados, activos o dados de baja, cuyo nombre y apellido o cuyo
+   * nombre de fábrica contienen el texto, sin distinguir mayúsculas ni acentos.
+   */
+  abstract findKeysByName(search: string): Promise<ManagerKey[]>;
 }
