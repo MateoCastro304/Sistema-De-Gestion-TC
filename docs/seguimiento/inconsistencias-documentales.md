@@ -78,7 +78,7 @@ Diferencias entre documentos detectadas durante la reorganización de la documen
 
 ### DOC-07 · Tipos por proveedor
 
-El [modelo de dominio](../dominio/05-modelo-de-dominio.md) asocia cada proveedor con **un** `TipoProveedor`; el [contexto del prototipo](../prototipo/fuente/CONTEXTO.md#sprint-1) admite **varios tipos** por proveedor.
+El [modelo de dominio](../dominio/05-modelo-de-dominio.md) asocia cada proveedor con **un** `TipoProveedor`; el [contexto del prototipo](../prototipo/fuente/CONTEXTO.md) admite **varios tipos** por proveedor.
 
 ## Trazabilidad
 
