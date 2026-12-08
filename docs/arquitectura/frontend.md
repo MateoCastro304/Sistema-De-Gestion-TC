@@ -107,7 +107,7 @@ Esta suite prueba el frontend, no la integración con el backend real ([ADR-012]
 - **Paquete sin dividir.** Toda la aplicación se descarga en un solo archivo de más de 500 kB; las rutas no se cargan de forma diferida.
 - **Pruebas.** Hay pruebas E2E, pero no pruebas unitarias, y la CI todavía no corre ninguna de las dos.
 
-Estos puntos están registrados en [pendientes actuales](../seguimiento/pendientes-actuales.md) (H-03) y en el [backlog de ingeniería](../seguimiento/engineering-backlog.md#4-frontend).
+Estos puntos están registrados en [pendientes actuales](../seguimiento/pendientes-actuales.md) (H-03) y en el [backlog de ingeniería](../seguimiento/devops/backlog-devops.md#4-frontend).
 
 ---
 

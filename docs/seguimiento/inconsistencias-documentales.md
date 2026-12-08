@@ -84,7 +84,7 @@ El [modelo de dominio](../dominio/05-modelo-de-dominio.md) asocia cada proveedor
 
 ### DOC-08 · Decisiones `D-xx`
 
-El dominio marca textos modificados con `🔁 D-01`, `🔁 D-02` y `🔁 D-03` ([convenciones, §2.2](../dominio/00-indice-y-convenciones.md#22-marcas-en-el-texto)), pero no existe un catálogo de esas decisiones: [02-reglas-de-negocio.md](../dominio/02-reglas-de-negocio.md) remitía a un «§4» de `00-indice-y-convenciones.md` que no existe. Además, [pendientes actuales](pendientes-actuales.md) usa `D-02` y `D-03` para decisiones de proceso distintas (merge de PR y promoción a `main`). El [backlog de ingeniería](engineering-backlog.md) usa a su vez `I-01`, `I-02`, `I-04` e `I-05`, identificadores del `pendientes-sprint-1.md` ausente.
+El dominio marca textos modificados con `🔁 D-01`, `🔁 D-02` y `🔁 D-03` ([convenciones, §2.2](../dominio/00-indice-y-convenciones.md#22-marcas-en-el-texto)), pero no existe un catálogo de esas decisiones: [02-reglas-de-negocio.md](../dominio/02-reglas-de-negocio.md) remitía a un «§4» de `00-indice-y-convenciones.md` que no existe. Además, [pendientes actuales](pendientes-actuales.md) usa `D-02` y `D-03` para decisiones de proceso distintas (merge de PR y promoción a `main`). El [backlog de ingeniería](devops/backlog-devops.md) usa a su vez `I-01`, `I-02`, `I-04` e `I-05`, identificadores del `pendientes-sprint-1.md` ausente.
 
 ### DOC-09 · Archivos citados que no existen
 
@@ -92,15 +92,15 @@ El dominio marca textos modificados con `🔁 D-01`, `🔁 D-02` y `🔁 D-03` (
 |---|---|
 | `docs/testing/estrategia-qa.md` | La guía de casos de prueba, eliminada el 22/10/2026. Ya no se cita |
 | `docs/database/README.md`, `docs/prototipo/LEEME.md`, `docs/decisions/decisiones-clientes-fabricas.md`, `docs/seguimiento/pendientes-sprint-1.md`, `docs/seguimiento/inconsistencias-clientes-fabricas.md` | Índice anterior de [docs/README.md](../README.md) |
-| `docs/pendientes-sprint-1.md` | [Pendientes actuales](pendientes-actuales.md) y [backlog de ingeniería](engineering-backlog.md#6-documentación) |
-| `docs/decisiones-clientes-fabricas.md`, `docs/inconsistencias-clientes-fabricas.md` | [Backlog de ingeniería](engineering-backlog.md#6-documentación) |
+| `docs/pendientes-sprint-1.md` | [Pendientes actuales](pendientes-actuales.md) y [backlog de ingeniería](devops/backlog-devops.md#6-documentación) |
+| `docs/decisiones-clientes-fabricas.md`, `docs/inconsistencias-clientes-fabricas.md` | [Backlog de ingeniería](devops/backlog-devops.md#6-documentación) |
 | Fuentes V1.1 (ERS, Casos de Uso, Modelo de Dominio y diagramas `.png`) | Encabezados de `domain/` y del [contexto del prototipo](../prototipo/fuente/CONTEXTO.md) (en `uploads/`) |
 | `docs/Supuestos Sprint 3.md` «del proyecto de diseño» | [LEEME del prototipo](../prototipo/LEEME.md) |
 | `Castro Tornería - Prototipo (un solo archivo).html` (hoy hay `… V3.html` y `… V3.1.html`) | [LEEME del prototipo](../prototipo/LEEME.md) |
 
 ### DOC-10 · Ítems de documentación del backlog de ingeniería
 
-La sección 6 del [backlog de ingeniería](engineering-backlog.md#6-documentación) pide **traducir al inglés** varios documentos «según la regla de `CONTRIBUTING`», pero [CONTRIBUTING](../CONTRIBUTING.MD#idioma) establece hoy que la documentación se escribe en español. Los archivos que menciona ese ítem, salvo `backend/test/README.md`, no existen (ver DOC-09).
+La sección 6 del [backlog de ingeniería](devops/backlog-devops.md#6-documentación) pide **traducir al inglés** varios documentos «según la regla de `CONTRIBUTING`», pero [CONTRIBUTING](../CONTRIBUTING.MD#idioma) establece hoy que la documentación se escribe en español. Los archivos que menciona ese ítem, salvo `backend/test/README.md`, no existen (ver DOC-09).
 
 ### DOC-11 · `make migrate`
 

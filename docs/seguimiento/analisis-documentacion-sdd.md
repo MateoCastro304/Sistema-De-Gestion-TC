@@ -14,7 +14,7 @@ Relevamiento del 22 de octubre de 2026, rama `feature/back-process-types`.
 
 Cuando falta un eslabón, quien programa lo inventa, y lo inventado no se puede revisar contra nada.
 
-Este documento no repite lo que ya está registrado: remite a las [inconsistencias documentales](inconsistencias-documentales.md) (DOC-xx), a los [pendientes actuales](pendientes-actuales.md) y al [backlog de ingeniería](engineering-backlog.md).
+Este documento no repite lo que ya está registrado: remite a las [inconsistencias documentales](inconsistencias-documentales.md) (DOC-xx), a los [pendientes actuales](pendientes-actuales.md) y al [backlog de ingeniería](devops/backlog-devops.md).
 
 **Escala:**
 
@@ -110,7 +110,7 @@ La cadena se corta en cuatro lugares:
 ### P3: mejoran la trazabilidad
 
 - **Plantilla de especificación de endpoint**, para que los contratos de cada sprint tengan la misma forma.
-- **Renumerar el "ADR-011 — Despliegue continuo"** que pide el [backlog §3](engineering-backlog.md#3-despliegue-continuo-rama-propia-adr-propio). Choca con el ADR-011 existente; el próximo número libre es el 015.
+- **Renumerar el "ADR-011 — Despliegue continuo"** que pide el [backlog §3](devops/backlog-devops.md#3-despliegue-continuo-rama-propia-adr-propio). Choca con el ADR-011 existente; el próximo número libre es el 015.
 
 ---
 

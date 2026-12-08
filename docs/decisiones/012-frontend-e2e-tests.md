@@ -8,7 +8,7 @@
 
 ## Contexto y problema
 
-Hasta octubre de 2026 el frontend no tenía pruebas ([backlog de ingeniería](../seguimiento/engineering-backlog.md#4-frontend)). Cada historia de Jira define criterios de aceptación que se ven en pantalla: validaciones de formularios, mensajes de error, registros que no se pueden repetir, bajas bloqueadas y acceso según el rol. Hacía falta una forma de comprobarlos que no dependiera de probar a mano.
+Hasta octubre de 2026 el frontend no tenía pruebas ([backlog de ingeniería](../seguimiento/devops/backlog-devops.md#4-frontend)). Cada historia de Jira define criterios de aceptación que se ven en pantalla: validaciones de formularios, mensajes de error, registros que no se pueden repetir, bajas bloqueadas y acceso según el rol. Hacía falta una forma de comprobarlos que no dependiera de probar a mano.
 
 Las guías de testing de ese momento repartían las pruebas así: unitarias junto al código, de integración y API en `backend/test/`, y E2E en `e2e/`, en la raíz del repositorio, a cargo de QA y contra los servicios de `docker-compose`. Para el frontend preveían Vitest + React Testing Library. Ninguna de esas suites existía para el frontend.
 

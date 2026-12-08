@@ -403,7 +403,7 @@ El dominio **nunca** llama a `new Date()`. Usa un `ClockPort` de `shared/clock/`
 ### Configuración y registro de actividad
 
 - **Validación al arranque.** Toda la configuración sale de variables de entorno y se valida al arrancar (`config/env.validation.ts`). La aplicación no arranca si falta una variable obligatoria.
-- **Id de correlación.** Cada pedido debe llevar uno, y el log debe incluirlo. Está pendiente ([backlog de ingeniería, §7](../seguimiento/engineering-backlog.md#7-robustez-de-producción-antes-de-cargar-datos-reales)).
+- **Id de correlación.** Cada pedido debe llevar uno, y el log debe incluirlo. Está pendiente ([backlog de ingeniería, §7](../seguimiento/devops/backlog-devops.md#7-robustez-de-producción-antes-de-cargar-datos-reales)).
 - **Datos que nunca se registran:** contraseñas, tokens ni el encabezado `Authorization`.
 
 ### Autenticación y autorización
