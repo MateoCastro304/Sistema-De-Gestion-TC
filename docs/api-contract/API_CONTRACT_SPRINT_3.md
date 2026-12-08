@@ -742,10 +742,10 @@ cualquier usuario autenticado, tenga el rol que tenga (actor US).
 }
 ```
 
-| Campo             | Tipo   | Requerido | Restricciones                                                                  |
-| ----------------- | ------ | :-------: | ------------------------------------------------------------------------------ |
-| `currentPassword` | String |    Sí     | "Contraseña actual". No vacía. Se compara tal cual                             |
-| `newPassword`     | String |    Sí     | "Nueva contraseña". Mínimo 8 caracteres, al menos un número (RNF08), máximo 72 |
+| Campo             | Tipo   | Requerido | Restricciones                                                                                 |
+| ----------------- | ------ | :-------: | --------------------------------------------------------------------------------------------- |
+| `currentPassword` | String |    Sí     | "Contraseña actual". No vacía. Se compara tal cual                                            |
+| `newPassword`     | String |    Sí     | "Nueva contraseña". Mínimo 8 caracteres, al menos un número (RNF08), máximo 72 bytes en UTF-8 |
 
 **Lo que resuelve el cliente, no la API**
 
@@ -807,12 +807,16 @@ indica qué requisito falta:
 }
 ```
 
-| Situación               | `field`           | `message`                                                                                                                  |
-| ----------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Actual vacía            | `currentPassword` | "Ingresá tu contraseña actual"                                                                                             |
-| Nueva vacía             | `newPassword`     | "Ingresá la nueva contraseña"                                                                                              |
-| Nueva fuera de política | `newPassword`     | "La contraseña no cumple con los requisitos establecidos. Falta: mínimo 8 caracteres y al menos un número." (lo que falte) |
-| Nueva de más de 72      | `newPassword`     | "La contraseña admite como máximo 72 caracteres"                                                                           |
+| Situación                | `field`           | `message`                                                                                                                  |
+| ------------------------ | ----------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Actual vacía             | `currentPassword` | "Ingresá tu contraseña actual"                                                                                             |
+| Nueva vacía              | `newPassword`     | "Ingresá la nueva contraseña"                                                                                              |
+| Nueva fuera de política  | `newPassword`     | "La contraseña no cumple con los requisitos establecidos. Falta: mínimo 8 caracteres y al menos un número." (lo que falte) |
+| Nueva de más de 72 bytes | `newPassword`     | "La contraseña admite como máximo 72 caracteres"                                                                           |
+
+El tope de 72 se mide en **bytes** (UTF-8), no en caracteres: el algoritmo de hash ignora en
+silencio lo que pasa del byte 72. Con letras comunes y números son lo mismo; con acentos o emojis
+un carácter ocupa más de un byte y el tope se alcanza antes. El texto del mensaje no cambia.
 
 Contraseña actual incorrecta (CA-3.2). La contraseña vigente no cambia:
 

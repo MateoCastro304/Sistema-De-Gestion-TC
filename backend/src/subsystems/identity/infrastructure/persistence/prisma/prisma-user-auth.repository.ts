@@ -40,6 +40,10 @@ export class PrismaUserAuthRepository extends UserAuthRepository {
     return row ? PrismaUserAuthRepository.toDomain(row) : null;
   }
 
+  async changePasswordHash(userId: number, passwordHash: string): Promise<void> {
+    await this.clients.current().user.update({ where: { id: userId }, data: { passwordHash } });
+  }
+
   private static toDomain(row: AuthUserRow): AuthUser {
     // Los roles salen en el orden del prototipo, no en el que se asignaron.
     const roles = [...row.roles].sort((a, b) => a.role.sortOrder - b.role.sortOrder).map((r) => r.role.code);
