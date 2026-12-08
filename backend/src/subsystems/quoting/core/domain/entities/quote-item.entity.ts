@@ -99,7 +99,7 @@ export class QuoteItem {
     private _outsourcedProcesses: OutsourcedProcess[],
     private _painting: PaintingData | null,
     private _spareParts: SparePart[],
-    private readonly _discount: ItemDiscount | null,
+    private _discount: ItemDiscount | null,
     private _lastOwnProcessId: number,
     private _lastOutsourcedProcessId: number,
     private _lastSparePartId: number,
@@ -275,6 +275,11 @@ export class QuoteItem {
     if (changes.documentIds !== undefined) {
       this._documentIds = [...changes.documentIds];
     }
+  }
+
+  /** Reemplaza el descuento propio; `null` lo quita. Se invoca desde `Quotation.applyCommercialConditions`. */
+  applyDiscount(discount: ItemDiscount | null): void {
+    this._discount = discount;
   }
 
   /** Costo de cada componente, redondeado (D-71). Los de lote no dependen de la cantidad del ítem. */

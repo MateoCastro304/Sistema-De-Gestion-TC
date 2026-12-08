@@ -25,6 +25,7 @@ const NAMES: Record<number, string> = {
   [HttpStatus.BAD_REQUEST]: 'Bad Request',
   [HttpStatus.NOT_FOUND]: 'Not Found',
   [HttpStatus.CONFLICT]: 'Conflict',
+  [HttpStatus.UNPROCESSABLE_ENTITY]: 'Unprocessable Content',
 };
 
 /**
@@ -62,6 +63,7 @@ export class QuotingDomainErrorFilter implements ExceptionFilter {
     if (exception.code === 'VALIDATION_ERROR') return HttpStatus.BAD_REQUEST;
     if (exception.code && NOT_FOUND.has(exception.code)) return HttpStatus.NOT_FOUND;
     if (exception.code && CONFLICT.has(exception.code)) return HttpStatus.CONFLICT;
+    if (exception.code === 'QUOTATION_WITHOUT_ITEMS') return HttpStatus.UNPROCESSABLE_ENTITY;
     return HttpStatus.INTERNAL_SERVER_ERROR;
   }
 }

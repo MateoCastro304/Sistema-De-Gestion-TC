@@ -27,6 +27,8 @@ export class QuotationInMemoryRepository implements QuotationRepository {
       currency: quotation.getCurrency(),
       generalDiscountPercentage: quotation.getGeneralDiscountPercentage(),
       downPaymentPercentage: quotation.getDownPaymentPercentage(),
+      paymentTerms: quotation.getPaymentTerms(),
+      generalDiscountReason: quotation.getGeneralDiscountReason(),
       items: quotation.getItems().map((item) => (item.getId() === null ? item.withId(this.nextItemId++) : item)),
     });
     this.quotations.set(saved.getId(), saved);
