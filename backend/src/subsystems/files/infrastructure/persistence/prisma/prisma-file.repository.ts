@@ -1,0 +1,92 @@
+import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { Prisma } from '../../../../../generated/prisma/client';
+import { PrismaClientProvider } from '../../../../../shared/infrastructure/prisma/prisma-client.provider';
+import { FileDocumentType, FileOwner, StoredFile } from '../../../core/domain/entities/stored-file.entity';
+import { FileRepository } from '../../../core/domain/ports/file.repository';
+import { StoredFilePrismaMapper } from './stored-file-prisma.mapper';
+
+/** Los archivos dados de baja (`is_active = false`) no se leen ni ocupan lugar. */
+@Injectable()
+export class PrismaFileRepository extends FileRepository {
+  /** Índice único parcial: un solo `REQUEST_PDF` activo por entidad, confirmado o no. */
+  private static readonly SINGLE_SLOT_INDEX = 'file_request_pdf_key';
+
+  constructor(private readonly clients: PrismaClientProvider) {
+    super();
+  }
+
+  nextId(): string {
+    return randomUUID();
+  }
+
+  async findById(id: string): Promise<StoredFile | null> {
+    const row = await this.clients.current().file.findFirst({
+      where: { id, isActive: true },
+      include: { previewStatus: true },
+    });
+    return row ? StoredFilePrismaMapper.toDomain(row) : null;
+  }
+
+  findByOwnerAndType(owner: FileOwner, documentType: FileDocumentType): Promise<StoredFile[]> {
+    return this.findActive({ entityType: owner.entityType, entityId: owner.entityId, documentType });
+  }
+
+  findConfirmed(entityType: FileOwner['entityType'], entityIds: number[]): Promise<StoredFile[]> {
+    return this.findActive({ entityType, entityId: { in: entityIds }, uploadConfirmedAt: { not: null } });
+  }
+
+  async add(file: StoredFile): Promise<void> {
+    await this.clients.current().file.create({ data: StoredFilePrismaMapper.toCreateData(file) });
+  }
+
+  /**
+   * La garantía ante dos pedidos simultáneos es el índice, no una lectura
+   * previa. No se llama dentro de una transacción: el conflicto la abortaría.
+   */
+  async addIfSlotFree(file: StoredFile): Promise<boolean> {
+    try {
+      await this.add(file);
+      return true;
+    } catch (error) {
+      if (PrismaFileRepository.isSlotConflict(error)) return false;
+      throw error;
+    }
+  }
+
+  async saveConfirmation(file: StoredFile): Promise<boolean> {
+    const { id, uploadConfirmedAt, bucket } = file.toSnapshot();
+    const { count } = await this.clients.current().file.updateMany({
+      where: { id, isActive: true },
+      data: { uploadConfirmedAt, s3Bucket: bucket },
+    });
+    return count > 0;
+  }
+
+  async deleteUnconfirmed(id: string): Promise<void> {
+    // La condición va en el mismo borrado: una confirmación simultánea lo deja sin efecto.
+    await this.clients.current().file.deleteMany({ where: { id, uploadConfirmedAt: null } });
+  }
+
+  private async findActive(where: Prisma.FileWhereInput): Promise<StoredFile[]> {
+    const rows = await this.clients.current().file.findMany({
+      where: { ...where, isActive: true },
+      include: { previewStatus: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map((row) => StoredFilePrismaMapper.toDomain(row));
+  }
+
+  /**
+   * Con el adaptador `pg`, el nombre del índice violado viene en el error del
+   * adaptador y no en `meta.target`: se busca en todo `meta`. Cualquier otro
+   * conflicto de unicidad se propaga.
+   */
+  private static isSlotConflict(error: unknown): boolean {
+    return (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002' &&
+      JSON.stringify(error.meta ?? {}).includes(PrismaFileRepository.SINGLE_SLOT_INDEX)
+    );
+  }
+}
