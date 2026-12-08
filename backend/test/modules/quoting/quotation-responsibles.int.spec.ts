@@ -44,7 +44,11 @@ describe('GET /quotation-responsibles', () => {
       await renameUser(withoutEc.userId, 'Alicia', 'Perez');
       // El asignado a las solicitudes no es responsable de ninguna cotización: no aparece.
       for (const responsible of [active, active, deactivated, withoutEc]) {
-        await createQuotationRecord({ manager: target, assignedUserId: ec.userId, responsibleUserId: responsible.userId });
+        await createQuotationRecord({
+          manager: target,
+          assignedUserId: ec.userId,
+          responsibleUserId: responsible.userId,
+        });
       }
 
       const res = await ec.get('/quotation-responsibles');

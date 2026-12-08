@@ -8,6 +8,8 @@ import { FilesModule } from '../../files/infrastructure/files.module';
 import { SuppliersModule } from '../../supplier/infrastructure/suppliers.module';
 import { TechnicalCatalogModule } from '../../technical-catalog/infrastructure/technical-catalog.module';
 import { GetQuotationDetail } from '../core/application/use-cases/get-quotation-detail.use-case';
+import { ListQuotationResponsibles } from '../core/application/use-cases/list-quotation-responsibles.use-case';
+import { ListQuotations } from '../core/application/use-cases/list-quotations.use-case';
 import { ModifyQuoteItem } from '../core/application/use-cases/modify-quote-item.use-case';
 import { RegisterQuoteItem } from '../core/application/use-cases/register-quote-item.use-case';
 import { RemoveQuoteItem } from '../core/application/use-cases/remove-quote-item.use-case';
@@ -17,6 +19,7 @@ import { ItemDocuments } from '../core/domain/ports/item-documents.port';
 import { PartDirectory } from '../core/domain/ports/part-directory.port';
 import { RequesterDirectory } from '../core/domain/ports/requester-directory.port';
 import { StaffDirectory } from '../core/domain/ports/staff-directory.port';
+import { QuotationListReader } from '../core/domain/ports/quotation-list-reader.port';
 import { QuotationHeaderReader } from '../core/domain/ports/quotation-header-reader.port';
 import { QuotationRepository } from '../core/domain/ports/quotation.repository';
 import { CatalogDirectoryAdapter } from './acl/catalog-directory.adapter';
@@ -26,21 +29,31 @@ import { IdentityStaffDirectoryAdapter } from './acl/identity-staff-directory.ad
 import { FilesItemDocumentsAdapter } from './acl/files-item-documents.adapter';
 import { FactoryPartsController } from './http/controllers/factory-parts.controller';
 import { QuotationItemsController } from './http/controllers/quotation-items.controller';
+import { QuotationResponsiblesController } from './http/controllers/quotation-responsibles.controller';
 import { QuotationsController } from './http/controllers/quotations.controller';
 import { PrismaQuotationHeaderReader } from './persistence/prisma/prisma-quotation-header.reader';
+import { PrismaQuotationListReader } from './persistence/prisma/prisma-quotation-list.reader';
 import { PrismaQuotationRepository } from './persistence/prisma/prisma-quotation.repository';
 
-/** Cotizaciones: por ahora, su lectura, sus ítems y la búsqueda de las piezas de la fábrica (CU-14.1). */
+/** Cotizaciones: su consulta, su lectura, sus ítems y la búsqueda de las piezas de la fábrica (CU-14.1). */
 @Module({
   imports: [CustomersModule, FilesModule, IdentityModule, SuppliersModule, TechnicalCatalogModule],
-  controllers: [QuotationsController, QuotationItemsController, FactoryPartsController],
+  controllers: [
+    QuotationsController,
+    QuotationResponsiblesController,
+    QuotationItemsController,
+    FactoryPartsController,
+  ],
   providers: [
     GetQuotationDetail,
+    ListQuotationResponsibles,
+    ListQuotations,
     ModifyQuoteItem,
     RegisterQuoteItem,
     RemoveQuoteItem,
     SearchFactoryParts,
     { provide: QuotationRepository, useClass: PrismaQuotationRepository },
+    { provide: QuotationListReader, useClass: PrismaQuotationListReader },
     { provide: QuotationHeaderReader, useClass: PrismaQuotationHeaderReader },
     { provide: PartDirectory, useClass: CustomersPartDirectoryAdapter },
     { provide: CatalogDirectory, useClass: CatalogDirectoryAdapter },

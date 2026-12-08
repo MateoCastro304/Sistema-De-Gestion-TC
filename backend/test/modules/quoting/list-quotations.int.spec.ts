@@ -9,15 +9,14 @@ import { createFactory } from '../../shared/factories/factory.factory';
 import { createManager } from '../../shared/factories/manager.factory';
 import { createItemRefs, ItemRefs } from '../../shared/factories/quote-item.factory';
 import { QuotationStatusName } from '../../shared/factories/quotation.factory';
-import {
-  addItemWithPart,
-  createQuotationRecord,
-  userSummary,
-} from '../../shared/factories/quotation-query.factory';
+import { addItemWithPart, createQuotationRecord, userSummary } from '../../shared/factories/quotation-query.factory';
 import { clearQuotingTables, snapshotQuotingDb } from '../../shared/factories/quoting-db';
 
 type Created = Awaited<ReturnType<typeof createQuotationRecord>>;
-type Context = { factory: Awaited<ReturnType<typeof createFactory>>; manager: Awaited<ReturnType<typeof createManager>> };
+type Context = {
+  factory: Awaited<ReturnType<typeof createFactory>>;
+  manager: Awaited<ReturnType<typeof createManager>>;
+};
 
 const ITEM_KEYS = [
   'code',
@@ -229,11 +228,12 @@ describe('GET /quotations', () => {
         byStatus.set(status, (await quotation(ctx, { status })).quote.id);
       }
       const creator = await signInAs(app, 'EC');
-      const createdByOther = await quotation(ctx, { responsibleUserId: creator.userId });
+      const createdByOther = await quotation(ctx, { responsibleUserId: creator.userId, status: 'DRAFT' });
 
       for (const status of statuses) {
         const res = expectData(await api.get('/quotations').query({ status }), 200);
-        expect(ids(res)).toEqual([byStatus.get(status)]);
+        const expected = status === 'DRAFT' ? [byStatus.get(status), createdByOther.quote.id] : [byStatus.get(status)];
+        expect(ids(res)).toEqual(sorted(expected as number[]));
       }
       const byCreator = expectData(await api.get('/quotations').query({ responsibleId: creator.userId }), 200);
       const byAssignee = expectData(await api.get('/quotations').query({ responsibleId: api.userId }), 200);

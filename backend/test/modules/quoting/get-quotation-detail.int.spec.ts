@@ -9,11 +9,7 @@ import { createFactory } from '../../shared/factories/factory.factory';
 import { createManager } from '../../shared/factories/manager.factory';
 import { createItemRefs, ItemRefs } from '../../shared/factories/quote-item.factory';
 import { QuotationStatusName } from '../../shared/factories/quotation.factory';
-import {
-  addItemWithPart,
-  createQuotationRecord,
-  userSummary,
-} from '../../shared/factories/quotation-query.factory';
+import { addItemWithPart, createQuotationRecord, userSummary } from '../../shared/factories/quotation-query.factory';
 import { clearQuotingTables, snapshotQuotingDb } from '../../shared/factories/quoting-db';
 
 const QUOTATION_KEYS = [
@@ -114,7 +110,12 @@ describe('GET /quotations/:quotationId', () => {
       const draft = await seed('DRAFT');
       await getPrisma().quote.update({
         where: { id: draft.quote.id },
-        data: { paymentTerms: 'Cheque a 60 días', downPaymentPercentage: 30, downPaymentAmount: 4500, notes: 'Entrega en planta' },
+        data: {
+          paymentTerms: 'Cheque a 60 días',
+          downPaymentPercentage: 30,
+          downPaymentAmount: 4500,
+          notes: 'Entrega en planta',
+        },
       });
       const quoted = await seed('QUOTED');
       const otherEc = await signInAs(app, 'EC');
@@ -185,8 +186,19 @@ describe('GET /quotations/:quotationId', () => {
         unitPrice: 3000,
         totalPrice: 15000,
       });
-      expect(item.part).toMatchObject({ id: draft.part.id, drawingNumber: 'P-450', revision: 'B', name: 'Brida ciega' });
-      expect(item.material).toMatchObject({ materialId: refs.material.id, unit: 'KG', quantity: 10, unitPrice: 1000, cost: 10000 });
+      expect(item.part).toMatchObject({
+        id: draft.part.id,
+        drawingNumber: 'P-450',
+        revision: 'B',
+        name: 'Brida ciega',
+      });
+      expect(item.material).toMatchObject({
+        materialId: refs.material.id,
+        unit: 'KG',
+        quantity: 10,
+        unitPrice: 1000,
+        cost: 10000,
+      });
       expect(item.ownProcesses).toHaveLength(1);
 
       expect(quotedBody.status).toBe('QUOTED');

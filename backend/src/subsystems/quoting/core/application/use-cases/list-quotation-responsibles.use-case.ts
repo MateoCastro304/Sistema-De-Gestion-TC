@@ -16,8 +16,6 @@ export class ListQuotationResponsibles {
       users.push(await this.staff.user(id));
     }
     const collator = new Intl.Collator('es');
-    return users.sort(
-      (a, b) => collator.compare(a.firstName, b.firstName) || collator.compare(a.lastName, b.lastName),
-    );
+    return users.sort((a, b) => collator.compare(a.firstName, b.firstName) || collator.compare(a.lastName, b.lastName));
   }
 }

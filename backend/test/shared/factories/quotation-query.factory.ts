@@ -12,12 +12,7 @@ async function statusId(scope: 'QUOTE_REQUEST' | 'QUOTE', name: string): Promise
 
 /** Descripción normalizada como la calcula la aplicación: minúsculas, sin acentos, espacios colapsados. */
 function normalizeText(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .trim();
+  return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
 type QuotationRecordOptions = {

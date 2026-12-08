@@ -71,8 +71,9 @@ export class ListQuotations {
     };
     const { records, total } = await this.list.search(filter, { page, limit });
 
-    const factories = await this.resolve(records.map((record) => record.managerFactoryId), (id) =>
-      this.requesters.factory(id),
+    const factories = await this.resolve(
+      records.map((record) => record.managerFactoryId),
+      (id) => this.requesters.factory(id),
     );
     const managers = await this.resolve(
       records.map((record) => `${record.managerFactoryId}/${record.managerId}`),
@@ -94,7 +95,12 @@ export class ListQuotations {
         code: record.code,
         status: record.status,
         request: record.request,
-        manager: { factoryId: manager.factoryId, id: manager.id, firstName: manager.firstName, lastName: manager.lastName },
+        manager: {
+          factoryId: manager.factoryId,
+          id: manager.id,
+          firstName: manager.firstName,
+          lastName: manager.lastName,
+        },
         factory: { id: factory.id, legalName: factory.legalName, code: factory.code },
         responsible: users.get(record.responsibleUserId)!,
         currency: record.currency,
