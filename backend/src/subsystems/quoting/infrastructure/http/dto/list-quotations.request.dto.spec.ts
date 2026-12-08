@@ -1,6 +1,6 @@
 import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { ValidationExceptionFactory } from '../../../../../shared/http/validation-exception.factory';
-import { ListQuotationsQueryDto } from './list-quotations-query.dto';
+import { ListQuotationsRequestDto } from './list-quotations.request.dto';
 
 // La misma configuración que app.setup.ts, para ver el 400 que ve el cliente.
 const pipe = new ValidationPipe({
@@ -12,7 +12,7 @@ const pipe = new ValidationPipe({
 
 async function fieldsOf(query: Record<string, string>): Promise<string[]> {
   try {
-    await pipe.transform(query, { type: 'query', metatype: ListQuotationsQueryDto });
+    await pipe.transform(query, { type: 'query', metatype: ListQuotationsRequestDto });
   } catch (error) {
     if (error instanceof BadRequestException) {
       return (error.getResponse() as { details: { field: string }[] }).details.map((detail) => detail.field);
@@ -22,9 +22,9 @@ async function fieldsOf(query: Record<string, string>): Promise<string[]> {
   return [];
 }
 
-describe('ListQuotationsQueryDto', () => {
+describe('ListQuotationsRequestDto', () => {
   it('sin parámetros usa la página 1 y el límite 20', async () => {
-    const dto = await pipe.transform({}, { type: 'query', metatype: ListQuotationsQueryDto });
+    const dto = await pipe.transform({}, { type: 'query', metatype: ListQuotationsRequestDto });
 
     expect(dto).toMatchObject({ page: 1, limit: 20 });
   });

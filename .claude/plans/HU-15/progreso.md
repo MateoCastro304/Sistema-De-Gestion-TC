@@ -1,6 +1,6 @@
 # Progreso — HU-15 Consultar Cotizaciones
 
-Estado: esperando-aprobacion (paso 9)
+Estado: cerrada
 Plan aprobado: sí (2026-12-08)
 Rama: feature/us15-list-quotations
 HU: `docs/dominio/historias-de-usuario/sprint3/hu-15-consultar-cotizaciones.md`
@@ -28,8 +28,9 @@ Sin cambio de esquema (se quita el paso de migración).
 | 6 | Tests de integración (autor-tests): lista, detalle y responsables | `backend/test/modules/quoting/{list-quotations,get-quotation-detail,quotation-responsibles}.int.spec.ts` | `verificar.mjs --rapido` (compilan) | ✅ | 2026-12-08 |
 | 7 | Verificación completa | — | `verificar.mjs` | ✅ | 2026-12-08 |
 | 8 | Documentación descriptiva | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` si cambia algo | relectura contra el código | ✅ | 2026-12-08 |
-| 9 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ⏳ | |
-| 10 | Cierre | `.claude/plans/HU-15/**` | — | ⏳ | |
+| 9 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ✅ (requiere cambios) | 2026-12-08 |
+| 9.1 | Corrección de la revisión: renombrar `list-quotations-query.dto.ts` y su spec a `list-quotations.request.dto.ts` (clase `ListQuotationsRequestDto`) y actualizar imports | `quoting/infrastructure/http/dto/**`, `quotations.controller.ts` | `verificar.mjs --rapido` | ✅ | 2026-12-08 |
+| 10 | Cierre | `.claude/plans/HU-15/**` | — | ✅ | 2026-12-08 |
 
 Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
@@ -49,3 +50,5 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-08 — Pasos 3 y 5 hechos. Aprobado el 7 (verificación completa): 502/503 integración; falla un test del autor-tests (status=DRAFT trae también `createdByOther`), se le devolvió con la cita del contrato. Prettier aplicado a 16 archivos (CRLF).
 - 2026-12-08 — Paso 7 hecho: verificar.mjs completo en verde (1144 unitarios, 503 integración). Test corregido por el autor-tests.
 - 2026-12-08 — Pasos 6 y 8 hechos y aprobados. Docs: backend.md (estado de quoting) y pruebas-backend.md (fakes).
+- 2026-12-08 — Paso 9: revisor-hu = requiere cambios (1 punto: nombre del DTO). Se propone el paso 9.1 y repetir 7, 8 y 9.
+- 2026-12-08 — Paso 9.1 hecho (DTO renombrado a `list-quotations.request.dto.ts`); verificación completa en verde (1144 U, 503 I). Por indicación del desarrollador no se repitió la revisión. HU cerrada.

@@ -30,11 +30,11 @@ Cada escenario va **una sola vez**, en el nivel más bajo que lo puede demostrar
 | 19 | I | `test/modules/quoting/list-quotations.int.spec.ts` › `GET /quotations` › sin filtros: todas con borradores, orden, desempate y campos (finalPrice y expiresAt null) | ✅ |
 | 20 | I | `test/modules/quoting/list-quotations.int.spec.ts` › `GET /quotations` › sin filtros: todas con borradores, orden, desempate y campos (finalPrice y expiresAt null) | ✅ |
 | 21 | U | `list-quotations.use-case.spec.ts` › managerId sin factoryId | ✅ |
-| 22 | U | `list-quotations-query.dto.spec.ts` › status inválido, page/limit, largos, fechas mal formadas y parámetro desconocido | ✅ |
-| 23 | U | `list-quotations-query.dto.spec.ts` › status inválido, page/limit, largos, fechas mal formadas y parámetro desconocido | ✅ |
-| 24 | U | `list-quotations-query.dto.spec.ts` › status inválido, page/limit, largos, fechas mal formadas y parámetro desconocido | ✅ |
-| 25 | U | `list-quotations-query.dto.spec.ts` › status inválido, page/limit, largos, fechas mal formadas y parámetro desconocido | ✅ |
-| 26 | U | `list-quotations-query.dto.spec.ts` › status inválido, page/limit, largos, fechas mal formadas y parámetro desconocido | ✅ |
+| 22 | U | `list-quotations.request.dto.spec.ts` › status inválido, page/limit, largos, fechas mal formadas y parámetro desconocido | ✅ |
+| 23 | U | `list-quotations.request.dto.spec.ts` › status inválido, page/limit, largos, fechas mal formadas y parámetro desconocido | ✅ |
+| 24 | U | `list-quotations.request.dto.spec.ts` › status inválido, page/limit, largos, fechas mal formadas y parámetro desconocido | ✅ |
+| 25 | U | `list-quotations.request.dto.spec.ts` › status inválido, page/limit, largos, fechas mal formadas y parámetro desconocido | ✅ |
+| 26 | U | `list-quotations.request.dto.spec.ts` › status inválido, page/limit, largos, fechas mal formadas y parámetro desconocido | ✅ |
 | 27 | I | `test/modules/quoting/list-quotations.int.spec.ts` › `GET /quotations` › permisos: sin sesión 401; JT, ER, AT y AS 403; ERP y EC 200 | ✅ |
 | 28 | I | `test/modules/quoting/list-quotations.int.spec.ts` › `GET /quotations` › permisos: sin sesión 401; JT, ER, AT y AS 403; ERP y EC 200 | ✅ |
 | 29 | I | `test/modules/quoting/list-quotations.int.spec.ts` › `GET /quotations` › permisos: sin sesión 401; JT, ER, AT y AS 403; ERP y EC 200 | ✅ |
@@ -72,7 +72,7 @@ Ninguno: la lista usa la base real y los ACL internos; no hay puertos externos n
 
 | | Previsto | Real |
 | --- | --- | --- |
-| Unitarias |  | 12 `it` (1+7+2+2; el DTO suma 9 casos con `it.each`) |
+| Unitarias |  | 13 `it` (1+7+2+3; el DTO suma 9 casos con `it.each`) |
 | Integración |  | 16 `it` (9 lista, 5 detalle, 2 responsables) |
 
 ## Revisión manual

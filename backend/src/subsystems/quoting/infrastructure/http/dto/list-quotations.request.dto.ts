@@ -6,7 +6,7 @@ const STATUSES = ['DRAFT', 'QUOTED', 'EXPIRED', 'AWARDED', 'PARTIALLY_AWARDED'];
 const DATE_MESSAGE = 'La fecha tiene que tener el formato AAAA-MM-DD.';
 
 /** Parámetros de consulta de `GET /quotations` (contrato §3.12). Los valores por defecto del contrato viven acá. */
-export class ListQuotationsQueryDto {
+export class ListQuotationsRequestDto {
   @Type(() => Number)
   @IsInt({ message: 'La página tiene que ser un número entero.' })
   @Min(1, { message: 'La página tiene que ser mayor o igual a 1.' })
