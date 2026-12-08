@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PartRepository } from '../../../core/domain/ports/part.repository';
 import { Part } from '../../../core/domain/entities/part.entity';
+import { PartKey } from '../../../core/domain/value-objects/part-key.vo';
 
 /** Repositorio en memoria para los specs de los casos de uso. No se usa en runtime. */
 @Injectable()
@@ -41,6 +42,15 @@ export class PartInMemoryRepository implements PartRepository {
     return Array.from(this.parts.values()).filter(
       (part) => part.getFactoryId() === factoryId && part.getDrawingKey() === drawingKey,
     );
+  }
+
+  async findIdsByText(key: string): Promise<number[]> {
+    return Array.from(this.parts.entries())
+      .filter(([, part]) => {
+        const code = PartKey.of(part.getInternalCode()).getValue();
+        return (part.getDrawingKey() ?? '').includes(key) || code.includes(key);
+      })
+      .map(([id]) => id);
   }
 
   async findWithoutDrawing(factoryId: number): Promise<Part[]> {

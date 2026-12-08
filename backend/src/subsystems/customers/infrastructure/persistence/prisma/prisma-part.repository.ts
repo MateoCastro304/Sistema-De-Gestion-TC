@@ -53,6 +53,17 @@ export class PrismaPartRepository implements PartRepository {
     return rows.map((row) => PartPrismaMapper.toDomain(row));
   }
 
+  // `strpos` en vez de LIKE: la clave puede traer `%` o `_` y no hay que escaparlos. El código interno se compara
+  // sin guiones, como la clave del plano.
+  async findIdsByText(key: string): Promise<number[]> {
+    const rows = await this.clients.current().$queryRaw<{ id: number }[]>`
+      SELECT id FROM part
+      WHERE strpos(coalesce(drawing_key, ''), ${key}) > 0
+         OR strpos(lower(replace(coalesce(internal_code, ''), '-', '')), ${key}) > 0
+      ORDER BY id`;
+    return rows.map((row) => row.id);
+  }
+
   async findWithoutDrawing(factoryId: number): Promise<Part[]> {
     const rows = await this.clients
       .current()

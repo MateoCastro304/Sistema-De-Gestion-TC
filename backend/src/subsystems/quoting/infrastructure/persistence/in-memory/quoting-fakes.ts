@@ -13,6 +13,11 @@ import { ProcessTypeNotFound } from '../../../core/domain/errors/process-type-no
 import { SupplierNotFound } from '../../../core/domain/errors/supplier-not-found.error';
 import { ItemDocument, ItemDocuments } from '../../../core/domain/ports/item-documents.port';
 import { PartDirectory, PartRef, PartSelection } from '../../../core/domain/ports/part-directory.port';
+import {
+  QuotationListFilter,
+  QuotationListReader,
+  QuotationListRecord,
+} from '../../../core/domain/ports/quotation-list-reader.port';
 import { QuotationHeaderReader, QuotationRecord } from '../../../core/domain/ports/quotation-header-reader.port';
 import { FactoryRef, ManagerRef, RequesterDirectory } from '../../../core/domain/ports/requester-directory.port';
 import { StaffDirectory, StaffRef } from '../../../core/domain/ports/staff-directory.port';
@@ -66,6 +71,13 @@ export class FakePartDirectory extends PartDirectory {
       (part) => part.factoryId === factoryId && part.drawingNumber === null,
     );
     return { items, nextInternalCode: 'OXY-0001' };
+  }
+
+  async findIdsByText(text: string): Promise<number[]> {
+    const key = text.toLowerCase().replace(/[\s-]/g, '');
+    return [...this.parts.values()]
+      .filter((part) => (part.drawingNumber ?? '').toLowerCase().replace(/[\s-]/g, '').includes(key))
+      .map((part) => part.id);
   }
 
   async getMany(ids: number[]): Promise<PartRef[]> {
@@ -172,6 +184,23 @@ export class FakeQuotationHeaderReader extends QuotationHeaderReader {
       expiresAt: null,
       commercialConditions: { paymentTerms: null, generalDiscount: null, downPaymentPercentage: null },
     };
+  }
+}
+
+/** Lista en memoria: devuelve lo que se cargó y registra con qué filtros y página se la consultó. */
+export class FakeQuotationListReader extends QuotationListReader {
+  records: QuotationListRecord[] = [];
+  total = 0;
+  responsibles: number[] = [];
+  readonly searches: { filter: QuotationListFilter; page: { page: number; limit: number } }[] = [];
+
+  async search(filter: QuotationListFilter, page: { page: number; limit: number }) {
+    this.searches.push({ filter, page });
+    return { records: this.records, total: this.total };
+  }
+
+  async responsibleIds(): Promise<number[]> {
+    return this.responsibles;
   }
 }
 
