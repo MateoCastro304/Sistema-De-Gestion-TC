@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PartRepository } from '../../../core/domain/ports/part.repository';
-import { Part } from '../../../core/domain/entities/part';
+import { Part } from '../../../core/domain/entities/part.entity';
 
 /** Repositorio en memoria para los specs de los casos de uso. No se usa en runtime. */
 @Injectable()

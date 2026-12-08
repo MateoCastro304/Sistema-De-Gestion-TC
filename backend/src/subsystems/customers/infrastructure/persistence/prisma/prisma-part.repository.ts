@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../../../generated/prisma/client';
 import { PrismaClientProvider } from '../../../../../shared/infrastructure/prisma/prisma-client.provider';
-import { Part } from '../../../core/domain/entities/part';
+import { Part } from '../../../core/domain/entities/part.entity';
 import { PartAlreadyExists } from '../../../core/domain/errors/part-already-exists.error';
 import { PartInternalCodeTaken } from '../../../core/domain/errors/part-internal-code-taken.error';
 import { PartRepository } from '../../../core/domain/ports/part.repository';
@@ -11,11 +11,18 @@ import { PartPrismaMapper } from './part-prisma.mapper';
 export class PrismaPartRepository implements PartRepository {
   constructor(private readonly clients: PrismaClientProvider) {}
 
+  // Dentro de una transacción, un P2002 la deja abortada (25P02) y nada más se puede ejecutar en ella. El savepoint
+  // limita el daño al INSERT: se vuelve a él y quien llama (`RegisterPart`) puede recalcular el correlativo y reintentar.
   async save(part: Part): Promise<Part> {
+    const client = this.clients.current();
+    const inTransaction = this.clients.hasActiveTransaction();
+    if (inTransaction) await client.$executeRawUnsafe('SAVEPOINT part_save');
     try {
-      const row = await this.clients.current().part.create({ data: PartPrismaMapper.toColumns(part) });
+      const row = await client.part.create({ data: PartPrismaMapper.toColumns(part) });
+      if (inTransaction) await client.$executeRawUnsafe('RELEASE SAVEPOINT part_save');
       return PartPrismaMapper.toDomain(row);
     } catch (error) {
+      if (inTransaction) await client.$executeRawUnsafe('ROLLBACK TO SAVEPOINT part_save');
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         throw PrismaPartRepository.isInternalCodeConflict(error, part)
           ? new PartInternalCodeTaken()
@@ -40,7 +47,9 @@ export class PrismaPartRepository implements PartRepository {
   }
 
   async findByDrawingKey(factoryId: number, drawingKey: string): Promise<Part[]> {
-    const rows = await this.clients.current().part.findMany({ where: { factoryId, drawingKey }, orderBy: { id: 'asc' } });
+    const rows = await this.clients
+      .current()
+      .part.findMany({ where: { factoryId, drawingKey }, orderBy: { id: 'asc' } });
     return rows.map((row) => PartPrismaMapper.toDomain(row));
   }
 

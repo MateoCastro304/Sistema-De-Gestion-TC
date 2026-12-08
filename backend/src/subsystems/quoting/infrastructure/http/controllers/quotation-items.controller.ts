@@ -10,7 +10,7 @@ import { ModifyQuoteItemRequestDto } from '../dto/modify-quote-item.request.dto'
 import { RegisterQuoteItemRequestDto } from '../dto/register-quote-item.request.dto';
 import { QuotingDomainErrorFilter } from '../filters/quoting-domain-error.filter';
 import { QuoteItemRequestMapper } from '../mappers/quote-item-request.mapper';
-import { QuotationResponse } from '../mappers/quotation-response.mapper';
+import { QuotationResponse } from '../mappers/quotation.response';
 
 const QUOTATION_ID = () => new ParseIntegerPathPipe('quotationId', 'El identificador de la cotización no es válido.');
 const ITEM_ID = () => new ParseIntegerPathPipe('itemId', 'El identificador del ítem no es válido.');

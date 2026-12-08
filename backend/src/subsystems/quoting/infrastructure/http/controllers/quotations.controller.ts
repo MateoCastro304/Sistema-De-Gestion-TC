@@ -4,7 +4,7 @@ import { CurrentUser, RequirePermissions } from '../../../../../shared/http/auth
 import { ParseIntegerPathPipe } from '../../../../../shared/http/parse-integer-path.pipe';
 import { GetQuotationDetail } from '../../../core/application/use-cases/get-quotation-detail.use-case';
 import { QuotingDomainErrorFilter } from '../filters/quoting-domain-error.filter';
-import { QuotationResponse } from '../mappers/quotation-response.mapper';
+import { QuotationResponse } from '../mappers/quotation.response';
 
 /** Cotizaciones (contrato §3.12). Roles: EC y ERP; solo el EC ve los costos (D-65). */
 @Controller('quotations')

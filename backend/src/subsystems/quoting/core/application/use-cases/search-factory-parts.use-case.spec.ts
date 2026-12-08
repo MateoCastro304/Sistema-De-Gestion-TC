@@ -1,7 +1,7 @@
 import { SearchFactoryParts } from './search-factory-parts.use-case';
 import { ByDrawingCriteria, WithoutDrawingCriteria } from '../../domain/part-search-criteria';
-import { Quotation } from '../../domain/entities/quotation';
-import { QuoteItem } from '../../domain/entities/quote-item';
+import { Quotation } from '../../domain/entities/quotation.entity';
+import { QuoteItem } from '../../domain/entities/quote-item.entity';
 import { FACTORY_ID, QuotingWorld } from '../../../infrastructure/persistence/in-memory/quoting-world';
 
 describe('SearchFactoryParts', () => {
@@ -23,7 +23,9 @@ describe('SearchFactoryParts', () => {
         currency: 'ARS',
         generalDiscountPercentage: null,
         downPaymentPercentage: null,
-        items: partIds.map((partId, index) => QuoteItem.create(world.itemProps(partId), world.itemCatalog()).withId(id * 10 + index)),
+        items: partIds.map((partId, index) =>
+          QuoteItem.create(world.itemProps(partId), world.itemCatalog()).withId(id * 10 + index),
+        ),
       }),
     );
 

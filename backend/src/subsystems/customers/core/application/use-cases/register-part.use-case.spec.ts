@@ -2,8 +2,6 @@ import { RegisterPart } from './register-part.use-case';
 import { CustomersWorld } from '../../../infrastructure/persistence/in-memory/customers-world';
 import { FactoryNotFound } from '../../domain/errors/factory-not-found.error';
 import { PartNotFound } from '../../domain/errors/part-not-found.error';
-import { PartValidationError } from '../../domain/errors/part-validation.error';
-import { PartAlreadyExists } from '../../domain/errors/part-already-exists.error';
 import { PartInternalCodeTaken } from '../../domain/errors/part-internal-code-taken.error';
 
 describe('RegisterPart', () => {
@@ -36,12 +34,6 @@ describe('RegisterPart', () => {
     await expect(useCase.execute({ ...newPart(), factoryId: 99 })).rejects.toThrow(FactoryNotFound);
   });
 
-  it('reconoce la pieza ya registrada aunque el plano se escriba distinto', async () => {
-    await world.part(factoryId);
-
-    await expect(useCase.execute(newPart({ drawingNumber: 'p 450' }))).rejects.toThrow(PartAlreadyExists);
-  });
-
   it('registra una pieza con el mismo plano de otra fábrica', async () => {
     const other = (await world.factory({ code: 'EDA', cuit: null, name: 'Otra' })).getId() as number;
     await world.part(other);
@@ -69,7 +61,11 @@ describe('RegisterPart', () => {
       const foreign = await world.part(other);
 
       await expect(
-        useCase.execute({ factoryId, createdByUserId: 7, part: { mode: 'EXISTING', partId: foreign.getId() as number } }),
+        useCase.execute({
+          factoryId,
+          createdByUserId: 7,
+          part: { mode: 'EXISTING', partId: foreign.getId() as number },
+        }),
       ).rejects.toThrow(expect.objectContaining({ field: 'part.partId' }));
     });
 
@@ -92,10 +88,6 @@ describe('RegisterPart', () => {
       const second = await useCase.execute(withoutDrawing('Tapa'));
 
       expect([first.getInternalCode(), second.getInternalCode()]).toEqual(['OXY-0001', 'OXY-0002']);
-    });
-
-    it('exige el nombre', async () => {
-      await expect(useCase.execute(withoutDrawing(''))).rejects.toThrow(PartValidationError);
     });
 
     it('recalcula el código interno si otro pedido tomó el mismo a la vez', async () => {

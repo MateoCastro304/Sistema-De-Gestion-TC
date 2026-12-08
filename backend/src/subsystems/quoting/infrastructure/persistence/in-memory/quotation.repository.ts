@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Quotation } from '../../../core/domain/entities/quotation';
+import { Quotation } from '../../../core/domain/entities/quotation.entity';
 import { QuotationRepository } from '../../../core/domain/ports/quotation.repository';
 
 /** Repositorio en memoria para los specs de los casos de uso. No se usa en runtime. */

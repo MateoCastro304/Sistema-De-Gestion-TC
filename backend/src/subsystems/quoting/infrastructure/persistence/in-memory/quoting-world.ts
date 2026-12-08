@@ -1,9 +1,17 @@
 import { ItemCatalog } from '../../../core/domain/ports/catalog-directory.port';
 import { InMemoryTransactionManager } from '../../../../../shared/infrastructure/in-memory/in-memory-transaction-manager';
-import { Quotation, QuotationStatus } from '../../../core/domain/entities/quotation';
-import { NewItemProps, QuoteItem } from '../../../core/domain/entities/quote-item';
+import { Quotation, QuotationStatus } from '../../../core/domain/entities/quotation.entity';
+import { NewItemProps, QuoteItem } from '../../../core/domain/entities/quote-item.entity';
 import { QuotationInMemoryRepository } from './quotation.repository';
-import { FakeCatalogDirectory, FakeClock, FakeItemDocuments, FakePartDirectory, FakeQuotationHeaderReader } from './quoting-fakes';
+import {
+  FakeCatalogDirectory,
+  FakeClock,
+  FakeItemDocuments,
+  FakePartDirectory,
+  FakeQuotationHeaderReader,
+  FakeRequesterDirectory,
+  FakeStaffDirectory,
+} from './quoting-fakes';
 
 export const QUOTATION_ID = 1;
 export const REQUEST_ID = 10;
@@ -17,6 +25,8 @@ export class QuotingWorld {
   readonly catalog = new FakeCatalogDirectory();
   readonly documents = new FakeItemDocuments();
   readonly headers = new FakeQuotationHeaderReader();
+  readonly requesters = new FakeRequesterDirectory();
+  readonly staff = new FakeStaffDirectory();
   readonly clock = new FakeClock();
 
   constructor() {
@@ -52,7 +62,11 @@ export class QuotingWorld {
 
   /** El catálogo ya resuelto, con todo lo que cargó el mundo. */
   itemCatalog(): ItemCatalog {
-    return { materials: this.catalog.materialRefs, processTypes: this.catalog.processTypeRefs, suppliers: this.catalog.supplierRefs };
+    return {
+      materials: this.catalog.materialRefs,
+      processTypes: this.catalog.processTypeRefs,
+      suppliers: this.catalog.supplierRefs,
+    };
   }
 
   itemProps(partId: number, overrides: Partial<NewItemProps> = {}): NewItemProps {

@@ -12,51 +12,75 @@
 // Si todo da verde, deja una marca por área en .claude/state/ con el hash de los cambios; el hook de
 // cierre la compara para saber si lo que se cambió está verificado.
 
-import { spawnSync } from 'node:child_process';
-import { existsSync, rmSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { enBackend, estadoBackend } from './lib/docker.mjs';
-import { hashArea, hashBackend, archivosCambiados, escribirMarca } from '../.claude/hooks/lib/estado.mjs';
+import { spawnSync } from "node:child_process";
+import { existsSync, rmSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { enBackend, estadoBackend } from "./lib/docker.mjs";
+import {
+	hashArea,
+	hashBackend,
+	archivosCambiados,
+	escribirMarca,
+} from "../.claude/hooks/lib/estado.mjs";
 
-const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const rapido = process.argv.includes('--rapido');
-const front = process.argv.includes('--front');
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const rapido = process.argv.includes("--rapido");
+const front = process.argv.includes("--front");
 const e2eArg = (() => {
-  const i = process.argv.indexOf('--e2e');
-  return i >= 0 ? process.argv[i + 1] : null;
+	const i = process.argv.indexOf("--e2e");
+	return i >= 0 ? process.argv[i + 1] : null;
 })();
 
 const PASOS = [
-  { nombre: 'tsc (código)', comando: 'npx tsc --noEmit' },
-  { nombre: 'tsc (tests)', comando: 'npx tsc --noEmit -p test/tsconfig.json' },
-  { nombre: 'lint', comando: 'npm run lint --silent', completa: true },
-  { nombre: 'format:check', comando: 'npm run format:check --silent', completa: true },
-  { nombre: 'unitarios', comando: 'npm test --silent', jest: true },
-  { nombre: 'integración', comando: 'npm run test:int --silent', jest: true, completa: true },
+	{ nombre: "tsc (código)", comando: "npx tsc --noEmit" },
+	{
+		nombre: "tsc (tests)",
+		comando: "npx tsc --noEmit -p test/tsconfig.json",
+	},
+	{ nombre: "lint", comando: "npm run lint --silent", completa: true },
+	{
+		nombre: "format:check",
+		comando: "npm run format:check --silent",
+		completa: true,
+	},
+	{ nombre: "unitarios", comando: "npm test --silent", jest: true },
+	{
+		nombre: "integración",
+		comando: "npm run test:int:all --silent",
+		jest: true,
+		completa: true,
+	},
 ].filter((p) => !rapido || !p.completa);
 
 function conteoJest(salida) {
-  const linea = salida.split('\n').reverse().find((l) => /^Tests:\s/.test(l.trim()));
-  if (!linea) return null;
-  const pasaron = /(\d+) passed/.exec(linea)?.[1] ?? '0';
-  const total = /(\d+) total/.exec(linea)?.[1] ?? '?';
-  const fallaron = /(\d+) failed/.exec(linea)?.[1];
-  return fallaron ? `${pasaron}/${total} (${fallaron} fallan)` : `${pasaron}/${total}`;
+	const linea = salida
+		.split("\n")
+		.reverse()
+		.find((l) => /^Tests:\s/.test(l.trim()));
+	if (!linea) return null;
+	const pasaron = /(\d+) passed/.exec(linea)?.[1] ?? "0";
+	const total = /(\d+) total/.exec(linea)?.[1] ?? "?";
+	const fallaron = /(\d+) failed/.exec(linea)?.[1];
+	return fallaron
+		? `${pasaron}/${total} (${fallaron} fallan)`
+		: `${pasaron}/${total}`;
 }
 
 function ultimasLineas(texto, n = 40) {
-  return texto.trimEnd().split('\n').slice(-n).join('\n');
+	return texto.trimEnd().split("\n").slice(-n).join("\n");
 }
 
 if (front) verificarFront();
 
-console.log(`Verificación ${rapido ? 'rápida' : 'completa'} del backend\n`);
+console.log(`Verificación ${rapido ? "rápida" : "completa"} del backend\n`);
 
 const backend = estadoBackend({ raiz: RAIZ });
 if (!backend.arriba) {
-  console.log(`❌ El contenedor backend no está arriba (${backend.detalle}). Pedile al usuario que corra \`make dev-up\`.`);
-  process.exit(1);
+	console.log(
+		`❌ El contenedor backend no está arriba (${backend.detalle}). Pedile al usuario que corra \`make dev-up\`.`,
+	);
+	process.exit(1);
 }
 
 const hashInicial = hashBackend(RAIZ);
@@ -64,161 +88,249 @@ const resultados = {};
 let fallo = null;
 
 for (const paso of PASOS) {
-  const inicio = Date.now();
-  const r = enBackend(paso.comando, { raiz: RAIZ });
-  const segundos = Math.round((Date.now() - inicio) / 1000);
-  const conteo = paso.jest ? conteoJest(r.salida) : null;
-  if (r.status === 0) {
-    resultados[paso.nombre] = conteo || 'ok';
-    console.log(`✅ ${paso.nombre}${conteo ? ` ${conteo}` : ''} (${segundos}s)`);
-  } else {
-    resultados[paso.nombre] = conteo ? `falla ${conteo}` : 'falla';
-    console.log(`❌ ${paso.nombre}${conteo ? ` ${conteo}` : ''} (${segundos}s)\n\n${ultimasLineas(r.salida)}\n`);
-    fallo = paso.nombre;
-    break;
-  }
+	const inicio = Date.now();
+	const r = enBackend(paso.comando, { raiz: RAIZ });
+	const segundos = Math.round((Date.now() - inicio) / 1000);
+	const conteo = paso.jest ? conteoJest(r.salida) : null;
+	if (r.status === 0) {
+		resultados[paso.nombre] = conteo || "ok";
+		console.log(
+			`✅ ${paso.nombre}${conteo ? ` ${conteo}` : ""} (${segundos}s)`,
+		);
+	} else {
+		resultados[paso.nombre] = conteo ? `falla ${conteo}` : "falla";
+		console.log(
+			`❌ ${paso.nombre}${conteo ? ` ${conteo}` : ""} (${segundos}s)\n\n${ultimasLineas(r.salida)}\n`,
+		);
+		fallo = paso.nombre;
+		break;
+	}
 }
 
 if (!fallo) {
-  const r = spawnSync(process.execPath, [path.join(RAIZ, '.claude', 'hooks', 'fronteras.mjs'), '--todo'], {
-    cwd: RAIZ,
-    encoding: 'utf8',
-    env: { ...process.env, CLAUDE_PROJECT_DIR: RAIZ },
-  });
-  if (r.status === 0) {
-    resultados.fronteras = 'ok';
-    console.log('✅ fronteras');
-  } else {
-    resultados.fronteras = 'falla';
-    console.log(`❌ fronteras\n\n${r.stdout}${r.stderr}`);
-    fallo = 'fronteras';
-  }
+	const r = spawnSync(
+		process.execPath,
+		[path.join(RAIZ, ".claude", "hooks", "fronteras.mjs"), "--todo"],
+		{
+			cwd: RAIZ,
+			encoding: "utf8",
+			env: { ...process.env, CLAUDE_PROJECT_DIR: RAIZ },
+		},
+	);
+	if (r.status === 0) {
+		resultados.fronteras = "ok";
+		console.log("✅ fronteras");
+	} else {
+		resultados.fronteras = "falla";
+		console.log(`❌ fronteras\n\n${r.stdout}${r.stderr}`);
+		fallo = "fronteras";
+	}
 }
 
 // Lo que esta verificación no cubre: se revisa a mano.
 const cambiados = archivosCambiados(RAIZ);
 const pendientes = [];
-if (cambiados.some((f) => f.endsWith('prisma/schema.prisma'))) {
-  pendientes.push('Se tocó schema.prisma: hace falta una migración (la genera y aplica el usuario).');
+if (cambiados.some((f) => f.endsWith("prisma/schema.prisma"))) {
+	pendientes.push(
+		"Se tocó schema.prisma: hace falta una migración (la genera y aplica el usuario).",
+	);
 }
-if (cambiados.some((f) => f.includes('/infrastructure/http/'))) {
-  pendientes.push('Se tocó infrastructure/http: el contrato solo está cubierto por lo que prueben los tests de integración.');
+if (cambiados.some((f) => f.includes("/infrastructure/http/"))) {
+	pendientes.push(
+		"Se tocó infrastructure/http: el contrato solo está cubierto por lo que prueben los tests de integración.",
+	);
 }
-for (const f of cambiados.filter((x) => x.endsWith('.use-case.ts'))) {
-  const spec = f.replace(/\.ts$/, '.spec.ts');
-  if (!cambiados.includes(spec)) pendientes.push(`Se tocó ${f} y no su spec (${path.posix.basename(spec)}).`);
+for (const f of cambiados.filter((x) => x.endsWith(".use-case.ts"))) {
+	const spec = f.replace(/\.ts$/, ".spec.ts");
+	if (!cambiados.includes(spec))
+		pendientes.push(
+			`Se tocó ${f} y no su spec (${path.posix.basename(spec)}).`,
+		);
 }
-if (rapido) pendientes.push('Verificación rápida: no corrió lint, formato ni integración.');
-pendientes.push('Nada de esto verifica el sentido de negocio: eso lo revisa el usuario en el diff.');
+if (rapido)
+	pendientes.push(
+		"Verificación rápida: no corrió lint, formato ni integración.",
+	);
+pendientes.push(
+	"Nada de esto verifica el sentido de negocio: eso lo revisa el usuario en el diff.",
+);
 
-console.log(`\nNO verificado — revisar a mano:\n${pendientes.map((p) => `- ${p}`).join('\n')}`);
+console.log(
+	`\nNO verificado — revisar a mano:\n${pendientes.map((p) => `- ${p}`).join("\n")}`,
+);
 
 if (fallo) {
-  console.log(`\n❌ Verificación ${rapido ? 'rápida' : 'completa'}: falla en "${fallo}". No se deja marca.`);
-  process.exit(1);
+	console.log(
+		`\n❌ Verificación ${rapido ? "rápida" : "completa"}: falla en "${fallo}". No se deja marca.`,
+	);
+	process.exit(1);
 }
 
 const hashFinal = hashBackend(RAIZ);
 if (hashFinal !== hashInicial) {
-  console.log('\n⚠️  Los archivos cambiaron mientras se verificaba. No se deja marca: volvé a correr la verificación.');
-  process.exit(1);
+	console.log(
+		"\n⚠️  Los archivos cambiaron mientras se verificaba. No se deja marca: volvé a correr la verificación.",
+	);
+	process.exit(1);
 }
 
-escribirMarca(rapido ? 'rapida' : 'completa', { hash: hashFinal, fecha: new Date().toISOString(), pasos: resultados }, RAIZ);
-console.log(`\n✅ Verificación ${rapido ? 'rápida' : 'completa'} en verde. Marca guardada.`);
+escribirMarca(
+	rapido ? "rapida" : "completa",
+	{ hash: hashFinal, fecha: new Date().toISOString(), pasos: resultados },
+	RAIZ,
+);
+console.log(
+	`\n✅ Verificación ${rapido ? "rápida" : "completa"} en verde. Marca guardada.`,
+);
 
 // ---------------------------------------------------------------------------------------------------
 // Frontend
 
 function conteoPlaywright(salida) {
-  const pasaron = /(\d+) passed/.exec(salida)?.[1];
-  const fallaron = /(\d+) failed/.exec(salida)?.[1];
-  if (!pasaron && !fallaron) return null;
-  const total = Number(pasaron || 0) + Number(fallaron || 0);
-  return fallaron ? `${pasaron || 0}/${total} (${fallaron} fallan)` : `${pasaron}/${total}`;
+	const pasaron = /(\d+) passed/.exec(salida)?.[1];
+	const fallaron = /(\d+) failed/.exec(salida)?.[1];
+	if (!pasaron && !fallaron) return null;
+	const total = Number(pasaron || 0) + Number(fallaron || 0);
+	return fallaron
+		? `${pasaron || 0}/${total} (${fallaron} fallan)`
+		: `${pasaron}/${total}`;
 }
 
 function borrarReportes(dir) {
-  // Un E2E fallido deja estos reportes y, mientras existan, ESLint falla.
-  for (const d of ['e2e/.report', 'e2e/.results']) rmSync(path.join(dir, d), { recursive: true, force: true });
+	// Un E2E fallido deja estos reportes y, mientras existan, ESLint falla.
+	for (const d of ["e2e/.report", "e2e/.results"])
+		rmSync(path.join(dir, d), { recursive: true, force: true });
 }
 
 function verificarFront() {
-  const DIR = path.join(RAIZ, 'frontend');
-  const tipo = rapido ? 'rápida' : 'completa';
-  console.log(`Verificación ${tipo} del frontend (en esta máquina, contra los mocks)\n`);
+	const DIR = path.join(RAIZ, "frontend");
+	const tipo = rapido ? "rápida" : "completa";
+	console.log(
+		`Verificación ${tipo} del frontend (en esta máquina, contra los mocks)\n`,
+	);
 
-  if (!existsSync(path.join(DIR, 'node_modules'))) {
-    console.log('❌ Faltan las dependencias del frontend. Pedile al usuario que corra `npm ci` en frontend/.');
-    process.exit(1);
-  }
-  if (e2eArg && !existsSync(path.join(DIR, e2eArg))) {
-    console.log(`❌ No existe frontend/${e2eArg}. La ruta de --e2e es relativa a frontend/ (por ejemplo e2e/catalogs/materials).`);
-    process.exit(1);
-  }
+	if (!existsSync(path.join(DIR, "node_modules"))) {
+		console.log(
+			"❌ Faltan las dependencias del frontend. Pedile al usuario que corra `npm ci` en frontend/.",
+		);
+		process.exit(1);
+	}
+	if (e2eArg && !existsSync(path.join(DIR, e2eArg))) {
+		console.log(
+			`❌ No existe frontend/${e2eArg}. La ruta de --e2e es relativa a frontend/ (por ejemplo e2e/catalogs/materials).`,
+		);
+		process.exit(1);
+	}
 
-  const e2e = rapido ? (e2eArg ? `npx playwright test ${e2eArg}` : null) : 'npx playwright test';
-  const pasos = [
-    { nombre: 'lint', comando: 'npm run lint --silent' },
-    { nombre: 'build (tsc + vite)', comando: 'npm run build --silent' },
-    ...(e2e ? [{ nombre: rapido ? `E2E ${e2eArg}` : 'E2E (todos)', comando: e2e, playwright: true }] : []),
-  ];
+	const e2e = rapido
+		? e2eArg
+			? `npx playwright test ${e2eArg}`
+			: null
+		: "npx playwright test";
+	const pasos = [
+		{ nombre: "lint", comando: "npm run lint --silent" },
+		{ nombre: "build (tsc + vite)", comando: "npm run build --silent" },
+		...(e2e
+			? [
+					{
+						nombre: rapido ? `E2E ${e2eArg}` : "E2E (todos)",
+						comando: e2e,
+						playwright: true,
+					},
+				]
+			: []),
+	];
 
-  const hashInicialFront = hashArea('frontend', RAIZ);
-  const resultadosFront = {};
-  let falloFront = null;
-  let sinNavegador = false;
+	const hashInicialFront = hashArea("frontend", RAIZ);
+	const resultadosFront = {};
+	let falloFront = null;
+	let sinNavegador = false;
 
-  borrarReportes(DIR);
-  for (const paso of pasos) {
-    const inicio = Date.now();
-    const r = spawnSync(paso.comando, {
-      cwd: DIR,
-      shell: true,
-      encoding: 'utf8',
-      maxBuffer: 256 * 1024 * 1024,
-      env: { ...process.env, CI: '' },
-    });
-    const salida = `${r.stdout || ''}${r.stderr || ''}`;
-    const segundos = Math.round((Date.now() - inicio) / 1000);
-    const conteo = paso.playwright ? conteoPlaywright(salida) : null;
-    if (r.status === 0) {
-      resultadosFront[paso.nombre] = conteo || 'ok';
-      console.log(`✅ ${paso.nombre}${conteo ? ` ${conteo}` : ''} (${segundos}s)`);
-    } else {
-      resultadosFront[paso.nombre] = conteo ? `falla ${conteo}` : 'falla';
-      sinNavegador = Boolean(paso.playwright) && /Executable doesn't exist/.test(salida);
-      console.log(`❌ ${paso.nombre}${conteo ? ` ${conteo}` : ''} (${segundos}s)\n\n${ultimasLineas(salida)}\n`);
-      falloFront = paso.nombre;
-      break;
-    }
-  }
-  borrarReportes(DIR);
+	borrarReportes(DIR);
+	for (const paso of pasos) {
+		const inicio = Date.now();
+		const r = spawnSync(paso.comando, {
+			cwd: DIR,
+			shell: true,
+			encoding: "utf8",
+			maxBuffer: 256 * 1024 * 1024,
+			env: { ...process.env, CI: "" },
+		});
+		const salida = `${r.stdout || ""}${r.stderr || ""}`;
+		const segundos = Math.round((Date.now() - inicio) / 1000);
+		const conteo = paso.playwright ? conteoPlaywright(salida) : null;
+		if (r.status === 0) {
+			resultadosFront[paso.nombre] = conteo || "ok";
+			console.log(
+				`✅ ${paso.nombre}${conteo ? ` ${conteo}` : ""} (${segundos}s)`,
+			);
+		} else {
+			resultadosFront[paso.nombre] = conteo ? `falla ${conteo}` : "falla";
+			sinNavegador =
+				Boolean(paso.playwright) &&
+				/Executable doesn't exist/.test(salida);
+			console.log(
+				`❌ ${paso.nombre}${conteo ? ` ${conteo}` : ""} (${segundos}s)\n\n${ultimasLineas(salida)}\n`,
+			);
+			falloFront = paso.nombre;
+			break;
+		}
+	}
+	borrarReportes(DIR);
 
-  // Lo que esta verificación no cubre: se revisa a mano.
-  const pendientesFront = [];
-  if (sinNavegador) {
-    pendientesFront.push('Falta el navegador de Playwright (no es un error del código): `npx playwright install chromium` en frontend/.');
-  }
-  if (rapido && !e2eArg) pendientesFront.push('Verificación rápida sin --e2e: no corrió ningún E2E.');
-  if (rapido && e2eArg) pendientesFront.push('Verificación rápida: no corrieron los E2E de los sprints cerrados.');
-  const cambiadosFront = archivosCambiados(RAIZ, 'frontend');
-  if (cambiadosFront.some((f) => f.endsWith('.api.ts'))) {
-    pendientesFront.push('Se tocó un *.api.ts: los E2E prueban contra los mocks, no contra el backend real.');
-  }
-  pendientesFront.push('Nada de esto verifica el sentido de negocio ni el parecido con el prototipo: eso lo revisa el usuario.');
-  console.log(`\nNO verificado — revisar a mano:\n${pendientesFront.map((p) => `- ${p}`).join('\n')}`);
+	// Lo que esta verificación no cubre: se revisa a mano.
+	const pendientesFront = [];
+	if (sinNavegador) {
+		pendientesFront.push(
+			"Falta el navegador de Playwright (no es un error del código): `npx playwright install chromium` en frontend/.",
+		);
+	}
+	if (rapido && !e2eArg)
+		pendientesFront.push(
+			"Verificación rápida sin --e2e: no corrió ningún E2E.",
+		);
+	if (rapido && e2eArg)
+		pendientesFront.push(
+			"Verificación rápida: no corrieron los E2E de los sprints cerrados.",
+		);
+	const cambiadosFront = archivosCambiados(RAIZ, "frontend");
+	if (cambiadosFront.some((f) => f.endsWith(".api.ts"))) {
+		pendientesFront.push(
+			"Se tocó un *.api.ts: los E2E prueban contra los mocks, no contra el backend real.",
+		);
+	}
+	pendientesFront.push(
+		"Nada de esto verifica el sentido de negocio ni el parecido con el prototipo: eso lo revisa el usuario.",
+	);
+	console.log(
+		`\nNO verificado — revisar a mano:\n${pendientesFront.map((p) => `- ${p}`).join("\n")}`,
+	);
 
-  if (falloFront) {
-    console.log(`\n❌ Verificación ${tipo} del frontend: falla en "${falloFront}". No se deja marca.`);
-    process.exit(1);
-  }
-  const hashFinalFront = hashArea('frontend', RAIZ);
-  if (hashFinalFront !== hashInicialFront) {
-    console.log('\n⚠️  Los archivos cambiaron mientras se verificaba. No se deja marca: volvé a correr la verificación.');
-    process.exit(1);
-  }
-  escribirMarca(rapido ? 'rapida' : 'completa', { hash: hashFinalFront, fecha: new Date().toISOString(), pasos: resultadosFront }, RAIZ, 'frontend');
-  console.log(`\n✅ Verificación ${tipo} del frontend en verde. Marca guardada.`);
-  process.exit(0);
+	if (falloFront) {
+		console.log(
+			`\n❌ Verificación ${tipo} del frontend: falla en "${falloFront}". No se deja marca.`,
+		);
+		process.exit(1);
+	}
+	const hashFinalFront = hashArea("frontend", RAIZ);
+	if (hashFinalFront !== hashInicialFront) {
+		console.log(
+			"\n⚠️  Los archivos cambiaron mientras se verificaba. No se deja marca: volvé a correr la verificación.",
+		);
+		process.exit(1);
+	}
+	escribirMarca(
+		rapido ? "rapida" : "completa",
+		{
+			hash: hashFinalFront,
+			fecha: new Date().toISOString(),
+			pasos: resultadosFront,
+		},
+		RAIZ,
+		"frontend",
+	);
+	console.log(
+		`\n✅ Verificación ${tipo} del frontend en verde. Marca guardada.`,
+	);
+	process.exit(0);
 }

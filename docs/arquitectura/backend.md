@@ -61,13 +61,14 @@ El backend es un **monolito modular**. El código de negocio vive en `backend/sr
 
 | Subsistema | Responsabilidad | Estado |
 | --- | --- | --- |
-| `customers` | Rubros, fábricas y encargados | Implementado |
-| `technical-catalog` | Proveedores, materiales, tipos de proceso, tipo de cambio y parámetros del negocio | Proveedores implementados en `subsystems/supplier` (pendiente moverlos); el resto, contratado en el Sprint 2 |
+| `customers` | Rubros, fábricas, encargados y piezas | Implementado |
+| `technical-catalog` | Materiales, tipos de proceso, tipo de cambio y parámetros del negocio | Implementado |
+| `supplier` | Proveedores | Implementado |
 | `identity` | Usuarios, roles, sesiones y empleados | Contratado en el Sprint 2 |
-| `quoting` | Solicitudes, cotizaciones e ítems | Propuesto |
+| `quoting` | Solicitudes, cotizaciones e ítems | En implementación: ítems de cotización y búsqueda de piezas de la fábrica |
 | `work-orders` | Órdenes de trabajo, ejecución, remitos y facturas | Propuesto |
 | `reporting` | Reportes y consultas gerenciales, solo lectura | Propuesto |
-| `files` | Archivos y su almacenamiento en S3 | Propuesto |
+| `files` | Archivos y su almacenamiento en S3 | En implementación, mínimo: asociar archivos a una pieza y describirlos |
 
 ### Anatomía de un subsistema
 
@@ -266,19 +267,23 @@ No se usan eventos de dominio. Si en el futuro un mismo hecho tiene varios efect
 
 | Consumidor | Proveedor | Necesidad | Referencia |
 | --- | --- | --- | --- |
-| `quoting` | `customers` | Validar que el encargado y su fábrica existan y estén activos | CU-13, CU-14 |
-| `quoting` | `technical-catalog` | Material, tipo de proceso con su precio hora vigente, proveedor, tipo de cambio, validez de la oferta y % de seña | RN13–RN22, RNF15 |
+| `quoting` | `customers` | Validar que el encargado y su fábrica existan y estén activos; registrar, buscar y eliminar las piezas de la fábrica | CU-13, CU-14, CU-14.1 |
+| `quoting` | `technical-catalog` | Material, tipo de proceso con su precio hora vigente, tipo de cambio, validez de la oferta y % de seña | RN13–RN22, RNF15 |
+| `quoting` | `supplier` | Proveedor de cada componente: que exista, esté activo y sea del tipo que corresponde | RN19, RN20, RN22 |
+| `quoting` | `identity` | Nombre del responsable de la cotización y del usuario asignado a la solicitud | CU-14.1 |
 | `quoting` | `work-orders` | Crear la OT de cada ítem adjudicado | RN33, C8 ([DA-02](#decisiones-pendientes)) |
-| `quoting`, `work-orders` | `files` | Registrar los archivos de solicitudes, piezas, cotizaciones y órdenes | [ADR-014](../decisiones/014-subsistemas.md#subsistema-files) |
+| `quoting`, `work-orders` | `files` | Registrar los archivos de solicitudes, piezas, cotizaciones y órdenes; `quoting` solo asocia archivos a la pieza del ítem y los describe | [ADR-014](../decisiones/014-subsistemas.md#subsistema-files) |
 | `work-orders` | `identity` | Validar el empleado responsable de una ejecución propia | Modelo §2.5 |
-| `work-orders` | `technical-catalog` | Proveedor y tipo de proceso reales | RN40 |
+| `work-orders` | `technical-catalog`, `supplier` | Proveedor y tipo de proceso reales | RN40 |
 
-`customers`, `technical-catalog`, `identity` y `files` no dependen de otros subsistemas.
+`customers`, `technical-catalog`, `supplier`, `identity` y `files` no dependen de otros subsistemas.
 
 ```mermaid
 graph TD
     quoting --> customers
     quoting --> catalog[technical-catalog]
+    quoting --> supplier
+    quoting --> identity
     quoting --> workorders[work-orders]
     quoting --> files
     workorders --> identity
@@ -509,7 +514,6 @@ Lo que el código implementado no cumple de esta arquitectura. **No se corrige a
 | Mapper Prisma dentro del repositorio; traducción de `P2002` a excepciones HTTP | `customers/infrastructure/persistence/prisma/categories-prisma.repository.ts` | Mapper aparte; error de dominio |
 | Funciones sueltas | `shared/domain/pagination.ts`, `supplier-type.ts`, mappers HTTP | Programación orientada a objetos |
 | Respuestas con formas distintas: ids como texto o número, `active` frente a `isActive`, timestamps presentes o no | Encargados (`isActive`) frente a fábricas, rubros y proveedores | Contrato |
-| Proveedores fuera de `technical-catalog`, en una carpeta en singular | `subsystems/supplier` | [ADR-014](../decisiones/014-subsistemas.md) ([A-05](../seguimiento/pendientes-actuales.md#a-05--p2--mover-supplier-a-technical-catalog)) |
 | Archivos sin la convención de nombres (`category.ts`, `create-category.dto.ts`) | `customers`, `supplier` | Nombres; no se renombran |
 | El id de correlación no existe todavía | `shared/` | Registro de actividad |
 

@@ -1,6 +1,6 @@
 import { Prisma } from '../../../../../generated/prisma/client';
-import { Quotation, QuotationCurrency, QuotationStatus } from '../../../core/domain/entities/quotation';
-import { ItemPricing, QuoteItem } from '../../../core/domain/entities/quote-item';
+import { Quotation, QuotationStatus } from '../../../core/domain/entities/quotation.entity';
+import { ItemPricing, QuoteItem } from '../../../core/domain/entities/quote-item.entity';
 
 /** Qué se lee de la cotización para armar la entidad. */
 export const QUOTATION_INCLUDE = {
@@ -32,7 +32,7 @@ export class QuotationPrismaMapper {
       quoteRequestId: row.quoteRequestId,
       factoryId: row.quoteRequest.managerFactoryId,
       status: row.status.name as QuotationStatus,
-      currency: row.currency as QuotationCurrency,
+      currency: row.currency,
       generalDiscountPercentage: numOrNull(row.generalDiscountPercentage),
       downPaymentPercentage: numOrNull(row.downPaymentPercentage),
       items: row.items.map((item) => QuotationPrismaMapper.itemToDomain(item)),

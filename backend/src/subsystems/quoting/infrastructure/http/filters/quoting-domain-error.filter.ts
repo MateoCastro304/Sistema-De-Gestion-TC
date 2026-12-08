@@ -58,7 +58,7 @@ export class QuotingDomainErrorFilter implements ExceptionFilter {
       });
   }
 
-  private static statusOf(exception: CodedError): number {
+  private static statusOf(exception: CodedError): HttpStatus {
     if (exception.code === 'VALIDATION_ERROR') return HttpStatus.BAD_REQUEST;
     if (exception.code && NOT_FOUND.has(exception.code)) return HttpStatus.NOT_FOUND;
     if (exception.code && CONFLICT.has(exception.code)) return HttpStatus.CONFLICT;

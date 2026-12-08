@@ -1,22 +1,15 @@
 import { Money } from '../value-objects/money.vo';
+import { ItemRules } from '../item-rules';
 import {
   MaterialData,
   OwnProcessData,
   OutsourcedProcessData,
   PaintingData,
   SparePartData,
-  requireText,
-  validateMaterial,
-  validateOwnProcess,
-  validateOutsourcedProcess,
-  validatePainting,
-  validateSparePart,
-} from '../value-objects/item-components';
+} from '../value-objects/item-components.vo';
+import { SupplierNotFound } from '../errors/supplier-not-found.error';
 import { QuotingValidationError } from '../errors/quoting-validation.error';
 import { CatalogReferences, ItemCatalog, SupplierKind } from '../ports/catalog-directory.port';
-
-const MAX_QUANTITY = 1_000_000;
-const MAX_DELIVERY_DAYS = 365;
 
 export type OwnProcess = OwnProcessData & { id: number };
 export type OutsourcedProcess = OutsourcedProcessData & { id: number };
@@ -76,7 +69,10 @@ export type ItemChanges = {
 
 type Numbered<T> = T & { id: number };
 
-type ComponentLists = Pick<ItemChanges, 'material' | 'ownProcesses' | 'outsourcedProcesses' | 'painting' | 'spareParts'>;
+type ComponentLists = Pick<
+  ItemChanges,
+  'material' | 'ownProcesses' | 'outsourcedProcesses' | 'painting' | 'spareParts'
+>;
 
 const KIND_LABEL: Record<SupplierKind, string> = {
   MATERIAL: 'Material',
@@ -111,8 +107,7 @@ export class QuoteItem {
 
   /** Los registros del catálogo que usan los componentes que llegan, para resolverlos antes de crear o modificar. */
   static referencesOf(components: ComponentLists): CatalogReferences {
-    const unique = (ids: (number | undefined)[]) =>
-      [...new Set(ids.filter((id): id is number => id !== undefined))];
+    const unique = (ids: (number | undefined)[]) => [...new Set(ids.filter((id): id is number => id !== undefined))];
     return {
       materialIds: unique([components.material?.materialId]),
       processTypeIds: unique((components.ownProcesses ?? []).map((process) => process.processTypeId)),
@@ -125,24 +120,29 @@ export class QuoteItem {
    * `catalog` trae los registros que usan los componentes, ya resueltos.
    */
   static create(props: NewItemProps, catalog: ItemCatalog): QuoteItem {
-    const description = QuoteItem.requireDescription(props.description);
-    const quantity = QuoteItem.requireQuantity(props.quantity);
-    const deliveryDays = QuoteItem.requireDeliveryDays(props.deliveryDays);
+    const description = ItemRules.description(props.description);
+    const quantity = ItemRules.quantity(props.quantity);
+    const deliveryDays = ItemRules.deliveryDays(props.deliveryDays);
     if (!props.material) {
-      throw new QuotingValidationError('material', 'El material es obligatorio: elegilo de la lista o registrá uno nuevo');
+      throw new QuotingValidationError(
+        'material',
+        'El material es obligatorio: elegilo de la lista o registrá uno nuevo',
+      );
     }
-    const material = validateMaterial('material', props.material);
+    const material = ItemRules.material('material', props.material);
     const ownProcesses = QuoteItem.number(
-      (props.ownProcesses ?? []).map((data, i) => validateOwnProcess(`ownProcesses[${i}]`, data)),
+      (props.ownProcesses ?? []).map((data, i) => ItemRules.ownProcess(`ownProcesses[${i}]`, data)),
       0,
     );
     const outsourcedProcesses = QuoteItem.number(
-      (props.outsourcedProcesses ?? []).map((data, i) => validateOutsourcedProcess(`outsourcedProcesses[${i}]`, data)),
+      (props.outsourcedProcesses ?? []).map((data, i) =>
+        ItemRules.outsourcedProcess(`outsourcedProcesses[${i}]`, data),
+      ),
       0,
     );
-    const painting = props.painting ? validatePainting('painting', props.painting) : null;
+    const painting = props.painting ? ItemRules.painting('painting', props.painting) : null;
     const spareParts = QuoteItem.number(
-      (props.spareParts ?? []).map((data, i) => validateSparePart(`spareParts[${i}]`, data)),
+      (props.spareParts ?? []).map((data, i) => ItemRules.sparePart(`spareParts[${i}]`, data)),
       0,
     );
     QuoteItem.assertSuppliers(catalog, {
@@ -213,18 +213,21 @@ export class QuoteItem {
    * Se invoca desde `Quotation.modifyItem`, que revisa antes que sea un borrador.
    */
   modify(changes: ItemChanges, catalog: ItemCatalog): void {
-    const description = changes.description === undefined ? this._description : QuoteItem.requireDescription(changes.description);
-    const quantity = changes.quantity === undefined ? this._quantity : QuoteItem.requireQuantity(changes.quantity);
+    const description =
+      changes.description === undefined ? this._description : ItemRules.description(changes.description);
+    const quantity = changes.quantity === undefined ? this._quantity : ItemRules.quantity(changes.quantity);
     const deliveryDays =
-      changes.deliveryDays === undefined ? this._deliveryDays : QuoteItem.requireDeliveryDays(changes.deliveryDays);
+      changes.deliveryDays === undefined ? this._deliveryDays : ItemRules.deliveryDays(changes.deliveryDays);
     const material =
-      changes.material === undefined ? this._material : validateMaterial('material', { ...this._material, ...changes.material });
+      changes.material === undefined
+        ? this._material
+        : ItemRules.material('material', { ...this._material, ...changes.material });
     const painting =
       changes.painting === undefined
         ? this._painting
         : changes.painting === null
           ? null
-          : validatePainting('painting', changes.painting);
+          : ItemRules.painting('painting', changes.painting);
 
     const own = QuoteItem.reconcile(
       'ownProcesses',
@@ -232,7 +235,7 @@ export class QuoteItem {
       this._ownProcesses,
       this._lastOwnProcessId,
       changes.ownProcesses,
-      validateOwnProcess,
+      (path, data) => ItemRules.ownProcess(path, data),
     );
     const outsourced = QuoteItem.reconcile(
       'outsourcedProcesses',
@@ -240,7 +243,7 @@ export class QuoteItem {
       this._outsourcedProcesses,
       this._lastOutsourcedProcessId,
       changes.outsourcedProcesses,
-      validateOutsourcedProcess,
+      (path, data) => ItemRules.outsourcedProcess(path, data),
     );
     const spare = QuoteItem.reconcile(
       'spareParts',
@@ -248,7 +251,7 @@ export class QuoteItem {
       this._spareParts,
       this._lastSparePartId,
       changes.spareParts,
-      validateSparePart,
+      (path, data) => ItemRules.sparePart(path, data),
     );
 
     QuoteItem.assertSuppliers(catalog, {
@@ -295,7 +298,9 @@ export class QuoteItem {
     const sum = (amounts: number[]) => amounts.reduce((total, amount) => total.plus(Money.of(amount)), Money.zero());
     const outsourcedCost = sum(this._outsourcedProcesses.map((p) => p.totalCost));
 
-    const batchCost = Money.of(costs.material).plus(outsourcedCost).plus(Money.of(costs.painting?.supply ?? 0));
+    const batchCost = Money.of(costs.material)
+      .plus(outsourcedCost)
+      .plus(Money.of(costs.painting?.supply ?? 0));
     const unitCost = sum(costs.ownProcesses)
       .plus(Money.of(costs.painting?.laborPerUnit ?? 0))
       .plus(sum(costs.spareParts));
@@ -415,7 +420,7 @@ export class QuoteItem {
       }
       return { ...validate(itemPath, data), id: data.id };
     });
-    return { items: items as Numbered<T>[], last: counter };
+    return { items, last: counter };
   }
 
   /** Cada proveedor que usan los componentes, con el tipo que le corresponde y el campo donde se informa. */
@@ -442,7 +447,7 @@ export class QuoteItem {
     for (const { id, kind, path } of QuoteItem.supplierChecks(components)) {
       const supplier = catalog.suppliers.find((candidate) => candidate.id === id);
       if (!supplier) {
-        throw new Error(`El proveedor ${id} no se resolvió antes de crear el ítem`);
+        throw new SupplierNotFound(id);
       }
       if (!supplier.active) {
         throw new QuotingValidationError(path, 'El proveedor está dado de baja.');
@@ -451,32 +456,5 @@ export class QuoteItem {
         throw new QuotingValidationError(path, `El proveedor no es de tipo ${KIND_LABEL[kind]}.`);
       }
     }
-  }
-
-  private static requireDescription(raw: unknown): string {
-    return requireText('description', raw, 300, 'Ingresá la descripción del ítem');
-  }
-
-  private static requireQuantity(raw: unknown): number {
-    if (raw === undefined || raw === null) {
-      throw new QuotingValidationError('quantity', 'Ingresá la cantidad');
-    }
-    if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 1 || raw > MAX_QUANTITY) {
-      throw new QuotingValidationError('quantity', 'La cantidad tiene que ser un número entero mayor a 0');
-    }
-    return raw;
-  }
-
-  private static requireDeliveryDays(raw: unknown): number {
-    if (raw === undefined || raw === null) {
-      throw new QuotingValidationError('deliveryDays', 'Ingresá el plazo de entrega');
-    }
-    if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 1 || raw > MAX_DELIVERY_DAYS) {
-      throw new QuotingValidationError(
-        'deliveryDays',
-        'El plazo de entrega tiene que ser un número entero de días hábiles mayor a 0',
-      );
-    }
-    return raw;
   }
 }

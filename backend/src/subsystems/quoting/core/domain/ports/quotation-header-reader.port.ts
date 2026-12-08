@@ -30,6 +30,20 @@ export type QuotationHeader = {
   };
 };
 
+/**
+ * La cotización y su solicitud, que son de `quoting`, con referencias (ids) a lo que es de otros subsistemas: el
+ * encargado y la fábrica (`customers`) y los usuarios (`identity`). `GetQuotationDetail` las resuelve por puerto.
+ */
+export type QuotationRecord = Omit<QuotationHeader, 'request' | 'responsible'> & {
+  request: Omit<QuotationHeader['request'], 'manager' | 'factory' | 'assignee'> & {
+    managerFactoryId: number;
+    managerId: number;
+    assigneeUserId: number;
+  };
+  responsibleUserId: number;
+};
+
+/** Lee de la base propia la cotización y su solicitud. Lanza `QuotationNotFound` si no existe. */
 export abstract class QuotationHeaderReader {
-  abstract read(quotationId: number): Promise<QuotationHeader>;
+  abstract read(quotationId: number): Promise<QuotationRecord>;
 }

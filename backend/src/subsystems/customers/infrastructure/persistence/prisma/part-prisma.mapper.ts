@@ -1,5 +1,5 @@
 import { Part as PartRow } from '../../../../../generated/prisma/client';
-import { Part } from '../../../core/domain/entities/part';
+import { Part } from '../../../core/domain/entities/part.entity';
 
 export class PartPrismaMapper {
   static toDomain(row: PartRow): Part {

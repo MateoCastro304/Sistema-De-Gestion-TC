@@ -88,6 +88,14 @@ import { RegisterPart } from '../core/application/use-cases/register-part.use-ca
     },
   ],
   // Los casos de uso de la pieza los consume `quoting` por su adaptador ACL.
-  exports: [DeletePart, FindPartsByDrawing, GetPartsByIds, ListPartsWithoutDrawing, RegisterPart],
+  exports: [
+    DeletePart,
+    FindPartsByDrawing,
+    GetFactoryById,
+    GetManagerById,
+    GetPartsByIds,
+    ListPartsWithoutDrawing,
+    RegisterPart,
+  ],
 })
 export class CustomersModule {}

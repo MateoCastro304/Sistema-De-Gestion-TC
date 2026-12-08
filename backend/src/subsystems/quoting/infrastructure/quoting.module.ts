@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ClockPort } from '../../../shared/clock/clock.port';
 import { SystemClock } from '../../../shared/clock/system-clock';
+import { IdentityModule } from '../../identity/infrastructure/identity.module';
 import { CustomersModule } from '../../customers/infrastructure/customers.module';
 import { FilesModule } from '../../files/infrastructure/files.module';
 import { SuppliersModule } from '../../supplier/infrastructure/suppliers.module';
@@ -14,10 +15,14 @@ import { SearchFactoryParts } from '../core/application/use-cases/search-factory
 import { CatalogDirectory } from '../core/domain/ports/catalog-directory.port';
 import { ItemDocuments } from '../core/domain/ports/item-documents.port';
 import { PartDirectory } from '../core/domain/ports/part-directory.port';
-import { QuotationHeaderReader } from '../core/domain/ports/quotation-header.reader';
+import { RequesterDirectory } from '../core/domain/ports/requester-directory.port';
+import { StaffDirectory } from '../core/domain/ports/staff-directory.port';
+import { QuotationHeaderReader } from '../core/domain/ports/quotation-header-reader.port';
 import { QuotationRepository } from '../core/domain/ports/quotation.repository';
 import { CatalogDirectoryAdapter } from './acl/catalog-directory.adapter';
 import { CustomersPartDirectoryAdapter } from './acl/customers-part-directory.adapter';
+import { CustomersRequesterDirectoryAdapter } from './acl/customers-requester-directory.adapter';
+import { IdentityStaffDirectoryAdapter } from './acl/identity-staff-directory.adapter';
 import { FilesItemDocumentsAdapter } from './acl/files-item-documents.adapter';
 import { FactoryPartsController } from './http/controllers/factory-parts.controller';
 import { QuotationItemsController } from './http/controllers/quotation-items.controller';
@@ -27,7 +32,7 @@ import { PrismaQuotationRepository } from './persistence/prisma/prisma-quotation
 
 /** Cotizaciones: por ahora, su lectura, sus ítems y la búsqueda de las piezas de la fábrica (CU-14.1). */
 @Module({
-  imports: [CustomersModule, FilesModule, SuppliersModule, TechnicalCatalogModule],
+  imports: [CustomersModule, FilesModule, IdentityModule, SuppliersModule, TechnicalCatalogModule],
   controllers: [QuotationsController, QuotationItemsController, FactoryPartsController],
   providers: [
     GetQuotationDetail,
@@ -40,6 +45,8 @@ import { PrismaQuotationRepository } from './persistence/prisma/prisma-quotation
     { provide: PartDirectory, useClass: CustomersPartDirectoryAdapter },
     { provide: CatalogDirectory, useClass: CatalogDirectoryAdapter },
     { provide: ItemDocuments, useClass: FilesItemDocumentsAdapter },
+    { provide: RequesterDirectory, useClass: CustomersRequesterDirectoryAdapter },
+    { provide: StaffDirectory, useClass: IdentityStaffDirectoryAdapter },
     {
       provide: ClockPort,
       useFactory: (config: ConfigService) => new SystemClock(config.get<string>('APP_TIMEZONE') || undefined),

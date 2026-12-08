@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaClientProvider } from '../../../../../shared/infrastructure/prisma/prisma-client.provider';
-import { StoredFile } from '../../../core/domain/entities/stored-file';
+import { StoredFile } from '../../../core/domain/entities/stored-file.entity';
 import { FileRepository } from '../../../core/domain/ports/file.repository';
 import { FilePrismaMapper } from './file-prisma.mapper';
 

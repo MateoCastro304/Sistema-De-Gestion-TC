@@ -67,7 +67,9 @@ Es una **referencia para orientarse, no un umbral** que haga fallar la CI. Sirve
   - entidades: `supplier.spec.ts`, `category.spec.ts`, `factory.spec.ts`, `manager.spec.ts`;
   - objeto de valor: `shared/domain/cuit.spec.ts`;
   - objetos de valor de `customers`: `factory-code.vo.spec.ts`, `deactivation.vo.spec.ts`;
-  - casos de uso: los de `supplier` y los de `customers` (rubros, fábricas y encargados). Estos últimos se arman con `CustomersWorld` (`customers/infrastructure/persistence/in-memory/customers-world.ts`): repositorios en memoria, `FixedClock`, transacción y cotizaciones falsas.
+  - DTO de entrada: `quote-item.request.dto.spec.ts` y `material.request.dto.spec.ts` pasan el cuerpo por el mismo `ValidationPipe` de `app.setup.ts` y comparan el `details` completo. La forma, los largos y los mensajes de un cuerpo se prueban ahí, no en integración;
+  - filtros de errores y mappers HTTP: `quoting-domain-error.filter.spec.ts` (cada `code` a su status) y `quote-item-request.mapper.spec.ts`;
+  - casos de uso: los de `supplier` y los de `customers` (rubros, fábricas, encargados y piezas). Los de `customers` se arman con `CustomersWorld` (`customers/infrastructure/persistence/in-memory/customers-world.ts`): repositorios en memoria, `FixedClock`, transacción y cotizaciones falsas. Los de `files` usan `FilesWorld` y los de `quoting`, `QuotingWorld`, con fakes de los puertos de piezas, catálogo, archivos y encabezado en `quoting/infrastructure/persistence/in-memory/`.
 
 ---
 
@@ -80,7 +82,7 @@ Cada test hace una **petición HTTP real** a la aplicación completa y verifica,
 | Pieza | Ubicación | Qué hace |
 | --- | --- | --- |
 | Base de datos | `test/shared/harness/global-setup.ts`, `global-teardown.ts` | Levanta un PostgreSQL 16 efímero con Testcontainers, **uno por corrida**, aplica las migraciones con `prisma migrate deploy` y corre el seed mínimo con `prisma db seed` (los estados de la tabla `status`) |
-| Aplicación | `test/shared/harness/test-app.ts` | `startTestApp()`, `stopTestApp()` y `getPrisma()`. Usa `AppModule` con `configureApp()`, la misma configuración HTTP que `main.ts` |
+| Aplicación | `test/shared/harness/test-app.ts` | `startTestApp([overrides])`, `stopTestApp()` y `getPrisma()`. Usa `AppModule` con `configureApp()`, la misma configuración HTTP que `main.ts`. Los `overrides` reemplazan el proveedor de un puerto que sale del proceso (por ejemplo, el almacenamiento S3 con `FILE_STORAGE_OVERRIDE`) |
 | Contrato | `test/shared/contract/envelopes.ts` | `expectData`, `expectError` y `expectNoContent` con las reglas de `docs/openapi/` |
 | Datos | `test/shared/factories/<entidad>.factory.ts` | `a<Entidad>Body()` arma el cuerpo de la petición con los nombres del contrato; `create<Entidad>()` guarda el estado previo con Prisma |
 

@@ -4732,13 +4732,16 @@ su ruta (`material.quantity`, `ownProcesses[0].hourlyRate`):
 | Variante sin descripción (escenario 9)           | `part.variant`                    | "Describí en qué se diferencia la variante: sin esa descripción no se puede registrar"                        |
 | `NEW_VARIANT` sin pieza con ese plano y revisión | `part.mode`                       | "No hay una pieza con ese plano y revisión en la fábrica: no corresponde una variante."                       |
 | `EXISTING` con una pieza de otra fábrica         | `part.partId`                     | "La pieza no es de la fábrica de la solicitud."                                                               |
-| Sin material (escenario 15)                      | `material`                        | "El material es obligatorio: elegilo de la lista o registrá uno nuevo"                                        |
+| Sin material (escenario 15), o más de uno (`material` como lista) | `material`   | "El material es obligatorio: elegilo de la lista o registrá uno nuevo"                                        |
+| `painting` con campos faltantes                  | p. ej. `painting.liters`          | "Ingresá los litros"                                                                                         |
 | Falta un dato de un componente (escenario 18)    | p. ej. `material.unit`            | "Elegí la unidad de medida", "Ingresá la presentación", "Elegí el proveedor", "Ingresá las horas por unidad"… |
 | Número ≤ 0 o con 3 decimales (escenario 19)      | p. ej. `painting.liters`          | "Tiene que ser un número mayor a 0 (hasta dos decimales)"                                                     |
 | Proveedor de otro tipo o dado de baja            | p. ej. `spareParts[0].supplierId` | "El proveedor no es de tipo Repuesto."                                                                        |
 | Archivo que no es de la solicitud                | `documentIds`                     | "Alguno de los archivos no es de la solicitud de esta cotización."                                            |
 
-**`401`** · **`403`** · **`404`** `QUOTATION_NOT_FOUND`.
+**`401`** · **`403`**.
+
+**`404 Not Found`**: `QUOTATION_NOT_FOUND`, o el recurso que el ítem usa y no existe, cada uno con su `code`: `MATERIAL_NOT_FOUND`, `PROCESS_TYPE_NOT_FOUND`, `SUPPLIER_NOT_FOUND`, `PART_NOT_FOUND` (`EXISTING` con una pieza inexistente) o `FILE_NOT_FOUND` (un `documentIds` inexistente). Un pedido rechazado no registra el ítem ni la pieza.
 
 **`409 Conflict`**
 
@@ -4758,6 +4761,8 @@ su ruta (`material.quantity`, `ownProcesses[0].hourlyRate`):
 `PART_ALREADY_EXISTS` y `PART_DRAWING_EXISTS` resuelven también el caso de dos EC
 que registran la misma pieza a la vez: el segundo recibe el conflicto y elige la pieza ya registrada.
 
+`NEW_WITHOUT_DRAWING` no responde `PART_ALREADY_EXISTS`: dos piezas sin plano pueden llevar el mismo nombre, porque se distinguen por su código interno.
+
 ---
 
 #### `PATCH /quotations/{quotationId}/items/{itemId}`
@@ -4776,7 +4781,7 @@ menos uno.
 | --------------------- | ------------- | ------------------------------------------------------------------------------------------------- |
 | `description`, `quantity`, `deliveryDays` | No cambia | Reemplaza el valor                                                                  |
 | `material`            | No cambia     | Se modifican los campos que llegan. El ítem siempre tiene material: no admite `null`              |
-| `painting`            | No cambia     | Objeto: crea o modifica la pintura con los campos que llegan. `null`: quita la pintura            |
+| `painting`            | No cambia     | Objeto: **reemplaza la pintura completa** (trae todos sus campos, haya o no pintura previa; si falta alguno, `400`). `null`: quita la pintura |
 | `ownProcesses`, `outsourcedProcesses`, `spareParts` | No cambia | Es la **lista completa** que tiene que quedar (ver abajo)                         |
 | `documentIds`         | No cambia     | Es la lista completa de archivos vinculados                                                       |
 
@@ -4791,7 +4796,7 @@ En las listas de componentes:
   aunque ese componente ya no exista.
 
 `type` y `part` **no se modifican** (escenario 28): si llegan, responde
-`400 VALIDATION_ERROR` ("El tipo de ítem y la pieza no se modifican").
+`400 VALIDATION_ERROR` ("El tipo de ítem y la pieza no se modifican") con `details` sobre `type` o `part`. Un cuerpo vacío responde `400 VALIDATION_ERROR` con `details` sobre `body`.
 
 **Ejemplo.** El ítem tiene los procesos propios 1 (torneado, 1,5 h) y 2
 (perforado). El EC sube el torneado a 2 h, quita el perforado y agrega un
@@ -4854,8 +4859,8 @@ repuestos, cantidad y archivos quedan como estaban.
 
 **`401`** · **`403`**.
 
-**`404 Not Found`**: `QUOTATION_NOT_FOUND`, o `QUOTATION_ITEM_NOT_FOUND` si el
-ítem no existe o no es de esa cotización.
+**`404 Not Found`**: `QUOTATION_NOT_FOUND`, `QUOTATION_ITEM_NOT_FOUND` si el
+ítem no existe o no es de esa cotización, o el recurso nuevo que no existe, cada uno con su `code`: `MATERIAL_NOT_FOUND`, `PROCESS_TYPE_NOT_FOUND`, `SUPPLIER_NOT_FOUND` o `FILE_NOT_FOUND`.
 
 **`409 Conflict`**: `QUOTATION_NOT_DRAFT`, o `FILE_BELONGS_TO_OTHER_PART` si un
 archivo de `documentIds` ya es de otra pieza.
@@ -5805,7 +5810,9 @@ descripción), nunca al cliente.
 | `FORBIDDEN`                 | 403  | Usuario autenticado sin ninguno de los roles que pide el endpoint                                          |
 | `EMPLOYEE_NOT_FOUND`        | 404  | Empleado inexistente                                                                                       |
 | `USER_NOT_FOUND`            | 404  | Usuario inexistente                                                                                        |
-| `PROCESS_TYPE_NOT_FOUND`    | 404  | Tipo de proceso inexistente                                                                                |
+| `PROCESS_TYPE_NOT_FOUND`    | 404  | Tipo de proceso inexistente, también el que se usa en un ítem de cotización                                |
+| `MATERIAL_NOT_FOUND`        | 404  | Material inexistente al usarlo en un ítem de cotización                                                    |
+| `PART_NOT_FOUND`            | 404  | Pieza inexistente al usarla (`EXISTING`) en un ítem de cotización                                          |
 | `RESOURCE_NOT_FOUND`        | 404  | Ruta inexistente                                                                                           |
 | `EMPLOYEE_DNI_TAKEN`        | 409  | DNI ya registrado en otro empleado                                                                         |
 | `USERNAME_TAKEN`            | 409  | Nombre de usuario ya registrado, aunque sea de un usuario dado de baja                                     |
@@ -5837,7 +5844,7 @@ backend; lo único nuevo es el `code` (y `details` en los `409` de unicidad).
 | `MANAGER_NOT_FOUND`               | 404  | `/factories/{factoryId}/managers/{id}`                                      | Encargado inexistente en esa fábrica                                                           |
 | `MANAGER_MAIL_TAKEN`              | 409  | `POST` y `PATCH` de encargados                                              | Mail ya usado por otro encargado activo de la misma fábrica                                    |
 | `MANAGER_INACTIVE`                | 409  | `DELETE /factories/{factoryId}/managers/{id}`                                  | El encargado ya está dado de baja                                                              |
-| `SUPPLIER_NOT_FOUND`              | 404  | `/suppliers/{id}`                                                           | Proveedor inexistente o dado de baja                                                           |
+| `SUPPLIER_NOT_FOUND`              | 404  | `/suppliers/{id}`, `POST` y `PATCH` de ítems de cotización                  | Proveedor inexistente o dado de baja; en un ítem, solo el inexistente (el dado de baja es `400` sobre su campo)                                                     |
 | `SUPPLIER_CUIT_TAKEN`             | 409  | `POST /suppliers`, `PATCH /suppliers/{id}`                                  | CUIT ya registrado en otro proveedor activo                                                    |
 | `SUPPLIER_LEGAL_NAME_TAKEN`       | 409  | `POST /suppliers`, `PATCH /suppliers/{id}`                                  | Razón social ya registrada en otro proveedor activo                                            |
 

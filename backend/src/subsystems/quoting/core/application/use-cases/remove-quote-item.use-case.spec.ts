@@ -1,7 +1,12 @@
 import { RemoveQuoteItem } from './remove-quote-item.use-case';
-import { Quotation } from '../../domain/entities/quotation';
-import { QuoteItem } from '../../domain/entities/quote-item';
-import { FACTORY_ID, QUOTATION_ID, QuotingWorld, REQUEST_ID } from '../../../infrastructure/persistence/in-memory/quoting-world';
+import { Quotation } from '../../domain/entities/quotation.entity';
+import { QuoteItem } from '../../domain/entities/quote-item.entity';
+import {
+  FACTORY_ID,
+  QUOTATION_ID,
+  QuotingWorld,
+  REQUEST_ID,
+} from '../../../infrastructure/persistence/in-memory/quoting-world';
 import { QuotationNotFound } from '../../domain/errors/quotation-not-found.error';
 import { QuotationNotDraft } from '../../domain/errors/quotation-not-draft.error';
 import { QuoteItemNotFound } from '../../domain/errors/quote-item-not-found.error';
@@ -26,7 +31,9 @@ describe('RemoveQuoteItem', () => {
         currency: 'ARS',
         generalDiscountPercentage: null,
         downPaymentPercentage: null,
-        items: partIds.map((partId, index) => QuoteItem.create(world.itemProps(partId), world.itemCatalog()).withId(index + 1)),
+        items: partIds.map((partId, index) =>
+          QuoteItem.create(world.itemProps(partId), world.itemCatalog()).withId(index + 1),
+        ),
       }),
     );
 

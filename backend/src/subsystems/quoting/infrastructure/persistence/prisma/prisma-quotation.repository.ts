@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaClientProvider } from '../../../../../shared/infrastructure/prisma/prisma-client.provider';
-import { Quotation } from '../../../core/domain/entities/quotation';
-import { QuoteItem } from '../../../core/domain/entities/quote-item';
+import { Quotation } from '../../../core/domain/entities/quotation.entity';
+import { QuoteItem } from '../../../core/domain/entities/quote-item.entity';
 import { QuotationNotFound } from '../../../core/domain/errors/quotation-not-found.error';
 import { QuotationRepository } from '../../../core/domain/ports/quotation.repository';
 import { QUOTATION_INCLUDE, QuotationPrismaMapper } from './quotation-prisma.mapper';
@@ -34,7 +34,10 @@ export class PrismaQuotationRepository implements QuotationRepository {
       await this.replaceComponents(itemId, item);
     }
 
-    await client.quote.update({ where: { id: quotation.getId() }, data: QuotationPrismaMapper.totalsColumns(quotation) });
+    await client.quote.update({
+      where: { id: quotation.getId() },
+      data: QuotationPrismaMapper.totalsColumns(quotation),
+    });
 
     const saved = await this.findById(quotation.getId());
     if (!saved) {

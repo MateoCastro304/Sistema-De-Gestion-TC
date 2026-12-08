@@ -7,12 +7,15 @@ import {
   ProcessTypeRef,
   SupplierRef,
 } from '../../../core/domain/ports/catalog-directory.port';
+import { DocumentNotFound } from '../../../core/domain/errors/document-not-found.error';
 import { MaterialNotFound } from '../../../core/domain/errors/material-not-found.error';
 import { ProcessTypeNotFound } from '../../../core/domain/errors/process-type-not-found.error';
 import { SupplierNotFound } from '../../../core/domain/errors/supplier-not-found.error';
 import { ItemDocument, ItemDocuments } from '../../../core/domain/ports/item-documents.port';
 import { PartDirectory, PartRef, PartSelection } from '../../../core/domain/ports/part-directory.port';
-import { QuotationHeader, QuotationHeaderReader } from '../../../core/domain/ports/quotation-header.reader';
+import { QuotationHeaderReader, QuotationRecord } from '../../../core/domain/ports/quotation-header-reader.port';
+import { FactoryRef, ManagerRef, RequesterDirectory } from '../../../core/domain/ports/requester-directory.port';
+import { StaffDirectory, StaffRef } from '../../../core/domain/ports/staff-directory.port';
 
 /** Piezas en memoria. Registra lo que se pidió, para que los specs lo comprueben. */
 export class FakePartDirectory extends PartDirectory {
@@ -59,12 +62,16 @@ export class FakePartDirectory extends PartDirectory {
   }
 
   async listWithoutDrawing(factoryId: number) {
-    const items = [...this.parts.values()].filter((part) => part.factoryId === factoryId && part.drawingNumber === null);
+    const items = [...this.parts.values()].filter(
+      (part) => part.factoryId === factoryId && part.drawingNumber === null,
+    );
     return { items, nextInternalCode: 'OXY-0001' };
   }
 
   async getMany(ids: number[]): Promise<PartRef[]> {
-    return ids.map((id) => this.parts.get(id)).filter((part): part is PartRef & { factoryId: number } => part !== undefined);
+    return ids
+      .map((id) => this.parts.get(id))
+      .filter((part): part is PartRef & { factoryId: number } => part !== undefined);
   }
 
   async delete(partId: number): Promise<void> {
@@ -80,9 +87,15 @@ export class FakeCatalogDirectory extends CatalogDirectory {
   readonly supplierRefs: SupplierRef[] = [];
 
   async resolve(references: CatalogReferences): Promise<ItemCatalog> {
-    const materials = references.materialIds.map((id) => this.materialRefs.find((ref) => ref.id === id) ?? this.missing(new MaterialNotFound(id)));
-    const processTypes = references.processTypeIds.map((id) => this.processTypeRefs.find((ref) => ref.id === id) ?? this.missing(new ProcessTypeNotFound(id)));
-    const suppliers = references.supplierIds.map((id) => this.supplierRefs.find((ref) => ref.id === id) ?? this.missing(new SupplierNotFound(id)));
+    const materials = references.materialIds.map(
+      (id) => this.materialRefs.find((ref) => ref.id === id) ?? this.missing(new MaterialNotFound(id)),
+    );
+    const processTypes = references.processTypeIds.map(
+      (id) => this.processTypeRefs.find((ref) => ref.id === id) ?? this.missing(new ProcessTypeNotFound(id)),
+    );
+    const suppliers = references.supplierIds.map(
+      (id) => this.supplierRefs.find((ref) => ref.id === id) ?? this.missing(new SupplierNotFound(id)),
+    );
     return { materials, processTypes, suppliers };
   }
 
@@ -94,10 +107,23 @@ export class FakeCatalogDirectory extends CatalogDirectory {
 /** Archivos en memoria. Registra qué se asoció a qué pieza. */
 export class FakeItemDocuments extends ItemDocuments {
   readonly attached: { documentIds: string[]; quoteRequestId: number; partId: number }[] = [];
+  /** Ids que no existen. */
+  readonly missing = new Set<string>();
+  /** Error con el que falla `attach` (por ejemplo, un archivo que ya es de otra pieza). */
+  attachError: Error | null = null;
 
-  async attach(input: { documentIds: string[]; quoteRequestId: number; partId: number }): Promise<ItemDocument[]> {
+  async assertExist(documentIds: string[]): Promise<void> {
+    const absent = documentIds.find((id) => this.missing.has(id));
+    if (absent !== undefined) {
+      throw new DocumentNotFound(absent);
+    }
+  }
+
+  async attach(input: { documentIds: string[]; quoteRequestId: number; partId: number }): Promise<void> {
+    if (this.attachError) {
+      throw this.attachError;
+    }
     this.attached.push(input);
-    return input.documentIds.map((id) => ({ id }));
   }
 
   async describe(documentIds: string[]): Promise<ItemDocument[]> {
@@ -119,7 +145,7 @@ export class FakeClock extends ClockPort {
 }
 
 export class FakeQuotationHeaderReader extends QuotationHeaderReader {
-  async read(quotationId: number): Promise<QuotationHeader> {
+  async read(quotationId: number): Promise<QuotationRecord> {
     return {
       id: quotationId,
       code: `COT-1-${quotationId}`,
@@ -132,11 +158,11 @@ export class FakeQuotationHeaderReader extends QuotationHeaderReader {
         requestDate: '2026-12-01',
         customerReference: null,
         description: 'Solicitud',
-        manager: { factoryId: '2', id: '1', firstName: 'Martín', lastName: 'Pérez' },
-        factory: { id: '2', legalName: 'OxyCAM', code: 'OXY', paymentTerms: null },
-        assignee: { id: 3, firstName: 'Federico', lastName: 'Paz' },
+        managerFactoryId: 2,
+        managerId: 1,
+        assigneeUserId: 3,
       },
-      responsible: { id: 7, firstName: 'Daniel', lastName: 'Castro' },
+      responsibleUserId: 7,
       currency: 'ARS',
       exchangeRate: 1380,
       validityDays: 10,
@@ -146,5 +172,25 @@ export class FakeQuotationHeaderReader extends QuotationHeaderReader {
       expiresAt: null,
       commercialConditions: { paymentTerms: null, generalDiscount: null, downPaymentPercentage: null },
     };
+  }
+}
+
+/** Encargado y fábrica fijos del solicitante. */
+export class FakeRequesterDirectory extends RequesterDirectory {
+  async manager(factoryId: number, managerId: number): Promise<ManagerRef> {
+    return { factoryId, id: managerId, firstName: 'Martín', lastName: 'Pérez' };
+  }
+
+  async factory(factoryId: number): Promise<FactoryRef> {
+    return { id: factoryId, legalName: 'OxyCAM', code: 'OXY', paymentTerms: null };
+  }
+}
+
+/** Usuarios fijos: el 3 es el asignado y el 7, el responsable. */
+export class FakeStaffDirectory extends StaffDirectory {
+  async user(userId: number): Promise<StaffRef> {
+    return userId === 3
+      ? { id: 3, firstName: 'Federico', lastName: 'Paz' }
+      : { id: userId, firstName: 'Daniel', lastName: 'Castro' };
   }
 }

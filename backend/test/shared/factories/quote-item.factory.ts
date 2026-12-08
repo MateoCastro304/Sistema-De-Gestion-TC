@@ -77,7 +77,12 @@ export function aQuoteItemBody(refs: ItemRefs, overrides: Record<string, unknown
       },
     ],
     outsourcedProcesses: [
-      { name: 'Tratamiento térmico', description: 'Templado y revenido', supplierId: refs.processSupplier.id, totalCost: 15000 },
+      {
+        name: 'Tratamiento térmico',
+        description: 'Templado y revenido',
+        supplierId: refs.processSupplier.id,
+        totalCost: 15000,
+      },
     ],
     painting: {
       paintType: 'Epoxi gris RAL 7035',
@@ -88,7 +93,12 @@ export function aQuoteItemBody(refs: ItemRefs, overrides: Record<string, unknown
       hourlyRate: 1000,
     },
     spareParts: [
-      { description: 'Rodamiento 6205 2RS', supplierId: refs.replacementSupplier.id, quantityPerUnit: 2, unitPrice: 1000 },
+      {
+        description: 'Rodamiento 6205 2RS',
+        supplierId: refs.replacementSupplier.id,
+        quantityPerUnit: 2,
+        unitPrice: 1000,
+      },
     ],
     ...overrides,
   };

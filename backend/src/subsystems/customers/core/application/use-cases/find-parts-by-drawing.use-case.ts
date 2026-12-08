@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Part } from '../../domain/entities/part';
+import { Part } from '../../domain/entities/part.entity';
 import { PartKey } from '../../domain/value-objects/part-key.vo';
 import { PartRepository } from '../../domain/ports/part.repository';
 import { FactoryRepository } from '../../domain/ports/factory.repository';
@@ -21,7 +21,11 @@ export class FindPartsByDrawing {
   ) {}
 
   /** Busca por número de plano y revisión; sin revisión busca la pieza sin revisión (CU-14.1, RN07). */
-  async execute(input: { factoryId: number; drawingNumber: string; revision?: string | null }): Promise<FindPartsByDrawingResult> {
+  async execute(input: {
+    factoryId: number;
+    drawingNumber: string;
+    revision?: string | null;
+  }): Promise<FindPartsByDrawingResult> {
     if (!(await this.factoryRepository.findById(input.factoryId))) {
       throw new FactoryNotFound(input.factoryId);
     }

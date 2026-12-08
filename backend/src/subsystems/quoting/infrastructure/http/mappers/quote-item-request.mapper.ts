@@ -1,15 +1,13 @@
 import { ValidationExceptionFactory } from '../../../../../shared/http/validation-exception.factory';
 import { ModifyQuoteItemInput } from '../../../core/application/use-cases/modify-quote-item.use-case';
 import { RegisterQuoteItemInput } from '../../../core/application/use-cases/register-quote-item.use-case';
-import { ItemChanges } from '../../../core/domain/entities/quote-item';
+import { ItemChanges } from '../../../core/domain/entities/quote-item.entity';
 import { PartSelection } from '../../../core/domain/ports/part-directory.port';
 import { ModifyQuoteItemRequestDto } from '../dto/modify-quote-item.request.dto';
+import { QuoteItemPartDto } from '../dto/quote-item-part.dto';
 import { RegisterQuoteItemRequestDto } from '../dto/register-quote-item.request.dto';
 
-const NEW_PART_MODES = ['NEW', 'NEW_REVISION', 'NEW_VARIANT', 'NEW_WITHOUT_DRAWING'] as const;
-const PART_TEXT_FIELDS = ['drawingNumber', 'revision', 'variant', 'name'] as const;
-
-/** Del cuerpo HTTP a lo que reciben los casos de uso. */
+/** Del cuerpo HTTP, ya validado por el DTO, a lo que reciben los casos de uso. */
 export class QuoteItemRequestMapper {
   static toRegisterInput(
     dto: RegisterQuoteItemRequestDto,
@@ -20,15 +18,15 @@ export class QuoteItemRequestMapper {
       quotationId,
       userId,
       part: QuoteItemRequestMapper.toPartSelection(dto.part),
-      description: dto.description as string | undefined,
-      quantity: dto.quantity as number | undefined,
-      deliveryDays: dto.deliveryDays as number | undefined,
+      description: dto.description as string,
+      quantity: dto.quantity as number,
+      deliveryDays: dto.deliveryDays as number,
       documentIds: dto.documentIds,
-      material: dto.material,
-      ownProcesses: dto.ownProcesses,
-      outsourcedProcesses: dto.outsourcedProcesses,
-      painting: dto.painting,
-      spareParts: dto.spareParts,
+      material: QuoteItemRequestMapper.plain(dto.material) as RegisterQuoteItemInput['material'],
+      ownProcesses: QuoteItemRequestMapper.plainAll(dto.ownProcesses),
+      outsourcedProcesses: QuoteItemRequestMapper.plainAll(dto.outsourcedProcesses),
+      painting: QuoteItemRequestMapper.plain(dto.painting),
+      spareParts: QuoteItemRequestMapper.plainAll(dto.spareParts),
     };
   }
 
@@ -38,40 +36,42 @@ export class QuoteItemRequestMapper {
       quantity: dto.quantity as number | undefined,
       deliveryDays: dto.deliveryDays as number | undefined,
       documentIds: dto.documentIds,
-      material: dto.material,
-      painting: dto.painting,
-      ownProcesses: dto.ownProcesses,
-      outsourcedProcesses: dto.outsourcedProcesses,
-      spareParts: dto.spareParts,
+      material: QuoteItemRequestMapper.plain(dto.material) as ItemChanges['material'],
+      painting: QuoteItemRequestMapper.plain(dto.painting),
+      ownProcesses: QuoteItemRequestMapper.plainAll(dto.ownProcesses),
+      outsourcedProcesses: QuoteItemRequestMapper.plainAll(dto.outsourcedProcesses),
+      spareParts: QuoteItemRequestMapper.plainAll(dto.spareParts),
     };
     if (Object.values(changes).every((value) => value === undefined)) {
-      throw QuoteItemRequestMapper.invalid('body', 'Enviá al menos un dato para modificar el ítem.');
+      throw ValidationExceptionFactory.create([
+        { property: 'body', constraints: { invalid: 'Enviá al menos un dato para modificar el ítem.' } },
+      ]);
     }
     return { quotationId, itemId, changes };
   }
 
-  private static toPartSelection(raw: Record<string, unknown>): PartSelection {
-    if (raw.mode === 'EXISTING') {
-      if (typeof raw.partId !== 'number' || !Number.isInteger(raw.partId) || raw.partId <= 0) {
-        throw QuoteItemRequestMapper.invalid('part.partId', 'Elegí la pieza de la fábrica.');
-      }
-      return { mode: 'EXISTING', partId: raw.partId };
+  private static toPartSelection(part: QuoteItemPartDto): PartSelection {
+    if (part.mode === 'EXISTING') {
+      return { mode: 'EXISTING', partId: part.partId as number };
     }
-    if (!NEW_PART_MODES.includes(raw.mode as (typeof NEW_PART_MODES)[number])) {
-      throw QuoteItemRequestMapper.invalid('part.mode', 'Indicá cómo se identifica la pieza.');
-    }
-    const part: Record<string, unknown> = { mode: raw.mode };
-    for (const field of PART_TEXT_FIELDS) {
-      const value = raw[field];
-      if (value !== undefined && value !== null && typeof value !== 'string') {
-        throw QuoteItemRequestMapper.invalid(`part.${field}`, 'Tiene que ser un texto.');
-      }
-      if (value !== undefined) part[field] = value;
-    }
-    return part as PartSelection;
+    return {
+      mode: part.mode as 'NEW',
+      ...QuoteItemRequestMapper.plain({
+        drawingNumber: part.drawingNumber,
+        revision: part.revision,
+        variant: part.variant,
+        name: part.name,
+      }),
+    };
   }
 
-  private static invalid(field: string, message: string) {
-    return ValidationExceptionFactory.create([{ property: field, constraints: { invalid: message } }]);
+  /** El DTO declara todas sus propiedades, también las que no llegaron (`undefined`): el dominio las toma como "no cambia". */
+  private static plain<T extends object>(value: T | null | undefined): Partial<T> | null | undefined {
+    if (value === null || value === undefined) return value;
+    return Object.fromEntries(Object.entries(value).filter(([, field]) => field !== undefined)) as Partial<T>;
+  }
+
+  private static plainAll<T extends object>(values: T[] | undefined): Partial<T>[] | undefined {
+    return values?.map((value) => QuoteItemRequestMapper.plain(value) as Partial<T>);
   }
 }

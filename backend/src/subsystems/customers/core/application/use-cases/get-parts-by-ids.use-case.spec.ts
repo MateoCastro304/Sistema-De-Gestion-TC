@@ -8,7 +8,11 @@ describe('GetPartsByIds', () => {
     const revisionA = await world.part(factoryId, { revision: 'A' });
     const revisionB = await world.part(factoryId, { revision: 'B' });
 
-    const parts = await new GetPartsByIds(world.parts).execute([revisionB.getId() as number, 99, revisionA.getId() as number]);
+    const parts = await new GetPartsByIds(world.parts).execute([
+      revisionB.getId() as number,
+      99,
+      revisionA.getId() as number,
+    ]);
 
     expect(parts.map((part) => part.getId())).toEqual([revisionB.getId(), revisionA.getId()]);
   });

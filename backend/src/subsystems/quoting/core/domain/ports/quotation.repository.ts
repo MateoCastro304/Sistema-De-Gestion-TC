@@ -1,4 +1,4 @@
-import { Quotation } from '../entities/quotation';
+import { Quotation } from '../entities/quotation.entity';
 
 /** Persistencia de la cotización con sus ítems y componentes. */
 export abstract class QuotationRepository {

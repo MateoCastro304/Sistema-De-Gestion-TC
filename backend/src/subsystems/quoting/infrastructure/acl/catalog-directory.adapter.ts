@@ -5,12 +5,7 @@ import { GetProcessTypeById } from '../../../technical-catalog/core/application/
 import { MaterialNotFound } from '../../core/domain/errors/material-not-found.error';
 import { ProcessTypeNotFound } from '../../core/domain/errors/process-type-not-found.error';
 import { SupplierNotFound } from '../../core/domain/errors/supplier-not-found.error';
-import {
-  CatalogDirectory,
-  CatalogReferences,
-  ItemCatalog,
-  SupplierKind,
-} from '../../core/domain/ports/catalog-directory.port';
+import { CatalogDirectory, CatalogReferences, ItemCatalog } from '../../core/domain/ports/catalog-directory.port';
 
 /**
  * Materiales y tipos de proceso son de `technical-catalog`; los proveedores, de `supplier`. Este adaptador resuelve
@@ -57,7 +52,7 @@ export class CatalogDirectoryAdapter extends CatalogDirectory {
       suppliers.push({
         id,
         legalName: supplier.getLegalName(),
-        kind: supplier.getSupplierType() as SupplierKind,
+        kind: supplier.getSupplierType(),
         active: supplier.getActive(),
       });
     }

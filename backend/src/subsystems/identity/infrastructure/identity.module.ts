@@ -111,5 +111,7 @@ const readerOf = (config: ConfigService) => (key: string) => {
       inject: [ConfigService],
     },
   ],
+  // Los consume `quoting` por su adaptador ACL (nombre del responsable y del asignado).
+  exports: [GetEmployeeById, GetUserById],
 })
 export class IdentityModule {}

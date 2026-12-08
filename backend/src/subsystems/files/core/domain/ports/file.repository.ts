@@ -1,4 +1,4 @@
-import { StoredFile } from '../entities/stored-file';
+import { StoredFile } from '../entities/stored-file.entity';
 
 export abstract class FileRepository {
   /** Los archivos que existen entre los ids pedidos. Los inexistentes no figuran. */

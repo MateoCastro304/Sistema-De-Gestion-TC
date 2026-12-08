@@ -1,14 +1,29 @@
 import { Injectable } from '@nestjs/common';
 import { ClockPort } from '../../../../../shared/clock/clock.port';
 import { BusinessDays } from '../../domain/value-objects/business-days.vo';
-import { Quotation, QuotationTotals } from '../../domain/entities/quotation';
-import { ItemDiscount, ItemPricing, OutsourcedProcess, OwnProcess, QuoteItem, SparePart } from '../../domain/entities/quote-item';
+import { Quotation, QuotationTotals } from '../../domain/entities/quotation.entity';
+import {
+  ItemDiscount,
+  ItemPricing,
+  OutsourcedProcess,
+  OwnProcess,
+  QuoteItem,
+  SparePart,
+} from '../../domain/entities/quote-item.entity';
 import { QuotationNotFound } from '../../domain/errors/quotation-not-found.error';
-import { MaterialData, PaintingData } from '../../domain/value-objects/item-components';
-import { CatalogDirectory, ItemCatalog, MaterialRef, ProcessTypeRef, SupplierRef } from '../../domain/ports/catalog-directory.port';
+import { MaterialData, PaintingData } from '../../domain/value-objects/item-components.vo';
+import {
+  CatalogDirectory,
+  ItemCatalog,
+  MaterialRef,
+  ProcessTypeRef,
+  SupplierRef,
+} from '../../domain/ports/catalog-directory.port';
 import { ItemDocument, ItemDocuments } from '../../domain/ports/item-documents.port';
 import { PartDirectory, PartRef } from '../../domain/ports/part-directory.port';
-import { QuotationHeader, QuotationHeaderReader } from '../../domain/ports/quotation-header.reader';
+import { QuotationHeader, QuotationHeaderReader } from '../../domain/ports/quotation-header-reader.port';
+import { RequesterDirectory } from '../../domain/ports/requester-directory.port';
+import { StaffDirectory } from '../../domain/ports/staff-directory.port';
 import { QuotationRepository } from '../../domain/ports/quotation.repository';
 
 export type ItemDetail = {
@@ -45,6 +60,8 @@ export class GetQuotationDetail {
     private readonly parts: PartDirectory,
     private readonly catalog: CatalogDirectory,
     private readonly documents: ItemDocuments,
+    private readonly requesters: RequesterDirectory,
+    private readonly staff: StaffDirectory,
     private readonly clock: ClockPort,
   ) {}
 
@@ -55,7 +72,7 @@ export class GetQuotationDetail {
       throw new QuotationNotFound(quotationId);
     }
     const items = quotation.getItems();
-    const header = await this.headers.read(quotationId);
+    const header = await this.header(quotationId);
     const parts = await this.parts.getMany(items.map((item) => item.getPartId()));
     const catalog = await this.catalog.resolve({
       materialIds: items.map((item) => item.getMaterial().materialId),
@@ -70,6 +87,34 @@ export class GetQuotationDetail {
     }
     const projectedExpiresAt = quotation.isDraft() ? BusinessDays.add(this.clock.today(), header.validityDays) : null;
     return { header, projectedExpiresAt, items: details, totals: quotation.totals() };
+  }
+
+  /** Completa lo que la cotización y su solicitud guardan como referencias con lo que informan `customers` e `identity`. */
+  private async header(quotationId: number): Promise<QuotationHeader> {
+    const { request, responsibleUserId, ...record } = await this.headers.read(quotationId);
+    const { managerFactoryId, managerId, assigneeUserId, ...requestData } = request;
+    const manager = await this.requesters.manager(managerFactoryId, managerId);
+    const factory = await this.requesters.factory(managerFactoryId);
+    return {
+      ...record,
+      request: {
+        ...requestData,
+        manager: {
+          factoryId: String(manager.factoryId),
+          id: String(manager.id),
+          firstName: manager.firstName,
+          lastName: manager.lastName,
+        },
+        factory: {
+          id: String(factory.id),
+          legalName: factory.legalName,
+          code: factory.code,
+          paymentTerms: factory.paymentTerms,
+        },
+        assignee: await this.staff.user(assigneeUserId),
+      },
+      responsible: await this.staff.user(responsibleUserId),
+    };
   }
 
   private static itemDetail(

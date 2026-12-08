@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { FileRepository } from '../../../core/domain/ports/file.repository';
-import { StoredFile } from '../../../core/domain/entities/stored-file';
+import { StoredFile } from '../../../core/domain/entities/stored-file.entity';
 
 /** Repositorio en memoria para los specs de los casos de uso. No se usa en runtime. */
 @Injectable()

@@ -9,7 +9,9 @@ export class QuotationResponse {
     const { header } = detail;
     const conditions = header.commercialConditions;
     const hasConditions =
-      conditions.paymentTerms !== null || conditions.generalDiscount !== null || conditions.downPaymentPercentage !== null;
+      conditions.paymentTerms !== null ||
+      conditions.generalDiscount !== null ||
+      conditions.downPaymentPercentage !== null;
     return {
       id: header.id,
       code: header.code,

@@ -1,4 +1,4 @@
-import { Part, PartRegistration, PartRegistrationContext } from './part';
+import { Part, PartRegistration, PartRegistrationContext } from './part.entity';
 import { PartValidationError } from '../errors/part-validation.error';
 import { PartAlreadyExists } from '../errors/part-already-exists.error';
 import { PartDrawingExists } from '../errors/part-drawing-exists.error';
@@ -75,9 +75,7 @@ describe('Part', () => {
       ['part.revision', { revision: 'x'.repeat(21) }],
       ['part.name', { name: 'x'.repeat(121) }],
     ])('rechaza %s demasiado largo', (field, overrides) => {
-      expect(() => Part.register(aRegistration(overrides), emptyContext)).toThrow(
-        expect.objectContaining({ field }),
-      );
+      expect(() => Part.register(aRegistration(overrides), emptyContext)).toThrow(expect.objectContaining({ field }));
     });
   });
 
@@ -86,6 +84,18 @@ describe('Part', () => {
       const context = { ...emptyContext, sameDrawing: [anExistingPart('B')] };
 
       expect(() => Part.register(aRegistration({ drawingNumber: 'p450' }), context)).toThrow(PartAlreadyExists);
+    });
+
+    it('informa el conflicto de la pieza sobre part.drawingNumber y el del plano en otra revisión sobre part.mode', () => {
+      const same = { ...emptyContext, sameDrawing: [anExistingPart('B')] };
+      const otherRevision = { ...emptyContext, sameDrawing: [anExistingPart('A')] };
+
+      expect(() => Part.register(aRegistration(), same)).toThrow(
+        expect.objectContaining({ code: 'PART_ALREADY_EXISTS', field: 'part.drawingNumber' }),
+      );
+      expect(() => Part.register(aRegistration({ revision: 'B' }), otherRevision)).toThrow(
+        expect.objectContaining({ code: 'PART_DRAWING_EXISTS', field: 'part.mode' }),
+      );
     });
 
     it('exige confirmar la revisión nueva si el plano existe con otra revisión', () => {

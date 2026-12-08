@@ -2,11 +2,7 @@ import { getPrisma } from '../harness/test-app';
 
 /** Mismo criterio que el contrato: minúsculas, sin acentos, sin espacios ni guiones. */
 function normalizeKey(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[\s-]/g, '');
+  return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[\s-]/g, '');
 }
 
 type PartBodyOverrides = {

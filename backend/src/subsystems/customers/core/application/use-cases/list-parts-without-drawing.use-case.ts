@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Part } from '../../domain/entities/part';
+import { Part } from '../../domain/entities/part.entity';
 import { InternalCode } from '../../domain/value-objects/internal-code.vo';
 import { PartRepository } from '../../domain/ports/part.repository';
 import { FactoryRepository } from '../../domain/ports/factory.repository';

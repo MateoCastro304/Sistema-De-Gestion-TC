@@ -1,5 +1,5 @@
 import { FileStoragePort } from '../../../core/domain/ports/file-storage.port';
-import { StoredFile, StoredFileProps } from '../../../core/domain/entities/stored-file';
+import { StoredFile, StoredFileProps } from '../../../core/domain/entities/stored-file.entity';
 import { FileInMemoryRepository } from './file.repository';
 
 export const REQUEST_ID = 10;

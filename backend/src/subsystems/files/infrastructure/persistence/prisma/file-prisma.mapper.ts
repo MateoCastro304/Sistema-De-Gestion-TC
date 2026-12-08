@@ -1,5 +1,5 @@
 import { File as FileRow, Status as StatusRow } from '../../../../../generated/prisma/client';
-import { PreviewStatus, StoredFile } from '../../../core/domain/entities/stored-file';
+import { PreviewStatus, StoredFile } from '../../../core/domain/entities/stored-file.entity';
 
 export type FileRowWithStatus = FileRow & { previewStatus: StatusRow };
 

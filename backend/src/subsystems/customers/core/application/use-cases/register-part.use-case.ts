@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ClockPort } from '../../../../../shared/clock/clock.port';
-import { Part, NewPartMode } from '../../domain/entities/part';
+import { Part, NewPartMode } from '../../domain/entities/part.entity';
 import { PartKey } from '../../domain/value-objects/part-key.vo';
 import { PartRepository } from '../../domain/ports/part.repository';
 import { FactoryRepository } from '../../domain/ports/factory.repository';
@@ -67,7 +67,9 @@ export class RegisterPart {
     const drawingKey = PartKey.of(request.drawingNumber).getValue();
     const isWithoutDrawing = request.mode === 'NEW_WITHOUT_DRAWING';
     const sameDrawing =
-      isWithoutDrawing || drawingKey === '' ? [] : await this.partRepository.findByDrawingKey(input.factoryId, drawingKey);
+      isWithoutDrawing || drawingKey === ''
+        ? []
+        : await this.partRepository.findByDrawingKey(input.factoryId, drawingKey);
     const nextInternalSequence = isWithoutDrawing ? await this.partRepository.nextInternalSequence(input.factoryId) : 1;
 
     const part = Part.register(

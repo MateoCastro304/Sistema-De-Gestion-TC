@@ -1,5 +1,6 @@
 import { ModifyQuoteItem } from './modify-quote-item.use-case';
 import { QUOTATION_ID, QuotingWorld, REQUEST_ID } from '../../../infrastructure/persistence/in-memory/quoting-world';
+import { DocumentNotFound } from '../../domain/errors/document-not-found.error';
 import { QuotationNotFound } from '../../domain/errors/quotation-not-found.error';
 import { QuotationNotDraft } from '../../domain/errors/quotation-not-draft.error';
 import { QuoteItemNotFound } from '../../domain/errors/quote-item-not-found.error';
@@ -34,8 +35,22 @@ describe('ModifyQuoteItem', () => {
     expect(world.documents.attached).toEqual([{ documentIds: ['file-1'], quoteRequestId: REQUEST_ID, partId }]);
   });
 
+  it('rechaza un archivo inexistente y no cambia el ítem', async () => {
+    world.quotation({ items: 1 });
+    world.documents.missing.add('file-x');
+
+    await expect(
+      useCase.execute({ quotationId: QUOTATION_ID, itemId: 1, changes: { quantity: 9, documentIds: ['file-x'] } }),
+    ).rejects.toThrow(DocumentNotFound);
+
+    expect((await world.quotations.findById(QUOTATION_ID))!.getItem(1).getQuantity()).not.toBe(9);
+    expect(world.documents.attached).toEqual([]);
+  });
+
   it('rechaza una cotización inexistente', async () => {
-    await expect(useCase.execute({ quotationId: 9, itemId: 1, changes: { quantity: 2 } })).rejects.toThrow(QuotationNotFound);
+    await expect(useCase.execute({ quotationId: 9, itemId: 1, changes: { quantity: 2 } })).rejects.toThrow(
+      QuotationNotFound,
+    );
   });
 
   it('rechaza un ítem que no es de la cotización', async () => {
@@ -44,6 +59,15 @@ describe('ModifyQuoteItem', () => {
     await expect(useCase.execute({ quotationId: QUOTATION_ID, itemId: 9, changes: { quantity: 2 } })).rejects.toThrow(
       QuoteItemNotFound,
     );
+  });
+
+  it('informa el 404 de un archivo inexistente antes que el 409 de una cotización que no es un borrador', async () => {
+    world.quotation({ status: 'QUOTED', items: 1 });
+    world.documents.missing.add('file-x');
+
+    await expect(
+      useCase.execute({ quotationId: QUOTATION_ID, itemId: 1, changes: { documentIds: ['file-x'] } }),
+    ).rejects.toThrow(DocumentNotFound);
   });
 
   it('rechaza una cotización que no es un borrador', async () => {
@@ -56,8 +80,16 @@ describe('ModifyQuoteItem', () => {
 
   it.each([
     ['el material', { material: { materialId: 99 } }, MaterialNotFound],
-    ['el tipo de proceso', { ownProcesses: [{ processTypeId: 99, description: 'x', hoursPerUnit: 1, hourlyRate: 1 }] }, ProcessTypeNotFound],
-    ['el proveedor de la pintura', { painting: { paintType: 'x', supplierId: 99, liters: 1, pricePerLiter: 1, hoursPerUnit: 1, hourlyRate: 1 } }, SupplierNotFound],
+    [
+      'el tipo de proceso',
+      { ownProcesses: [{ processTypeId: 99, description: 'x', hoursPerUnit: 1, hourlyRate: 1 }] },
+      ProcessTypeNotFound,
+    ],
+    [
+      'el proveedor de la pintura',
+      { painting: { paintType: 'x', supplierId: 99, liters: 1, pricePerLiter: 1, hoursPerUnit: 1, hourlyRate: 1 } },
+      SupplierNotFound,
+    ],
   ])('rechaza %s inexistente y deja el ítem como estaba', async (_label, changes, error) => {
     world.quotation({ items: 1 });
 

@@ -1,7 +1,12 @@
 import { GetQuotationDetail } from './get-quotation-detail.use-case';
-import { Quotation } from '../../domain/entities/quotation';
-import { QuoteItem } from '../../domain/entities/quote-item';
-import { FACTORY_ID, QUOTATION_ID, QuotingWorld, REQUEST_ID } from '../../../infrastructure/persistence/in-memory/quoting-world';
+import { Quotation } from '../../domain/entities/quotation.entity';
+import { QuoteItem } from '../../domain/entities/quote-item.entity';
+import {
+  FACTORY_ID,
+  QUOTATION_ID,
+  QuotingWorld,
+  REQUEST_ID,
+} from '../../../infrastructure/persistence/in-memory/quoting-world';
 import { QuotationNotFound } from '../../domain/errors/quotation-not-found.error';
 
 describe('GetQuotationDetail', () => {
@@ -10,7 +15,16 @@ describe('GetQuotationDetail', () => {
 
   beforeEach(() => {
     world = new QuotingWorld();
-    useCase = new GetQuotationDetail(world.quotations, world.headers, world.parts, world.catalog, world.documents, world.clock);
+    useCase = new GetQuotationDetail(
+      world.quotations,
+      world.headers,
+      world.parts,
+      world.catalog,
+      world.documents,
+      world.requesters,
+      world.staff,
+      world.clock,
+    );
   });
 
   it('une los ítems con la pieza, el catálogo y los archivos, con los costos de cada componente', async () => {
@@ -54,6 +68,18 @@ describe('GetQuotationDetail', () => {
     });
     expect(detail.items[0].pricing.totalPrice).toBe(detail.totals.finalPrice);
     expect(detail.totals.downPaymentAmount).toBe(Math.round(detail.totals.finalPrice * 30) / 100);
+  });
+
+  it('completa el encabezado con el encargado, la fábrica y los usuarios de los otros subsistemas', async () => {
+    world.quotation();
+
+    const { header } = await useCase.execute(QUOTATION_ID);
+
+    expect(header.request.manager).toEqual({ factoryId: '2', id: '1', firstName: 'Martín', lastName: 'Pérez' });
+    expect(header.request.factory).toEqual({ id: '2', legalName: 'OxyCAM', code: 'OXY', paymentTerms: null });
+    expect(header.request.assignee).toEqual({ id: 3, firstName: 'Federico', lastName: 'Paz' });
+    expect(header.responsible).toEqual({ id: 7, firstName: 'Daniel', lastName: 'Castro' });
+    expect(header.request).not.toHaveProperty('managerFactoryId');
   });
 
   it('devuelve una cotización sin ítems con los totales en cero', async () => {

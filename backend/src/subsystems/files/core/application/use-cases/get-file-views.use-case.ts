@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { FileRepository } from '../../domain/ports/file.repository';
 import { FileStoragePort } from '../../domain/ports/file-storage.port';
-import type { DocumentKind, FileCategory, PreviewStatus } from '../../domain/entities/stored-file';
+import type { DocumentKind, FileCategory, PreviewStatus } from '../../domain/entities/stored-file.entity';
 
 /** El archivo tal como lo muestra la API (contrato, "El recurso archivo"). */
 export type FileView = {

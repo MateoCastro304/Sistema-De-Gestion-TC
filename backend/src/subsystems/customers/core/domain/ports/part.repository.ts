@@ -1,4 +1,4 @@
-import { Part } from '../entities/part';
+import { Part } from '../entities/part.entity';
 
 /**
  * Qué operaciones hay con las piezas de las fábricas. Las piezas son de la fábrica: toda búsqueda va acotada a

@@ -1,5 +1,5 @@
 import { Money } from '../value-objects/money.vo';
-import { QuoteItem, ItemChanges, ItemPricing, NewItemProps } from './quote-item';
+import { QuoteItem, ItemChanges, ItemPricing, NewItemProps } from './quote-item.entity';
 import { ItemCatalog } from '../ports/catalog-directory.port';
 import { QuotationNotDraft } from '../errors/quotation-not-draft.error';
 import { QuoteItemNotFound } from '../errors/quote-item-not-found.error';

@@ -1,6 +1,6 @@
 # Progreso — HU-14.1 Registrar Ítem de Cotización
 
-Estado: esperando-aprobacion (paso 10)
+Estado: cerrada
 Plan aprobado: sí (2026-12-07)
 Rama: feature/register-quote-item-back
 HU: `docs/dominio/historias-de-usuario/sprint3/hu-14.1-registrar-item-de-cotizacion.md`
@@ -29,11 +29,20 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 7 | **Infraestructura de `files`:** repositorio Prisma, adaptador `S3FileStorage` (URL firmada de 1 h, con su unitario), instalación de `@aws-sdk/client-s3` y `@aws-sdk/s3-request-presigner`, carga de `storage.config.ts`, módulo | `files/infrastructure/**`, `backend/package.json`, `backend/src/config/**`, `app.module.ts` | `verificar.mjs --rapido` | ✅ | 2026-12-08 |
 | 8 | **Infraestructura de `quoting` · persistencia y ACL:** repositorios Prisma, mappers, adaptadores hacia `customers`, `technical-catalog`, `supplier` y `files` (más el caso de uso de material por id en el catálogo) | `quoting/infrastructure/persistence/prisma/**`, `quoting/infrastructure/acl/**`, `technical-catalog/core/application/**`, módulos | `verificar.mjs --rapido` | ✅ | 2026-12-08 |
 | 9 | **Infraestructura de `quoting` · HTTP:** DTO, controllers (ítems y búsqueda de piezas), mapper de la cotización completa, filtro de errores, módulo y `app.module.ts` | `quoting/infrastructure/http/**`, `quoting.module.ts`, `app.module.ts` | `verificar.mjs --rapido` | ✅ | 2026-12-08 |
-| 10 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ⏳ | |
-| 11 | Verificación completa | — | `verificar.mjs` | ⏳ | |
-| 12 | Documentación descriptiva (`rules/docs.md`) y propuesta de texto para ADR-014 y el contrato | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` | relectura contra el código | ⏳ | |
-| 13 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ⏳ | |
-| 14 | Cierre: `tests.md` y `progreso.md` finales, resumen | `.claude/plans/HU-14.1/**` | — | ⏳ | |
+| 10 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ✅ | 2026-12-08 |
+| 11 | Verificación completa | — | `verificar.mjs` | ✅ | 2026-12-08 |
+| 12 | Documentación descriptiva (`rules/docs.md`) y propuesta de texto para ADR-014 y el contrato | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` | relectura contra el código | ✅ | 2026-12-08 |
+| 13 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ✅ | 2026-12-08 |
+| 14 | Cierre: `tests.md` y `progreso.md` finales, resumen | `.claude/plans/HU-14.1/**` | — | ✅ | 2026-12-08 |
+| 15 | **Corrección · errores reales:** savepoint en `PrismaPartRepository.save` (reintento del correlativo dentro de la transacción); `ItemDocuments.attach` ya no firma URLs y `assertExist` comprueba los archivos antes de la pieza | `customers/infrastructure/persistence/prisma/**`, `quoting/core/domain/ports/item-documents.port.ts`, `quoting/infrastructure/acl/**`, casos de uso de ítems | `verificar.mjs --rapido` | ✅ | 2026-12-08 |
+| 16 | **Corrección · validación de forma en el DTO:** `ItemRules` (clase) con las reglas del dominio, DTO anidados con `SatisfiesRule`, `ValidationExceptionFactory` con rutas anidadas, mapper sin validaciones; unitarios de DTO, mapper y filtro | `quoting/core/domain/item-rules.ts`, `quoting/infrastructure/http/**`, `shared/http/validation-exception.factory.ts` | `verificar.mjs --rapido` | ✅ | 2026-12-08 |
+| 17 | **Corrección · convenciones:** sufijos `.entity.ts`, `.port.ts`, `.vo.ts` y `.response.ts`; error de dominio en lugar de `Error` genérico | `customers`, `files` y `quoting` | `verificar.mjs --rapido` | ✅ | 2026-12-08 |
+| 18 | **Corrección · tests:** integración recortada (131 → 33 en `quoting`), un caso por regla y por adaptador; unitarios que absorben el resto; `tests.md` al día; el test de rutas de identidad pasa a pedidos en serie | `backend/test/**`, `quoting/**/*.spec.ts` | `verificar.mjs` | ✅ | 2026-12-08 |
+| 19 | **Corrección · documentación, nueva revisión y cierre** | `docs/testing/pruebas-backend.md`, `revision.md`, `tests.md`, `progreso.md` | `verificar.mjs` + revisor-hu | 🔄 | |
+| 20 | **Corrección · fronteras del encabezado:** `QuotationHeaderReader` lee solo `quote` y `quote_request`; el encargado y la fábrica por ACL a `customers` (`GetManagerById`, `GetFactoryById`) y los usuarios por ACL a `identity` (`GetUserById`, `GetEmployeeById`); `GetQuotationDetail` arma el encabezado | `quoting/core/domain/ports/**`, `quoting/infrastructure/acl/**`, módulos de `quoting`, `customers` e `identity` | `verificar.mjs --rapido` | ✅ | 2026-12-08 |
+| 21 | **Corrección · orden de los chequeos:** `404` (cotización, catálogo, archivos, pieza) → `409` (borrador, pieza, archivos) → `400` de contenido; tests unitarios del orden | `register-quote-item.use-case.ts`, `modify-quote-item.use-case.ts` y sus specs | `verificar.mjs --rapido` | ✅ | 2026-12-08 |
+| 22 | **Corrección · tests:** `details` exactos de `PART_ALREADY_EXISTS` y `PART_DRAWING_EXISTS` en el spec de la entidad; se quitan 2 tests redundantes de `register-part` | `customers/core/**/*.spec.ts` | `verificar.mjs --rapido` | ✅ | 2026-12-08 |
+| 23 | **Corrección · `tests.md`, tercera revisión y cierre:** citas corregidas, estados al día y conteo real | `.claude/plans/HU-14.1/**` | `verificar.mjs` + revisor-hu | ✅ | 2026-12-08 |
 
 Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
@@ -48,7 +57,8 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 ## Pendientes
 
-- (ninguno)
+- Limitación conocida (punto 3 de la tercera revisión, decisión del desarrollador al cerrar): las validaciones de contenido de la pieza (`EXISTING` de otra fábrica, `NEW_VARIANT` sin pieza base) corren dentro de la transacción, antes de comprobar el borrador y de asociar los archivos, así que en esos casos responden `400` donde el orden del contrato diría `409`. La obligatoriedad de `part.name`, `part.drawingNumber` y `part.variant` por `mode` la decide el dominio, no el DTO. No afecta lo que se guarda: un pedido rechazado no escribe nada.
+- Revisión manual: `thumbnailUrl` firmada contra SeaweedFS (`make storage-up`): cargar un objeto a mano y abrir la URL.
 
 ## Bitácora
 
@@ -62,4 +72,11 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-08 — Paso 7 verificado (dependencias instaladas por el desarrollador; 968 unitarios en verde). El desarrollador aprobó los pasos 8 y 9.
 - 2026-12-08 — Paso 8 hecho (`PrismaQuotationRepository` + mapper, `PrismaQuotationHeaderReader`, ACL a customers, files, technical-catalog y supplier; nuevos casos de uso `GetMaterialById` y `FindSuppliersByIds`, exportados; `BusinessDays` y `projectedExpiresAt` en `GetQuotationDetail`; 976 unitarios en verde).
 - 2026-12-08 — Paso 9 hecho (DTO, controllers de ítems, de piezas y de lectura de la cotización, mappers, filtro por `code`, `QuotingModule` en `app.module`; 976 unitarios en verde). Autorizado por el desarrollador: corregir la regla F1 `entreModulos` del hook para módulos en `infrastructure/`, e incluir `GET /quotations/{id}` (lo usa el test de eliminar).
+- 2026-12-08 — Pasos 10 a 14 aprobados juntos por el desarrollador. Paso 10: 5 archivos de integración (46 `it`), solo `prettier` sobre 4 de ellos. Paso 11: `verificar.mjs` en verde (976 unitarios, 549 de integración); se corrigieron 4 errores de lint, formato, y el test `authorization.int.spec.ts` (identidad) pasó a pedidos en serie porque su `Promise.all` daba ECONNRESET con más rutas (lo hizo el autor-tests). Paso 12: ADR-014, contrato, `backend.md`, `pruebas-backend.md`, `test/README.md` y `pendientes-actuales.md` (A-05 cancelado).
+- 2026-12-08 — Paso 13 hecho: revisor-hu devuelve *requiere cambios* (puntos 2, 3, 5, 6, 7 y 9, ver `revision.md`). Las correcciones se proponen como pasos nuevos y esperan aprobación; el paso 14 (cierre) queda detrás de ellas.
+- 2026-12-08 — Pasos 15 a 19 (correcciones de la revisión) aprobados por el desarrollador, con el pedido de recortar mucho más la integración. Corrida completa en verde: 1088 unitarios y 451 de integración.
+- 2026-12-08 — Segunda revisión (revisor-hu): *requiere cambios* en los puntos 1, 3, 5 y 6 (ver `revision.md`). Es la segunda vuelta: las correcciones esperan aprobación y a la tercera decide el desarrollador.
+- 2026-12-08 — Pasos 20 a 23 (correcciones de la segunda revisión) aprobados por el desarrollador. Corrida completa en verde: 1091 unitarios y 451 de integración.
+- 2026-12-08 — Tercera revisión (revisor-hu): *requiere cambios* en los puntos 3, 6 y 9 (ver `revision.md`). Es la tercera vuelta: decide el desarrollador.
+- 2026-12-08 — HU cerrada por el desarrollador tras la tercera revisión: se corrigen los puntos 6 (citas de `tests.md`) y 9 (`quoting` → `identity` en `backend.md`) y el punto 3 queda como limitación conocida. Última corrida completa en verde: 1091 unitarios y 451 de integración.
 - 2026-12-07 — Paso 1 aprobado. Paso 2 hecho (puerto, casos de uso y fake de la pieza); se adelantó `files/core/domain/ports/file-storage.port.ts` (aprobado) para que compile el `file.factory.ts` del autor-tests. Autor-tests terminó: 5 archivos de integración y 4 factories.

@@ -5,7 +5,7 @@ import { SearchFactoryParts } from '../../../core/application/use-cases/search-f
 import { ByDrawingCriteria, WithoutDrawingCriteria } from '../../../core/domain/part-search-criteria';
 import { SearchFactoryPartsRequestDto } from '../dto/search-factory-parts.request.dto';
 import { QuotingDomainErrorFilter } from '../filters/quoting-domain-error.filter';
-import { FactoryPartsResponse } from '../mappers/factory-parts-response.mapper';
+import { FactoryPartsResponse } from '../mappers/factory-parts.response';
 
 const FACTORY_ID = () => new ParseIntegerPathPipe('factoryId', 'El identificador de la fábrica no es válido.');
 

@@ -6,10 +6,12 @@ export type ItemDocument = { readonly id: string } & Readonly<Record<string, unk
 
 /** Los archivos de la solicitud que usa un ítem. Quien los guarda es otro subsistema (`files`). */
 export abstract class ItemDocuments {
+  /** Comprueba que todos existan. Lanza `DocumentNotFound` con el primero que no. */
+  abstract assertExist(documentIds: string[]): Promise<void>;
   /**
    * Deja los archivos asociados a la pieza del ítem. Rechaza los que no existan, no sean de la solicitud o sean de
-   * otra pieza. Devuelve los archivos, en el orden pedido.
+   * otra pieza. Se llama con la transacción abierta: no puede salir del proceso (no firma URLs).
    */
-  abstract attach(input: { documentIds: string[]; quoteRequestId: number; partId: number }): Promise<ItemDocument[]>;
+  abstract attach(input: { documentIds: string[]; quoteRequestId: number; partId: number }): Promise<void>;
   abstract describe(documentIds: string[]): Promise<ItemDocument[]>;
 }

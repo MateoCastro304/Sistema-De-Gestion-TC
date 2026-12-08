@@ -8,7 +8,7 @@ import { PartInMemoryRepository } from './part.repository';
 import { Category } from '../../../core/domain/entities/category';
 import { Factory } from '../../../core/domain/entities/factory';
 import { Manager } from '../../../core/domain/entities/manager';
-import { Part } from '../../../core/domain/entities/part';
+import { Part } from '../../../core/domain/entities/part.entity';
 import { PartKey } from '../../../core/domain/value-objects/part-key.vo';
 
 export const T0 = new Date('2026-12-01T10:00:00.000Z');
@@ -76,7 +76,9 @@ export class CustomersWorld {
   ): Promise<Part> {
     const factory = (await this.factories.findById(factoryId))!;
     const withoutDrawing = overrides.drawingNumber === null;
-    const sameDrawing = withoutDrawing ? [] : await this.parts.findByDrawingKey(factoryId, PartKey.of(overrides.drawingNumber ?? 'P-450').getValue());
+    const sameDrawing = withoutDrawing
+      ? []
+      : await this.parts.findByDrawingKey(factoryId, PartKey.of(overrides.drawingNumber ?? 'P-450').getValue());
     return await this.parts.save(
       Part.register(
         {

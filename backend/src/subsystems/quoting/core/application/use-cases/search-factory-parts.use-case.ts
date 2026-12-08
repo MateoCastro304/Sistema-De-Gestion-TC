@@ -27,7 +27,10 @@ export class SearchFactoryParts {
     const counts = await this.quotations.countIssuedQuotationsByPart(
       [...found.exact, ...found.others].map((part) => part.id),
     );
-    const withCount = (part: PartRef): PartWithIssuedCount => ({ ...part, issuedQuotationCount: counts.get(part.id) ?? 0 });
+    const withCount = (part: PartRef): PartWithIssuedCount => ({
+      ...part,
+      issuedQuotationCount: counts.get(part.id) ?? 0,
+    });
     return {
       exact: found.exact.map(withCount),
       others: found.others.map(withCount),
