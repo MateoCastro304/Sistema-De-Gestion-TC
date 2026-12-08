@@ -248,6 +248,7 @@ Botón de eliminar: gris en reposo y rojo al pasar el mouse.
 
 - `label` es obligatorio y dice **qué** se borra: "Eliminar proveedor", no "Eliminar".
 - Sin `children` es un botón redondo solo con ícono (para filas de tabla). Con `children` es una pastilla con texto (para barras de acciones).
+- El lector de pantalla lo anuncia con `label`, salvo que `children` diga lo mismo: ahí lo anuncia el texto. Así un texto corto como "Quitar" se anuncia "Quitar pintura".
 - `disabled` lo deshabilita.
 
 ### `IconTrash`

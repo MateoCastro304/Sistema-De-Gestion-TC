@@ -26,6 +26,9 @@ interface TrashButtonProps {
  *   <TrashButton label="Eliminar proveedores" onClick={abrirModo}>
  *     Eliminar proveedores
  *   </TrashButton>
+ *
+ *   // texto corto que se anuncia con el label
+ *   <TrashButton label="Quitar pintura" onClick={quitar}>Quitar</TrashButton>
  */
 export function TrashButton({ onClick, label, children, disabled }: TrashButtonProps) {
   return (
@@ -35,8 +38,9 @@ export function TrashButton({ onClick, label, children, disabled }: TrashButtonP
       onClick={onClick}
       disabled={disabled}
       title={label}
-      // Con texto visible, el texto ya nombra al botón; sin él, el label.
-      aria-label={children ? undefined : label}
+      // Sin texto visible, el label nombra al botón. Con texto, el texto lo
+      // nombra, salvo que el label diga más ("Quitar" se anuncia "Quitar pintura").
+      aria-label={children && children === label ? undefined : label}
     >
       <IconTrash size={children ? 18 : 19} />
       {children}
