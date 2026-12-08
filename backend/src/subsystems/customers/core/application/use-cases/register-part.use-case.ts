@@ -5,7 +5,10 @@ import { PartKey } from '../../domain/value-objects/part-key.vo';
 import { PartRepository } from '../../domain/ports/part.repository';
 import { FactoryRepository } from '../../domain/ports/factory.repository';
 import { FactoryNotFound } from '../../domain/errors/factory-not-found.error';
+import { PartInternalCodeTaken } from '../../domain/errors/part-internal-code-taken.error';
 import { PartNotFound } from '../../domain/errors/part-not-found.error';
+
+const MAX_INTERNAL_CODE_ATTEMPTS = 3;
 import { PartValidationError } from '../../domain/errors/part-validation.error';
 
 /** La pieza del ítem: una que ya existe en la fábrica, o los datos para registrar una nueva. */
@@ -42,7 +45,25 @@ export class RegisterPart {
       return await this.existingPart(input.factoryId, input.part.partId);
     }
 
+    // Dos altas simultáneas de piezas sin plano pueden tomar el mismo correlativo: la base rechaza una y se
+    // vuelve a calcular.
     const request = input.part;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.registerNew(input, request, factory.getCode());
+      } catch (error) {
+        if (!(error instanceof PartInternalCodeTaken) || attempt >= MAX_INTERNAL_CODE_ATTEMPTS) {
+          throw error;
+        }
+      }
+    }
+  }
+
+  private async registerNew(
+    input: RegisterPartInput,
+    request: Exclude<RegisterPartInput['part'], { mode: 'EXISTING' }>,
+    factoryCode: string,
+  ): Promise<Part> {
     const drawingKey = PartKey.of(request.drawingNumber).getValue();
     const isWithoutDrawing = request.mode === 'NEW_WITHOUT_DRAWING';
     const sameDrawing =
@@ -53,7 +74,7 @@ export class RegisterPart {
       {
         ...request,
         factoryId: input.factoryId,
-        factoryCode: factory.getCode(),
+        factoryCode,
         createdByUserId: input.createdByUserId,
         now: this.clock.now(),
       },

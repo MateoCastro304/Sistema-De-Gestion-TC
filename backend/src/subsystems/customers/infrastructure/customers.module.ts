@@ -12,10 +12,12 @@ import { ManagerRepository } from '../core/domain/ports/manager.repository';
 import { FactoryRepository } from '../core/domain/ports/factory.repository';
 import { FactoryActiveQuotationsPort } from '../core/domain/ports/factory-active-quotations.port';
 import { FactoryQuery } from '../core/domain/ports/factory-query.port';
+import { PartRepository } from '../core/domain/ports/part.repository';
 
 import { CategoriesPrismaRepository } from './persistence/prisma/categories-prisma.repository';
 import { PrismaManagerRepository } from './persistence/prisma/prisma-manager.repository';
 import { PrismaFactoryRepository } from './persistence/prisma/prisma-factory.repository';
+import { PrismaPartRepository } from './persistence/prisma/prisma-part.repository';
 import { FactoryActiveQuotationsAdapter } from './acl/factory-active-quotations.adapter';
 import { FactoryQueryAdapter } from './adapters/factory-query.adapter';
 
@@ -37,6 +39,12 @@ import { GetFactoryById } from '../core/application/use-cases/get-factory-by-id.
 import { ListFactories } from '../core/application/use-cases/list-factories.use-case';
 import { UpdateFactory } from '../core/application/use-cases/update-factory.use-case';
 import { DeactivateFactory } from '../core/application/use-cases/deactivate-factory.use-case';
+
+import { DeletePart } from '../core/application/use-cases/delete-part.use-case';
+import { FindPartsByDrawing } from '../core/application/use-cases/find-parts-by-drawing.use-case';
+import { GetPartsByIds } from '../core/application/use-cases/get-parts-by-ids.use-case';
+import { ListPartsWithoutDrawing } from '../core/application/use-cases/list-parts-without-drawing.use-case';
+import { RegisterPart } from '../core/application/use-cases/register-part.use-case';
 
 /**
  * Rubro (Category), Encargado (Manager) y Fábrica (Factory) son un único
@@ -62,6 +70,12 @@ import { DeactivateFactory } from '../core/application/use-cases/deactivate-fact
     ListFactories,
     UpdateFactory,
     DeactivateFactory,
+    DeletePart,
+    FindPartsByDrawing,
+    GetPartsByIds,
+    ListPartsWithoutDrawing,
+    RegisterPart,
+    { provide: PartRepository, useClass: PrismaPartRepository },
     { provide: CategoriesRepository, useClass: CategoriesPrismaRepository },
     { provide: ManagerRepository, useClass: PrismaManagerRepository },
     { provide: FactoryRepository, useClass: PrismaFactoryRepository },
@@ -73,5 +87,7 @@ import { DeactivateFactory } from '../core/application/use-cases/deactivate-fact
       inject: [ConfigService],
     },
   ],
+  // Los casos de uso de la pieza los consume `quoting` por su adaptador ACL.
+  exports: [DeletePart, FindPartsByDrawing, GetPartsByIds, ListPartsWithoutDrawing, RegisterPart],
 })
 export class CustomersModule {}

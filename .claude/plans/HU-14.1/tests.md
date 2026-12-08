@@ -125,4 +125,4 @@ Estados: ⏳ pendiente · ✅ pasa · ❌ falla · 👀 revisión manual.
 
 - Redondeo y cálculo del ejemplo 41 contra el contrato (4600-4602).
 - `thumbnailUrl` real contra SeaweedFS (`make storage-up`): cargar un objeto a mano y verificar que la URL abre la miniatura.
-- Unitario del adaptador `S3FileStorage` con credenciales y fecha fijas: `files/infrastructure/external/s3-file-storage.spec.ts` (sin escenario propio; cubre el contrato D-84).
+- Unitario del adaptador `S3FileStorage` con credenciales y fecha fijas: `files/infrastructure/external/s3-file-storage.adapter.spec.ts` (sin escenario propio; cubre el contrato D-84).

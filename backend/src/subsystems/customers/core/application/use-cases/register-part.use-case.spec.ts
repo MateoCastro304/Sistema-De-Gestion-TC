@@ -4,6 +4,7 @@ import { FactoryNotFound } from '../../domain/errors/factory-not-found.error';
 import { PartNotFound } from '../../domain/errors/part-not-found.error';
 import { PartValidationError } from '../../domain/errors/part-validation.error';
 import { PartAlreadyExists } from '../../domain/errors/part-already-exists.error';
+import { PartInternalCodeTaken } from '../../domain/errors/part-internal-code-taken.error';
 
 describe('RegisterPart', () => {
   let world: CustomersWorld;
@@ -95,6 +96,24 @@ describe('RegisterPart', () => {
 
     it('exige el nombre', async () => {
       await expect(useCase.execute(withoutDrawing(''))).rejects.toThrow(PartValidationError);
+    });
+
+    it('recalcula el código interno si otro pedido tomó el mismo a la vez', async () => {
+      const save = world.parts.save.bind(world.parts);
+      const racing = jest.spyOn(world.parts, 'save').mockRejectedValueOnce(new PartInternalCodeTaken());
+      racing.mockImplementation(save);
+
+      const part = await useCase.execute(withoutDrawing('Buje'));
+
+      expect(part.getInternalCode()).toBe('OXY-0001');
+      expect(racing).toHaveBeenCalledTimes(2);
+    });
+
+    it('deja de reintentar a los 3 choques seguidos', async () => {
+      jest.spyOn(world.parts, 'save').mockRejectedValue(new PartInternalCodeTaken());
+
+      await expect(useCase.execute(withoutDrawing('Buje'))).rejects.toThrow(PartInternalCodeTaken);
+      expect(world.parts.save).toHaveBeenCalledTimes(3);
     });
   });
 });
