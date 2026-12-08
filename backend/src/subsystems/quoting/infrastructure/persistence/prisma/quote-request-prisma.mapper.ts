@@ -1,0 +1,46 @@
+import { Prisma } from '../../../../../generated/prisma/client';
+import { TextKey } from '../../../../../shared/domain/text-key';
+import { QuoteRequest, QuoteRequestStatus } from '../../../core/domain/entities/quote-request.entity';
+import { QuoteRequestDetails } from '../../../core/domain/value-objects/quote-request-details.vo';
+
+export type QuoteRequestRow = Prisma.QuoteRequestGetPayload<{ include: { status: true } }>;
+
+export class QuoteRequestPrismaMapper {
+  static toDomain(row: QuoteRequestRow): QuoteRequest {
+    return QuoteRequest.reconstruct({
+      id: row.id,
+      number: row.number,
+      status: row.status.name as QuoteRequestStatus,
+      details: QuoteRequestDetails.reconstruct({
+        // La columna es `date`: Prisma la entrega a medianoche UTC.
+        requestDate: row.requestDate.toISOString().slice(0, 10),
+        customerReference: row.customerReference,
+        description: row.description,
+      }),
+      factoryId: row.managerFactoryId,
+      managerId: row.managerCustomerId,
+      assigneeId: row.assignedUserId,
+      createdByUserId: row.createdByUserId,
+      createdAt: row.createdAt,
+    });
+  }
+
+  /** El estado se enlaza por `(scope, name)`, nunca por id (ADR-016). */
+  static toCreateData(request: QuoteRequest, number: number): Prisma.QuoteRequestCreateInput {
+    const details = request.getDetails();
+    return {
+      number,
+      requestDate: new Date(`${details.getRequestDate()}T00:00:00.000Z`),
+      customerReference: details.getCustomerReference(),
+      description: details.getDescription(),
+      descriptionKey: TextKey.create(details.getDescription()).getValue(),
+      createdAt: request.getCreatedAt(),
+      status: { connect: { scope_name: { scope: 'QUOTE_REQUEST', name: request.getStatus() } } },
+      customer: {
+        connect: { factoryId_id: { factoryId: request.getFactoryId(), id: request.getManagerId() } },
+      },
+      assignedTo: { connect: { id: request.getAssigneeId() } },
+      createdBy: { connect: { id: request.getCreatedByUserId() } },
+    };
+  }
+}
