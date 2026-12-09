@@ -1,6 +1,6 @@
 # Progreso — HU-13 Registrar solicitud de cotización
 
-Estado: esperando-aprobacion (paso 7)
+Estado: esperando-aprobacion (paso 8)
 Plan aprobado: sí (2026-12-07)
 Rama: feat/hu-13-registrar-solicitud-cotizacion
 HU: `docs/dominio/historias-de-usuario/sprint3/hu-13-registrar-solicitud-de-cotizacion.md`
@@ -26,8 +26,8 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 4 | Puertos y casos de uso de `quoting` + specs con fakes: alta, listado, detalle, asignables, pedir subida, confirmar | `subsystems/quoting/core/domain/ports/**`, `core/application/**`, `infrastructure/persistence/in-memory/**` | `verificar.mjs --rapido` | ✅ | sí |
 | 5 | Casos de uso que `quoting` consume en `customers` e `identity` (`FindRequester`, `ListActiveUsersByRole`) + método de repositorio + specs | `subsystems/customers/**`, `subsystems/identity/**` (ver detalle en el plan) | `verificar.mjs --rapido` | ✅ | |
 | 6 | Persistencia: repositorios Prisma de `quoting` y `files` + mappers (sin cambio de esquema) | `subsystems/quoting/infrastructure/persistence/prisma/**`, `subsystems/files/infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ✅ | sí |
-| 7 | Almacenamiento: adaptador de `FileStoragePort` (S3) y configuración. SDK de AWS aprobado | `subsystems/files/infrastructure/external/**`, `config/**`, `package.json` | `verificar.mjs --rapido` | ✅ | |
-| 8 | HTTP y módulos: DTO, controllers, mappers de respuesta, ACL, `QuotingModule`, `FilesModule`, `AppModule` | `subsystems/quoting/infrastructure/{http,acl}/**`, `*.module.ts`, `app.module.ts` | `verificar.mjs --rapido` | ⏳ | |
+| 7 | Almacenamiento: adaptador de `FileStoragePort` (S3) y configuración. SDK de AWS aprobado | `subsystems/files/infrastructure/external/**`, `config/**`, `package.json` | `verificar.mjs --rapido` | ✅ | sí |
+| 8 | HTTP y módulos: DTO, controllers, mappers de respuesta, ACL, `QuotingModule`, `FilesModule`, `AppModule` | `subsystems/quoting/infrastructure/{http,acl}/**`, `*.module.ts`, `app.module.ts` | `verificar.mjs --rapido` | 🔄 | |
 | 9 | Limpieza a las 24 h: `PurgeUnconfirmedFiles`, tarea programada, métodos de repositorio (puerto, memoria y Prisma), `@nestjs/schedule` + specs | `subsystems/files/**`, `app.module.ts`, `package.json` | `verificar.mjs --rapido` | ⏳ | |
 | 10 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ⏳ | |
 | 11 | Verificación completa | — | `verificar.mjs` | ⏳ | |
@@ -164,3 +164,7 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-08 — Paso 7b hecho: `@aws-sdk/client-s3` y `@aws-sdk/s3-request-presigner` 3.1186.0 (26 paquetes nuevos, sin vulnerabilidades nuevas). `--rapido` 939/939, lint y formato en verde. npm 10 quitó 10 campos `libc` del lockfile (a decidir si se restauran).
 - 2026-12-08 — Restauradas las 30 líneas `libc` del lockfile (sin commitear). Paso 7c escrito en `files/infrastructure/external/` (fábrica de clientes, adaptador S3, adaptador sin configurar y specs). SIN VERIFICAR y sin prueba contra SeaweedFS: Docker apagado.
 - 2026-12-08 — Paso 7c verificado: `--rapido` 948/948, lint y formato en verde; 22 comprobaciones en un SeaweedFS descartable, todas bien. Paso 7 completo, a la espera de revisión.
+- 2026-12-09 — Paso 7 cerrado. Paso 8: elegida la opción A (advertencia al arrancar si en producción no hay S3). Presentado el alcance en partes 8a-8d; a la espera de aprobación.
+- 2026-12-09 — Aprobado el plan del paso 8 (8a-8d) y, para el 8d, el ajuste de F1: solo imports entre `*.module.ts` dentro de `infrastructure/` de los subsistemas, con casos de prueba de lo permitido y de lo que se sigue rechazando.
+- 2026-12-09 — Paso 8a hecho: `FilesModule`, `FileStorageFactory` y specs. `--rapido` 956/956, lint y formato en verde. Sin conectar a `AppModule` (8d).
+- 2026-12-09 — Paso 8b hecho: adaptadores de `quoting` hacia `customers`, `identity` y `files` y sus specs. `--rapido` 965/965, lint y formato en verde. Sin conectar módulos (8d).
