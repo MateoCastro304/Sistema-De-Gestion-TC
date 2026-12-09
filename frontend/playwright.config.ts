@@ -16,6 +16,8 @@ import { defineConfig, devices } from '@playwright/test'
 /** Puerto propio para no chocar con el `npm run dev` de todos los días. */
 const PORT = 5180
 const BASE_URL = `http://localhost:${PORT}`
+/** Build de los E2E (`npm run build:e2e`). Bajo node_modules: git y ESLint ya lo ignoran. */
+const E2E_DIST = 'node_modules/.cache/dist-e2e'
 
 export default defineConfig({
   testDir: './e2e',
@@ -64,13 +66,18 @@ export default defineConfig({
     },
   ],
 
+  // Los tests corren contra un build con mocks servido por `vite preview`: cada página carga
+  // un bundle en vez de cientos de módulos sueltos del servidor de desarrollo (la suite
+  // completa tarda ~1/3 menos). El build es en modo desarrollo porque los mocks solo
+  // arrancan con import.meta.env.DEV (src/app/main.tsx); el de producción no los lleva.
   webServer: {
-    command: `npm run dev -- --port ${PORT} --strictPort`,
+    command: `npm run build:e2e && npx vite preview --outDir ${E2E_DIST} --port ${PORT} --strictPort`,
     url: BASE_URL,
-    reuseExistingServer: !process.env.CI,
+    // Nunca se reusa un servidor que ya esté corriendo: serviría un build viejo.
+    reuseExistingServer: false,
     timeout: 120_000,
     // Las variables que ya están en el entorno le ganan a .env.local, así
     // que los mocks se prenden aunque el .env.local diga lo contrario.
-    env: { VITE_USE_MOCKS: 'true' },
+    env: { VITE_USE_MOCKS: 'true', NODE_ENV: 'development' },
   },
 })

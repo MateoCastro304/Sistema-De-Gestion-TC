@@ -20,6 +20,8 @@ y cada petición respondida por un mock.
 
 Los mocks **nunca llegan a producción**: `main.tsx` los carga sólo en dev y con
 esa variable, y el código está en un `import()` dinámico que el build descarta.
+Los E2E usan un build aparte, en modo desarrollo (`npm run build:e2e`), que sí
+los lleva: ver `docs/testing/pruebas-frontend.md`.
 
 Si ese `import()` falla, `main.tsx` recarga la página **una sola vez**; si vuelve
 a fallar, la app arranca sin mocks y lo avisa en la consola (`[mocks] No se

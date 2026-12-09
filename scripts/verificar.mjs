@@ -5,9 +5,9 @@
 //   node scripts/verificar.mjs --rapido           cada corte de paso: tsc + unitarios + fronteras
 //
 // Frontend (corre en esta máquina, desde frontend/, contra los mocks: no necesita Docker ni backend):
-//   node scripts/verificar.mjs --front            completa: lint + build + todos los E2E
+//   node scripts/verificar.mjs --front            completa: lint sin caché + build + todos los E2E
 //   node scripts/verificar.mjs --front --rapido [--e2e e2e/<area>/<feature>]
-//                                                 cada corte de paso: lint + build (+ los E2E de esa ruta)
+//                                                 cada corte de paso: lint con caché + build (+ los E2E de esa ruta)
 //
 // Si todo da verde, deja una marca por área en .claude/state/ con el hash de los cambios; el hook de
 // cierre la compara para saber si lo que se cambió está verificado.
@@ -249,7 +249,11 @@ function verificarFront() {
 			: null
 		: "npx playwright test";
 	const pasos = [
-		{ nombre: "lint", comando: "npm run lint --silent" },
+		// La rápida usa el caché de ESLint (frontend/package.json). La completa corre sin caché: las reglas
+		// con tipos pueden no notar que un archivo cambió por un cambio en otro.
+		rapido
+			? { nombre: "lint (con caché)", comando: "npm run lint --silent" }
+			: { nombre: "lint", comando: "npm run lint --silent -- --no-cache" },
 		{ nombre: "build (tsc + vite)", comando: "npm run build --silent" },
 		...(e2e
 			? [

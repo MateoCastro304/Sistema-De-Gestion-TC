@@ -22,8 +22,8 @@ import { detail } from '../../support/routes'
 
 const ROUTE_PREVIEW = /\/api\/files\/[^/]+\/preview/
 const ROUTE_PRINTABLE = /\/api\/files\/[^/]+\/printable/
-/** Los módulos de three.js y de pdf.js que sirve Vite (no los archivos de la app). */
-const LIBRARY_MODULE = /node_modules\/[^?]*(three|pdfjs)/i
+/** Los módulos de three.js y de pdf.js: bajo node_modules con el servidor de desarrollo, o como chunks `/assets/three…js` y `/assets/pdf…js` en el build (no el bundle `index-…js` ni otros chunks). */
+const LIBRARY_MODULE = /node_modules\/[^?]*(three|pdfjs)|\/assets\/(three|pdf)[^/]*\.js$/i
 
 const dialog = (page: Page) => page.getByRole('dialog')
 

@@ -81,6 +81,14 @@ function armarEscenario(nombre) {
         escribirMarca('completa', { hash: hashArea('frontend', dir) }, dir, 'frontend');
         archivo('frontend/src/Nuevo.tsx', 'export const Nuevo = () => null;\n');
       }
+      if (nombre === 'cierre-front-commit-despues') {
+        escribirMarca('completa', { hash: hashArea('frontend', dir) }, dir, 'frontend');
+        git('commit', '-q', '-am', 'lo verificado');
+      }
+      if (nombre === 'cierre-front-archivo-borrado') {
+        escribirMarca('completa', { hash: hashArea('frontend', dir) }, dir, 'frontend');
+        rmSync(path.join(dir, 'frontend/src/b.ts'));
+      }
       return dir;
     }
     if (nombre !== 'cierre-sin-sesion') anotarSesion('s1', 'backend/src/a.ts', dir);

@@ -38,12 +38,19 @@ npx playwright test -g "CU-41"                      # por caso de uso
 npx playwright test --project=sprint-1 --headed     # viendo el navegador
 ```
 
-Playwright levanta solo el dev server en el puerto **5180** con
-`VITE_USE_MOCKS=true` (gana sobre lo que diga `.env.local`). Si ya hay uno
-corriendo en ese puerto lo reutiliza. El reporte queda en `e2e/.report/` y los
-traces de los tests que fallan en `e2e/.results/` (los dos en `.gitignore`).
+Playwright arma un build con mocks (`npm run build:e2e`, ~8 s) y lo sirve con
+`vite preview` en el puerto **5180**, con `VITE_USE_MOCKS=true` (gana sobre lo
+que diga `.env.local`). El build es en modo desarrollo porque los mocks solo
+arrancan con `import.meta.env.DEV`, y queda en `node_modules/.cache/dist-e2e`
+(git y ESLint ya lo ignoran). Contra un build cada página carga un bundle en vez
+de cientos de módulos sueltos del dev server, y la suite completa tarda un tercio
+menos (~3,5 min). Como cada corrida reconstruye, **no reutiliza** un servidor que ya
+esté en el 5180 (serviría un build viejo): si el puerto está ocupado, la corrida
+falla al arrancar. Tampoco ve los cambios en vivo: para eso se vuelve a correr.
+El reporte queda en `e2e/.report/` y los traces de los tests que fallan en
+`e2e/.results/` (los dos en `.gitignore`).
 
-Dos ajustes de la configuración que hacen a la velocidad y a la estabilidad:
+Ajustes de la configuración que hacen a la velocidad y a la estabilidad:
 
 - **Chromium completo, no el "headless shell"** (`channel: 'chromium'` en cada
   proyecto de `playwright.config.ts`): en Windows el shell tarda de 2 a 6 s en
@@ -53,7 +60,16 @@ Dos ajustes de la configuración que hacen a la velocidad y a la estabilidad:
 - **Vite no vigila `e2e/`** (`server.watch.ignored` en `vite.config.ts`):
   Playwright guarda trazas con archivos `.html` en `e2e/.results/`, y si Vite los
   viera recargaría todas las páginas abiertas; con varios tests en paralelo, el
-  que justo estaba cargando quedaría con la pantalla en blanco.
+  que justo estaba cargando quedaría con la pantalla en blanco. (Con el build
+  servido por `vite preview` ya no hay vigilancia, pero el ajuste sigue sirviendo
+  para `npm run dev`.)
+- **Workers por defecto** (Playwright usa la mitad de los núcleos): en una máquina
+  de 16 núcleos son 8; con 12 los navegadores se disputan la CPU y la suite tarda
+  más. Por eso no se fija un número en `playwright.config.ts`.
+- **ESLint con caché** (`--cache` en `npm run lint`, en `node_modules/.cache/eslint/`):
+  sin cambios tarda ~7 s (sin caché, ~26). `verificar.mjs --front` (la completa) lo
+  corre sin caché, porque las reglas con tipos pueden no notar que un archivo
+  cambió por un cambio en otro; la rápida, con caché.
 
 ## Estructura
 
@@ -61,7 +77,7 @@ Los tests siguen la misma estructura de `src/features/`: un archivo por feature.
 
 ```
 frontend/
-├── playwright.config.ts           # proyectos sprint-1 / sprint-2 / sprint-3, dev server con mocks
+├── playwright.config.ts           # proyectos sprint-1 / sprint-2 / sprint-3, build con mocks (vite preview)
 ├── tsconfig.e2e.json              # TypeScript de los tests (lo chequea `npm run build`)
 └── e2e/
     ├── support/                   # lo compartido por todos los tests
