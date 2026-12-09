@@ -1,4 +1,5 @@
 import { PARTS, partsDb, toPart } from '@/features/parts/api/parts.db'
+import { presentFile } from '@/features/files/api/files.db'
 import { findRequestDocument, findRequestRow, personName } from '@/features/requests/api/requests.db'
 import type { QuotationRequestStatus, RequestQuotationSummary } from '@/features/requests/types/request'
 import type {
@@ -144,7 +145,7 @@ function toItem(row: ItemRow, position: number, quotation: QuotationRow, withBre
   const documents = row.documentNames
     .map((name) => findRequestDocument(quotation.requestId, name))
     .filter((doc) => doc !== undefined)
-    .map((doc) => ({ ...doc, partId: partsDb.fileParts.get(doc.id) ?? row.part.id }))
+    .map((doc) => presentFile({ ...doc, partId: partsDb.fileParts.get(doc.id) ?? row.part.id }))
   const prices = {
     discount: row.discount,
     generalDiscountAmount: priced.generalDiscountAmount,
@@ -310,7 +311,8 @@ export const quotationsDb = {
       item(PARTS.p4501, 'Camisa de bomba de extracción', 2, 15,
         material(4, 'Acero inoxidable', 'AISI 304', 'Cilindro hueco', SUPPLIERS.acerosDelSur, 1.2, 85000, 'M'),
         [process(1, PROCESS_TYPES.cnc, 'Torneado interior y exterior', 3, 2547)],
-        { documentNames: ['P-4501 Camisa bomba.pdf'] }),
+        // El PDF está en procesamiento y el 3D listo: "Plano del ítem" muestra los dos estados (DTC-245).
+        { documentNames: ['P-4501 Camisa bomba.pdf', 'P-4501 Camisa bomba.step'] }),
     ], conditions('Cheque a 60 días')),
     quotation(120, 1, 'QUOTED', DCASTRO, 'ARS', 1380, 10, '2026-11-11', '2026-11-12', [
       item(PARTS.p450B, 'Brida ciega 4" galvanizada', 4, 20,

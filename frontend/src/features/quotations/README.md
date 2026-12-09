@@ -45,7 +45,7 @@ La carga sigue el prototipo 3.2: una sola pantalla con la barra de pasos, la tar
 | --- | --- | --- |
 | Pasos | "Tipo, pieza y cantidad", "Material", "Procesos propios", "Procesos tercerizados", "Pintura", "Repuestos" y "Resumen de costos". Todos se pueden abrir desde la barra; "Siguiente" valida el paso | `pages/ItemPage.tsx`, `components/ItemSteps.tsx`, `schemas/item.schema.ts` |
 | Pieza | Búsqueda por número de plano y revisión en la fábrica de la solicitud (existente, revisión nueva, variante o pieza nueva) o la lista de piezas sin plano con el código propuesto. En la edición, la pieza y el tipo quedan bloqueados | `components/ItemPartField.tsx`, `usePartLookup.ts`, `OptionCard.tsx`; las búsquedas son de `features/parts` |
-| Archivos | Los de la solicitud, para vincular al ítem (plano y modelos 3D); se ven en "Plano del ítem". El rechazo de un archivo de otra pieza se muestra ahí | `components/ItemTypeAndFiles.tsx`, `ItemDrawing.tsx`, `utils/documents.ts` |
+| Archivos | Los de la solicitud, para vincular al ítem (plano y modelos 3D); se ven en "Plano del ítem", cada uno con su miniatura: listo, toda la tarjeta abre "Ver en grande"; procesando, "Procesando…"; sin vista previa, "Descargar original" (la ventana y los visores son de `features/files`). El rechazo de un archivo de otra pieza se muestra ahí | `components/ItemTypeAndFiles.tsx`, `ItemDrawing.tsx`, `utils/documents.ts` |
 | Componentes | Material, procesos propios (proponen el costo hora del catálogo en la moneda de la cotización), tercerizados, pintura y repuestos, cada uno con su proveedor del tipo que corresponde | `components/ItemMaterialStep.tsx`, `ItemOwnProcessesStep.tsx`, `ItemOutsourcedStep.tsx`, `ItemPaintingStep.tsx`, `ItemSparePartsStep.tsx`, `ItemRows.tsx`, `ItemSupplierField.tsx`, `useItemCatalogs.ts` |
 | Nuevos sin salir | Material, proveedor y tipo de proceso nuevos en una ventana; lo cargado en el ítem se conserva | `QuickSupplierModal.tsx`, `QuickProcessTypeModal.tsx`; el material usa `MaterialFormModal` de `catalogs/materials` |
 | Costos | Lote y por unidad con la fórmula del contrato (D-71) mientras se carga; el que vale es el que devuelve la API | `utils/itemCosts.ts`, `components/ItemCostCard.tsx`, `ItemCostsStep.tsx` |
@@ -90,10 +90,10 @@ Cada plan dice qué escenario cubre cada test y cuáles no tienen test (son de l
 | `schemas/commercial-conditions.schema.ts` | Validación de las condiciones, formulario inicial, cuerpo del `PUT` y campo de cada error |
 | `utils/errorMessages.ts` | Mensajes de los errores de la API, por `code` |
 | `components/GeneralDataFields.tsx` | Los cuatro campos de los datos generales, al crear y al editar (el plazo con "días hábiles" adentro) |
-| `components/RequestSummary.tsx`, `RequestSection.tsx`, `RequestDocuments.tsx` | La solicitud: el costado oscuro de "Cotizar", la sección del borrador y la lista de archivos que comparten |
+| `components/RequestSummary.tsx`, `RequestSection.tsx`, `RequestDocuments.tsx` | La solicitud: el costado oscuro de "Cotizar", la sección del borrador y la lista de archivos que comparten. Un archivo listo abre "Ver en grande"; uno que se procesa muestra "Procesando…"; uno sin vista previa, solo "Descargar original" (`features/files`) |
 | `schemas/item.schema.ts` | El formulario del ítem: valores iniciales, esquema de cada paso, cuerpo del `POST` y del `PATCH` y campo de cada error |
 | `utils/itemCosts.ts`, `utils/itemText.ts` | El costo del ítem mientras se carga y los textos de la carga como los arma el prototipo |
-| `utils/documents.ts` | Cómo se muestra un archivo de la solicitud (grupo, ícono, tamaño); lo usan la solicitud y la carga del ítem |
+| `utils/documents.ts` | Cómo se muestra un archivo de la solicitud (el grupo; el ícono y el tamaño son `fileTypeIcon` y `formatFileSize` de `features/files`); lo usan la solicitud y la carga del ítem |
 | `pages/ItemPage.tsx` | La carga del ítem: pasos, validación, confirmar, cancelar y errores |
 | `components/Item*.tsx`, `OptionCard.tsx`, `Quick*Modal.tsx`, `DeleteItemModal.tsx` | Las piezas de la carga y la baja de un ítem (ver la tabla de Ítems) |
 | `components/usePartLookup.ts`, `useItemCatalogs.ts` | Qué encontró la búsqueda de la pieza; los proveedores y tipos de proceso, pedidos de antemano |

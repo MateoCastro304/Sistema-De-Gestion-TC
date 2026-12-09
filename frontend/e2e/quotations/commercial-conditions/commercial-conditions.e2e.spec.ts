@@ -486,18 +486,19 @@ test.describe('[DTC-229][CU-14.3] Aplicar condiciones comerciales', { tag: '@spr
     await openConditions(page, 8, 'Cargar condiciones')
     const max = 'a'.repeat(200)
 
-    await paymentField(page).fill('')
-    await paymentField(page).pressSequentially('a'.repeat(201))
+    // Se carga de golpe casi todo el texto y se tipean solo las últimas 3 teclas (hasta llegar a 201).
+    await paymentField(page).fill('a'.repeat(198))
+    await paymentField(page).pressSequentially('aaa')
     await expect(paymentField(page)).toHaveValue(max)
 
     await percentage(page, 0).fill('3')
-    await reason(page, 0).click()
-    await reason(page, 0).pressSequentially('b'.repeat(201))
+    await reason(page, 0).fill('b'.repeat(198))
+    await reason(page, 0).pressSequentially('bbb')
     await expect(reason(page, 0)).toHaveValue('b'.repeat(200))
 
     await percentage(page, 1).fill('10')
-    await reason(page, 1).click()
-    await reason(page, 1).pressSequentially('c'.repeat(201))
+    await reason(page, 1).fill('c'.repeat(198))
+    await reason(page, 1).pressSequentially('ccc')
     await expect(reason(page, 1)).toHaveValue('c'.repeat(200))
 
     await confirmSummary(page)

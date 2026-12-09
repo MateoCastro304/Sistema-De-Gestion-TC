@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { DownloadOriginalButton, FileIcon, FileThumbnail, FileViewerModal, useFileStatus } from '@/features/files'
+import type { FileResource } from '@/features/files'
 import type { RequestDocument } from '@/features/requests'
 import { formatSize } from '../utils/documents'
 
@@ -17,11 +20,13 @@ const isModel = (document: RequestDocument) => document.type === 'MODEL_3D'
 
 /**
  * "Plano del ítem": el plano y los modelos 3D elegidos, a mano en todos los
- * pasos (`itPlano` del prototipo). La vista en grande del prototipo no es de
- * esta historia.
+ * pasos (`itPlano` del prototipo), con su miniatura. Uno listo se abre con
+ * "Ver en grande"; uno en procesamiento muestra "Procesando…" hasta que queda
+ * listo, y uno sin vista previa solo se descarga (DTC-245).
  */
 export function ItemDrawing({ partText, documents, onFirstStep, onChoose, error }: ItemDrawingProps) {
   const drawings = documents.filter((document) => document.type === 'DRAWING' || isModel(document))
+  const [viewing, setViewing] = useState<FileResource | null>(null)
 
   return (
     <section className="item-drawing" aria-label="Plano del ítem">
@@ -32,16 +37,8 @@ export function ItemDrawing({ partText, documents, onFirstStep, onChoose, error 
       {drawings.length > 0 ? (
         <ul className="item-drawing__files">
           {drawings.map((document) => (
-            <li key={document.id} className="item-drawing__file">
-              <span className="item-drawing__kind">
-                {isModel(document) ? 'Modelo 3D' : `Plano ${document.extension.toUpperCase()}`}
-              </span>
-              <span className="item-drawing__text">
-                <span className="item-drawing__name">{document.fileName}</span>
-                <span className="item-drawing__meta">
-                  {formatSize(document.sizeBytes)} · {document.extension.toUpperCase()}
-                </span>
-              </span>
+            <li key={document.id}>
+              <DrawingFile document={document} onOpen={setViewing} />
             </li>
           ))}
         </ul>
@@ -67,6 +64,44 @@ export function ItemDrawing({ partText, documents, onFirstStep, onChoose, error 
           {error}
         </span>
       )}
+      <FileViewerModal file={viewing} onClose={() => setViewing(null)} />
     </section>
+  )
+}
+
+/** Una tarjeta del plano: miniatura, nombre, tamaño y lo que se puede hacer según el estado. */
+function DrawingFile({ document, onOpen }: { document: RequestDocument; onOpen: (file: FileResource) => void }) {
+  const file = useFileStatus(document)
+  const label = isModel(file) ? 'Modelo 3D' : `Plano ${file.extension.toUpperCase()}`
+  const text = (
+    <span className="item-drawing__text">
+      <span className="item-drawing__name">{file.fileName}</span>
+      <span className="item-drawing__meta">
+        {formatSize(file.sizeBytes)} · {file.extension.toUpperCase()}
+      </span>
+      {file.status === 'READY' && (
+        <span className="item-drawing__open">
+          <FileIcon name="expand" />
+          Ver en grande
+        </span>
+      )}
+    </span>
+  )
+
+  if (file.status === 'READY') {
+    return (
+      <button type="button" className="item-drawing__file item-drawing__file--open" title={`Ver ${file.fileName} en grande`} onClick={() => onOpen(file)}>
+        <FileThumbnail file={file} label={label} />
+        {text}
+      </button>
+    )
+  }
+
+  return (
+    <div className="item-drawing__file">
+      <FileThumbnail file={file} label={label} />
+      {text}
+      {file.status === 'NO_PREVIEW' && <DownloadOriginalButton fileId={file.id} compact />}
+    </div>
   )
 }

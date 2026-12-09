@@ -12,6 +12,7 @@ import { materialHandlers } from '@/features/catalogs/materials/api/materials.mo
 import { requestHandlers } from '@/features/requests/api/requests.mocks'
 import { quotationHandlers } from '@/features/quotations/api/quotations.mocks'
 import { partHandlers } from '@/features/parts/api/parts.mocks'
+import { fileHandlers } from '@/features/files/api/files.mocks'
 
 /**
  * Los endpoints del Sprint 1 piden sesión y rol (contrato del Sprint 2, §7.2,
@@ -63,4 +64,5 @@ export const handlers = [
   // Sprint 3
   ...requestHandlers,
   ...quotationHandlers,
+  ...fileHandlers,
 ]

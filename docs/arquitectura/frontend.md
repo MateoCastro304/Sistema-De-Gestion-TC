@@ -104,7 +104,7 @@ Esta suite prueba el frontend, no la integración con el backend real ([ADR-012]
 ## Atributos de calidad y límites
 
 - **Tipos de la API escritos a mano.** Cada feature declara sus tipos según el contrato; la carpeta pensada para generarlos automáticamente (`src/api-contract/`) está vacía. Un cambio del contrato no produce un error de compilación.
-- **Paquete sin dividir.** Toda la aplicación se descarga en un solo archivo de más de 500 kB; las rutas no se cargan de forma diferida.
+- **Paquete casi sin dividir.** La aplicación se descarga en un solo archivo de más de 500 kB; las rutas no se cargan de forma diferida. Solo los visores de archivos (pdf.js, three.js y el decodificador de Draco, de `features/files`) van en archivos aparte que se bajan al abrir un visor.
 - **Pruebas.** Hay pruebas E2E, pero no pruebas unitarias, y la CI todavía no corre ninguna de las dos.
 
 Estos puntos están registrados en [pendientes actuales](../seguimiento/pendientes-actuales.md) (H-03) y en el [backlog de ingeniería](../seguimiento/engineering-backlog.md#4-frontend).

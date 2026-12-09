@@ -43,21 +43,24 @@ export default defineConfig({
     serviceWorkers: 'allow',
   },
 
+  // `channel: 'chromium'` usa el modo headless nuevo de Chromium en vez del
+  // "headless shell": en Windows el shell tarda 2 a 6 s en abrir cada pestaña
+  // (una por test) y el nuevo, 0,3 s.
   projects: [
     {
       name: 'sprint-1',
       grep: /@sprint1/,
-      use: { ...devices['Desktop Chrome'] },
+      use: { ...devices['Desktop Chrome'], channel: 'chromium' },
     },
     {
       name: 'sprint-2',
       grep: /@sprint2/,
-      use: { ...devices['Desktop Chrome'] },
+      use: { ...devices['Desktop Chrome'], channel: 'chromium' },
     },
     {
       name: 'sprint-3',
       grep: /@sprint3/,
-      use: { ...devices['Desktop Chrome'] },
+      use: { ...devices['Desktop Chrome'], channel: 'chromium' },
     },
   ],
 
