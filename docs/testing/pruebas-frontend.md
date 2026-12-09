@@ -42,6 +42,17 @@ Playwright levanta solo el dev server en el puerto **5180** con
 `VITE_USE_MOCKS=true` (gana sobre lo que diga `.env.local`). Si ya hay uno
 corriendo en ese puerto lo reutiliza. El reporte queda en `e2e/.report/` y los
 traces de los tests que fallan en `e2e/.results/` (los dos en `.gitignore`).
+Ese servidor reutilizado puede ser de otro proyecto que use el mismo puerto:
+en ese caso los tests corren contra otra app y fallan o se cuelgan, así que
+hay que liberar el 5180 antes de correrlos.
+
+En algunas máquinas, con la cantidad de workers que Playwright elige por
+defecto, el dev server no da abasto y muchos tests se cortan por tiempo en
+`page.goto` (fallan tests de cualquier feature, no de una sola). Se corre con
+menos workers: `npx playwright test --workers=1` (o `--workers=2`), y para la
+verificación, `node scripts/verificar.mjs --front --workers 1`, que también
+vale con `--rapido --e2e <ruta>`. Con 1 worker la suite entera tarda unos 25
+minutos.
 
 ## Estructura
 
