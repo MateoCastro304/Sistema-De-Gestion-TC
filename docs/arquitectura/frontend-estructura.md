@@ -88,6 +88,7 @@ Un usuario puede tener varios roles (`Rol[]`, nunca un `Rol` solo) y sus permiso
 
 - `ROLES`, `Rol`, `ROLE_ORDER` (el orden del contrato, que es el de los desplegables y el de las listas que devuelve la API), `ROL_LABEL` y `ROL_DESCRIPTION`.
 - `MODULE_ROLES`: la matriz de permisos del contrato ("Matriz por recurso", §4): qué roles operan cada módulo. Es la única fuente de esa matriz; la usan los mocks, el menú y los guards de las rutas.
+- `API_READ_ROLES`: las lecturas que el contrato abre a más roles que los del módulo y que no tienen pantalla propia para ellos. Por ejemplo, `GET /factories`, `GET /factories/{id}` y `GET /managers` también los puede leer el `EC`, que elige fábrica y encargado al cotizar (§3.9 y §3.10). La usan solo los mocks (`rolesFor` en `app/mocks/handlers.ts`); el menú y los guards siguen con `MODULE_ROLES`.
 - `hasAnyRole(userRoles, roles)` y `canAccess(userRoles, módulo)`.
 
 Si cambia la matriz de permisos, se cambia en el contrato y en `MODULE_ROLES`, nunca en una pantalla.

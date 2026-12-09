@@ -413,6 +413,8 @@ table { border-collapse: collapse; width: 100%; }
 .toolbar__cta { margin-left: auto; }
 .toolbar .btn, .toolbar .btn-trash { flex-shrink: 0; }
 .toolbar .select__trigger { flex: 0 0 230px; width: auto; }
+/* Casilla con su rótulo al lado ("Incluir dadas de baja"): tocar el texto también la marca. */
+.check-label { display: flex; align-items: center; gap: 10px; flex-shrink: 0; cursor: pointer; }
 
 /* --- Buscador con lupa ---
    El marco es el <label> que envuelve la lupa y el input; el input va
@@ -2165,6 +2167,9 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 }
 
 .form-notice--warning { margin: 0; background: #fdf3e1; box-shadow: inset 3px 0 0 #d08a00; color: #5c4100; }
+/* En una ventana, un aviso y un campo seguidos no quedan pegados (baja de fábrica: aviso, motivo y bloqueo). */
+.modal__body .form-notice + .form-field,
+.modal__body .form-field + .form-notice { margin-top: 16px; }
 
 /* Plano del ítem */
 .item-drawing {

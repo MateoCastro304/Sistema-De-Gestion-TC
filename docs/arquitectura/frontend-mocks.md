@@ -63,13 +63,14 @@ los junta todos:
   encargados; `supplier/`: proveedores). Si el contrato o el backend cambian, se
   actualiza el mock **en el mismo PR**.
 - **Los mensajes que la pantalla interpreta tienen que ser idénticos.** Por
-  ejemplo, `customers/utils/errorMessages.ts` traduce los 409 de fábricas leyendo
-  el texto en inglés del backend (`"active managers"`, `"already inactive"`): si
-  el mock manda otro texto, la pantalla muestra el error equivocado.
+  ejemplo, el `409 FACTORY_HAS_ACTIVE_QUOTATIONS` de la baja de una fábrica se
+  muestra tal cual en la ventana, y los `details` de un `400` o un `409` se
+  muestran en su campo: si el mock manda otro texto, la pantalla muestra otro
+  mensaje que el del backend.
 - **Los datos se guardan como los guarda el backend:** CUIT de proveedor con
   guiones, CUIT de fábrica en 11 dígitos, mails en minúsculas, teléfonos sin
   separadores (`+5493515550001`), textos recortados y opcionales vacíos como
-  `null` (desde el Sprint 2) o `''` (encargados y fábricas, como su backend).
+  `null` (desde el Sprint 2; encargados y fábricas, desde el Sprint 3).
 - **Un mock puede leer la tabla de otro feature** (`import ... from
   '@/features/<otro>/api/<otro>.db'`), como un JOIN del backend: una fábrica
   necesita que su rubro exista; un usuario, su empleado. ESLint lo permite sólo
@@ -141,7 +142,10 @@ En `src/shared/mocks/`:
 | `sameText(a, b)` / `containsText(a, b)` / `comparable(texto)` | `text.ts` | Comparar sin mayúsculas, acentos ni espacios repetidos (contrato §4) |
 
 `authorize` recibe los roles de `MODULE_ROLES` (`@/domain/roles`), así los mocks
-usan la misma matriz de permisos que la app.
+usan la misma matriz de permisos que la app. Las lecturas que el contrato abre a
+más roles (`GET /factories`, `GET /factories/{id}` y `GET /managers`, que también
+lee el `EC`) toman sus roles de `API_READ_ROLES`: `rolesFor` en
+`app/mocks/handlers.ts` elige cuál de las dos listas usar según el método y la ruta.
 
 Los errores de los endpoints del Sprint 1 no llevan `code` (su backend no lo
 manda); los del contrato sí, con los códigos de su catálogo (§5).
@@ -198,15 +202,6 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
 
 ### Endpoints del Sprint 1 (siguen al backend)
 
-- **Encargados:** el backend llama `Manager` al encargado: la ruta es `/managers`
-  (y `/factories/{factoryId}/managers`), aunque el feature se llame `customers`.
-  Los `400` de validación marcan el campo como el backend: `name` si falta el
-  nombre y `mail` si no hay ningún medio de contacto. Fábrica inexistente responde
-  `404` y dada de baja `409`, con el texto del backend.
-- **Fábricas:** la razón social viaja como `legalName`. El mock la guarda como
-  `name` (igual que los formularios) y la traduce al recibir y al responder, como
-  hace `customers.api.ts` con el backend real. La semilla incluye **Agro Pampa**,
-  una fábrica sin encargados.
 - **Rubros:** el alta con el nombre de un rubro dado de baja lo reactiva y
   responde `201` con ese rubro. Al modificar, el nombre no puede ser el de otro
   rubro, activo o dado de baja. La baja con fábricas activas se calcula con la
@@ -214,6 +209,30 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
 - **Proveedores:** el CUIT vuelve con guiones; el `404` lleva el mensaje y el `id`
   del backend.
 - **Paginación:** el tope de `limit` es `100` en todos los listados.
+
+### Fábricas y encargados (contrato del Sprint 3, DTC-248)
+
+- **Nombres:** el backend llama `Manager` al encargado (`/managers` y
+  `/factories/{factoryId}/managers`), aunque el feature se llame `customers`. La
+  fábrica viaja con `legalName`; `customers.api.ts` la traduce a `name`, y
+  `errorMessages.ts` marca en `name` el error de `legalName`.
+- **Código:** 3 letras o números, guardado en mayúsculas y único entre todas las
+  fábricas, también las dadas de baja: el código de una fábrica dada de baja no se
+  reutiliza. No se modifica (`400` si viene en el `PATCH`).
+- **CUIT opcional y reactivación:** el alta con el CUIT de una fábrica dada de baja
+  la reactiva (`200`, no `201`) junto con los encargados que se dieron de baja con
+  ella; si el código no coincide, `409 FACTORY_CODE_TAKEN`. Con el CUIT de una
+  activa, `409 FACTORY_CUIT_TAKEN`.
+- **Baja en cascada:** `DELETE /factories/{id}` (motivo opcional) da de baja a sus
+  encargados activos y los marca con `FACTORY_DEACTIVATED`. Con cotizaciones en
+  curso responde `409 FACTORY_HAS_ACTIVE_QUOTATIONS` con `blockingQuotations`
+  (`customers.api.ts` lo lee con `validateStatus`, porque `ApiError` no guarda ese
+  dato). Las cotizaciones que bloquean están en `blockingQuotations` de
+  `customers.db.ts`: OxyCAM tiene dos.
+- **Semilla:** EDASA (EDA, dos encargados activos y uno dado de baja por
+  separado), OxyCAM (OXY, un encargado y cotizaciones en curso), Agro Pampa (AGP,
+  sin encargados, dirección ni condición de pago) y Tornería Del Valle (TDV, dada
+  de baja con su encargado en la cascada).
 
 ### Endpoints del contrato
 

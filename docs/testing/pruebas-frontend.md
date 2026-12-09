@@ -72,8 +72,8 @@ frontend/
     │   └── session.e2e.spec.ts            # Sprint 2: ingreso, cierre de sesión, acceso por rol
     └── catalogs/
         ├── categories/categories.e2e.spec.ts      # Sprint 1: rubros
-        ├── customers/customers.e2e.spec.ts        # Sprint 1: encargados
-        ├── customers/factories.e2e.spec.ts        # Sprint 1: fábricas (mismo feature que encargados)
+        ├── customers/customers.e2e.spec.ts        # Sprint 1 y 3: encargados
+        ├── customers/factories.e2e.spec.ts        # Sprint 3: fábricas (mismo feature que encargados)
         ├── suppliers/suppliers.e2e.spec.ts        # Sprint 1: proveedores
         ├── employees/employees.e2e.spec.ts        # Sprint 2: empleados
         ├── users/users.e2e.spec.ts                # Sprint 2: usuarios
@@ -148,13 +148,12 @@ agregan está en [frontend-mocks.md](../arquitectura/frontend-mocks.md). Lo que 
 
 ## Cobertura
 
-### Sprint 1 — 21 tests, en verde
+### Sprint 1 — 13 tests, en verde
 
 | Feature     | Archivo                                     | Casos de uso    | Qué cubre                                                                                     |
 | ----------- | ------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------- |
 | Rubros      | `catalogs/categories/categories.e2e.spec.ts`  | CU-41 a CU-44   | Listado y búsqueda sin acentos, alta y mínimo de 3, nombre repetido, reactivación (el alta de un dado de baja se ve como un alta), edición, baja bloqueada por fábricas activas |
-| Encargados  | `catalogs/customers/customers.e2e.spec.ts`    | CU-01 a CU-04   | Listado con fábrica, búsqueda, alta, "al menos un contacto", mail repetido en la fábrica, edición, baja |
-| Fábricas    | `catalogs/customers/factories.e2e.spec.ts`    | CU-58 a CU-61   | Búsqueda por CUIT y filtro por rubro, alta que abre "Agregar encargado", CUIT inválido y repetido, edición sin CUIT, baja bloqueada con encargados y baja permitida |
+| Encargados  | `catalogs/customers/customers.e2e.spec.ts`    | CU-01 a CU-03   | Alta, "al menos un contacto" y mail repetido en la fábrica, edición desde el detalle. Lo demás pasó al Sprint 3 (DTC-248) |
 | Proveedores | `catalogs/suppliers/suppliers.e2e.spec.ts`    | CU-33 a CU-36   | Listado sin dados de baja, búsqueda por CUIT, filtro por tipo, alta, razón social repetida, edición, baja múltiple |
 
 ### Sprint 2 — 78 tests, en verde
@@ -178,6 +177,8 @@ y cada feature se dio por terminada al llevar su archivo a verde.
 | Condiciones comerciales | `quotations/commercial-conditions/commercial-conditions.e2e.spec.ts` | CU-14.3 (DTC-229) | 24 tests. Condición sugerida de la fábrica o a mano, carga completa con vista previa y resumen (escenario 1), sin descuentos ni seña con redondeo, validaciones (obligatoria, solo espacios, motivo y porcentaje juntos, rango, 0,01 y 99,99, tres decimales, tope de 200), recálculo de la seña, modificar y quitar descuentos, cancelar con y sin cambios, sin ítems (botón deshabilitado), emitida, inexistente y acceso denegado (ERP, JT, ER, AT y AS, un test por usuario). Escenarios sin test, en `.claude/plans/HU-14.3/tests-front.md` |
 | Ítems | `quotations/items/items.e2e.spec.ts` | CU-14.1 (DTC-228) | 41 tests. Búsqueda de la pieza por número de plano (sin distinguir mayúsculas ni guiones, existente, revisión nueva, variante, plano inexistente) y sin plano (lista y código propuesto); alta con pieza nueva o existente, con y sin archivos, misma pieza en dos ítems; archivo de otra pieza y costo total en cero rechazados; validaciones de cada paso e importes inválidos; costo hora propuesto del catálogo en pesos y en dólares; costos de lote y por unidad, y redondeo del unitario; la pregunta por tercerizaciones antes de confirmar; material, proveedor y tipo de proceso nuevos sin salir de la carga; cancelar; editar (bloqueados, cantidad, solo descripción, procesos, quitar pintura, cancelar); eliminar (la pieza se conserva o también se elimina, renumeración); emitida sin acciones y acceso denegado (ERP). Escenarios sin test, en `.claude/plans/HU-14.1/tests-front.md` |
 | Archivos | `files/previews/previews.e2e.spec.ts` | DTC-245 (task de CU-13 y CU-14.1) | 12 tests. Archivo procesando (indicador, no abre, se habilita solo), PDF, DWG (cambio de hoja), STEP (visor 3D con "Restablecer vista") e imagen (acercar) listos, sin vista previa (solo "Descargar original"), la descarga del DWG baja el original, imprimir un 3D con y sin PDF imprimible y un plano 2D (con `window.print` reemplazado por el test), la URL firmada no se reutiliza, y "Ver en grande" desde "Plano del ítem". Escenarios sin test, en `.claude/plans/DTC-245/tests-front.md` |
+| Fábricas | `catalogs/customers/factories.e2e.spec.ts` | CU-58 a CU-61 (DTC-248) | 19 tests. Alta con el código en minúsculas y sin CUIT, dirección ni condición de pago; código con otro formato, obligatorios, código, CUIT y nombre ya usados, código de una dada de baja, formato del CUIT; reactivación con el CUIT de una dada de baja y código que no coincide; listado de activas con código, "Incluir dadas de baja", búsqueda por nombre, código y CUIT y filtro por rubro; detalle de una dada de baja, sin condición de pago e inexistente; edición con el código bloqueado y el CUIT borrado, agregado o ajeno; baja con motivo, en cascada con sus encargados, cancelar, y bloqueada por cotizaciones en curso |
+| Encargados | `catalogs/customers/customers.e2e.spec.ts` | CU-01, CU-02 y CU-04 (DTC-248) | 4 tests. Listado de activos con su fábrica y búsqueda por apellido, mail o fábrica; baja; encargado de una fábrica dada de baja sin reactivar; las fábricas dadas de baja no se ofrecen en el alta |
 
 - Cada test que falla se reintenta una vez, también fuera de CI (`retries: 1` en
   `playwright.config.ts`): Chrome corta los pedidos en curso cuando Windows avisa

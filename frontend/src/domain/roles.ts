@@ -74,6 +74,19 @@ export const MODULE_ROLES = {
 
 export type AppModule = keyof typeof MODULE_ROLES;
 
+/**
+ * Lecturas de la API que la matriz abre a más roles que el módulo (contrato,
+ * D-67; `07-matriz-rbac.md`, CU-60): el EC consulta fábricas y el listado de
+ * encargados para filtrar cotizaciones (HU-15). No son pantallas: el módulo
+ * de fábricas y el de encargados siguen siendo solo del ERP.
+ */
+export const API_READ_ROLES = {
+  /** `GET /factories` y `GET /factories/{id}`. */
+  factories: ['ERP', 'EC'],
+  /** `GET /managers` (el resto de `/managers` es solo del ERP). */
+  managersList: ['ERP', 'EC'],
+} as const satisfies Record<string, readonly Rol[]>;
+
 /** True if the user holds at least one of the given roles. Used by router guards. */
 export function hasAnyRole(userRoles: readonly Rol[], roles: readonly Rol[]): boolean {
   return roles.some((role) => userRoles.includes(role));

@@ -1,5 +1,5 @@
 import { http } from 'msw'
-import { MODULE_ROLES } from '@/domain/roles'
+import { API_READ_ROLES, MODULE_ROLES } from '@/domain/roles'
 import { authorize } from '@/shared/mocks/session'
 import { customerHandlers } from '@/features/catalogs/customers/api/customers.mocks'
 import { supplierHandlers } from '@/features/catalogs/suppliers/api/suppliers.mocks'
@@ -21,6 +21,16 @@ import { fileHandlers } from '@/features/files/api/files.mocks'
  */
 const SPRINT_1_REQUIRES_SESSION = true
 
+/**
+ * Lecturas que la matriz abre a más roles que el módulo (`API_READ_ROLES`): el
+ * `GET` de la colección o de un ítem, nada más profundo. `GET /factories/{id}/managers/{id}`
+ * sigue siendo solo del ERP.
+ */
+const READ_ROLES: [pathname: RegExp, roles: readonly string[]][] = [
+  [/^\/api\/factories(\/[^/]+)?$/, API_READ_ROLES.factories],
+  [/^\/api\/managers$/, API_READ_ROLES.managersList],
+]
+
 /** Quién opera cada catálogo del Sprint 1 (contrato del Sprint 2, "Matriz por recurso"). */
 const SPRINT_1_ROLES: [path: string, roles: readonly string[]][] = [
   ['/api/suppliers*', MODULE_ROLES.suppliers],
@@ -28,6 +38,13 @@ const SPRINT_1_ROLES: [path: string, roles: readonly string[]][] = [
   ['/api/factories*', MODULE_ROLES.factories],
   ['/api/managers*', MODULE_ROLES.customers],
 ]
+
+/** Los roles que pide la petición: los de lectura si es un `GET` abierto a más roles, o los del módulo. */
+function rolesFor(request: Request, moduleRoles: readonly string[]): readonly string[] {
+  if (request.method !== 'GET') return moduleRoles
+  const { pathname } = new URL(request.url)
+  return READ_ROLES.find(([pattern]) => pattern.test(pathname))?.[1] ?? moduleRoles
+}
 
 /**
  * Van primero: si la petición no tiene sesión o rol responden el 401/403;
@@ -37,7 +54,7 @@ const SPRINT_1_ROLES: [path: string, roles: readonly string[]][] = [
 const sprint1Guards = SPRINT_1_ROLES.map(([path, roles]) =>
   http.all(path, ({ request }) => {
     if (!SPRINT_1_REQUIRES_SESSION) return
-    const caller = authorize(request, roles)
+    const caller = authorize(request, rolesFor(request, roles))
     if (caller instanceof Response) return caller
   }),
 )

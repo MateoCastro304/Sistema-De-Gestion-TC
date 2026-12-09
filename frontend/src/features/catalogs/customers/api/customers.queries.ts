@@ -3,13 +3,14 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
 } from '@tanstack/react-query'
 import type {
   Customer,
   CustomerInput,
   CustomerListParams,
 } from '../types/customer'
-import type { FactoryInput } from '../types/factory'
+import type { FactoryListParams, FactoryUpdateInput } from '../types/factory'
 import type { Category } from '../types/category'
 import {
   categoryKeys,
@@ -23,21 +24,31 @@ import {
   deactivateCustomer,
   deactivateFactory,
   getCustomer,
+  getFactory,
   listAllCustomers,
+  listAllFactories,
   listCustomers,
   listFactories,
   updateCustomer,
   updateFactory,
 } from './customers.api'
 
+/**
+ * Los encargados y las fábricas se afectan entre sí: la fábrica cuenta sus
+ * encargados activos (`activeManagerCount`) y su baja da de baja a sus
+ * encargados. Cualquier cambio invalida las dos cachés.
+ */
+function invalidateCustomersAndFactories(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: customerKeys.all })
+  void queryClient.invalidateQueries({ queryKey: factoryKeys.all })
+}
+
 // Customers (EncargadoCliente) --------------------------------------------
 
 /**
  * List customers (CU-03 Consultar Cliente). El filtrado y la paginación los hace
- * el backend: se le pasan los `params` (nombre, activo/inactivo, fábrica, página)
- * y devuelve `{ items, total, page, limit }`. `keepPreviousData` mantiene la
- * página anterior visible mientras carga la siguiente, para que no parpadee al
- * paginar o al tipear en el buscador.
+ * el backend. `keepPreviousData` mantiene la página anterior visible mientras
+ * carga la siguiente, para que no parpadee al paginar o al tipear.
  */
 export function useCustomers(params?: CustomerListParams) {
   return useQuery({
@@ -47,12 +58,7 @@ export function useCustomers(params?: CustomerListParams) {
   })
 }
 
-/**
- * Todos los customers que matchean el filtro (sin `page`/`limit`: pagina
- * internamente). Para pantallas que necesitan la lista completa, como contar
- * encargados activos por fábrica, hasta que el backend ofrezca un conteo
- * dedicado (DTC-54).
- */
+/** Todos los customers que coinciden con el filtro (pagina internamente), como los encargados de una fábrica. */
 export function useAllCustomers(
   params?: Omit<CustomerListParams, 'page' | 'limit'>,
 ) {
@@ -79,9 +85,7 @@ export function useCreateCustomer() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: createCustomer,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: customerKeys.all })
-    },
+    onSuccess: () => invalidateCustomersAndFactories(queryClient),
   })
 }
 
@@ -106,55 +110,72 @@ export function useDeactivateCustomer() {
   return useMutation({
     mutationFn: ({ factoryId, id }: CustomerRef) =>
       deactivateCustomer(factoryId, id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: customerKeys.all })
-    },
+    onSuccess: () => invalidateCustomersAndFactories(queryClient),
   })
 }
 
 // Factories (FabricaCliente) ----------------------------------------------
 
-/**
- * Factories, used by the customer form's selector and the factory modal. Solo
- * activas: las dadas de baja no se muestran en listados ni selectores.
- */
-export function useFactories() {
+/** Listado de fábricas (CU-60): búsqueda, rubro, dadas de baja y página, del lado del servidor. */
+export function useFactories(params?: FactoryListParams) {
   return useQuery({
-    queryKey: factoryKeys.lists(),
-    queryFn: listFactories,
-    select: (data) => data.filter((f) => f.isActive),
+    queryKey: factoryKeys.list(params),
+    queryFn: () => listFactories(params),
+    placeholderData: keepPreviousData,
   })
 }
 
-/** Create a factory (CU-58) from the customer window. */
+/** Todas las fábricas activas, para los selectores: las dadas de baja no se ofrecen. */
+export function useActiveFactories() {
+  return useQuery({
+    queryKey: factoryKeys.allActive(),
+    queryFn: () => listAllFactories(),
+  })
+}
+
+/** Una fábrica, también si está dada de baja (su detalle). */
+export function useFactory(id: string) {
+  return useQuery({
+    queryKey: factoryKeys.detail(id),
+    queryFn: () => getFactory(id),
+    enabled: Boolean(id),
+  })
+}
+
+/**
+ * Alta de una fábrica (CU-58). Si reactivó una dada de baja, también
+ * volvieron sus encargados: se invalidan las dos cachés.
+ */
 export function useCreateFactory() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: createFactory,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: factoryKeys.all })
-    },
+    onSuccess: () => invalidateCustomersAndFactories(queryClient),
   })
 }
 
-/** Update a factory (CU-59) from the customer window. */
+/** Modificación de una fábrica (CU-59). */
 export function useUpdateFactory(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: FactoryInput) => updateFactory(id, input),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: factoryKeys.all })
+    mutationFn: (input: FactoryUpdateInput) => updateFactory(id, input),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(factoryKeys.detail(id), updated)
+      void queryClient.invalidateQueries({ queryKey: factoryKeys.lists() })
     },
   })
 }
 
-/** Baja lógica de una fábrica. Falla con 409 si tiene encargados activos. */
-export function useDeactivateFactory() {
+/**
+ * Baja de una fábrica con motivo opcional (CU-61). Si tenía cotizaciones en
+ * curso, no cambia nada y el resultado las trae.
+ */
+export function useDeactivateFactory(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => deactivateFactory(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: factoryKeys.all })
+    mutationFn: (reason: string | null) => deactivateFactory(id, reason),
+    onSuccess: (result) => {
+      if (result.deactivated) invalidateCustomersAndFactories(queryClient)
     },
   })
 }
@@ -183,8 +204,7 @@ function toSelectorCategories(categories: BackendCategory[]): Category[] {
  *
  * Usa la MISMA clave y la misma función que la pantalla de Rubros, así las dos
  * comparten una sola caché: crear, renombrar o eliminar un rubro allá invalida
- * esta lista y el selector se entera al instante. Antes cada pantalla tenía su
- * copia y un rubro nuevo tardaba hasta un minuto en aparecer acá.
+ * esta lista y el selector se entera al instante.
  */
 export function useCategories() {
   return useQuery({
