@@ -1,8 +1,11 @@
+import { aDraftDetails } from './quotation-details';
 import { ItemCatalog } from '../../../core/domain/ports/catalog-directory.port';
 import { InMemoryTransactionManager } from '../../../../../shared/infrastructure/in-memory/in-memory-transaction-manager';
 import { Quotation, QuotationStatus } from '../../../core/domain/entities/quotation.entity';
 import { NewItemProps, QuoteItem } from '../../../core/domain/entities/quote-item.entity';
+import { QuoteRequest, QuoteRequestStatus } from '../../../core/domain/entities/quote-request.entity';
 import { QuotationInMemoryRepository } from './quotation.repository';
+import { QuoteRequestInMemoryRepository } from './quote-request.repository';
 import {
   FakeCatalogDirectory,
   FakeClock,
@@ -16,11 +19,14 @@ import {
 export const QUOTATION_ID = 1;
 export const REQUEST_ID = 10;
 export const FACTORY_ID = 2;
+export const REQUEST_NUMBER = 123;
+export const USER_ID = 5;
 
 /** Todo lo que necesitan los specs de los casos de uso de ítems de cotización. */
 export class QuotingWorld {
   readonly transactions = new InMemoryTransactionManager();
   readonly quotations = new QuotationInMemoryRepository();
+  readonly requests = new QuoteRequestInMemoryRepository();
   readonly parts = new FakePartDirectory();
   readonly catalog = new FakeCatalogDirectory();
   readonly documents = new FakeItemDocuments();
@@ -40,15 +46,30 @@ export class QuotingWorld {
     );
   }
 
+  /** La solicitud COT-123 guardada, con el último número de orden que entregó. */
+  request(overrides: { status?: QuoteRequestStatus; lastSequence?: number } = {}): QuoteRequest {
+    return this.requests.seed(
+      QuoteRequest.reconstruct({
+        id: REQUEST_ID,
+        number: REQUEST_NUMBER,
+        status: overrides.status ?? 'PENDING',
+        managerFactoryId: FACTORY_ID,
+      }),
+      overrides.lastSequence ?? 0,
+    );
+  }
+
   /** Una cotización guardada, con ítems de una pieza nueva cada uno. */
-  quotation(overrides: { status?: QuotationStatus; items?: number } = {}): Quotation {
+  quotation(
+    overrides: { id?: number; status?: QuotationStatus; items?: number; paymentTerms?: string | null } = {},
+  ): Quotation {
     const items = Array.from({ length: overrides.items ?? 0 }, (_, index) => {
       const part = this.parts.add(FACTORY_ID);
       return QuoteItem.create(this.itemProps(part.id), this.itemCatalog()).withId(index + 1);
     });
     return this.quotations.seed(
       Quotation.reconstruct({
-        id: QUOTATION_ID,
+        id: overrides.id ?? QUOTATION_ID,
         quoteRequestId: REQUEST_ID,
         factoryId: FACTORY_ID,
         status: overrides.status ?? 'DRAFT',
@@ -56,6 +77,7 @@ export class QuotingWorld {
         generalDiscountPercentage: null,
         downPaymentPercentage: null,
         items,
+        details: aDraftDetails({ paymentTerms: overrides.paymentTerms ?? null }),
       }),
     );
   }

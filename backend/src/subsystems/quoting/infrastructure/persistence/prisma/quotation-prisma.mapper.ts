@@ -1,5 +1,6 @@
 import { Prisma } from '../../../../../generated/prisma/client';
 import { Quotation, QuotationStatus } from '../../../core/domain/entities/quotation.entity';
+import { GeneralData } from '../../../core/domain/value-objects/quotation-general-data.vo';
 import { ItemPricing, QuoteItem } from '../../../core/domain/entities/quote-item.entity';
 
 /** Qué se lee de la cotización para armar la entidad. */
@@ -36,6 +37,18 @@ export class QuotationPrismaMapper {
       generalDiscountPercentage: numOrNull(row.generalDiscountPercentage),
       downPaymentPercentage: numOrNull(row.downPaymentPercentage),
       items: row.items.map((item) => QuotationPrismaMapper.itemToDomain(item)),
+      details: {
+        sequence: row.sequence,
+        responsibleUserId: row.responsibleUserId,
+        general: GeneralData.reconstruct({
+          exchangeRate: num(row.exchangeRate),
+          validityDays: row.validityDays,
+          notes: row.notes,
+        }),
+        quotedAt: row.quotedAt ? row.quotedAt.toISOString().slice(0, 10) : null,
+        expiresAt: row.expiresAt ? row.expiresAt.toISOString().slice(0, 10) : null,
+        paymentTerms: row.paymentTerms,
+      },
     });
   }
 
@@ -183,6 +196,19 @@ export class QuotationPrismaMapper {
       })),
       files: item.getDocumentIds().map((fileId) => ({ quoteItemId: itemId, fileId })),
     };
+  }
+
+  /** Los datos generales, el estado y las fechas que cambian al modificar o emitir la cotización. */
+  static generalColumns(quotation: Quotation) {
+    const asDate = (value: string | null) => (value === null ? null : new Date(`${value}T00:00:00.000Z`));
+    return {
+      exchangeRate: quotation.getExchangeRate(),
+      validityDays: quotation.getValidityDays(),
+      notes: quotation.getNotes(),
+      quotedAt: asDate(quotation.getQuotedAt()),
+      expiresAt: asDate(quotation.getExpiresAt()),
+      status: { connect: { scope_name: { scope: 'QUOTE', name: quotation.getStatus() } } },
+    } as const;
   }
 
   /** Columnas de los totales de la cotización. */

@@ -1,25 +1,80 @@
-import { Controller, Get, Param, UseFilters } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, UseFilters } from '@nestjs/common';
 import type { AuthenticatedUser } from '../../../../../shared/domain/authenticated-user';
 import { CurrentUser, RequirePermissions } from '../../../../../shared/http/auth/auth.decorators';
 import { ParseIntegerPathPipe } from '../../../../../shared/http/parse-integer-path.pipe';
+import { CreateQuotation } from '../../../core/application/use-cases/create-quotation.use-case';
+import { DeleteQuotation } from '../../../core/application/use-cases/delete-quotation.use-case';
 import { GetQuotationDetail } from '../../../core/application/use-cases/get-quotation-detail.use-case';
+import { IssueQuotation } from '../../../core/application/use-cases/issue-quotation.use-case';
+import { ModifyQuotationGeneralData } from '../../../core/application/use-cases/modify-quotation-general-data.use-case';
+import { CreateQuotationRequestDto } from '../dto/create-quotation.request.dto';
+import { ModifyQuotationRequestDto } from '../dto/modify-quotation.request.dto';
 import { QuotingDomainErrorFilter } from '../filters/quoting-domain-error.filter';
 import { QuotationResponse } from '../mappers/quotation.response';
 
-/** Cotizaciones (contrato §3.12). Roles: EC y ERP; solo el EC ve los costos (D-65). */
+const QUOTATION_ID = () => new ParseIntegerPathPipe('quotationId', 'El identificador de la cotización no es válido.');
+
+/**
+ * Cotizaciones (contrato §3.12). La lectura es de EC y ERP, y solo el EC ve los costos (D-65). Crear, modificar,
+ * eliminar y emitir son del EC, y cualquier EC opera cualquier borrador (D-73).
+ */
 @Controller('quotations')
 @UseFilters(QuotingDomainErrorFilter)
 export class QuotationsController {
-  constructor(private readonly getQuotationDetail: GetQuotationDetail) {}
+  constructor(
+    private readonly createQuotation: CreateQuotation,
+    private readonly modifyQuotationGeneralData: ModifyQuotationGeneralData,
+    private readonly deleteQuotation: DeleteQuotation,
+    private readonly issueQuotation: IssueQuotation,
+    private readonly getQuotationDetail: GetQuotationDetail,
+  ) {}
+
+  /** Los comandos devuelven solo el id de la cotización; el recurso completo sale de la consulta. */
+  @Post()
+  @RequirePermissions('quote:manage')
+  async create(@Body() body: CreateQuotationRequestDto, @CurrentUser() user: AuthenticatedUser) {
+    const { quotationId } = await this.createQuotation.execute({
+      requestId: body.requestId,
+      userId: user.userId,
+      currency: body.currency,
+      exchangeRate: body.exchangeRate,
+      validityDays: body.validityDays,
+      notes: body.notes,
+    });
+    return QuotationResponse.from(await this.getQuotationDetail.execute(quotationId), true);
+  }
 
   @Get(':quotationId')
   @RequirePermissions('quote:read')
-  async get(
-    @Param('quotationId', new ParseIntegerPathPipe('quotationId', 'El identificador de la cotización no es válido.'))
-    quotationId: number,
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
+  async get(@Param('quotationId', QUOTATION_ID()) quotationId: number, @CurrentUser() user: AuthenticatedUser) {
     const detail = await this.getQuotationDetail.execute(quotationId);
     return QuotationResponse.from(detail, user.permissions.includes('quote:read-costs'));
+  }
+
+  @Patch(':quotationId')
+  @RequirePermissions('quote:manage')
+  async modify(@Param('quotationId', QUOTATION_ID()) quotationId: number, @Body() body: ModifyQuotationRequestDto) {
+    await this.modifyQuotationGeneralData.execute({
+      quotationId,
+      exchangeRate: body.exchangeRate,
+      validityDays: body.validityDays,
+      notes: body.notes,
+    });
+    return QuotationResponse.from(await this.getQuotationDetail.execute(quotationId), true);
+  }
+
+  @Delete(':quotationId')
+  @RequirePermissions('quote:manage')
+  @HttpCode(204)
+  async remove(@Param('quotationId', QUOTATION_ID()) quotationId: number): Promise<void> {
+    await this.deleteQuotation.execute({ quotationId });
+  }
+
+  @Post(':quotationId/issue')
+  @RequirePermissions('quote:manage')
+  @HttpCode(200)
+  async issue(@Param('quotationId', QUOTATION_ID()) quotationId: number) {
+    await this.issueQuotation.execute({ quotationId });
+    return QuotationResponse.from(await this.getQuotationDetail.execute(quotationId), true);
   }
 }

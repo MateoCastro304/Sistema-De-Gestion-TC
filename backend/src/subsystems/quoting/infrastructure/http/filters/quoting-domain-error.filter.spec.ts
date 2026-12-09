@@ -42,6 +42,10 @@ describe('QuotingDomainErrorFilter', () => {
     ['PART_ALREADY_EXISTS', 409, 'Conflict'],
     ['PART_DRAWING_EXISTS', 409, 'Conflict'],
     ['FILE_BELONGS_TO_OTHER_PART', 409, 'Conflict'],
+    ['QUOTATION_REQUEST_CLOSED', 409, 'Conflict'],
+    ['QUOTATION_REQUEST_NOT_FOUND', 404, 'Not Found'],
+    ['QUOTATION_WITHOUT_ITEMS', 422, 'Unprocessable Content'],
+    ['PAYMENT_TERMS_REQUIRED', 422, 'Unprocessable Content'],
   ])('traduce %s a %i', (code, status, name) => {
     const response = respondTo(new CodedError(code));
 

@@ -29,7 +29,8 @@ import { QuotationRepository } from '../../domain/ports/quotation.repository';
 export type ItemDetail = {
   id: number;
   position: number;
-  part: PartRef;
+  /** `otherItemCount`: cuántos otros ítems, de esta o de otra cotización, usan la pieza (D-97). */
+  part: PartRef & { otherItemCount: number };
   description: string;
   quantity: number;
   deliveryDays: number;
@@ -73,7 +74,9 @@ export class GetQuotationDetail {
     }
     const items = quotation.getItems();
     const header = await this.header(quotationId);
-    const parts = await this.parts.getMany(items.map((item) => item.getPartId()));
+    const partIds = items.map((item) => item.getPartId());
+    const parts = await this.parts.getMany(partIds);
+    const itemsByPart = await this.quotations.countItemsByPart(partIds);
     const catalog = await this.catalog.resolve({
       materialIds: items.map((item) => item.getMaterial().materialId),
       processTypeIds: items.flatMap((item) => item.getOwnProcesses().map((process) => process.processTypeId)),
@@ -83,7 +86,7 @@ export class GetQuotationDetail {
     const details: ItemDetail[] = [];
     for (const item of items) {
       const documents = await this.documents.describe(item.getDocumentIds());
-      details.push(GetQuotationDetail.itemDetail(quotation, item, parts, catalog, documents));
+      details.push(GetQuotationDetail.itemDetail(quotation, item, parts, itemsByPart, catalog, documents));
     }
     const projectedExpiresAt = quotation.isDraft() ? BusinessDays.add(this.clock.today(), header.validityDays) : null;
     return { header, projectedExpiresAt, items: details, totals: quotation.totals() };
@@ -121,6 +124,7 @@ export class GetQuotationDetail {
     quotation: Quotation,
     item: QuoteItem,
     parts: PartRef[],
+    itemsByPart: Map<number, number>,
     catalog: ItemCatalog,
     documents: ItemDocument[],
   ): ItemDetail {
@@ -132,7 +136,11 @@ export class GetQuotationDetail {
     return {
       id: item.getId() as number,
       position: quotation.positionOf(item),
-      part: parts.find((part) => part.id === item.getPartId()) as PartRef,
+      part: {
+        ...(parts.find((part) => part.id === item.getPartId()) as PartRef),
+        // El conteo incluye al propio ítem: los otros son uno menos.
+        otherItemCount: (itemsByPart.get(item.getPartId()) ?? 1) - 1,
+      },
       description: item.getDescription(),
       quantity: item.getQuantity(),
       deliveryDays: item.getDeliveryDays(),
