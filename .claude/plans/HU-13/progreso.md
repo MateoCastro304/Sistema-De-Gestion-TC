@@ -127,9 +127,9 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 ## Pendientes
 
-- Paso 8: el adaptador `RequesterDirectory` implementa `findMatching` con `FindMatchingManagers` (exportado por `customers`).
+- Paso 8d: módulos, `AppModule` y el ajuste autorizado de F1.
 - Incidencia independiente: los respaldos no restauran completos (A-08 en `docs/seguimiento/pendientes-actuales.md`). No resolverla en esta HU.
-- Paso 8: validar que el id de archivo de la ruta sea un UUID antes de llegar al repositorio.
+- Fuera de la HU: el 500 del filtro global dice "Unexpected error." y el contrato (§5.2) muestra "Ocurrió un error inesperado.".
 - Fuera de la HU: `supplier` y `customers` leen `meta.target` en los `P2002`, que con el adaptador `pg` llega vacío. Propuesto como arreglo aparte.
 
 - Paso 12: documentar en `backend.md` la excepción de borrado físico (autorizada).
@@ -137,10 +137,8 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - autor-tests: lanzarlo en el paso 10 (aprobado).
 - Paso 12: sumar a la excepción de borrado físico el `REQUEST_PDF` pendiente reemplazado.
 - La entrada DOC prevista para los ids del alta es DOC-24.
-- Paso 8: el adaptador a `customers` pasa `code`, `cuit` y `paymentTerms` de `FindRequester`; los DTO acotan los ids al rango de un entero.
 - Paso 6: `search` sin acentos sobre nombre de encargado y de fábrica (escenario 59) con `immutable_unaccent`, sin migración nueva (aprobado).
 - Paso 6: los repositorios usan la tabla `status` (ADR-016), buscando por `(scope, name)`.
-- Paso 8: el filtro global no emite `code: INTERNAL_SERVER_ERROR` en los 500; propuesta de agregarlo, a la espera de aprobación.
 
 ## Bitácora
 
@@ -168,3 +166,4 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-09 — Aprobado el plan del paso 8 (8a-8d) y, para el 8d, el ajuste de F1: solo imports entre `*.module.ts` dentro de `infrastructure/` de los subsistemas, con casos de prueba de lo permitido y de lo que se sigue rechazando.
 - 2026-12-09 — Paso 8a hecho: `FilesModule`, `FileStorageFactory` y specs. `--rapido` 956/956, lint y formato en verde. Sin conectar a `AppModule` (8d).
 - 2026-12-09 — Paso 8b hecho: adaptadores de `quoting` hacia `customers`, `identity` y `files` y sus specs. `--rapido` 965/965, lint y formato en verde. Sin conectar módulos (8d).
+- 2026-12-09 — Paso 8c hecho: DTO, respuestas y controllers de `quoting`, `ParseUuidPathPipe`, `code` en los 500 e ids fuera de rango. `--rapido` 1013/1013, fronteras, lint y formato en verde; integración sin correr. A la espera de revisión; falta 8d.
