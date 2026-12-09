@@ -14,6 +14,11 @@ export abstract class PartRepository {
   abstract findByIds(ids: number[]): Promise<Part[]>;
   /** Las piezas de la fábrica con ese plano (por clave), de cualquier revisión o variante. */
   abstract findByDrawingKey(factoryId: number, drawingKey: string): Promise<Part[]>;
+  /**
+   * Los ids de las piezas, de cualquier fábrica, cuya clave de plano o cuyo código interno (sin guiones) contiene
+   * la clave dada. La clave llega ya normalizada con `PartKey`.
+   */
+  abstract findIdsByText(key: string): Promise<number[]>;
   /** Las piezas sin plano de la fábrica, ordenadas por código interno. */
   abstract findWithoutDrawing(factoryId: number): Promise<Part[]>;
   /** El correlativo que recibiría una pieza sin plano nueva de la fábrica (el mayor + 1). */

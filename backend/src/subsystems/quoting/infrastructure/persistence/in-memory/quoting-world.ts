@@ -12,6 +12,7 @@ import {
   FakeItemDocuments,
   FakePartDirectory,
   FakeQuotationHeaderReader,
+  FakeQuotationListReader,
   FakeRequesterDirectory,
   FakeStaffDirectory,
 } from './quoting-fakes';
@@ -31,6 +32,7 @@ export class QuotingWorld {
   readonly catalog = new FakeCatalogDirectory();
   readonly documents = new FakeItemDocuments();
   readonly headers = new FakeQuotationHeaderReader();
+  readonly list = new FakeQuotationListReader();
   readonly requesters = new FakeRequesterDirectory();
   readonly staff = new FakeStaffDirectory();
   readonly clock = new FakeClock();

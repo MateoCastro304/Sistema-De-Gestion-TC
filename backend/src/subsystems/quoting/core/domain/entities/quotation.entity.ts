@@ -7,6 +7,11 @@ import { QuotingValidationError } from '../errors/quoting-validation.error';
 import { QuotationWithoutItems } from '../errors/quotation-without-items.error';
 import { PaymentTermsRequired } from '../errors/payment-terms-required.error';
 import { BusinessDays } from '../value-objects/business-days.vo';
+import {
+  CommercialConditions,
+  FOREIGN_ITEM_MESSAGE,
+  ItemDiscountEntry,
+} from '../value-objects/commercial-conditions.vo';
 import { GeneralData, GeneralDataInput } from '../value-objects/quotation-general-data.vo';
 
 export type QuotationStatus = 'DRAFT' | 'QUOTED' | 'EXPIRED' | 'AWARDED' | 'PARTIALLY_AWARDED';
@@ -21,7 +26,7 @@ export type QuotationTotals = {
   downPaymentAmount: number | null;
 };
 
-/** Los datos de la cotización que no son sus ítems ni sus condiciones de descuento y seña. */
+/** Los datos de la cotización que no son sus ítems ni sus condiciones comerciales: número, responsable, datos generales y fechas. */
 export type QuotationDetails = {
   sequence: number;
   responsibleUserId: number;
@@ -30,7 +35,6 @@ export type QuotationDetails = {
   quotedAt: string | null;
   /** `YYYY-MM-DD`. Solo con valor desde que se emite. */
   expiresAt: string | null;
-  paymentTerms: string | null;
 };
 
 /** Una cotización nueva, todavía sin guardar: el repositorio le da el id. Siempre nace en borrador, sin ítems. */
@@ -57,15 +61,16 @@ export class Quotation {
     private readonly _factoryId: number,
     private _status: QuotationStatus,
     private readonly _currency: QuotationCurrency,
-    private readonly _generalDiscountPercentage: number | null,
-    private readonly _downPaymentPercentage: number | null,
+    private _generalDiscountPercentage: number | null,
+    private _downPaymentPercentage: number | null,
     private _items: QuoteItem[],
     private readonly _sequence: number,
     private readonly _responsibleUserId: number,
     private _general: GeneralData,
     private _quotedAt: string | null,
     private _expiresAt: string | null,
-    private readonly _paymentTerms: string | null,
+    private _paymentTerms: string | null,
+    private _generalDiscountReason: string | null,
   ) {}
 
   /** La moneda de la cotización: ARS o USD. Sin valor o con otro, informa el campo `currency`. */
@@ -118,6 +123,8 @@ export class Quotation {
     downPaymentPercentage: number | null;
     items: QuoteItem[];
     details: QuotationDetails;
+    paymentTerms?: string | null;
+    generalDiscountReason?: string | null;
   }): Quotation {
     return new Quotation(
       props.id,
@@ -133,7 +140,8 @@ export class Quotation {
       props.details.general,
       props.details.quotedAt,
       props.details.expiresAt,
-      props.details.paymentTerms,
+      props.paymentTerms ?? null,
+      props.generalDiscountReason ?? null,
     );
   }
 
@@ -169,7 +177,7 @@ export class Quotation {
   issue(today: string): void {
     this.assertDraft();
     if (this._items.length === 0) {
-      throw new QuotationWithoutItems();
+      throw QuotationWithoutItems.whenIssuing();
     }
     if (this._paymentTerms === null || this._paymentTerms.trim() === '') {
       throw new PaymentTermsRequired();
@@ -206,6 +214,28 @@ export class Quotation {
     this.assertDraft();
     this._items = this._items.filter((candidate) => candidate !== item);
     return item;
+  }
+
+  /**
+   * Registra o reemplaza las condiciones comerciales (CU-14.3): lo que no llega queda quitado. Primero se revisan
+   * los ítems de los descuentos, después que sea un borrador y que tenga ítems.
+   */
+  applyCommercialConditions(conditions: CommercialConditions): void {
+    const discounts = conditions.getItemDiscounts();
+    this.assertDiscountedItems(discounts);
+    this.assertDraft();
+    if (this._items.length === 0) {
+      throw new QuotationWithoutItems();
+    }
+
+    this._paymentTerms = conditions.getPaymentTerms();
+    this._generalDiscountPercentage = conditions.getGeneralDiscount()?.percentage ?? null;
+    this._generalDiscountReason = conditions.getGeneralDiscount()?.reason ?? null;
+    this._downPaymentPercentage = conditions.getDownPaymentPercentage();
+    for (const item of this._items) {
+      const discount = discounts.find((candidate) => candidate.itemId === item.getId());
+      item.applyDiscount(discount ? { percentage: discount.percentage, reason: discount.reason } : null);
+    }
   }
 
   getItem(itemId: number): QuoteItem {
@@ -288,7 +318,25 @@ export class Quotation {
   getPaymentTerms(): string | null {
     return this._paymentTerms;
   }
+  getGeneralDiscountReason(): string | null {
+    return this._generalDiscountReason;
+  }
   getItems(): QuoteItem[] {
     return [...this._items];
+  }
+
+  /** Cada descuento es de un ítem de esta cotización y no se repite. Un ítem ajeno se informa antes. */
+  private assertDiscountedItems(discounts: ItemDiscountEntry[]): void {
+    const own = new Set(this._items.map((item) => item.getId()));
+    const foreign = discounts.findIndex((discount) => !own.has(discount.itemId));
+    if (foreign !== -1) {
+      throw new QuotingValidationError(`itemDiscounts[${foreign}].itemId`, FOREIGN_ITEM_MESSAGE);
+    }
+    const repeated = discounts.findIndex(
+      (discount, index) => discounts.findIndex((other) => other.itemId === discount.itemId) !== index,
+    );
+    if (repeated !== -1) {
+      throw new QuotingValidationError(`itemDiscounts[${repeated}].itemId`, 'Cada ítem admite un solo descuento.');
+    }
   }
 }

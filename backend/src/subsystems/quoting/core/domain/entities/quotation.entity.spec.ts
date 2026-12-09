@@ -6,6 +6,8 @@ import { QuotationNotDraft } from '../errors/quotation-not-draft.error';
 import { PaymentTermsRequired } from '../errors/payment-terms-required.error';
 import { QuotationWithoutItems } from '../errors/quotation-without-items.error';
 import { QuoteItemNotFound } from '../errors/quote-item-not-found.error';
+import { QuotationWithoutItems } from '../errors/quotation-without-items.error';
+import { CommercialConditions, CommercialConditionsInput } from '../value-objects/commercial-conditions.vo';
 
 describe('Quotation', () => {
   const catalog: ItemCatalog = {
@@ -311,6 +313,128 @@ describe('Quotation', () => {
     it('acepta un borrador y rechaza una cotización emitida (RN31)', () => {
       expect(() => aQuotation().assertDeletable()).not.toThrow();
       expect(() => aQuotation({ status: 'QUOTED' }).assertDeletable()).toThrow(QuotationNotDraft);
+
+  describe('applyCommercialConditions()', () => {
+    const conditions = (input: Omit<CommercialConditionsInput, 'paymentTerms'> = {}) =>
+      CommercialConditions.create({ paymentTerms: '30 días fecha factura', ...input });
+    const volume = (itemId: number, percentage = 10) => ({ itemId, percentage, reason: 'Volumen' });
+    const frequent = { percentage: 3, reason: 'Cliente frecuente' };
+
+    const withQuantity = (id: number, quantity: number, unitPrice: number) => {
+      const quotation = aQuotation({ items: [anItem(id, unitPrice)] });
+      quotation.modifyItem(id, { quantity }, catalog);
+      return quotation;
+    };
+
+    it('registra las condiciones y recalcula ítems, totales y seña', () => {
+      const second = withQuantity(2, 4, 50000).getItem(2);
+      const quotation = aQuotation({ items: [anItem(1, 100000), second] });
+
+      quotation.applyCommercialConditions(
+        conditions({ generalDiscount: frequent, itemDiscounts: [volume(1)], downPaymentPercentage: 30 }),
+      );
+
+      expect(quotation.getPaymentTerms()).toBe('30 días fecha factura');
+      expect(quotation.getGeneralDiscountReason()).toBe('Cliente frecuente');
+      expect(quotation.getItem(1).getDiscount()).toEqual({ percentage: 10, reason: 'Volumen' });
+      expect(quotation.pricingOf(quotation.getItem(1))).toMatchObject({ unitPrice: 87300, totalPrice: 87300 });
+      expect(quotation.pricingOf(quotation.getItem(2))).toMatchObject({ unitPrice: 12125, totalPrice: 48500 });
+      expect(quotation.totals()).toEqual({
+        subtotal: 150000,
+        generalDiscountAmount: 4500,
+        itemDiscountsAmount: 9700,
+        discountTotal: 14200,
+        finalPrice: 135800,
+        downPaymentAmount: 40740,
+      });
+    });
+
+    it('sin descuentos ni seña deja los precios sin cambios', () => {
+      const quotation = aQuotation({ items: [anItem(1)] });
+
+      quotation.applyCommercialConditions(conditions());
+
+      expect(quotation.totals()).toMatchObject({ finalPrice: 100000, discountTotal: 0, downPaymentAmount: null });
+    });
+
+    it('recalcula la seña cuando cambia un descuento', () => {
+      const quotation = aQuotation({ downPayment: 30, items: [anItem(1, 200000)] });
+      expect(quotation.totals().downPaymentAmount).toBe(60000);
+
+      quotation.applyCommercialConditions(
+        conditions({ generalDiscount: { percentage: 10, reason: 'x' }, downPaymentPercentage: 30 }),
+      );
+
+      expect(quotation.totals()).toMatchObject({ finalPrice: 180000, downPaymentAmount: 54000 });
+    });
+
+    it('reemplaza todo: cambia un descuento de ítem y quita lo que no llega', () => {
+      const quotation = aQuotation({ items: [anItem(1), anItem(2)] });
+      quotation.applyCommercialConditions(
+        conditions({ generalDiscount: frequent, itemDiscounts: [volume(1), volume(2)], downPaymentPercentage: 30 }),
+      );
+
+      quotation.applyCommercialConditions(conditions({ itemDiscounts: [volume(1, 5)] }));
+
+      expect(quotation.getItem(1).getDiscount()?.percentage).toBe(5);
+      expect(quotation.getItem(2).getDiscount()).toBeNull();
+      expect(quotation.getGeneralDiscountPercentage()).toBeNull();
+      expect(quotation.getGeneralDiscountReason()).toBeNull();
+      expect(quotation.getDownPaymentPercentage()).toBeNull();
+
+      quotation.applyCommercialConditions(conditions());
+
+      expect(quotation.getItems().map((item) => item.getDiscount())).toEqual([null, null]);
+      expect(quotation.totals().itemDiscountsAmount).toBe(0);
+    });
+
+    it.each([
+      ['solo el general', { generalDiscount: frequent }, { totalPrice: 97000, generalDiscountAmount: 3000 }],
+      ['solo el del ítem', { itemDiscounts: [volume(1)] }, { totalPrice: 90000, generalDiscountAmount: 0 }],
+    ])('aplica %s', (_case, input, expected) => {
+      const quotation = aQuotation({ items: [anItem(1)] });
+
+      quotation.applyCommercialConditions(conditions(input));
+
+      expect(quotation.pricingOf(quotation.getItem(1))).toMatchObject(expected);
+    });
+
+    it('redondea el precio unitario y la seña a dos decimales', () => {
+      const quotation = withQuantity(1, 3, 100000);
+
+      quotation.applyCommercialConditions(conditions({ downPaymentPercentage: 30 }));
+
+      expect(quotation.pricingOf(quotation.getItem(1))).toMatchObject({ unitPrice: 33333.33, totalPrice: 99999.99 });
+      expect(quotation.totals().downPaymentAmount).toBe(30000);
+    });
+
+    it.each([
+      ['un ítem ajeno', [volume(9)], 0, 'El ítem no es de esta cotización.'],
+      ['un ítem repetido', [volume(1), volume(1)], 1, 'Cada ítem admite un solo descuento.'],
+      ['ajeno y repetido', [volume(1), volume(1), volume(9)], 2, 'El ítem no es de esta cotización.'],
+    ])('rechaza %s, antes de revisar el estado', (_case, itemDiscounts, index, message) => {
+      const quotation = aQuotation({ status: 'QUOTED', items: [anItem(1)] });
+
+      expect(() => quotation.applyCommercialConditions(conditions({ itemDiscounts }))).toThrow(
+        expect.objectContaining({ field: `itemDiscounts[${index}].itemId`, message }),
+      );
+    });
+
+    it('rechaza una cotización emitida antes de mirar si tiene ítems, sin cambiar nada', () => {
+      const quotation = aQuotation({ status: 'QUOTED' });
+
+      expect(() => quotation.applyCommercialConditions(conditions())).toThrow(QuotationNotDraft);
+      expect(quotation.getPaymentTerms()).toBeNull();
+    });
+
+    it('en un borrador sin ítems, un descuento de ítem se informa antes que la falta de ítems', () => {
+      expect(() => aQuotation().applyCommercialConditions(conditions({ itemDiscounts: [volume(1)] }))).toThrow(
+        expect.objectContaining({ field: 'itemDiscounts[0].itemId', message: 'El ítem no es de esta cotización.' }),
+      );
+    });
+
+    it('rechaza un borrador sin ítems', () => {
+      expect(() => aQuotation().applyCommercialConditions(conditions())).toThrow(QuotationWithoutItems);
     });
   });
 });

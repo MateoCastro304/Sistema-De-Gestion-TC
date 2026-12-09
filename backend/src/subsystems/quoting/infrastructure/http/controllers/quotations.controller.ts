@@ -1,15 +1,18 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, UseFilters } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, UseFilters } from '@nestjs/common';
 import type { AuthenticatedUser } from '../../../../../shared/domain/authenticated-user';
 import { CurrentUser, RequirePermissions } from '../../../../../shared/http/auth/auth.decorators';
 import { ParseIntegerPathPipe } from '../../../../../shared/http/parse-integer-path.pipe';
 import { CreateQuotation } from '../../../core/application/use-cases/create-quotation.use-case';
 import { DeleteQuotation } from '../../../core/application/use-cases/delete-quotation.use-case';
+import { ListQuotations } from '../../../core/application/use-cases/list-quotations.use-case';
 import { GetQuotationDetail } from '../../../core/application/use-cases/get-quotation-detail.use-case';
 import { IssueQuotation } from '../../../core/application/use-cases/issue-quotation.use-case';
 import { ModifyQuotationGeneralData } from '../../../core/application/use-cases/modify-quotation-general-data.use-case';
 import { CreateQuotationRequestDto } from '../dto/create-quotation.request.dto';
 import { ModifyQuotationRequestDto } from '../dto/modify-quotation.request.dto';
 import { QuotingDomainErrorFilter } from '../filters/quoting-domain-error.filter';
+import { ListQuotationsRequestDto } from '../dto/list-quotations.request.dto';
+import { QuotationListResponse } from '../mappers/quotation-list.response';
 import { QuotationResponse } from '../mappers/quotation.response';
 
 const QUOTATION_ID = () => new ParseIntegerPathPipe('quotationId', 'El identificador de la cotización no es válido.');
@@ -26,8 +29,15 @@ export class QuotationsController {
     private readonly modifyQuotationGeneralData: ModifyQuotationGeneralData,
     private readonly deleteQuotation: DeleteQuotation,
     private readonly issueQuotation: IssueQuotation,
+    private readonly listQuotations: ListQuotations,
     private readonly getQuotationDetail: GetQuotationDetail,
   ) {}
+
+  @Get()
+  @RequirePermissions('quote:read')
+  async list(@Query() query: ListQuotationsRequestDto) {
+    return QuotationListResponse.from(await this.listQuotations.execute(query));
+  }
 
   /** Los comandos devuelven solo el id de la cotización; el recurso completo sale de la consulta. */
   @Post()

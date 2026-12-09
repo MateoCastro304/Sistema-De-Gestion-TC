@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DeletePart } from '../../../customers/core/application/use-cases/delete-part.use-case';
 import { FindPartsByDrawing } from '../../../customers/core/application/use-cases/find-parts-by-drawing.use-case';
+import { FindPartIdsByText } from '../../../customers/core/application/use-cases/find-part-ids-by-text.use-case';
 import { GetPartsByIds } from '../../../customers/core/application/use-cases/get-parts-by-ids.use-case';
 import { ListPartsWithoutDrawing } from '../../../customers/core/application/use-cases/list-parts-without-drawing.use-case';
 import { RegisterPart } from '../../../customers/core/application/use-cases/register-part.use-case';
@@ -12,6 +13,7 @@ export class CustomersPartDirectoryAdapter extends PartDirectory {
   constructor(
     private readonly registerPart: RegisterPart,
     private readonly findPartsByDrawing: FindPartsByDrawing,
+    private readonly findPartIdsByText: FindPartIdsByText,
     private readonly listPartsWithoutDrawing: ListPartsWithoutDrawing,
     private readonly getPartsByIds: GetPartsByIds,
     private readonly deletePart: DeletePart,
@@ -42,6 +44,10 @@ export class CustomersPartDirectoryAdapter extends PartDirectory {
       items: found.items.map((part) => CustomersPartDirectoryAdapter.toRef(part)),
       nextInternalCode: found.nextInternalCode,
     };
+  }
+
+  async findIdsByText(text: string): Promise<number[]> {
+    return await this.findPartIdsByText.execute(text);
   }
 
   async getMany(ids: number[]): Promise<PartRef[]> {

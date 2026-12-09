@@ -41,6 +41,7 @@ import { UpdateFactory } from '../core/application/use-cases/update-factory.use-
 import { DeactivateFactory } from '../core/application/use-cases/deactivate-factory.use-case';
 
 import { DeletePart } from '../core/application/use-cases/delete-part.use-case';
+import { FindPartIdsByText } from '../core/application/use-cases/find-part-ids-by-text.use-case';
 import { FindPartsByDrawing } from '../core/application/use-cases/find-parts-by-drawing.use-case';
 import { GetPartsByIds } from '../core/application/use-cases/get-parts-by-ids.use-case';
 import { ListPartsWithoutDrawing } from '../core/application/use-cases/list-parts-without-drawing.use-case';
@@ -71,6 +72,7 @@ import { RegisterPart } from '../core/application/use-cases/register-part.use-ca
     UpdateFactory,
     DeactivateFactory,
     DeletePart,
+    FindPartIdsByText,
     FindPartsByDrawing,
     GetPartsByIds,
     ListPartsWithoutDrawing,
@@ -90,6 +92,7 @@ import { RegisterPart } from '../core/application/use-cases/register-part.use-ca
   // Los casos de uso de la pieza los consume `quoting` por su adaptador ACL.
   exports: [
     DeletePart,
+    FindPartIdsByText,
     FindPartsByDrawing,
     GetFactoryById,
     GetManagerById,
