@@ -462,8 +462,6 @@ El estado de cada decisión está en el encabezado de su ADR, y no se repite ac�
 | Archivos de las solicitudes, piezas e ítems de cotización | [ADR-015](../decisiones/015-archivos-de-cotizacion.md) |
 | Tabla `status`: los estados como datos | [ADR-016](../decisiones/016-tabla-de-estados.md) |
 
-> La [visión general de arquitectura](overview.md#decisiones-de-arquitectura-adr) registra varios de estos ADR como aprobados. Ver [inconsistencias documentales](../seguimiento/inconsistencias-documentales.md#estados-de-los-adr).
-
 ### Decisiones pendientes
 
 | ID | Tema | Qué falta decidir |

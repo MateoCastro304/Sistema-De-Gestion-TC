@@ -90,15 +90,15 @@ Esta suite prueba el frontend, no la integración con el backend real ([ADR-012]
 
 ## Decisiones relevantes
 
-| Decisión | ADR | Estado registrado |
-| --- | --- | --- |
-| React + TypeScript con Vite, React Router, TanStack Query, React Hook Form + Zod y Axios | [ADR-006](../decisiones/006-frontend-stack.md) | Decisión pendiente |
-| Autenticación y roles (la interfaz oculta, el backend valida) | [ADR-005](../decisiones/005-autentication.md) | Decisión pendiente |
-| Lint y compilación del frontend en la CI | [ADR-010](../decisiones/010-continuous-integration.md) | Aceptado (implementado parcialmente) |
-| Simulación de la API con MSW para desarrollar y probar sin backend | [ADR-011](../decisiones/011-frontend-api-mocks.md) | Propuesta |
-| Pruebas E2E del frontend con Playwright contra los mocks | [ADR-012](../decisiones/012-frontend-e2e-tests.md) | Propuesta |
+El estado de cada decisión está en el encabezado de su ADR, y no se repite acá.
 
-> La [visión general de arquitectura](overview.md#decisiones-de-arquitectura-adr) registra ADR-005 y ADR-006 como aprobados. Ver [inconsistencias documentales](../seguimiento/inconsistencias-documentales.md#estados-de-los-adr).
+| Decisión | ADR |
+| --- | --- |
+| React + TypeScript con Vite, React Router, TanStack Query, React Hook Form + Zod y Axios | [ADR-006](../decisiones/006-frontend-stack.md) |
+| Autenticación y roles (la interfaz oculta, el backend valida) | [ADR-005](../decisiones/005-autentication.md) |
+| Lint y compilación del frontend en la CI | [ADR-010](../decisiones/010-continuous-integration.md) |
+| Simulación de la API con MSW para desarrollar y probar sin backend | [ADR-011](../decisiones/011-frontend-api-mocks.md) |
+| Pruebas E2E del frontend con Playwright contra los mocks | [ADR-012](../decisiones/012-frontend-e2e-tests.md) |
 ---
 
 ## Atributos de calidad y límites
