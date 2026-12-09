@@ -10,7 +10,7 @@ Guía de incorporación: cómo poner en funcionamiento el proyecto localmente de
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | **Docker** + **Docker Compose** | `docker --version` / `docker compose version` |
 | **make** | Preinstalado en Linux/Mac. En Windows: usar WSL o Git Bash con `make` instalado (`choco install make`). |
-| **Node.js** | Solo es necesario si planeás ejecutar herramientas del backend o frontend fuera de Docker, por ejemplo el frontend sin backend o sus pruebas E2E (ver [sección 6](#frontend-sin-backend-y-sus-pruebas)). No es necesario para el flujo habitual. |
+| **Node.js 22** | La misma versión que usan la CI y las imágenes Docker. Solo es necesario si planeás ejecutar herramientas del backend o frontend fuera de Docker, por ejemplo el frontend sin backend o sus pruebas E2E (ver [sección 6](#frontend-sin-backend-y-sus-pruebas)). No es necesario para el flujo habitual. |
 
 > El flujo habitual de desarrollo ejecuta el **backend, frontend y PostgreSQL** dentro de Docker. No es necesario instalar Node.js localmente, salvo que quieras ejecutar herramientas del proyecto directamente en tu máquina.
 
@@ -30,12 +30,10 @@ Los valores de ejemplo de `.env.example` pasan la validación del backend, así 
 
 ```bash
 make dev-build
-make migrate-dev
-make seed
 make populate
 ```
 
-Después de eso, el entorno de desarrollo está listo.
+`make dev-build` construye las imágenes y levanta todo; el contenedor `migrate` aplica las migraciones y el seed mínimo antes de que arranque el backend. `make populate` carga los datos de demostración y un usuario por rol. Después de eso, el entorno de desarrollo está listo.
 Usá:
 
 ```bash
@@ -111,7 +109,7 @@ El entorno de desarrollo está compuesto por tres servicios principales:
 - **Frontend** — Aplicación React/Vite.
 - **PostgreSQL** — Base de datos de desarrollo.
 
-> Además hay un contenedor `migrate` (aplica las migraciones y regenera el cliente de Prisma antes de que arranque el backend), Nginx, SeaweedFS (S3 local) con su backup y dos herramientas opcionales, Adminer y Swagger UI (`openapi-docs`): ver [Verificar la documentación OpenAPI](#verificar-la-documentación-openapi).
+> Además hay un contenedor `migrate` (aplica las migraciones, carga el seed mínimo y regenera el cliente de Prisma antes de que arranque el backend), Nginx, SeaweedFS (S3 local) con su backup y dos herramientas opcionales, Adminer y Swagger UI (`openapi-docs`): ver [Verificar la documentación OpenAPI](#verificar-la-documentación-openapi).
 
 Con el `Makefile` de la raíz del repositorio, todo el flujo de desarrollo se maneja mediante comandos breves.
 
@@ -156,38 +154,35 @@ make help
 
 ## 5. Primeros pasos después de iniciar
 
-### Ejecutar migraciones Prisma
+### Migraciones Prisma
 
-Una vez que los contenedores estén ejecutándose, aplicá las migraciones de la base de datos:
+No hace falta aplicarlas a mano: cada vez que se levanta el entorno, el contenedor `migrate` aplica las migraciones existentes (`prisma migrate deploy`), carga el seed mínimo y regenera el cliente de Prisma, y el backend espera a que termine.
 
-```bash
-make migrate-dev
-```
+Crear o aplicar una migración **nueva** (`make migrate-create name=<nombre>`, `make migrate-dev`) se hace dentro del contenedor del backend, así que **el backend tiene que estar levantado primero** (`make backend-up`). `make migrate-dev` corre `prisma migrate dev`, que es interactivo y, si detecta que la base no coincide con el historial de migraciones, puede proponer borrarla.
 
-Al levantar el entorno, el contenedor `migrate` ya aplica las migraciones existentes y regenera el cliente de Prisma. Crear o aplicar una migración **nueva** (`make migrate-create name=<nombre>`, `make migrate-dev`) se hace dentro del contenedor del backend, así que **el backend tiene que estar levantado primero** (`make backend-up`).
-
-El procedimiento completo de migraciones se explica en [Migraciones de base de datos con Prisma](uso-ORM-DB/Migrations.md).
+El procedimiento completo de migraciones se explica en [Migraciones de base de datos con Prisma](database/Prisma/Migrations.md).
 
 ### Cargar datos iniciales y datos de prueba
 
-`make seed` carga lo mínimo para que el sistema funcione (hoy, los estados de la tabla `status`). Es idempotente y es el mismo que corren el deploy y los tests de integración. `make populate` carga los datos de demostración y es solo para desarrollo:
+`make seed` carga lo mínimo para que el sistema funcione (los estados de la tabla `status`). Es idempotente y es el mismo que corren el contenedor `migrate`, el deploy y los tests de integración, así que no hace falta correrlo a mano. `make populate` carga los datos de demostración y es solo para desarrollo:
 
 ```bash
-make seed
 make populate
 ```
 
 Además de los datos de demo (rubros, proveedores, fábricas y encargados), `make populate` crea **un usuario por rol** para probar el ingreso y los permisos:
 
-| Usuario | Contraseña | Rol | Qué puede usar hoy |
-| --- | --- | --- | --- |
-| `admin` | `admin123` | Administrador del Sistema (AS) | Nada del Sprint 1 (usuarios y empleados llegan en este sprint) |
-| `recepcion` | `recepcion123` | Encargado de Recepción (ERP) | Rubros, fábricas y encargados |
-| `cotizacion` | `cotizacion123` | Encargado de Cotización (EC) | Proveedores, tipos de proceso y cotización del dólar |
-| `tecnico` | `tecnico123` | Administrativo Técnico (AT) | Lo mismo que EC |
-| `taller` | `taller123` | Jefe de Taller (JT) | Nada todavía |
-| `reportes` | `reportes123` | Encargado de Reportes (ER) | Nada todavía |
-| `superadmin` | `superadmin123` | Todos los roles (JT, ERP, EC, ER, AT, AS) | La unión de los permisos de todos los roles |
+| Usuario | Contraseña | Rol |
+| --- | --- | --- |
+| `admin` | `admin123` | Administrador del Sistema (AS) |
+| `recepcion` | `recepcion123` | Encargado de Recepción (ERP) |
+| `cotizacion` | `cotizacion123` | Encargado de Cotización (EC) |
+| `tecnico` | `tecnico123` | Administrativo Técnico (AT) |
+| `taller` | `taller123` | Jefe de Taller (JT) |
+| `reportes` | `reportes123` | Encargado de Reportes (ER) |
+| `superadmin` | `superadmin123` | Todos los roles (JT, ERP, EC, ER, AT, AS) |
+
+Qué puede hacer cada rol está en [roles y permisos](conceptos-transversales/roles-y-permisos.md).
 
 Las contraseñas están definidas en `DEV_USERS` (`backend/src/subsystems/identity/infrastructure/bootstrap/dev-users.seed.ts`) y en la base se guarda solo su hash. **Son públicas**: sirven únicamente en bases de desarrollo descartables; no siembres una base compartida. `make populate` no corre con `NODE_ENV=production`. Si los usuarios ya existen, no los toca (ni cambia su contraseña); para empezar de cero, `make db-reset` (vacía la base, reaplica las migraciones y carga el seed y los datos de demostración).
 
@@ -221,7 +216,12 @@ No arranca con `make dev-up`: está en el perfil `tools`. Levantalo con `make to
 
 Se ejecuta en su propio contenedor (`openapi-docs`), separado del backend, por lo que el contrato sigue siendo legible incluso si el backend está detenido o falla.
 
-«Try it out» envía solicitudes desde tu navegador directamente a `http://localhost:3000` (la entrada `servers` de `openapi.yaml`), sin pasar por Nginx. Como la página se encuentra en un origen diferente (`:8081`), el backend debe permitirlo mediante CORS: ver `ALLOWED_ORIGINS` en la [sección 3](#3-clonar-el-repositorio-y-configurar-variables-de-entorno).
+«Try it out» envía las solicitudes desde tu navegador al servidor elegido en la página, entre los dos que declara `servers` en `openapi.yaml`:
+
+- `http://localhost/api` (el predeterminado): a través de Nginx, como el frontend. Es el que hay que usar para los endpoints de sesión, porque la cookie `refresh_token` tiene `Path=/api/auth` y el navegador solo la envía a URLs bajo `/api/auth`.
+- `http://localhost:3000`: el backend directo, sin Nginx y sin `/api`. Funciona todo salvo `/auth/refresh` y `/auth/logout`, que nunca reciben la cookie.
+
+Como la página se encuentra en un origen diferente (`:8081`), el backend debe permitirlo mediante CORS: ver `ALLOWED_ORIGINS` en la [sección 3](#3-clonar-el-repositorio-y-configurar-variables-de-entorno).
 
 Después de editar el contrato, ejecutá `make openapi-docs-build` y recargá la página con `Ctrl+F5`. No hace falta reiniciar `openapi-docs`: lee `build/openapi.yaml` en cada carga.
 
@@ -358,7 +358,7 @@ Si necesitás una base de datos PostgreSQL local vacía, usá:
 make db-reset
 ```
 
-Vacía la base, reaplica las migraciones, carga el seed y reinicia el backend. No toca los demás volúmenes (SeaweedFS conserva los archivos ya subidos, que quedan huérfanos en el bucket).
+Vacía la base, reaplica las migraciones, carga el seed y los datos de demostración y reinicia el backend. No toca los demás volúmenes (SeaweedFS conserva los archivos ya subidos, que quedan huérfanos en el bucket).
 
 **Advertencia:** esto elimina los datos locales de PostgreSQL.
 
@@ -368,7 +368,7 @@ Para borrar **todo** (contenedores y volúmenes, incluido el storage local):
 make nuke-v
 ```
 
-y después `make dev-up`, `make migrate-dev`, `make seed` y `make populate`. `make nuke` borra los contenedores y conserva los volúmenes; para solo frenar, `make dev-stop`.
+y después `make dev-up` (que vuelve a aplicar las migraciones y el seed) y `make populate`. `make nuke` borra los contenedores y conserva los volúmenes; para solo frenar, `make dev-stop`.
 
 ### Frontend sin backend y sus pruebas
 
@@ -376,12 +376,14 @@ El frontend también puede ejecutarse **sin backend**, con la API simulada en el
 
 **Dentro de Docker** (no hace falta Node.js): `make frontend-up` levanta solo el frontend, con los mocks prendidos, sin backend ni base de datos. Para volver a la API real, `make dev-up`.
 
-**Fuera de Docker** requiere Node.js 20 o superior. Desde `frontend/`, con `VITE_USE_MOCKS=true` en `frontend/.env.local`:
+**Fuera de Docker** requiere Node.js 22. Desde `frontend/`, con `VITE_USE_MOCKS=true` en `frontend/.env.local`:
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
+
+`npm ci` instala exactamente las versiones de `package-lock.json` y nunca lo modifica (`npm install` puede reescribirlo).
 
 Las peticiones a `/api` las responden los mocks, con datos de prueba que vuelven a su estado inicial al recargar la página. Sin esa variable, o con `false`, van al backend real. Los usuarios de prueba y el detalle de los mocks están en [mocks de la API](arquitectura/frontend-mocks.md).
 
@@ -479,7 +481,8 @@ Nunca incluyas este archivo en un commit del repositorio.
 | `http://localhost:8081` o `:8080` no responden | Swagger UI y Adminer no arrancan con `make dev-up`: levantalos con `make tools-up`. |
 | Swagger UI no refleja un cambio del contrato | Ejecutá `make openapi-docs-build` y recargá con `Ctrl+F5`. Swagger lee `build/openapi.yaml`, que solo regenera `openapi-build`. |
 | «Try it out» de Swagger falla con un error de CORS | `ALLOWED_ORIGINS` en `.env.dev` debe incluir `http://localhost:8081`. Recreá el contenedor del backend después de cambiarlo. |
-| «Try it out» de Swagger devuelve `404` | La solicitud llegó al backend, pero la ruta no existe. Comprobá que la URL `servers` de `openapi.yaml` no tenga el prefijo `/api` (ese prefijo solo existe en Nginx). |
+| «Try it out» de Swagger devuelve `404` | La solicitud llegó al backend, pero la ruta no existe. Comprobá el servidor elegido en Swagger: `http://localhost/api` (a través de Nginx) o `http://localhost:3000` (directo, sin `/api`); el prefijo `/api` solo existe en Nginx. |
+| `/auth/refresh` o `/auth/logout` fallan desde Swagger | Usá el servidor `http://localhost/api`: la cookie de sesión solo se envía a URLs bajo `/api/auth`. |
 
 ---
 
@@ -520,8 +523,8 @@ Nunca incluyas este archivo en un commit del repositorio.
 | `make backend-build` | Reconstruye solo la imagen del backend |
 | `make migrate-dev` | Ejecuta migraciones Prisma (el backend tiene que estar levantado) |
 | `make seed` | Carga el seed mínimo (los estados); corre también en el deploy y en los tests de integración |
-| `make populate` | Carga datos de demostración y un usuario por rol (solo desarrollo; ver [Seed](#verificar-el-backend)) |
-| `make db-reset` | Vacía la base, reaplica las migraciones, carga el seed y reinicia el backend (no toca el storage) |
+| `make populate` | Carga datos de demostración y un usuario por rol (solo desarrollo; ver [datos de prueba](#cargar-datos-iniciales-y-datos-de-prueba)) |
+| `make db-reset` | Vacía la base, reaplica las migraciones, carga el seed y los datos de demostración y reinicia el backend (no toca el storage) |
 
 ### Para la documentación OpenAPI
 

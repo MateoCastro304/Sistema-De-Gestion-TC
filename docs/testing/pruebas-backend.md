@@ -83,7 +83,7 @@ Cada test hace una **petición HTTP real** a la aplicación completa y verifica,
 | --- | --- | --- |
 | Base de datos | `test/shared/harness/global-setup.ts`, `global-teardown.ts` | Levanta un PostgreSQL 16 efímero con Testcontainers, **uno por corrida**, aplica las migraciones con `prisma migrate deploy` y corre el seed mínimo con `prisma db seed` (los estados de la tabla `status`) |
 | Aplicación | `test/shared/harness/test-app.ts` | `startTestApp([overrides])`, `stopTestApp()` y `getPrisma()`. Usa `AppModule` con `configureApp()`, la misma configuración HTTP que `main.ts`. Los `overrides` reemplazan el proveedor de un puerto que sale del proceso (por ejemplo, el almacenamiento S3 con `FILE_STORAGE_OVERRIDE`) |
-| Contrato | `test/shared/contract/envelopes.ts` | `expectData`, `expectError` y `expectNoContent` con las reglas de `docs/openapi/` |
+| Contrato | `test/shared/contract/envelopes.ts` | `expectData`, `expectError` y `expectNoContent` con las reglas de `docs/api-contract/openapi/` |
 | Datos | `test/shared/factories/<entidad>.factory.ts` | `a<Entidad>Body()` arma el cuerpo de la petición con los nombres del contrato; `create<Entidad>()` guarda el estado previo con Prisma |
 
 La configuración está en `backend/test/jest-integration.config.ts`. La suite corre en serie (`maxWorkers: 1`).
@@ -189,4 +189,4 @@ Otros puntos pendientes de la suite:
 
 - [Suite de integración](../../backend/test/README.md): guía corta para agregar una prueba de integración.
 - [Arquitectura del backend](../arquitectura/backend.md) y [ADR-010](../decisiones/010-continuous-integration.md) (CI).
-- [Contrato de la API](../api-contract/API_CONTRACT_SPRINT_2.md) y [OpenAPI](../openapi/openapi.yaml): la referencia contra la que se escriben las pruebas.
+- [Contrato vigente de la API](../api-contract/) (el `API_CONTRACT_SPRINT_<n>.md` de número más alto) y [OpenAPI](../api-contract/openapi/openapi.yaml): la referencia contra la que se escriben las pruebas.

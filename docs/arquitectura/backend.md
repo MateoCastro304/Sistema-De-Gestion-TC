@@ -4,7 +4,7 @@ Este documento es el contrato interno del equipo para el backend. Dice dónde vi
 
 - La elección del estilo está registrada en [ADR-013](../decisiones/013-arquitectura-interna-backend.md).
 - El mapa de subsistemas está en [ADR-014](../decisiones/014-subsistemas.md).
-- El paso a paso para implementar una historia está en la regla [`.claude/rules/flujo-hu-backend.md`](../../.claude/rules/flujo-hu-backend.md).
+- El paso a paso para implementar una historia está en la skill [`implementar-hu-backend`](../../.claude/skills/implementar-hu-backend/SKILL.md).
 
 Este documento describe la arquitectura **objetivo**. Lo que el código actual no cumple figura como [desvío conocido](#desvíos-conocidos-del-código-actual), no como si existiera.
 
@@ -47,7 +47,7 @@ flowchart LR
 | Dentro del alcance | Fuera del alcance |
 | --- | --- |
 | Organización del código y reglas de dependencia | Modelo de datos detallado ([DER](../database/der-sprint-1-2.md)) |
-| Subsistemas, sus fronteras y cómo se comunican | Endpoints, campos y mensajes ([contrato](../api-contract/API_CONTRACT_SPRINT_2.md), [OpenAPI](../openapi/openapi.yaml)) |
+| Subsistemas, sus fronteras y cómo se comunican | Endpoints, campos y mensajes ([contrato vigente](../api-contract/), [OpenAPI](../api-contract/openapi/openapi.yaml)) |
 | Errores, transacciones, reloj, configuración y nombres | Despliegue y CI ([ADR-009](../decisiones/009-deploy-infrastructure.md), [ADR-010](../decisiones/010-continuous-integration.md)) |
 | Ubicación de autenticación y autorización | Reglas de permisos por rol ([matriz RBAC](../dominio/07-matriz-rbac.md)) |
 
@@ -342,7 +342,7 @@ Cada error de dominio extiende `DomainError` (`shared/domain/errors/domain.error
 
 | Campo | Contenido |
 | --- | --- |
-| `code` | Identificador estable del catálogo del [contrato, §5](../api-contract/API_CONTRACT_SPRINT_2.md) y de `components/schemas/Error.yaml`. El frontend decide qué hacer según este campo |
+| `code` | Identificador estable del catálogo del [contrato vigente](../api-contract/) (§5.3) y de `components/schemas/Error.yaml`. El frontend decide qué hacer según este campo |
 | `message` | Texto **en español**, listo para mostrar en el frontend |
 | `details` | Opcional: `[{ field, message }]` |
 
@@ -397,7 +397,7 @@ El dominio **nunca** llama a `new Date()`. Usa un `ClockPort` de `shared/clock/`
 - Las tablas y columnas van en `snake_case`, con `@@map` y `@map`; los modelos, en `PascalCase`.
 - **Baja lógica:** las entidades principales tienen `isActive`, y ningún repositorio hace borrado físico. **La API expone la baja con `DELETE`**, aunque sea lógica.
 - **Cambios de esquema:** se modifica `schema.prisma` y después se genera la migración con `make migrate-create name=<nombre>`, que la crea sin aplicarla. El SQL a mano se agrega a esa migración solo para lo que Prisma no puede expresar: índices únicos parciales, CHECK, secuencias, triggers, funciones y `ALTER TYPE … ADD VALUE`. Nunca se edita una migración ya aplicada ([migraciones](../database/Prisma/Migrations.md)).
-- **La IA nunca ejecuta migraciones** (`make migrate-*`, `prisma migrate`, `prisma db push`): edita `schema.prisma` y el SQL, y las migraciones las genera y aplica una persona. Además de estar escrito acá, lo bloquea `.claude/settings.local.json`.
+- **La IA nunca ejecuta migraciones** (`make migrate-*`, `prisma migrate`, `prisma db push`): edita `schema.prisma` y el SQL, y las migraciones las genera y aplica una persona. Además de estar escrito acá, lo bloquean las reglas `deny` de `.claude/settings.json` y el hook `.claude/hooks/guardia.mjs`.
 - `$queryRaw` se usa solo para reportes o para SQL específico de PostgreSQL ([ADR-003](../decisiones/003-orm.md)).
 
 ### Configuración y registro de actividad
@@ -408,7 +408,7 @@ El dominio **nunca** llama a `new Date()`. Usa un `ClockPort` de `shared/clock/`
 
 ### Autenticación y autorización
 
-La sesión y los permisos se rigen por [ADR-005](../decisiones/005-autentication.md), la [matriz RBAC](../dominio/07-matriz-rbac.md) y el [contrato, §4](../api-contract/API_CONTRACT_SPRINT_2.md).
+La sesión y los permisos se rigen por [ADR-005](../decisiones/005-autentication.md), la [matriz RBAC](../dominio/07-matriz-rbac.md) y el [contrato vigente](../api-contract/) (§4).
 
 Lo único que fija esta arquitectura es la regla de que **el filtrado de datos se hace en el backend, nunca solo en el frontend**. Por ejemplo, el taller (JT) no ve costos ni márgenes.
 
@@ -444,21 +444,23 @@ Falta definir dónde viven los guards y en qué capa se ocultan los campos ([DA-
 
 ## Decisiones relevantes
 
-| Decisión | ADR | Estado registrado en el ADR |
-| --- | --- | --- |
-| NestJS como framework | [ADR-001](../decisiones/001-backend-framework.md) | Decisión pendiente |
-| PostgreSQL | [ADR-002](../decisiones/002-data-base.md) | Recomendado (pendiente de confirmación formal) |
-| Prisma, con `$queryRaw` para reportes | [ADR-003](../decisiones/003-orm.md) | Decisión pendiente |
-| PDF en un servicio Python síncrono | [ADR-004](../decisiones/004-generate-pdf.md) | Recomendado (pendiente de confirmación) |
-| JWT y RBAC por guards | [ADR-005](../decisiones/005-autentication.md) | Decisión pendiente |
-| Correo saliente | [ADR-007](../decisiones/007-mail-integration.md) | Orientación definida; proveedor pendiente |
-| WhatsApp saliente | [ADR-008](../decisiones/008-whatsapp-integration.md) | Orientación definida; proveedor pendiente |
-| Docker Compose en EC2 y S3 | [ADR-009](../decisiones/009-deploy-infrastructure.md) | Pendiente de aprobación |
-| Integración continua | [ADR-010](../decisiones/010-continuous-integration.md) | Aceptado (implementado parcialmente) |
-| Monolito modular con hexágono por subsistema | [ADR-013](../decisiones/013-arquitectura-interna-backend.md) | Propuesta |
-| Subsistemas | [ADR-014](../decisiones/014-subsistemas.md) | Propuesta |
+El estado de cada decisión está en el encabezado de su ADR, y no se repite acá.
 
-> La [visión general de arquitectura](overview.md#decisiones-de-arquitectura-adr) registra varios de estos ADR como aprobados. Ver [inconsistencias documentales](../seguimiento/inconsistencias-documentales.md#estados-de-los-adr).
+| Decisión | ADR |
+| --- | --- |
+| NestJS como framework | [ADR-001](../decisiones/001-backend-framework.md) |
+| PostgreSQL | [ADR-002](../decisiones/002-data-base.md) |
+| Prisma, con `$queryRaw` para reportes | [ADR-003](../decisiones/003-orm.md) |
+| PDF en un servicio Python síncrono | [ADR-004](../decisiones/004-generate-pdf.md) |
+| JWT y RBAC por guards | [ADR-005](../decisiones/005-autentication.md) |
+| Correo saliente | [ADR-007](../decisiones/007-mail-integration.md) |
+| WhatsApp saliente | [ADR-008](../decisiones/008-whatsapp-integration.md) |
+| Docker Compose en EC2 y S3 | [ADR-009](../decisiones/009-deploy-infrastructure.md) |
+| Integración continua | [ADR-010](../decisiones/010-continuous-integration.md) |
+| Monolito modular con hexágono por subsistema | [ADR-013](../decisiones/013-arquitectura-interna-backend.md) |
+| Subsistemas | [ADR-014](../decisiones/014-subsistemas.md) |
+| Archivos de las solicitudes, piezas e ítems de cotización | [ADR-015](../decisiones/015-archivos-de-cotizacion.md) |
+| Tabla `status`: los estados como datos | [ADR-016](../decisiones/016-tabla-de-estados.md) |
 
 ### Decisiones pendientes
 
@@ -522,9 +524,9 @@ Lo que el código implementado no cumple de esta arquitectura. **No se corrige a
 ## Documentación relacionada
 
 - **Decisiones:** [ADR-013](../decisiones/013-arquitectura-interna-backend.md) (estilo) y [ADR-014](../decisiones/014-subsistemas.md) (subsistemas).
-- **Contrato:** [contrato de la API del Sprint 2](../api-contract/API_CONTRACT_SPRINT_2.md) y [OpenAPI](../openapi/openapi.yaml).
+- **Contrato:** [contrato vigente de la API](../api-contract/) (el `API_CONTRACT_SPRINT_<n>.md` de número más alto) y [OpenAPI](../api-contract/openapi/openapi.yaml).
 - **Base de datos:** [DER](../database/der-sprint-1-2.md), [cambios del Sprint 2](../database/cambios-bdd-sprint2.md) y [migraciones](../database/Prisma/Migrations.md).
 - **Dominio:** [reglas de negocio](../dominio/02-reglas-de-negocio.md), [casos de uso](../dominio/04-actores-y-casos-de-uso.md), [modelo](../dominio/05-modelo-de-dominio.md), [máquinas de estado](../dominio/06-maquinas-de-estado.md) y [matriz RBAC](../dominio/07-matriz-rbac.md).
 - **Pruebas:** [pruebas del backend](../testing/pruebas-backend.md) y [suite de integración](../../backend/test/README.md).
-- **Desarrollo:** [`backend/README.md`](../../backend/README.md) y la regla [flujo HU backend](../../.claude/rules/flujo-hu-backend.md).
+- **Desarrollo:** [`backend/README.md`](../../backend/README.md) y la skill [`implementar-hu-backend`](../../.claude/skills/implementar-hu-backend/SKILL.md).
 - **Estado de la documentación:** [análisis SDD](../seguimiento/analisis-documentacion-sdd.md).

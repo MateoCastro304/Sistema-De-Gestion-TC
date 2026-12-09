@@ -39,7 +39,7 @@ Las fórmulas, condiciones y trazabilidad permanecen en [RN34–RN41](../dominio
 
 El recorrido operativo es `PteCompraMaterial` → `MaterialPedido` → `PteConstruccion` → `EnConstruccion` → `Finalizado` → `Entregado` → `Facturado`. `Cancelado` es una salida excepcional final.
 
-Las guardas, efectos y transiciones ilegales permanecen en la [máquina de estados, §2](../dominio/06-maquinas-de-estado.md#2-orden-de-trabajo-ordendetrabajoestado--estadoot). La fecha de entrega calculada desde la orden de compra y el plazo del ítem está marcada como supuesto en esa fuente.
+Las guardas, efectos y transiciones ilegales permanecen en la [máquina de estados, §3](../dominio/06-maquinas-de-estado.md#3-orden-de-trabajo-ordendetrabajoestado--estadoot). La fecha de entrega calculada desde la orden de compra y el plazo del ítem está marcada como supuesto en esa fuente.
 
 ## Documentación relacionada
 

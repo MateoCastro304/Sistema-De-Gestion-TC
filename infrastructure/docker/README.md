@@ -8,9 +8,9 @@ The project uses Docker Compose to orchestrate multiple services:
 
 - **backend**: NestJS application server
 - **postgres**: PostgreSQL 16 database server
-- **frontend**: React + Vite application, served via Nginx in production
-- **migrate**: One-shot container that applies the Prisma migrations (and, in development, regenerates the Prisma client)
-- **web**: Nginx, the single entry point in front of frontend and backend
+- **frontend**: Development-only Vite dev server for the React application. In production there is no `frontend` service: the `web` image builds the application and serves it
+- **migrate**: One-shot container that applies the Prisma migrations and the minimal seed (and, in development, regenerates the Prisma client)
+- **web**: Nginx, the single entry point. In development it proxies `/` to the Vite dev server and `/api/` to the backend; in production it serves the built frontend and proxies `/api/` to the backend
 - **seaweed**, **storage-init**, **backup**: Development-only local S3 (SeaweedFS), its bucket setup and the daily DB backup (profile `storage`)
 - **adminer**, **openapi-build**, **openapi-docs**: Development-only tools: DB web UI, and the OpenAPI bundler and Swagger UI (profile `tools`)
 
@@ -24,15 +24,21 @@ docker/
 ├── docker-compose.dev.yaml    # Development environment overrides
 ├── docker-compose.prod.yaml   # Production environment overrides
 ├── docker-compose.test.yaml   # Test environment overrides (production images + seed)
-├── .env.example               # Template for environment variables (the only tracked one)
-├── .env.dev                   # Development variables (gitignored, created from .env.example)
+├── .env.example               # Template for the application variables (tracked)
+├── .env.storage.example       # Template for the storage-only credentials (tracked)
+├── .env.dev                   # Development variables (gitignored, created by make dev-env)
+├── .env.storage.dev           # Development storage credentials (gitignored, created by make dev-env)
 ├── .env.prod                  # Production variables (gitignored, created from .env.example)
 ├── .env.test                  # Test variables (gitignored, created from .env.example)
 ├── postgres/
-│   ├── Dockerfile             # PostgreSQL container image configuration
-│   └── init/                  # Initialization scripts (executed on first container start)
+│   ├── Dockerfile             # PostgreSQL image (target server) and the backup image (target backup)
+│   ├── init/                  # Initialization scripts (executed on first container start)
+│   └── backup/                # Daily backup scripts (pg_dump to the backups bucket)
 ├── nginx/
-│   └── frontend.conf          # Nginx config for serving the frontend static build
+│   ├── nginx.conf             # Base Nginx config, mounted in every environment
+│   ├── nginx.dev.conf         # Dev: / → Vite dev server, /api/ → backend
+│   └── nginx.prod.conf        # Prod: serves the built frontend, /api/ → backend
+├── seaweed/                   # SeaweedFS (local S3): startup, credentials template and bucket setup
 └── README.md                  # This file
 ```
 
@@ -44,10 +50,10 @@ The NestJS backend application built from `backend/Dockerfile`.
 
 **Configuration:**
 
-- Container name: `torneria-backend`
+- Container name: `torneria-backend` (production: `torneria-backend-prod`)
 - Network: `torneria-network`
 - Restart policy: `unless-stopped`
-- Depends on: PostgreSQL (waits for health check)
+- Depends on: PostgreSQL (waits for its health check) and `migrate` (waits for it to finish successfully)
 
 **Build targets:**
 
@@ -60,7 +66,7 @@ PostgreSQL 16 database server with health checks and initialization support.
 
 **Configuration:**
 
-- Container name: `torneria-postgres`
+- Container name: `torneria-postgres-dev` (production: `torneria-postgres-prod`)
 - Network: `torneria-network`
 - Restart policy: `unless-stopped`
 - Image: Custom image built from `postgres/Dockerfile`
@@ -71,6 +77,7 @@ PostgreSQL 16 database server with health checks and initialization support.
 - Interval: 10 seconds
 - Timeout: 5 seconds
 - Retries: 5 attempts
+- Start period: 30 seconds, checking every second during it
 
 **Initialization:**
 
@@ -79,20 +86,21 @@ PostgreSQL 16 database server with health checks and initialization support.
 
 ### Frontend Service
 
-The React + Vite application built from `frontend/Dockerfile`.
+The React + Vite application, built from `frontend/Dockerfile` (build context `../../frontend`). The `frontend` service exists only in development; in production the same Dockerfile builds the `web` image.
 
-**Configuration:**
+**Configuration (development):**
 
-- Container name: `torneria-frontend`
+- Container name: `torneria-frontend-dev`
+- Port: `5173:5173`
 - Network: `torneria-network`
 - Restart policy: `unless-stopped`
 - Depends on: none (the frontend does not need the backend to be ready at container startup — API calls happen from the browser at runtime, not from the container process itself)
 
 **Build targets:**
 
-- `development`: Runs the Vite dev server (`npm run dev`) with source code mounted as a volume for hot reload. Vite is configured with `host: '0.0.0.0'` so it's reachable from outside the container.
+- `development`: Runs the Vite dev server (`npm run dev`) with source code mounted as a volume for hot reload. Vite is configured with `host: '0.0.0.0'` so it's reachable from outside the container. Used by the `frontend` service.
 - `build`: Intermediate stage. Installs dependencies and runs `npm run build`, producing the static `dist/` folder. This stage is never run as a container — it only exists to be copied from.
-- `production`: Based on `nginx:alpine`, not on Node. Copies the compiled `dist/` from the `build` stage into Nginx's static file directory, along with a custom `frontend.conf`. Nginx serves the files directly; no Node runtime is present in this stage.
+- `production`: Based on `nginx:alpine`, not on Node. Copies the compiled `dist/` from the `build` stage into Nginx's static file directory. Used by the `web` service in production; its Nginx config is mounted at runtime (see [Nginx](#nginx)). No Node runtime is present in this stage.
 
 **Why no `depends_on` with the backend:** unlike the backend, which needs Postgres reachable the moment its process starts (to run migrations, connect the ORM, etc.), the frontend container just needs to start serving files. The actual dependency on the backend API happens later, in the user's browser, which is outside the container's lifecycle.
 
@@ -102,7 +110,7 @@ Vite bakes environment variables into the compiled JavaScript at **build time**,
 
 Today no build argument is needed: the frontend calls the API at `/api` (the default of `VITE_API_URL`, see `frontend/src/shared/api/http.ts`), and Nginx forwards `/api` to the backend in every environment (ADR-009). The same build works in dev and prod, so the Dockerfile declares no `ARG` and the compose files pass no `build.args`.
 
-If a `VITE_` variable ever has to differ per environment, it must be passed as a build argument (`ARG` + `ENV` in the `build` stage, before `RUN npm run build`, and `build.args` in the compose override), never through `env_file`. Like any other variable, it must be added to `frontend/.env.example` in the same commit that introduces it (see `CONTRIBUTING.md`).
+If a `VITE_` variable ever has to differ per environment, it must be passed as a build argument (`ARG` + `ENV` in the `build` stage, before `RUN npm run build`, and `build.args` in the compose override), never through `env_file`. Like any other variable, it must be added to `frontend/.env.example` in the same commit that introduces it (see `docs/CONTRIBUTING.MD`).
 
 ## Environment Variables
 
@@ -169,8 +177,8 @@ An init container that bundles and validates the modular OpenAPI contract before
 - Container name: `torneria-openapi-build`
 - Network: `torneria-network`
 - Profile: `tools` (`make tools-up`)
-- Source: `docs/api-contract/openapi/`, mounted at `/docs/openapi` inside the container (the path `tooling/openapi` expects)
-- Defined only in `docker-compose.dev.yaml` — this service does not exist in production. Bundling the OpenAPI contract for production is planned to happen inside the backend's `production` Dockerfile stage instead (baked into the image at build time), consistent with how the frontend's Nginx config and the rest of the production setup avoid runtime dependencies.
+- Source: `docs/api-contract/openapi/`, mounted at `/docs/api-contract/openapi` inside the container (the same relative path as in the repository, which `tooling/openapi` expects)
+- Defined only in `docker-compose.dev.yaml` — this service does not exist in production, and production does not publish the contract.
 
 **What it does:**
 
@@ -267,7 +275,7 @@ Changing `POSTGRES_USER`, `POSTGRES_PASSWORD` or `POSTGRES_DB` does not change a
 
 ### Prisma Migrations and the Prisma Client
 
-- **`migrate`** runs `prisma migrate deploy && prisma generate` in development. It uses the `development` image with `backend/` mounted, so the client is written to `backend/src/generated/prisma` on the host. The backend waits for `migrate` to finish, so it always starts with an up-to-date client. Its image is named `torneria-migrate-dev` on purpose: Compose reuses an image that already exists under the service's old name even if the build target changed, and the old `production` image runs as `node`, which cannot rewrite the generated files.
+- **`migrate`** runs `prisma migrate deploy && prisma db seed` in every environment, and adds `&& prisma generate` in development. It uses the `development` image with `backend/` mounted, so the client is written to `backend/src/generated/prisma` on the host. The backend waits for `migrate` to finish, so it always starts with an up-to-date client. Its image is named `torneria-migrate-dev` on purpose: Compose reuses an image that already exists under the service's old name even if the build target changed, and the old `production` image runs as `node`, which cannot rewrite the generated files.
 - **Creating a migration** (`make migrate-create name=<name>`, then `make migrate-dev`) runs inside the backend container, so **the backend must be up first** (`make backend-up`). The AI never runs these commands: see `.claude/CLAUDE.md`.
 
 ### Production
@@ -317,7 +325,7 @@ make dev-env
    - Sets up networking and health checks
 
 2. **Development Overrides** (`docker-compose.dev.yaml`):
-   - Exposes ports for local development (backend on 3000, postgres on 5432, frontend on 5173)
+   - Exposes ports for local development (web on 80, backend on 3000, postgres on 5432, frontend on 5173; SeaweedFS on 8333, only on `127.0.0.1`; Adminer on 8080 and Swagger UI on 8081 with the `tools` profile)
    - Mounts backend and frontend source code as volumes for hot reload
    - Uses development build target with `npm run start:dev` (backend) / `npm run dev` (frontend)
    - Creates persistent volume for database data
@@ -345,9 +353,10 @@ make dev-env
    - Same as development
 
 2. **Production Overrides** (`docker-compose.prod.yaml`):
-   - No exposed ports for backend or frontend (services communicate internally through the network; only the reverse proxy, once added, will publish ports to the host)
-   - Uses production build target for optimized images (backend runs compiled `dist/`; frontend is served by Nginx from a static `dist/` build, no Node runtime)
-   - No bind mounts — code is baked into the image at build time
+   - Only `web` publishes a port (`80:80`): it is the reverse proxy. The backend and PostgreSQL are reachable only inside the network
+   - Uses production build target for optimized images (backend runs compiled `dist/`; `web` serves the frontend's static `dist/` build, no Node runtime)
+   - No bind mounts for code — it is baked into the images at build time. Only the Nginx config files are mounted
+   - `web` waits for the backend to be healthy before starting
    - Implements resource limits and reservations per service
 
 3. **Environment Variables** (`.env.prod`):
@@ -357,24 +366,35 @@ make dev-env
 
 ### Features
 
-- **Optimized Images**: Production builds are smaller and more efficient. The frontend's production image doesn't include Node at all — only Nginx and the compiled static files.
+- **Optimized Images**: Production builds are smaller and more efficient. The `web` image doesn't include Node at all — only Nginx and the compiled static files.
 - **Resource Limits**: CPU and memory constraints prevent resource exhaustion
   - Backend — CPU: limited to 1 core / Memory: limited to 512MB with 256MB reservation
-  - Frontend — CPU: limited to (see current value in `docker-compose.prod.yaml`) / Memory: limited to 256MB with 128MB reservation (Nginx serving static files is lightweight compared to the backend)
-- **No Port Exposure**: Services only communicate internally through named networks
+  - PostgreSQL — CPU: limited to 1 core / Memory: limited to 512MB with 256MB reservation
+  - Web — CPU: limited to 1 core with 0.5 reservation / Memory: limited to 256MB with 128MB reservation (Nginx serving static files is lightweight compared to the backend)
+- **Single Entry Point**: only `web` publishes a port; the other services communicate internally through the network
 - **Persistent Database**: Data persists in `postgres_prod_data` volume
+- **Plain HTTP for now**: `web` listens on port 80 only. TLS is not configured yet (see [Pending](#pending--next-steps))
 
-## Nginx (Frontend Static Serving)
+## Nginx
 
-The frontend's `production` build stage is based on `nginx:alpine`. Nginx here does not execute any application code — it either serves pre-built static files or (in a separate, not-yet-implemented reverse proxy service) forwards traffic to other containers.
+The `web` service is the single entry point in every environment. Nginx does not execute any application code: it serves static files and forwards requests to other containers.
 
-**`nginx/frontend.conf`** configures:
+| Environment | Image | Config (mounted read-only) | `/` | `/api/` |
+| --- | --- | --- | --- | --- |
+| Development | `nginx:alpine` | `nginx/nginx.dev.conf` | Vite dev server (`frontend:5173`) | Backend (`backend:3000`) |
+| Production | Built from `frontend/Dockerfile` (target `production`) | `nginx/nginx.prod.conf` | The compiled frontend in `/usr/share/nginx/html` | Backend (`backend:3000`) |
 
-- `listen 80;` — internal HTTP only; TLS termination and public-facing HTTPS are handled by the reverse proxy (planned, not yet implemented), not by this container.
+Both environments also mount `nginx/nginx.conf` as the main config (`/etc/nginx/nginx.conf`); the per-environment file goes to `/etc/nginx/conf.d/default.conf`.
+
+**`nginx/nginx.prod.conf`** configures:
+
+- `listen 80;` — plain HTTP; TLS is not configured yet.
 - `root /usr/share/nginx/html;` — matches the path where the Dockerfile copies the compiled `dist/`.
 - `location / { try_files $uri $uri/ /index.html; }` — resolves client-side routing (React Router): if the requested path doesn't match a real file (e.g. `/quotes/123`), Nginx falls back to `index.html` so the SPA can handle the route itself. Real static assets (JS, CSS) are still served directly when they exist, since `$uri` is tried first.
+- `location /api/ { proxy_pass http://api_backend/; }` — forwards the API to the backend, stripping the `/api` prefix, with the `X-Forwarded-*` headers.
+- `resolver 127.0.0.11` and `server backend:3000 resolve` — Docker's DNS is queried again when the backend is recreated with a new IP, so Nginx does not need a restart.
 
-**Config delivery:** the config is copied into the image at build time (`COPY` in the Dockerfile), not mounted as a volume at runtime — this keeps the production image fully self-contained and reproducible, consistent with how the OpenAPI bundle is handled in the backend's production stage.
+**Config delivery:** the config is mounted from `infrastructure/docker/nginx/` at runtime, not copied into the image, so a config change only needs the container to be recreated, not the image to be rebuilt.
 
 ## PostgreSQL Initialization
 
@@ -415,13 +435,14 @@ echo "Custom PostgreSQL setup"
 All services communicate through the `torneria-network` bridge network:
 
 - **Backend**: Connects to PostgreSQL at hostname `postgres:5432`
-- **Frontend**: Reachable internally at hostname `frontend:80` (used by the reverse proxy once implemented; not reachable from the host in production)
+- **Frontend** (development only): Reachable internally at hostname `frontend:5173`, where `web` proxies `/`
+- **Web**: Proxies `/api/` to `backend:3000`; publishes port 80 to the host in development and production
 - **Database URL** (for backend):
   ```
   postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
   ```
 
-Services are isolated from the host network and can only be accessed through exposed ports (in development). In production, only the reverse proxy (planned) will expose ports to the host.
+Services are isolated from the host network and can only be accessed through published ports. In development several services publish ports (see [How It Works](#how-it-works)); in production, only `web` does.
 
 ## Volumes
 
@@ -442,7 +463,7 @@ Both backend and frontend also use an anonymous volume for `/app/node_modules`, 
 | -------------------- | -------------------------- | -------------------- |
 | `postgres_prod_data` | `/var/lib/postgresql/data` | Database persistence |
 
-No volumes are used for backend or frontend in production — both are fully baked into their respective images at build time.
+No volumes are used for the backend or the frontend code in production — both are fully baked into their images at build time. `web` only mounts the Nginx config files, read-only (see [Nginx](#nginx)).
 
 ## Building Images
 
@@ -457,25 +478,28 @@ make prod-build     # Rebuild and start production
 
 ### Manual Builds
 
-```bash
-# Build using docker compose
-docker compose -f docker-compose.yaml -f docker-compose.dev.yaml build
+Prefer `make backend-build` and `make frontend-build`. To call Compose by hand, pass the same files as the Makefile (`DC_DEV`), from the repository root: without the `--env-file` flags the `POSTGRES_*` variables are empty (see [Configuration Files](#configuration-files)).
 
-# Build specific service
-docker compose -f docker-compose.yaml -f docker-compose.dev.yaml build backend
-docker compose -f docker-compose.yaml -f docker-compose.dev.yaml build frontend
+```bash
+# Build every development image
+docker compose -f infrastructure/docker/docker-compose.yaml -f infrastructure/docker/docker-compose.dev.yaml \
+  --env-file infrastructure/docker/.env.dev --env-file infrastructure/docker/.env.storage.dev build
+
+# Build a specific service: append its name
+#   ... build backend
+#   ... build frontend
 ```
 
 ### Build Context
 
 - **Backend**: Context is `../../backend/` (the backend directory)
 - **Postgres**: Context is `./postgres/` (the postgres subdirectory)
-- **Frontend**: Context is `../..` (the repository root), with `dockerfile: frontend/Dockerfile`. The wider context is required because the `production` stage copies `nginx/frontend.conf` from `infrastructure/docker/nginx/`, which lives outside the `frontend/` folder. All `COPY` instructions in the frontend Dockerfile are written relative to the repo root accordingly (e.g. `COPY frontend/package*.json ./`).
+- **Frontend** (the `frontend` service in development, `web` in production): Context is `../../frontend/` (the frontend directory). The Nginx config is not part of the image, so nothing outside `frontend/` is needed.
 - **OpenAPI tooling**: Context is `../../tooling/openapi/`. Used by `openapi-build`; `openapi-docs` uses the stock `swaggerapi/swagger-ui` image with no build step of its own.
 
 ## Health Checks
 
-PostgreSQL, the backend and SeaweedFS implement health checks. PostgreSQL:
+PostgreSQL, the backend and SeaweedFS implement health checks. PostgreSQL (simplified; the file also sets `start_period: 30s` and `start_interval: 1s`):
 
 ```yaml
 healthcheck:
@@ -485,7 +509,7 @@ healthcheck:
   retries: 5
 ```
 
-The backend's development override (`docker-compose.dev.yaml`) waits for Nest to listen, which takes long because TypeScript compiles over the bind mount. Without it, Nginx or the frontend's proxy would hit a closed port and answer `502`, which reads as a backend error instead of "still starting":
+The backend's healthcheck calls `/health/db`. The base file (used by production) checks every 10 s, with 3 retries and a 30 s start period. The development override (`docker-compose.dev.yaml`) is more patient, because it waits for Nest to listen, which takes long because TypeScript compiles over the bind mount. Without it, Nginx or the frontend's proxy would hit a closed port and answer `502`, which reads as a backend error instead of "still starting":
 
 ```yaml
 healthcheck:
@@ -507,7 +531,7 @@ depends_on:
     condition: service_healthy
 ```
 
-This ensures the database is ready before the application attempts to connect. The frontend does not depend on any health check (see the Frontend Service section above).
+This ensures the database is ready before the application attempts to connect. The backend also waits for `migrate` to finish successfully (`condition: service_completed_successfully`), and `web` waits for the backend to be healthy, so `http://localhost` does not answer `502` while Nest is still starting. The development `frontend` service does not depend on any health check (see the Frontend Service section above).
 
 ## Troubleshooting
 
@@ -520,16 +544,7 @@ This ensures the database is ready before the application attempts to connect. T
 1. Check logs: `make dev-logs`
 2. Verify database connectivity: `make shell-db`
 3. Ensure environment variables are set: if the log shows lines like `JWT_SECRET: ...` or `PORT: ...`, the environment validation failed. Compare `.env.dev` with `.env.example` (see [Variables](#variables)) and recreate the container
-4. Check Prisma migrations: `make migrate-dev` (and the `migrate` container logs: `docker logs torneria-migrate`)
-
-### Frontend build fails with "file not found" on package.json
-
-**Problem**: `COPY frontend/package*.json ./` (or similar) fails during `docker compose build frontend`
-
-**Solution**:
-
-1. Confirm the frontend service's `build.context` is set to the repo root (`../..`), not `frontend/`
-2. Confirm every `COPY` in `frontend/Dockerfile` is written relative to the repo root, not to `frontend/` itself
+4. Check Prisma migrations: the backend does not start until `migrate` finishes successfully. Read its logs: `docker logs torneria-migrate`
 
 ### Frontend not reachable at localhost:5173
 
@@ -548,7 +563,7 @@ This ensures the database is ready before the application attempts to connect. T
 
 1. Verify PostgreSQL container is running: `make ps`
 2. Wait for health check to pass (may take 30-60 seconds)
-3. Check PostgreSQL logs: `docker compose -f docker-compose.yaml -f docker-compose.dev.yaml logs postgres`
+3. Check PostgreSQL logs: `docker logs torneria-postgres-dev`
 
 ### Port already in use
 
@@ -556,19 +571,18 @@ This ensures the database is ready before the application attempts to connect. T
 
 **Solution**:
 
-1. Stop other containers: `docker compose down` (all projects)
-2. Change the host side of the mapping in `docker-compose.dev.yaml` (e.g. `"3001:3000"` or `"5433:5432"`). Do not change `PORT` in `.env.dev`: the healthcheck and Nginx expect the backend on 3000 inside the network
-3. List port usage: `lsof -i :3000` (macOS/Linux) or `netstat -ano | findstr :3000` (Windows)
+1. Find what uses the port: `lsof -i :3000` (macOS/Linux) or `netstat -ano | findstr :3000` (Windows), and stop that process. If it is another container, `docker ps` shows which one; stop only that container (`docker stop <name>`). For this project's own containers, use `make dev-stop`
+2. If the other process must keep the port, change the host side of the mapping in `docker-compose.dev.yaml` (e.g. `"3001:3000"` or `"5433:5432"`). Do not change `PORT` in `.env.dev`: the healthcheck and Nginx expect the backend on 3000 inside the network
 
 ### Data persistence issues
 
-**Problem**: Data is lost after `docker compose down`
+**Problem**: Data is lost after stopping the environment (`docker compose down` keeps the volumes; `docker compose down -v` and `make nuke-v` delete them)
 
 **Solution**:
 
 - Use `make nuke` (or `make dev-stop`) instead of `make nuke-v`
 - `nuke-v` removes volumes (intentional reset). For an empty database only, use `make db-reset`
-- To backup data: `docker volume inspect <volume-name>`
+- To back up the development database: `make backup` writes a dump to the backups bucket (it needs `make backup-up`). Production has no backup yet (see [Pending](#pending--next-steps))
 
 ### Slow performance (Windows/Mac)
 
@@ -596,27 +610,31 @@ This ensures the database is ready before the application attempts to connect. T
 **Solution**:
 
 1. CORS error in the browser console (F12): `ALLOWED_ORIGINS` in `.env.dev` must include `http://localhost:8081`. Recreate the backend container after changing it.
-2. `404` with a NestJS error body: the request reached the backend, but the path is wrong. The `servers` URL in `openapi.yaml` must be `http://localhost:3000`, without `/api` (that prefix only exists in Nginx).
+2. `404` with a NestJS error body: the request reached the backend, but the path is wrong. Check the server picked in Swagger UI: `http://localhost/api` goes through Nginx, `http://localhost:3000` goes to the backend directly, without `/api` (that prefix only exists in Nginx). See [How "Try it out" reaches the backend](#openapi-docs-service-development-only).
+3. `/auth/refresh` or `/auth/logout` fail: pick the `http://localhost/api` server. The session cookie is only sent to URLs under `/api/auth`.
 
 ## Docker Compose Commands Reference
 
-Common docker compose commands (these are wrapped in the Makefile):
+The Makefile wraps these commands (`DC_DEV` and `DC_PROD`). Run from the repository root:
 
 ```bash
 # Compose with development configuration
 docker compose \
-  -f docker-compose.yaml \
-  -f docker-compose.dev.yaml \
-  --env-file .env.dev \
+  -f infrastructure/docker/docker-compose.yaml \
+  -f infrastructure/docker/docker-compose.dev.yaml \
+  --env-file infrastructure/docker/.env.dev \
+  --env-file infrastructure/docker/.env.storage.dev \
   <command>
 
 # Compose with production configuration
 docker compose \
-  -f docker-compose.yaml \
-  -f docker-compose.prod.yaml \
-  --env-file .env.prod \
+  -f infrastructure/docker/docker-compose.yaml \
+  -f infrastructure/docker/docker-compose.prod.yaml \
+  --env-file infrastructure/docker/.env.prod \
   <command>
 ```
+
+The services in the `storage` and `tools` profiles are only visible with `--profile storage` or `--profile tools` (see [Development Profiles and Roles](#development-profiles-and-roles)).
 
 ## Environment Variable Expansion
 
@@ -638,9 +656,12 @@ This same substitution mechanism (single `$`) is what builds `DATABASE_URL` from
 
 ## Pending / Next Steps
 
-- **Reverse proxy** (Nginx, separate from the frontend's static-serving Nginx): will sit in front of both `frontend` and `backend`, be the only service exposing ports to the host in production, and handle TLS termination. Its Dockerfile and config will live under `infrastructure/docker/nginx/` as well, in a separate file from `frontend.conf`.
-- Confirm final CPU value for the frontend's `deploy.resources` in `docker-compose.prod.yaml`.
-- MinIO, Postgres backup scripts, and Terraform scaffolding remain pending per the broader Sprint 2 roadmap.
+The DevOps work list, with priorities, is the [DevOps backlog](../../docs/seguimiento/devops/backlog-devops.md). The pieces of this setup that are still missing:
+
+- **HTTPS**: `web` serves plain HTTP on port 80. TLS termination is pending.
+- **Production backups**: the daily backup (`backup` service) and SeaweedFS exist only in development. Production has no backup or restore procedure yet.
+- **Production storage**: the backend is meant to use Amazon S3 with the EC2 IAM Role; there is no production storage service in Compose.
+- **Infrastructure as code** (Terraform) for the AWS resources.
 
 ## Related Documentation
 

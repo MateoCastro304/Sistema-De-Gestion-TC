@@ -73,12 +73,12 @@ La cadena se corta en cuatro lugares:
 | Permisos | [07](../dominio/07-matriz-rbac.md), [Matriz de permisos](../dominio/Matriz%20de%20permisos.md) | **Listo** | Matriz CU × rol, campos ocultos al taller (JT) y criterio de verificación (§4) |
 | Funcionalidades | [funcionalidades/](../funcionalidades/) | **Parcial** | Síntesis narrativas sin criterios de aceptación. `reportes.md` lo aclara explícitamente |
 | Contrato del Sprint 2 | [API_CONTRACT_SPRINT_2](../api-contract/API_CONTRACT_SPRINT_2.md) | **Listo** | Campos, mensajes exactos, ejemplos por código HTTP, catálogo de `code` y 52 decisiones. **Ninguno de sus endpoints está implementado** |
-| OpenAPI | [openapi.yaml](../openapi/openapi.yaml) | **Listo** | 39 operaciones, `Error` estándar con `code` y `x-roles`. Inconsistencias internas en §5 |
+| OpenAPI | [openapi.yaml](../api-contract/openapi/openapi.yaml) | **Listo** | 39 operaciones, `Error` estándar con `code` y `x-roles`. Inconsistencias internas en §5 |
 | Arquitectura del backend | [backend.md](../arquitectura/backend.md), [ADR-013](../decisiones/013-arquitectura-interna-backend.md), [ADR-014](../decisiones/014-subsistemas.md) | **Parcial** | Creados en este relevamiento. Quedan 8 decisiones abiertas (DA-01 a DA-08) |
 | Base de datos | [DER](../database/der-sprint-1-2.md), [cambios del Sprint 2](../database/cambios-bdd-sprint2.md) | **Listo** | El DER coincide con `schema.prisma`. Los encabezados quedaron viejos (§4) |
 | Testing | [pruebas del backend](../testing/pruebas-backend.md), [backend/test/README](../../backend/test/README.md) | **Listo** | Reorganizado el 22/10/2026: dos niveles (unitario e integración), 70/30 por caso de uso y sin redundancia. Queda unificar los tests de proveedores ([A-06](pendientes-actuales.md#a-06--p2--unificar-los-tests-de-proveedores-y-quitar-el-nivel-de-api)) |
 | Plantillas | [plantillas/](../plantillas/) | **Parcial** | Son de redacción. Ninguna sirve para escribir una historia con criterios de aceptación, un endpoint o un caso de prueba |
-| Contexto del agente | [`.claude/CLAUDE.md`](../../.claude/CLAUDE.md), [regla del flujo HU](../../.claude/rules/flujo-hu-backend.md) | **Parcial** | Actualizados en este relevamiento. Quedan sin corregir los 7 roles y la tabla de ADR hasta el 009 |
+| Contexto del agente | [`.claude/CLAUDE.md`](../../.claude/CLAUDE.md), [regla del flujo HU](../../.claude/plans/_historico/flujo-hu-backend.md) | **Parcial** | Actualizados en este relevamiento. Quedan sin corregir los 7 roles y la tabla de ADR hasta el 009 |
 
 ---
 
@@ -93,7 +93,7 @@ La cadena se corta en cuatro lugares:
 | Descripción completa de CU-15 a CU-23 | [04-actores-y-casos-de-uso.md](../dominio/04-actores-y-casos-de-uso.md) | Mismo nivel que CU-13 y CU-14: precondición, secuencia, alternativas con paso de retorno, resultado y cambios de estado | **Bloquea** |
 | Contrato de solicitudes, cotizaciones, ítems, archivos y envío del informe | `docs/api-contract/API_CONTRACT_SPRINT_3.md` y `docs/openapi/` | Igual que el del Sprint 2, más la variante sin importes para JT ([07 §2.2](../dominio/07-matriz-rbac.md)) | **Bloquea** |
 | Guía del modelo de errores | Sección del contrato o `docs/conceptos-transversales/errores.md` | Familias de error → status → `code` del catálogo, mensajes en español, y cómo se agrega un `code` nuevo. El diseño está en [backend.md](../arquitectura/backend.md#modelo-de-errores) | **Falta** |
-| Glosario español → inglés | Sección nueva en [glosario.md](../glosario.md) | Término del negocio → clase, tabla y ruta. Por ejemplo: encargado → `Manager` (código) / `Customer` (Prisma) / `manager_customer` / `/managers`. El contrato ya lo pedía | **Falta** |
+| Glosario español → inglés | Sección nueva en [glosario.md](../dominio/08-glosario.md) | Término del negocio → clase, tabla y ruta. Por ejemplo: encargado → `Manager` (código) / `Customer` (Prisma) / `manager_customer` / `/managers`. El contrato ya lo pedía | **Falta** |
 | Definition of Ready y Definition of Done | `docs/CONTRIBUTING.MD` | **Ready:** la historia tiene escenarios, CU detallado y contrato. **Done:** tests verdes contra el contrato, lint, OpenAPI y migración. Hoy lo más parecido es el checklist de `.github/PULL_REQUEST_TEMPLATE.md` | **Falta** |
 | Catálogo único de decisiones | `docs/dominio/` o `docs/seguimiento/` | Prefijos distintos por origen. Hoy `D-02` significa tres cosas: en el dominio, en el contrato y en pendientes ([DOC-08](inconsistencias-documentales.md#doc-08--decisiones-d-xx)) | **Falta** |
 
