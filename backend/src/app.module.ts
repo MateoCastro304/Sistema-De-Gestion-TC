@@ -6,6 +6,8 @@ import { IdentityModule } from './subsystems/identity/infrastructure/identity.mo
 import { CustomersModule } from './subsystems/customers/infrastructure/customers.module';
 import { TechnicalCatalogModule } from './subsystems/technical-catalog/infrastructure/technical-catalog.module';
 import { SuppliersModule } from './subsystems/supplier/infrastructure/suppliers.module';
+import { FilesModule } from './subsystems/files/infrastructure/files.module';
+import { QuotingModule } from './subsystems/quoting/infrastructure/quoting.module';
 
 import { validate } from './config/env.validation';
 
@@ -21,6 +23,8 @@ import { validate } from './config/env.validation';
     CustomersModule,
     SuppliersModule,
     TechnicalCatalogModule,
+    FilesModule,
+    QuotingModule,
   ],
   controllers: [],
   providers: [],
