@@ -27,7 +27,7 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 5 | Casos de uso que `quoting` consume en `customers` e `identity` (`FindRequester`, `ListActiveUsersByRole`) + método de repositorio + specs | `subsystems/customers/**`, `subsystems/identity/**` (ver detalle en el plan) | `verificar.mjs --rapido` | ✅ | |
 | 6 | Persistencia: repositorios Prisma de `quoting` y `files` + mappers (sin cambio de esquema) | `subsystems/quoting/infrastructure/persistence/prisma/**`, `subsystems/files/infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ✅ | sí |
 | 7 | Almacenamiento: adaptador de `FileStoragePort` (S3) y configuración. SDK de AWS aprobado | `subsystems/files/infrastructure/external/**`, `config/**`, `package.json` | `verificar.mjs --rapido` | ✅ | sí |
-| 8 | HTTP y módulos: DTO, controllers, mappers de respuesta, ACL, `QuotingModule`, `FilesModule`, `AppModule` | `subsystems/quoting/infrastructure/{http,acl}/**`, `*.module.ts`, `app.module.ts` | `verificar.mjs --rapido` | 🔄 | |
+| 8 | HTTP y módulos: DTO, controllers, mappers de respuesta, ACL, `QuotingModule`, `FilesModule`, `AppModule` | `subsystems/quoting/infrastructure/{http,acl}/**`, `*.module.ts`, `app.module.ts` | `verificar.mjs --rapido` | ✅ | |
 | 9 | Limpieza a las 24 h: `PurgeUnconfirmedFiles`, tarea programada, métodos de repositorio (puerto, memoria y Prisma), `@nestjs/schedule` + specs | `subsystems/files/**`, `app.module.ts`, `package.json` | `verificar.mjs --rapido` | ⏳ | |
 | 10 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ⏳ | |
 | 11 | Verificación completa | — | `verificar.mjs` | ⏳ | |
@@ -127,7 +127,9 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 ## Pendientes
 
-- Paso 8d: módulos, `AppModule` y el ajuste autorizado de F1.
+- Antes del paso 10: corregir la primera línea de `tests.md` (filas pegadas antes del título).
+- El backend de desarrollo no recarga solo los cambios: reiniciarlo para ver las rutas nuevas.
+- Fuera de la HU: dos casos de `hooks/pruebas` (G10 "sin HU activa") fallan mientras haya una HU en curso.
 - Incidencia independiente: los respaldos no restauran completos (A-08 en `docs/seguimiento/pendientes-actuales.md`). No resolverla en esta HU.
 - Fuera de la HU: el 500 del filtro global dice "Unexpected error." y el contrato (§5.2) muestra "Ocurrió un error inesperado.".
 - Fuera de la HU: `supplier` y `customers` leen `meta.target` en los `P2002`, que con el adaptador `pg` llega vacío. Propuesto como arreglo aparte.
@@ -167,3 +169,4 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-09 — Paso 8a hecho: `FilesModule`, `FileStorageFactory` y specs. `--rapido` 956/956, lint y formato en verde. Sin conectar a `AppModule` (8d).
 - 2026-12-09 — Paso 8b hecho: adaptadores de `quoting` hacia `customers`, `identity` y `files` y sus specs. `--rapido` 965/965, lint y formato en verde. Sin conectar módulos (8d).
 - 2026-12-09 — Paso 8c hecho: DTO, respuestas y controllers de `quoting`, `ParseUuidPathPipe`, `code` en los 500 e ids fuera de rango. `--rapido` 1013/1013, fronteras, lint y formato en verde; integración sin correr. A la espera de revisión; falta 8d.
+- 2026-12-09 — Paso 8d hecho: `QuotingModule`, `AppModule` y excepción F1 movida a `infrastructure/` (solo clases `*Module`). `--rapido` 1014/1014, fronteras, lint y formato en verde; `AppModule` arranca sin base y las 6 rutas responden 401. Integración sin correr.
