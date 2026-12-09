@@ -43,6 +43,18 @@ Playwright levanta solo el dev server en el puerto **5180** con
 corriendo en ese puerto lo reutiliza. El reporte queda en `e2e/.report/` y los
 traces de los tests que fallan en `e2e/.results/` (los dos en `.gitignore`).
 
+Dos ajustes de la configuración que hacen a la velocidad y a la estabilidad:
+
+- **Chromium completo, no el "headless shell"** (`channel: 'chromium'` en cada
+  proyecto de `playwright.config.ts`): en Windows el shell tarda de 2 a 6 s en
+  abrir cada pestaña, y cada test abre la suya; el Chromium completo, 0,3 s. Lo
+  instala el mismo `npx playwright install chromium`. Trae visor de PDF
+  (`navigator.pdfViewerEnabled`), como el navegador de los usuarios.
+- **Vite no vigila `e2e/`** (`server.watch.ignored` en `vite.config.ts`):
+  Playwright guarda trazas con archivos `.html` en `e2e/.results/`, y si Vite los
+  viera recargaría todas las páginas abiertas; con varios tests en paralelo, el
+  que justo estaba cargando quedaría con la pantalla en blanco.
+
 ## Estructura
 
 Los tests siguen la misma estructura de `src/features/`: un archivo por feature.
@@ -71,6 +83,8 @@ frontend/
         ├── quotations/quotations.e2e.spec.ts      # Sprint 3: registrar cotización
         ├── items/items.e2e.spec.ts                # Sprint 3: registrar ítem de cotización
         └── commercial-conditions/commercial-conditions.e2e.spec.ts # Sprint 3: condiciones comerciales
+    └── files/
+        └── previews/previews.e2e.spec.ts          # Sprint 3: miniaturas, visores, descarga e impresión (DTC-245)
 ```
 
 ## Convenciones
@@ -163,6 +177,7 @@ y cada feature se dio por terminada al llevar su archivo a verde.
 | Cotizaciones | `quotations/quotations/quotations.e2e.spec.ts` | CU-14 (DTC-1) | 29 tests. Datos generales: alta desde una solicitud Pendiente, asignada a otro EC, segunda cotización, número no reutilizado, solicitud cerrada, campos vacíos e inválidos, valor del dólar propuesto o caído (502), cancelar, datos y documentación de la solicitud, acceso denegado (ERP y JT, un test por usuario). Carga del borrador: retomar, salir, editar datos generales (con y sin cambios, inválidos), emitida sin acciones, eliminar (única o no, cancelar), emitir (vencimiento en días hábiles con el reloj fijo en el viernes 20/11/2026, sin ítems, sin condición de pago, cancelar). Escenarios sin test, en `.claude/plans/HU-14/tests-front.md` |
 | Condiciones comerciales | `quotations/commercial-conditions/commercial-conditions.e2e.spec.ts` | CU-14.3 (DTC-229) | 24 tests. Condición sugerida de la fábrica o a mano, carga completa con vista previa y resumen (escenario 1), sin descuentos ni seña con redondeo, validaciones (obligatoria, solo espacios, motivo y porcentaje juntos, rango, 0,01 y 99,99, tres decimales, tope de 200), recálculo de la seña, modificar y quitar descuentos, cancelar con y sin cambios, sin ítems (botón deshabilitado), emitida, inexistente y acceso denegado (ERP, JT, ER, AT y AS, un test por usuario). Escenarios sin test, en `.claude/plans/HU-14.3/tests-front.md` |
 | Ítems | `quotations/items/items.e2e.spec.ts` | CU-14.1 (DTC-228) | 41 tests. Búsqueda de la pieza por número de plano (sin distinguir mayúsculas ni guiones, existente, revisión nueva, variante, plano inexistente) y sin plano (lista y código propuesto); alta con pieza nueva o existente, con y sin archivos, misma pieza en dos ítems; archivo de otra pieza y costo total en cero rechazados; validaciones de cada paso e importes inválidos; costo hora propuesto del catálogo en pesos y en dólares; costos de lote y por unidad, y redondeo del unitario; la pregunta por tercerizaciones antes de confirmar; material, proveedor y tipo de proceso nuevos sin salir de la carga; cancelar; editar (bloqueados, cantidad, solo descripción, procesos, quitar pintura, cancelar); eliminar (la pieza se conserva o también se elimina, renumeración); emitida sin acciones y acceso denegado (ERP). Escenarios sin test, en `.claude/plans/HU-14.1/tests-front.md` |
+| Archivos | `files/previews/previews.e2e.spec.ts` | DTC-245 (task de CU-13 y CU-14.1) | 12 tests. Archivo procesando (indicador, no abre, se habilita solo), PDF, DWG (cambio de hoja), STEP (visor 3D con "Restablecer vista") e imagen (acercar) listos, sin vista previa (solo "Descargar original"), la descarga del DWG baja el original, imprimir un 3D con y sin PDF imprimible y un plano 2D (con `window.print` reemplazado por el test), la URL firmada no se reutiliza, y "Ver en grande" desde "Plano del ítem". Escenarios sin test, en `.claude/plans/DTC-245/tests-front.md` |
 
 - Cada test que falla se reintenta una vez, también fuera de CI (`retries: 1` en
   `playwright.config.ts`): Chrome corta los pedidos en curso cuando Windows avisa

@@ -344,7 +344,8 @@ Muestra el dato o, si falta (vacío, solo espacios, `null` o `undefined`), un gu
 Diálogo que se dibuja sobre toda la página (`role="dialog"`, nombrado con su `title`). Se cierra con Escape o con un click afuera, y bloquea el scroll del fondo mientras está abierto.
 
 - `open`, `onClose` y `title` son obligatorios.
-- `size`: `sm`, `md` (por defecto) o `lg`.
+- `size`: `sm`, `md` (por defecto), `lg` o `xl` (1100 px, la ventana de un visor de archivos).
+- `closeButton={false}` quita la × de la cabecera, para cuando el pie ya trae su propio "Cerrar" (el visor de archivos): sin ella habría dos botones "Cerrar". Escape y el click afuera siguen cerrando.
 - `tone="danger"` es la confirmación de un borrado: agrega el tacho y el rojo.
 - Los botones de acción van en `footer`. Para enviar un formulario del cuerpo desde el pie, el botón lleva `type="submit"` y `form={idDelForm}`.
 

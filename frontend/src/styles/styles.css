@@ -1239,6 +1239,7 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 }
 .modal--sm { max-width: 540px; }
 .modal--lg { max-width: 720px; }
+.modal--xl { max-width: 1100px; }
 /* Adentro del modal los botones no se levantan: subir 2px bajo el cursor
    los hacía entrar y salir del hover en bucle. */
 .modal .btn:hover { transform: none; }
@@ -1942,6 +1943,15 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .request-docs--light .request-docs__name { color: var(--rp-navy); }
 .request-docs--light .request-docs__meta { color: #8a909c; }
 .request-docs__empty { font-size: 14.5px; color: #8a909c; }
+/* Documento listo: toda la fila abre la ventana "Ver en grande" (DTC-245). */
+.request-docs__item { width: 100%; box-sizing: border-box; border: 0; text-align: left; font: inherit; }
+.request-docs__item--open { cursor: pointer; transition: box-shadow .2s ease, background .2s ease; }
+.request-docs--light .request-docs__item--open:hover, .request-docs--light .request-docs__item--open:focus-visible { background: var(--rp-fila-hover); box-shadow: inset 0 0 0 1.5px var(--rp-acento); }
+.request-docs--dark .request-docs__item--open:hover, .request-docs--dark .request-docs__item--open:focus-visible { background: rgba(255,255,255,.14); }
+.request-docs__processing { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; font-size: 12px; font-weight: 700; }
+.request-docs__processing .file-thumb__spinner { width: 14px; height: 14px; }
+.request-docs--light .request-docs__processing { color: var(--rp-texto-sec); }
+.request-docs--dark .request-docs__processing { color: #d4d9e4; }
 .card--dark .request-docs__empty { font-size: 14px; color: #d4d9e4; }
 
 /* Fila de un ítem. */
@@ -2166,12 +2176,17 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .item-drawing__title { font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--rp-acento); }
 .item-drawing__part { font-size: 15px; font-weight: 800; color: var(--rp-navy); }
 .item-drawing__files { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 10px; }
-.item-drawing__file { display: flex; align-items: center; gap: 12px; padding: 8px; border: 1.5px solid var(--rp-linea); border-radius: var(--rp-r-tarjeta); }
-.item-drawing__kind {
-  flex-shrink: 0; padding: 2px 7px; border-radius: var(--rp-r-etiqueta); background: rgba(23,38,69,.85); color: #fff;
-  font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+.item-drawing__file {
+  width: 100%; display: flex; align-items: stretch; gap: 12px; padding: 8px; box-sizing: border-box;
+  border: 1.5px solid var(--rp-linea); border-radius: var(--rp-r-tarjeta); background: #fff; text-align: left; font: inherit;
 }
-.item-drawing__text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* Lista para ver: toda la tarjeta abre la ventana (prototipo). */
+.item-drawing__file--open { cursor: pointer; transition: border-color .2s ease, box-shadow .2s ease; }
+.item-drawing__file--open:hover, .item-drawing__file--open:focus-visible { border-color: var(--rp-acento); box-shadow: 0 6px 18px rgba(23,38,69,.12); }
+.item-drawing__file .btn { align-self: center; margin-left: auto; }
+.item-drawing__open { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--rp-azul); }
+.item-drawing__open svg { width: 14px; height: 14px; flex-shrink: 0; }
+.item-drawing__text { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; }
 .item-drawing__name { font-size: 14px; font-weight: 700; line-height: 1.3; color: var(--rp-navy); overflow-wrap: anywhere; }
 .item-drawing__meta { font-size: 12.5px; color: var(--rp-texto-sec); }
 .item-drawing__empty { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 14px; line-height: 1.5; color: var(--rp-texto); }
@@ -2292,3 +2307,87 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .item-cost-card__row dt { white-space: nowrap; }
 .item-row .btn-trash { background: #fbe9e7; color: #b3261e; }
 .item-row .btn-trash:hover { background: #f6d2ce; }
+
+/* ============================================================
+   Archivos (DTC-245): miniaturas y ventana "Ver en grande"
+   ============================================================ */
+/* Miniatura: oscura para el 3D, blanca para planos, PDF y fotos (prototipo). */
+.file-thumb {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 132px; height: 88px; flex-shrink: 0; overflow: hidden;
+  border-radius: var(--rp-r-control); border: 1px solid var(--rp-linea);
+}
+.file-thumb--dark { background: var(--rp-navy); border-color: var(--rp-navy); color: #d4d9e4; }
+.file-thumb--light { background: #fff; color: var(--rp-texto-sec); }
+.file-thumb__img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.file-thumb__type { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; }
+.file-thumb__type svg { width: 30px; height: 30px; }
+.file-thumb__ext { font-size: 11px; font-weight: 800; letter-spacing: .06em; }
+.file-thumb__label {
+  position: absolute; left: 6px; top: 6px; padding: 2px 7px; border-radius: var(--rp-r-etiqueta);
+  background: rgba(23,38,69,.85); color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+}
+.file-thumb__processing {
+  display: inline-flex; flex-direction: column; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 700; letter-spacing: .02em;
+}
+.file-thumb__spinner {
+  width: 18px; height: 18px; border-radius: 999px;
+  border: 2px solid currentColor; border-right-color: transparent;
+  animation: rpSpin .9s linear infinite;
+}
+@keyframes rpSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .file-thumb__spinner { animation-duration: 2.4s; } }
+
+/* Ventana: el visor ocupa el cuerpo; pie con la nota a la izquierda y los botones. */
+.file-viewer__content { display: flex; flex-direction: column; gap: 10px; }
+.file-viewer__tools { display: flex; align-items: center; justify-content: flex-end; gap: 8px 20px; flex-wrap: wrap; }
+.viewer-tools__group { display: flex; align-items: center; gap: 8px; }
+.viewer-tools__group:first-child:not(:last-child) { margin-right: auto; }
+.file-viewer__stage {
+  position: relative; width: 100%; height: min(66vh, 640px); box-sizing: border-box;
+  border-radius: var(--rp-r-tarjeta); overflow: auto;
+}
+.file-viewer__stage--image { display: flex; height: min(58vh, 520px); background: #0e1729; }
+.file-viewer__state { margin: 0; padding: 40px 0; text-align: center; color: var(--rp-texto-sec); }
+.file-viewer__footer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; width: 100%; }
+.file-viewer__note { flex: 1 1 240px; min-width: 0; font-size: 13px; line-height: 1.45; color: var(--rp-texto-sec); }
+
+/* Botones de la ventana (prototipo: 48 px, 13 px, ícono de 16 px). */
+.btn.file-action { padding: 0 18px; font-size: 13px; }
+.btn.file-action svg { width: 16px; height: 16px; flex-shrink: 0; }
+.btn--outline.file-action { color: var(--rp-azul); }
+.btn--outline.file-action--close { color: var(--rp-navy); }
+.btn.file-action--compact { min-height: 36px; padding: 0 12px; font-size: 11.5px; flex-shrink: 0; }
+.btn.file-action--compact svg { width: 14px; height: 14px; }
+
+/* Acercar y alejar. */
+.btn.viewer-tool { min-height: 36px; width: 36px; padding: 0; }
+.btn.viewer-tool svg { width: 16px; height: 16px; }
+.viewer-tool__value { min-width: 52px; text-align: center; font-size: 13px; font-weight: 700; color: var(--rp-navy); }
+
+/* Foto: entra entera; acercada se recorre con las barras (margin auto la centra sin cortarla). */
+.image-viewer__img { display: block; margin: auto; max-width: 100%; max-height: 100%; }
+.image-viewer__img--sized { width: var(--img-w); height: auto; max-width: none; max-height: none; }
+
+/* PDF: la hoja en blanco sobre gris, entera a zoom 1 (prototipo, visor 2D). */
+.file-viewer__stage--pdf { display: flex; padding: 16px; background: #e9ecf2; }
+.pdf-viewer__page { display: block; margin: auto; width: var(--pdf-w); height: auto; background: #fff; box-shadow: 0 6px 20px rgba(23,38,69,.15); }
+.file-viewer__stage--pdf .file-viewer__state { margin: auto; }
+
+/* 3D: canvas a todo el recuadro, ayuda abajo a la izquierda (prototipo). */
+.file-viewer__stage--model { overflow: hidden; background: #0e1729; }
+.model-viewer__canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.model-viewer__canvas:active { cursor: grabbing; }
+.model-viewer__loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #d4d9e4; }
+.model-viewer__help {
+  position: absolute; left: 14px; bottom: 12px; padding: 6px 10px; border-radius: var(--rp-r-control);
+  background: rgba(14,23,41,.7); color: #d4d9e4; font-size: 12.5px; font-weight: 600; pointer-events: none;
+}
+
+/* Impresión: el iframe donde se carga lo que se imprime no se ve. */
+.print-frame { position: fixed; right: 0; bottom: 0; width: 0; height: 0; border: 0; }
+
+@media (max-width: 720px) {
+  .file-viewer__footer .btn { flex: 1 1 auto; }
+}

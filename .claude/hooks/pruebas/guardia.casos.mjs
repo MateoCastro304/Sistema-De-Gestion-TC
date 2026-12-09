@@ -102,11 +102,14 @@ export const casos = [
   ['G11 revisor-front no escribe revision.md', escribir('.claude/plans/HU-37/revision.md', 'x', 'revisor-front'), 'bloquea'],
 
   // G13 — tests E2E del frontend
-  ['G13 sin HU de front: pregunta', editar('frontend/e2e/catalogs/materials/materials.e2e.spec.ts'), 'pregunta'],
-  ['G13 sin HU de front: support pregunta', editar('frontend/e2e/support/routes.ts'), 'pregunta'],
+  // Con un proyecto vacío ('sin-planes'): contra el repo real dependerían de si hay una HU de front en curso.
+  ['G13 sin HU de front: pregunta', editar('frontend/e2e/catalogs/materials/materials.e2e.spec.ts'), 'pregunta', 'sin-planes'],
+  ['G13 sin HU de front: support pregunta', editar('frontend/e2e/support/routes.ts'), 'pregunta', 'sin-planes'],
   ['G13 autor-e2e escribe', escribir('frontend/e2e/x/y.e2e.spec.ts', 'x', 'autor-e2e'), 'permite'],
   ['G13 con HU de front activa: bloquea', escribir('frontend/e2e/x/y.e2e.spec.ts'), 'bloquea', 'hu-front-activa'],
   ['G13 con HU de front cerrada: pregunta', escribir('frontend/e2e/x/y.e2e.spec.ts'), 'pregunta', 'hu-front-cerrada'],
+  ['G13 con una task DTC-nn de front activa: bloquea', escribir('frontend/e2e/x/y.e2e.spec.ts'), 'bloquea', 'task-front-activa'],
+  ['G13 una carpeta de plan con nombre inválido no cuenta', escribir('frontend/e2e/x/y.e2e.spec.ts'), 'pregunta', 'carpeta-invalida-activa'],
   ['G13 una HU de back activa no bloquea los E2E', escribir('frontend/e2e/x/y.e2e.spec.ts'), 'pregunta', 'hu-activa'],
   ['G13 no toca los reportes de Playwright', escribir('frontend/e2e/.report/index.html'), 'permite'],
   ['G13 no toca el código del front', editar('frontend/src/features/catalogs/materials/pages/MaterialsPage.tsx'), 'permite'],

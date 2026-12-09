@@ -4,6 +4,7 @@ import { apiError } from '@/shared/mocks/errors'
 import { readPathId } from '@/shared/mocks/paging'
 import { authorize } from '@/shared/mocks/session'
 import { requestQuotationSummaries, requestStatus } from '@/features/quotations/api/quotations.db'
+import { presentFile } from '@/features/files/api/files.db'
 import type { QuotationRequest } from '../types/request'
 import { findRequestRow, personName } from './requests.db'
 
@@ -37,7 +38,7 @@ export const requestHandlers = [
       manager: row.manager,
       factory: row.factory,
       assignee: personName(row.assigneeUserId),
-      documents: row.documents,
+      documents: row.documents.map(presentFile),
       quotations: requestQuotationSummaries(row.id),
       dismissal: row.dismissal
         ? { date: row.dismissal.date, reason: row.dismissal.reason, by: personName(row.dismissal.byUserId) }

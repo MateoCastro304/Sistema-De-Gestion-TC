@@ -27,6 +27,10 @@ export default defineConfig({
     // queda apagado porque gasta CPU sin necesidad.
     watch: {
       usePolling: process.env.VITE_WATCH_POLLING === 'true',
+      // Playwright guarda trazas y reportes (con archivos .html) en e2e/.results y
+      // e2e/.report. Si Vite los vigila, cada .html nuevo recarga todas las páginas
+      // abiertas y los E2E en paralelo fallan al azar con la pantalla en blanco.
+      ignored: ['**/e2e/**'],
     },
     proxy: {
       // En produccion nginx recibe todo y reparte (ADR-009), asi que el frontend

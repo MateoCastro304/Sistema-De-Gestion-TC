@@ -51,6 +51,7 @@ los junta todos:
 | Tipos de proceso   | `catalogs/process-types/api/process-types.{db,mocks}.ts`       | `/process-types`, `/exchange-rate`            |
 | Materiales         | `catalogs/materials/api/materials.{db,mocks}.ts`               | `/materials`, `/materials/names`              |
 | Piezas             | `parts/api/parts.{db,mocks}.ts`                                | `/factories/{id}/parts`, `/factories/{id}/parts/without-drawing` |
+| Archivos           | `files/api/files.{db,mocks}.ts` y `files/api/mock-assets/`     | `/files/{id}`, `/files/{id}/preview`, `/files/{id}/printable`, `/files/{id}/download` |
 
 ## Reglas
 
@@ -233,7 +234,8 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   siete cotizaciones (`quotations.db.ts`; el id sale del orden de la semilla:
   1 = COT-121-1 Borrador con un ítem y condición de pago, 2 = COT-120-1 Cotizado,
   3 = COT-120-2 Borrador sin condición de pago, 7 = COT-116-1 Borrador sin ítems).
-  Los archivos de la documentación vienen sin vista previa (`NO_PREVIEW`).
+  Los archivos de la documentación vienen procesados (`READY`), salvo los que
+  prueban otro estado (ver "Archivos").
 - **Agregados para las condiciones comerciales (HU-14.3), que no están en el
   prototipo:** las solicitudes COT-113 (EDASA, "30 días fecha factura") y COT-112
   (Metalúrgica Tecnovial, sin condición de pago), cada una con un borrador sin
@@ -274,6 +276,29 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   pieza (§3.15, "Archivo y pieza"). Los de los ítems de la semilla ya son de la
   pieza de su ítem: "P-450 rev B Brida ciega.pdf" de COT-120 no se puede vincular
   a otra pieza (escenario 59).
+- **Archivos (DTC-245, §3.15):** los archivos son los de `requests.db.ts`;
+  `files.db.ts` decide sus derivados y arma las URLs. No hay conversión: los
+  derivados son ejemplos de `files/api/mock-assets/`, uno por clase (todos los
+  planos muestran el mismo plano de dos hojas, todos los PDF de pedido el mismo
+  pedido, todos los 3D la misma camisa y todas las fotos la misma pieza). Los CAD
+  (STEP, IGES, SLDPRT) usan el GLB con Draco, salvo `brida-p450.step`, que usa el
+  GLB sin Draco, como STL y OBJ: así el visor prueba los dos caminos.
+  - **URLs "firmadas":** el archivo de ejemplo que sirve Vite con los parámetros de
+    S3 y una firma distinta en cada respuesta, para que la pantalla nunca reutilice
+    una (D-84). Las miniaturas también se firman en cada respuesta (`presentFile`,
+    que usan los mocks de solicitudes y cotizaciones).
+  - **Estados de la semilla:** COT-121 tiene "P-4501 Camisa bomba.pdf" en
+    `PROCESSING` (pasa a `READY` a la segunda consulta de `GET /files/{id}`) y el
+    `.step` de la camisa, vinculado al ítem de COT-121-1; COT-120 tiene
+    `brida-p450.step` con PDF imprimible (`hasPrintable`); COT-119 y COT-116 tienen
+    un archivo `NO_PREVIEW` (la conversión falló).
+  - **Descarga del original:** no hay originales guardados. Un PDF o una imagen se
+    descargan con el archivo de ejemplo de su clase; un DWG, DXF o 3D, con un texto
+    que lo explica. La URL es un `blob:` para que el navegador lo guarde con el
+    nombre original (en S3 lo hace `response-content-disposition`).
+  - **Errores:** quien no tiene `ERP` ni `EC` recibe `404 FILE_NOT_FOUND` (D-88);
+    `/preview` responde `409 PREVIEW_NOT_READY` o `PREVIEW_NOT_AVAILABLE` según el
+    estado. Los `message` son propios: la pantalla decide por `code`.
 - **Materiales y proveedores:** `materials.db.ts` existe porque el mock de ítems
   valida el material y devuelve su nombre y calidad. En `suppliers.db.ts`, los
   proveedores 7 a 12 son los del prototipo (`semilla().prov`), con un solo tipo

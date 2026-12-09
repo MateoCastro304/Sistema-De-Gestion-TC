@@ -32,6 +32,7 @@ frontend/src/
 │   ├── requests/           # Solicitudes de cotización
 │   ├── quotations/         # Cotizaciones (incluye pages/wizard/)
 │   ├── parts/              # Piezas e historial por número de plano
+│   ├── files/              # Miniaturas, visores, descarga e impresión de archivos
 │   ├── work-orders/        # Órdenes de trabajo
 │   └── reports/            # Reportes y estadísticas
 │
@@ -67,7 +68,7 @@ Las carpetas vacías se mantienen con un `.gitkeep` para que la estructura exist
 
 - **Con pantallas, mocks y tests:** `auth` y todos los de `catalogs/` (`panels`, `categories`, `customers`, `suppliers`, `employees`, `users`, `process-types` y `materials`).
 - **Con las primeras pantallas:** `quotations` (CU-14 Registrar cotización: "Cotizar" y la carga del borrador; CU-14.1 Registrar ítem de cotización: el alta, la modificación y la baja de ítems; CU-14.3 Aplicar condiciones comerciales; ver [su README](../../frontend/src/features/quotations/README.md)) y `requests` (por ahora solo la consulta de una solicitud, `GET /quotation-requests/{id}`, que usa la cotización; las pantallas son de HU-13).
-- **Sin pantallas propias:** `parts`, con las búsquedas de piezas (por número de plano y sin plano) que usa la carga del ítem de cotización (CU-14.1). El historial de una pieza (CU-16) es de otra historia.
+- **Sin pantallas propias:** `parts`, con las búsquedas de piezas (por número de plano y sin plano) que usa la carga del ítem de cotización (CU-14.1). El historial de una pieza (CU-16) es de otra historia. Y `files` (DTC-245): la miniatura de un archivo, la ventana "Ver en grande" con los visores de PDF (pdf.js), 3D (three.js) e imagen, "Descargar original" e "Imprimir"; la usan "Plano del ítem" y la documentación de la solicitud en la cotización ([su README](../../frontend/src/features/files/README.md)).
 - **Solo el esqueleto:** `work-orders` y `reports`.
 
 ### 1.1 Roles y permisos (`domain/roles.ts`)
