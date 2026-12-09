@@ -3,6 +3,13 @@ import { QuoteItem, ItemChanges, ItemPricing, NewItemProps } from './quote-item.
 import { ItemCatalog } from '../ports/catalog-directory.port';
 import { QuotationNotDraft } from '../errors/quotation-not-draft.error';
 import { QuoteItemNotFound } from '../errors/quote-item-not-found.error';
+import { QuotationWithoutItems } from '../errors/quotation-without-items.error';
+import { QuotingValidationError } from '../errors/quoting-validation.error';
+import {
+  CommercialConditions,
+  FOREIGN_ITEM_MESSAGE,
+  ItemDiscountEntry,
+} from '../value-objects/commercial-conditions.vo';
 
 export type QuotationStatus = 'DRAFT' | 'QUOTED' | 'EXPIRED' | 'AWARDED' | 'PARTIALLY_AWARDED';
 export type QuotationCurrency = 'ARS' | 'USD';
@@ -28,9 +35,11 @@ export class Quotation {
     private readonly _factoryId: number,
     private readonly _status: QuotationStatus,
     private readonly _currency: QuotationCurrency,
-    private readonly _generalDiscountPercentage: number | null,
-    private readonly _downPaymentPercentage: number | null,
+    private _generalDiscountPercentage: number | null,
+    private _downPaymentPercentage: number | null,
     private _items: QuoteItem[],
+    private _paymentTerms: string | null,
+    private _generalDiscountReason: string | null,
   ) {}
 
   static reconstruct(props: {
@@ -42,6 +51,8 @@ export class Quotation {
     generalDiscountPercentage: number | null;
     downPaymentPercentage: number | null;
     items: QuoteItem[];
+    paymentTerms?: string | null;
+    generalDiscountReason?: string | null;
   }): Quotation {
     return new Quotation(
       props.id,
@@ -52,6 +63,8 @@ export class Quotation {
       props.generalDiscountPercentage,
       props.downPaymentPercentage,
       [...props.items],
+      props.paymentTerms ?? null,
+      props.generalDiscountReason ?? null,
     );
   }
 
@@ -87,6 +100,28 @@ export class Quotation {
     this.assertDraft();
     this._items = this._items.filter((candidate) => candidate !== item);
     return item;
+  }
+
+  /**
+   * Registra o reemplaza las condiciones comerciales (CU-14.3): lo que no llega queda quitado. Primero se revisan
+   * los ítems de los descuentos, después que sea un borrador y que tenga ítems.
+   */
+  applyCommercialConditions(conditions: CommercialConditions): void {
+    const discounts = conditions.getItemDiscounts();
+    this.assertDiscountedItems(discounts);
+    this.assertDraft();
+    if (this._items.length === 0) {
+      throw new QuotationWithoutItems();
+    }
+
+    this._paymentTerms = conditions.getPaymentTerms();
+    this._generalDiscountPercentage = conditions.getGeneralDiscount()?.percentage ?? null;
+    this._generalDiscountReason = conditions.getGeneralDiscount()?.reason ?? null;
+    this._downPaymentPercentage = conditions.getDownPaymentPercentage();
+    for (const item of this._items) {
+      const discount = discounts.find((candidate) => candidate.itemId === item.getId());
+      item.applyDiscount(discount ? { percentage: discount.percentage, reason: discount.reason } : null);
+    }
   }
 
   getItem(itemId: number): QuoteItem {
@@ -145,7 +180,28 @@ export class Quotation {
   getDownPaymentPercentage(): number | null {
     return this._downPaymentPercentage;
   }
+  getPaymentTerms(): string | null {
+    return this._paymentTerms;
+  }
+  getGeneralDiscountReason(): string | null {
+    return this._generalDiscountReason;
+  }
   getItems(): QuoteItem[] {
     return [...this._items];
+  }
+
+  /** Cada descuento es de un ítem de esta cotización y no se repite. Un ítem ajeno se informa antes. */
+  private assertDiscountedItems(discounts: ItemDiscountEntry[]): void {
+    const own = new Set(this._items.map((item) => item.getId()));
+    const foreign = discounts.findIndex((discount) => !own.has(discount.itemId));
+    if (foreign !== -1) {
+      throw new QuotingValidationError(`itemDiscounts[${foreign}].itemId`, FOREIGN_ITEM_MESSAGE);
+    }
+    const repeated = discounts.findIndex(
+      (discount, index) => discounts.findIndex((other) => other.itemId === discount.itemId) !== index,
+    );
+    if (repeated !== -1) {
+      throw new QuotingValidationError(`itemDiscounts[${repeated}].itemId`, 'Cada ítem admite un solo descuento.');
+    }
   }
 }

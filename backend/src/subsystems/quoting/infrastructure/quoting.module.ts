@@ -7,6 +7,7 @@ import { CustomersModule } from '../../customers/infrastructure/customers.module
 import { FilesModule } from '../../files/infrastructure/files.module';
 import { SuppliersModule } from '../../supplier/infrastructure/suppliers.module';
 import { TechnicalCatalogModule } from '../../technical-catalog/infrastructure/technical-catalog.module';
+import { ApplyCommercialConditions } from '../core/application/use-cases/apply-commercial-conditions.use-case';
 import { GetQuotationDetail } from '../core/application/use-cases/get-quotation-detail.use-case';
 import { ListQuotationResponsibles } from '../core/application/use-cases/list-quotation-responsibles.use-case';
 import { ListQuotations } from '../core/application/use-cases/list-quotations.use-case';
@@ -27,6 +28,7 @@ import { CustomersPartDirectoryAdapter } from './acl/customers-part-directory.ad
 import { CustomersRequesterDirectoryAdapter } from './acl/customers-requester-directory.adapter';
 import { IdentityStaffDirectoryAdapter } from './acl/identity-staff-directory.adapter';
 import { FilesItemDocumentsAdapter } from './acl/files-item-documents.adapter';
+import { CommercialConditionsController } from './http/controllers/commercial-conditions.controller';
 import { FactoryPartsController } from './http/controllers/factory-parts.controller';
 import { QuotationItemsController } from './http/controllers/quotation-items.controller';
 import { QuotationResponsiblesController } from './http/controllers/quotation-responsibles.controller';
@@ -35,16 +37,18 @@ import { PrismaQuotationHeaderReader } from './persistence/prisma/prisma-quotati
 import { PrismaQuotationListReader } from './persistence/prisma/prisma-quotation-list.reader';
 import { PrismaQuotationRepository } from './persistence/prisma/prisma-quotation.repository';
 
-/** Cotizaciones: su consulta, su lectura, sus ítems y la búsqueda de las piezas de la fábrica (CU-14.1). */
+/** Cotizaciones: su consulta, su lectura, sus ítems, sus condiciones comerciales y la búsqueda de las piezas de la fábrica. */
 @Module({
   imports: [CustomersModule, FilesModule, IdentityModule, SuppliersModule, TechnicalCatalogModule],
   controllers: [
     QuotationsController,
     QuotationResponsiblesController,
     QuotationItemsController,
+    CommercialConditionsController,
     FactoryPartsController,
   ],
   providers: [
+    ApplyCommercialConditions,
     GetQuotationDetail,
     ListQuotationResponsibles,
     ListQuotations,

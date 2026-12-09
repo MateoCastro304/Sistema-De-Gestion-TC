@@ -65,7 +65,7 @@ El backend es un **monolito modular**. El código de negocio vive en `backend/sr
 | `technical-catalog` | Materiales, tipos de proceso, tipo de cambio y parámetros del negocio | Implementado |
 | `supplier` | Proveedores | Implementado |
 | `identity` | Usuarios, roles, sesiones y empleados | Contratado en el Sprint 2 |
-| `quoting` | Solicitudes, cotizaciones e ítems | En implementación: consulta de cotizaciones (lista con filtros y responsables), ítems de cotización y búsqueda de piezas de la fábrica |
+| `quoting` | Solicitudes, cotizaciones e ítems | En implementación: consulta de cotizaciones (lista con filtros y responsables), ítems de cotización, condiciones comerciales y búsqueda de piezas de la fábrica |
 | `work-orders` | Órdenes de trabajo, ejecución, remitos y facturas | Propuesto |
 | `reporting` | Reportes y consultas gerenciales, solo lectura | Propuesto |
 | `files` | Archivos y su almacenamiento en S3 | En implementación, mínimo: asociar archivos a una pieza y describirlos |

@@ -35,6 +35,8 @@ export class QuotationPrismaMapper {
       currency: row.currency,
       generalDiscountPercentage: numOrNull(row.generalDiscountPercentage),
       downPaymentPercentage: numOrNull(row.downPaymentPercentage),
+      paymentTerms: row.paymentTerms,
+      generalDiscountReason: row.generalDiscountReason,
       items: row.items.map((item) => QuotationPrismaMapper.itemToDomain(item)),
     });
   }
@@ -185,10 +187,14 @@ export class QuotationPrismaMapper {
     };
   }
 
-  /** Columnas de los totales de la cotización. */
+  /** Columnas de la cotización: sus condiciones comerciales y los totales que resultan. */
   static totalsColumns(quotation: Quotation) {
     const totals = quotation.totals();
     return {
+      paymentTerms: quotation.getPaymentTerms(),
+      generalDiscountPercentage: quotation.getGeneralDiscountPercentage(),
+      generalDiscountReason: quotation.getGeneralDiscountReason(),
+      downPaymentPercentage: quotation.getDownPaymentPercentage(),
       subtotal: totals.subtotal,
       generalDiscountAmount: totals.generalDiscountAmount,
       itemDiscountsAmount: totals.itemDiscountsAmount,
