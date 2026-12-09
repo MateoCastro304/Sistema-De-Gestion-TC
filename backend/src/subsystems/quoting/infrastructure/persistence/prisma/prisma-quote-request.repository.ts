@@ -19,6 +19,9 @@ export class PrismaQuoteRequestRepository extends QuoteRequestRepository {
   /** Cada intento fallido implica que otra alta confirmó: alcanza para esa cantidad de altas simultáneas. */
   private static readonly MAX_NUMBER_ATTEMPTS = 20;
 
+  /** El mayor valor de una columna entera de PostgreSQL. */
+  private static readonly MAX_ID = 2_147_483_647;
+
   constructor(private readonly clients: PrismaClientProvider) {
     super();
   }
@@ -46,6 +49,9 @@ export class PrismaQuoteRequestRepository extends QuoteRequestRepository {
   }
 
   async findById(id: number): Promise<QuoteRequest | null> {
+    // Un id que no entra en la columna no existe; consultarlo haría fallar la base.
+    if (Math.abs(id) > PrismaQuoteRequestRepository.MAX_ID) return null;
+
     const row = await this.clients.current().quoteRequest.findUnique({ where: { id }, include: { status: true } });
     return row ? QuoteRequestPrismaMapper.toDomain(row) : null;
   }

@@ -71,6 +71,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     } else {
       // Bug o fallo de infraestructura: el detalle va al log, no al cliente.
       this.logger.error(exception instanceof Error ? exception.stack : String(exception));
+      extra = { code: 'INTERNAL_SERVER_ERROR' };
     }
 
     response.status(statusCode).json({

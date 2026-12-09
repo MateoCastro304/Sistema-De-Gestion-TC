@@ -70,8 +70,13 @@ describe('AllExceptionsFilter', () => {
     (exception) => {
       const body = bodyOf(exception);
 
-      expect(body).toMatchObject({ statusCode: 500, error: 'Internal Server Error', message: 'Unexpected error.' });
-      expect(body).not.toHaveProperty('code');
+      expect(body).toMatchObject({
+        statusCode: 500,
+        error: 'Internal Server Error',
+        code: 'INTERNAL_SERVER_ERROR',
+        message: 'Unexpected error.',
+      });
+      expect(body).not.toHaveProperty('details');
     },
   );
 
