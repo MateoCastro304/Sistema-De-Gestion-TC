@@ -6,7 +6,7 @@ Diferencias entre documentos detectadas durante la reorganización de la documen
 
 | # | Inconsistencia | Estado |
 |---|---|---|
-| DOC-01 | Estados de los ADR: encabezados, texto de la decisión y tabla de arquitectura | Abierta |
+| DOC-01 | Estados de los ADR: encabezados, texto de la decisión y tabla de arquitectura | Abierta (la tabla de arquitectura se corrigió el 08/12/2026; quedan encabezados y texto) |
 | DOC-02 | Frecuencia de respaldos: RNF14 frente a ADR-009 | Abierta |
 | DOC-03 | Formato del informe de cotización: RN30 frente a ADR-004 | Abierta |
 | DOC-04 | Referencias a reglas en ADR-008 | Abierta |
@@ -16,8 +16,8 @@ Diferencias entre documentos detectadas durante la reorganización de la documen
 | DOC-08 | Decisiones `D-xx` sin catálogo y con identificadores repetidos | Abierta |
 | DOC-09 | Archivos citados que no existen en el repositorio | Abierta |
 | DOC-10 | Ítems de documentación del backlog de ingeniería | Abierta |
-| DOC-11 | `make migrate` documentado pero inexistente en el `Makefile` | Corregido en SETUP; abierta en `infrastructure/docker/README.md` |
-| DOC-12 | Módulos del backend: arquitectura frente al código | Abierta |
+| DOC-11 | `make migrate` documentado pero inexistente en el `Makefile` | Resuelta (08/12/2026) |
+| DOC-12 | Módulos del backend: arquitectura frente al código | Resuelta (08/12/2026) |
 | DOC-13 | Política de contraseña: RNF08 frente a `POST /users` | Decidida en el contrato (D-56) |
 | DOC-14 | Unidad del material: HU-14.1 y RN14 frente al prototipo V3.1 | Decidida en el contrato (D-62) |
 | DOC-15 | Estado `PteCotizacion` en la funcionalidad de cotizaciones | Abierta |
@@ -28,6 +28,19 @@ Diferencias entre documentos detectadas durante la reorganización de la documen
 | DOC-20 | Alta de proveedores por el Jefe de Taller: matriz de permisos frente a lo implementado | Abierta |
 | DOC-21 | Formatos de la documentación: HU-13, CU-13 y RNF17 frente al flujo de vistas previas | Decidida en el contrato (D-59) |
 | DOC-22 | Documentación de una solicitud cancelada: HU-13 frente a la subida previa | Resuelta (05/12/2026): la documentación se sube después del alta (D-57, D-87) |
+| DOC-23 | Foto de la pieza sin plano: HU-14.1 y CU-14.1 frente al prototipo V3.2 | Abierta (punto abierto P-02 del contrato) |
+| DOC-24 | Dueño de la tabla `part`: ADR-015 frente a ADR-014 y el código | Abierta |
+| DOC-25 | Modelo de sesión y RBAC: ADR-005 frente al código y el contrato | Abierta |
+| DOC-26 | Fuente de verdad del contrato de la API: `CONTRIBUTING.MD` frente a `CLAUDE.md` | Abierta |
+| DOC-27 | Patrón de nombres de rama: `CONTRIBUTING.MD` frente a `CLAUDE.md` | Abierta |
+| DOC-28 | Proceso de PR: `CONTRIBUTING.MD` frente a ADR-010 | Abierta |
+| DOC-29 | Estado de `identity`: ADR-014 frente al código | Abierta |
+| DOC-30 | Decisiones pendientes ya resueltas en el código: DA-04 y DA-07 de `backend.md` | Abierta |
+| DOC-31 | Dos matrices de permisos en el dominio | Abierta |
+| DOC-32 | Variables de entorno de seguridad fuera de los `.env.example` | Abierta |
+| DOC-33 | Links rotos en `docs/dominio/` | Abierta |
+| DOC-34 | Comandos y rutas viejos en ADR-010, `CONTRIBUTING.MD`, la plantilla de PR y la suite de integración | Abierta |
+| DOC-35 | Stack del `CLAUDE.md` frente a lo implementado | Abierta |
 
 ---
 
@@ -39,6 +52,8 @@ Diferencias entre documentos detectadas durante la reorganización de la documen
 - La tabla de [arquitectura](../arquitectura/overview.md#decisiones-de-arquitectura-adr) muestra ADR-001 a 006 y ADR-009 como **Aprobado**, y no incluye ADR-010 (**Aceptado**, implementado parcialmente).
 
 **A resolver:** confirmar el estado de cada ADR y alinear encabezado, texto y tabla.
+
+> **Tabla corregida el 08/12/2026.** Las tablas de ADR de [overview.md](../arquitectura/overview.md#decisiones-de-arquitectura-adr) y [backend.md](../arquitectura/backend.md#decisiones-relevantes) ya no copian estados: el estado de cada decisión está solo en el encabezado de su ADR. Sigue abierta la diferencia entre el encabezado y el texto de la decisión (primer punto). Ver también AUD-37 en la [auditoría DevOps](devops/auditoria-devops.md).
 
 ## Requisitos y ADR
 
@@ -108,9 +123,13 @@ El `Makefile` solo define `migrate-dev`, `migrate-deploy` y `migrate-create` (`m
 
 **A resolver:** actualizar ese README o agregar el target `migrate` al `Makefile`.
 
+> **Resuelta el 08/12/2026.** El README de Docker usa `make migrate-dev` y `make migrate-create`, y explica que el contenedor `migrate` aplica las migraciones solo al levantar el entorno.
+
 ### DOC-12 · Módulos del backend
 
 La [arquitectura](../arquitectura/overview.md#backend) lista los módulos `identity`, `customers`, `employees`, `supplier` y `technicalCatalog`; `backend/src/` contiene hoy `categories`, `customers`, `factory`, `suppliers`, `health`, `config` y `shared`.
+
+> **Resuelta el 08/12/2026.** `overview.md` ya no tiene tabla de módulos: remite a la [tabla de subsistemas de backend.md](../arquitectura/backend.md#subsistemas), que coincide con `backend/src/subsystems/`. El texto de [ADR-014](../decisiones/014-subsistemas.md) que cita la tabla vieja (líneas 18 y 73) es normativo y no se tocó.
 
 ## Sprint 3 (contrato V3)
 
@@ -162,3 +181,88 @@ La [matriz de permisos](../dominio/Matriz%20de%20permisos.md) da al JT el alta d
 
 [HU-14.1](../dominio/historias-de-usuario/sprint3/hu-14.1-registrar-item-de-cotizacion.md) (escenario 11) y [CU-14.1](../dominio/04-actores-y-casos-de-uso.md) (A3) muestran la foto de las piezas sin plano para elegirlas. El prototipo V3.2 la muestra solo si la pieza tiene una. El contrato no le da foto a la pieza y deja el origen como punto abierto (P-02, D-63): la pantalla muestra la tarjeta sin imagen hasta que se defina.
 
+## Auditoría DevOps (08/12/2026)
+
+Detectadas en la [auditoría DevOps](devops/auditoria-devops.md) (Anexo F.5 y AUD-19) y verificadas contra el repositorio al corregir la documentación descriptiva. Los documentos normativos citados no se modificaron.
+
+### DOC-24 · Dueño de la tabla `part`
+
+[ADR-015](../decisiones/015-archivos-de-cotizacion.md) (línea 36) llama a `part` «una tabla de `quoting`». [ADR-014](../decisiones/014-subsistemas.md) (línea 51) la asigna a `customers`, y el código la tiene en ese subsistema.
+
+**A resolver:** corregir ADR-015 (AUD-37).
+
+### DOC-25 · Modelo de sesión y RBAC
+
+[ADR-005](../decisiones/005-autentication.md) propone JWT «sin estado en el servidor» (línea 20) y «RBAC basado en roles (no permisos granulares)» (línea 54), y habla de 7 roles (línea 11). El código y el [contrato vigente](../api-contract/) (§4) usan sesiones de servidor (`user_session`), refresh token rotativo y permisos por rol (`permission`, `role_permission`), con seis roles.
+
+**A resolver:** reemplazar ADR-005 por un ADR que registre lo implementado (AUD-37, AUD-38). Relacionada con DOC-05.
+
+### DOC-26 · Fuente de verdad del contrato de la API
+
+[CONTRIBUTING.MD](../CONTRIBUTING.MD) (línea 70) dice que «el contrato OpenAPI es la fuente de verdad», y [backend/test/README.md](../../backend/test/README.md) (líneas 12 y 59) escribe las pruebas contra el OpenAPI. `.claude/CLAUDE.md` y `.claude/rules/docs.md` dicen que manda el contrato Markdown vigente (`API_CONTRACT_SPRINT_<n>.md`) y que el OpenAPI no se consulta.
+
+**A resolver:** decisión del equipo, con ADR (AUD-39). Mientras tanto, la documentación descriptiva enlaza a los dos sin decir cuál manda.
+
+### DOC-27 · Patrón de nombres de rama
+
+[CONTRIBUTING.MD](../CONTRIBUTING.MD) (línea 14) define `<type>/-<short-description>`, con un guion de más. `.claude/CLAUDE.md` define `feature/DTC-<xx>-<slug-en-inglés>-<frontend|backend>` para las HU.
+
+**A resolver:** un solo patrón, en `CONTRIBUTING.MD`, que cubra las HU y el trabajo sin HU (documentación, CI, infraestructura).
+
+### DOC-28 · Proceso de PR
+
+[CONTRIBUTING.MD](../CONTRIBUTING.MD) (líneas 51-56) pide PR con revisión «al subir cambios a main». [ADR-010](../decisiones/010-continuous-integration.md) (línea 15) establece que `develop` recibe pushes directos, sin PR. `CONTRIBUTING.MD` no menciona `develop`.
+
+**A resolver:** describir en `CONTRIBUTING.MD` el flujo `develop` → `main` que fija ADR-010, o cambiar el ADR.
+
+### DOC-29 · Estado de `identity`
+
+[ADR-014](../decisiones/014-subsistemas.md) (línea 32) marca `identity` como «Contratado en el Sprint 2, sin implementar»; [backend.md](../arquitectura/backend.md#subsistemas) dice «Contratado en el Sprint 2». El subsistema está implementado (`backend/src/subsystems/identity/`: sesión, usuarios, roles y empleados).
+
+**A resolver:** actualizar ADR-014 (AUD-37) y la fila de `backend.md`.
+
+### DOC-30 · Decisiones pendientes ya resueltas en el código
+
+[backend.md](../arquitectura/backend.md#decisiones-pendientes) lista como pendientes DA-04 (dónde viven los guards y cómo se verifica la sesión) y DA-07 (reforzar ESLint contra imports entre subsistemas). El código ya tiene los guards de sesión y `PermissionsGuard` en `identity`, y las fronteras entre subsistemas las controla `.claude/hooks/fronteras.mjs`.
+
+**A resolver:** confirmar si las dos decisiones están cerradas y, si lo están, registrarlas (en `backend.md` o en un ADR) y quitarlas de pendientes. No se actualizaron de paso porque `.claude/rules/docs.md` lo prohíbe para las decisiones que enuncian estos documentos.
+
+### DOC-31 · Dos matrices de permisos
+
+[07-matriz-rbac.md](../dominio/07-matriz-rbac.md) y [Matriz de permisos.md](../dominio/Matriz%20de%20permisos.md) describen los mismos permisos. DOC-05 ya registra una diferencia entre ellas (CU-55 y CU-56), resuelta a favor de la segunda.
+
+**A resolver:** una sola matriz; la otra se elimina o pasa a ser una vista derivada.
+
+### DOC-32 · Variables de entorno de seguridad
+
+[CONTRIBUTING.MD](../CONTRIBUTING.MD) (línea 62) exige que toda variable nueva figure en los `.env.example`. `backend/src/config/env.validation.ts` valida `TRUST_PROXY`, `COOKIE_*`, `SESSION_INACTIVITY_TTL`, `BCRYPT_COST` y `LOGIN_LOCK_*`, que no están en `infrastructure/docker/.env.example` ni en `backend/.env.example`.
+
+**A resolver:** agregarlas a los ejemplos y documentarlas (AUD-04).
+
+### DOC-33 · Links rotos en `docs/dominio/`
+
+26 links relativos de `docs/dominio/` apuntan a archivos que no existen (verificado el 08/12/2026):
+
+- [08-glosario.md](../dominio/08-glosario.md): 24. Se movió de `docs/` a `docs/dominio/` sin ajustar las rutas: los links a `dominio/<archivo>.md` tienen que perder el prefijo `dominio/`, y `conceptos-transversales/` pasa a ser `../conceptos-transversales/`.
+- [00-indice-y-convenciones.md](../dominio/00-indice-y-convenciones.md) (línea 12) y [01-introduccion-alcance.md](../dominio/01-introduccion-alcance.md) (línea 116): `../glosario.md` pasa a ser `08-glosario.md`.
+
+**A resolver:** corregir las rutas. Es un cambio mecánico, sin efecto sobre las reglas, pero `docs/dominio/` es normativo y necesita autorización.
+
+### DOC-34 · Comandos y rutas viejos en ADR-010, `CONTRIBUTING.MD`, la plantilla de PR y la suite de integración
+
+| Dónde | Qué dice | Realidad |
+| --- | --- | --- |
+| [ADR-010](../decisiones/010-continuous-integration.md), líneas 69 y 97 | `make test-int` | El target es `make backend-test-int` |
+| [pendientes-actuales.md](pendientes-actuales.md), línea 54 | `make test-int` y `make test-api` | `make backend-test-int`; `test-api` no existe |
+| [ADR-010](../decisiones/010-continuous-integration.md), línea 34 | `docs/openapi/openapi.yaml` | `docs/api-contract/openapi/openapi.yaml` |
+| [CONTRIBUTING.MD](../CONTRIBUTING.MD), línea 70 | `openapi/` | `docs/api-contract/openapi/` (ver también DOC-26) |
+| `.github/PULL_REQUEST_TEMPLATE.md`, línea 13 | `docs/openapi/` | `docs/api-contract/openapi/` |
+| [backend/test/README.md](../../backend/test/README.md), línea 12 | `docs/openapi/` | `docs/api-contract/openapi/` |
+
+**A resolver:** corregir las rutas y los nombres de los targets (AUD-19, ítems 15 y 16).
+
+### DOC-35 · Stack del `CLAUDE.md`
+
+`.claude/CLAUDE.md` (líneas 3-5) presenta como parte del sistema un «servicio auxiliar de PDF en Python» y S3. No hay ningún archivo Python en el repositorio, y el almacenamiento solo existe en desarrollo (SeaweedFS). Los dos están planificados ([ADR-004](../decisiones/004-generate-pdf.md), [ADR-009](../decisiones/009-deploy-infrastructure.md)).
+
+**A resolver:** marcarlos como planificados en el `CLAUDE.md` (AUD-19, ítem 18).
