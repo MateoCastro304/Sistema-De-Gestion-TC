@@ -4,7 +4,6 @@ import { Quotation, QuotationDetails } from './quotation.entity';
 import { NewItemProps, QuoteItem } from './quote-item.entity';
 import { QuotationNotDraft } from '../errors/quotation-not-draft.error';
 import { PaymentTermsRequired } from '../errors/payment-terms-required.error';
-import { QuotationWithoutItems } from '../errors/quotation-without-items.error';
 import { QuoteItemNotFound } from '../errors/quote-item-not-found.error';
 import { QuotationWithoutItems } from '../errors/quotation-without-items.error';
 import { CommercialConditions, CommercialConditionsInput } from '../value-objects/commercial-conditions.vo';
@@ -75,6 +74,7 @@ describe('Quotation', () => {
       downPayment: number | null;
       items: QuoteItem[];
       details: Partial<QuotationDetails>;
+      paymentTerms: string | null;
     }> = {},
   ) =>
     Quotation.reconstruct({
@@ -86,6 +86,7 @@ describe('Quotation', () => {
       generalDiscountPercentage: overrides.general ?? null,
       downPaymentPercentage: overrides.downPayment ?? null,
       items: overrides.items ?? [],
+      paymentTerms: overrides.paymentTerms ?? null,
       details: aDraftDetails(overrides.details),
     });
 
@@ -258,7 +259,7 @@ describe('Quotation', () => {
 
   describe('issue()', () => {
     const issuable = (overrides: Parameters<typeof aQuotation>[0] = {}) =>
-      aQuotation({ items: [anItem(1)], details: { paymentTerms: '50 % anticipo' }, ...overrides });
+      aQuotation({ items: [anItem(1)], paymentTerms: '50 % anticipo', ...overrides });
 
     it('pasa a cotizada, registra la fecha y fija el vencimiento en días hábiles (RN29)', () => {
       const quotation = issuable();
@@ -285,14 +286,14 @@ describe('Quotation', () => {
     });
 
     it('rechaza una cotización sin condición de pago', () => {
-      const quotation = issuable({ details: { paymentTerms: null } });
+      const quotation = issuable({ paymentTerms: null });
 
       expect(() => quotation.issue('2026-11-20')).toThrow(PaymentTermsRequired);
       expect(quotation.getStatus()).toBe('DRAFT');
     });
 
     it('sin ítems y sin condición de pago, prevalece la falta de ítems', () => {
-      const quotation = aQuotation({ items: [], details: { paymentTerms: null } });
+      const quotation = aQuotation({ items: [], paymentTerms: null });
 
       expect(() => quotation.issue('2026-11-20')).toThrow(QuotationWithoutItems);
     });
@@ -300,7 +301,8 @@ describe('Quotation', () => {
     it('rechaza emitir otra vez y no cambia las fechas', () => {
       const quotation = issuable({
         status: 'QUOTED',
-        details: { paymentTerms: 'x', quotedAt: '2026-11-01', expiresAt: '2026-11-10' },
+        paymentTerms: 'x',
+        details: { quotedAt: '2026-11-01', expiresAt: '2026-11-10' },
       });
 
       expect(() => quotation.issue('2026-11-20')).toThrow(QuotationNotDraft);
@@ -313,6 +315,8 @@ describe('Quotation', () => {
     it('acepta un borrador y rechaza una cotización emitida (RN31)', () => {
       expect(() => aQuotation().assertDeletable()).not.toThrow();
       expect(() => aQuotation({ status: 'QUOTED' }).assertDeletable()).toThrow(QuotationNotDraft);
+    });
+  });
 
   describe('applyCommercialConditions()', () => {
     const conditions = (input: Omit<CommercialConditionsInput, 'paymentTerms'> = {}) =>

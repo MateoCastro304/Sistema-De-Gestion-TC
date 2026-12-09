@@ -8,6 +8,5 @@ export const aDraftDetails = (overrides: Partial<QuotationDetails> = {}): Quotat
   general: GeneralData.reconstruct({ exchangeRate: 1050, validityDays: 7, notes: null }),
   quotedAt: null,
   expiresAt: null,
-  paymentTerms: null,
   ...overrides,
 });

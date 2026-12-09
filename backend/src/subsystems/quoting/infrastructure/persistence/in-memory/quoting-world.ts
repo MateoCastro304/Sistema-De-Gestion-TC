@@ -79,7 +79,8 @@ export class QuotingWorld {
         generalDiscountPercentage: null,
         downPaymentPercentage: null,
         items,
-        details: aDraftDetails({ paymentTerms: overrides.paymentTerms ?? null }),
+        paymentTerms: overrides.paymentTerms ?? null,
+        details: aDraftDetails(),
       }),
     );
   }

@@ -36,7 +36,6 @@ export class QuotationInMemoryRepository implements QuotationRepository {
         general: draft.general,
         quotedAt: null,
         expiresAt: null,
-        paymentTerms: null,
       },
     });
     this.quotations.set(created.getId(), created);
@@ -74,7 +73,6 @@ export class QuotationInMemoryRepository implements QuotationRepository {
         }),
         quotedAt: quotation.getQuotedAt(),
         expiresAt: quotation.getExpiresAt(),
-        paymentTerms: quotation.getPaymentTerms(),
       },
     });
     this.quotations.set(saved.getId(), saved);

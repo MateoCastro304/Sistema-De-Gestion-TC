@@ -8,7 +8,7 @@ Abreviaturas de archivo (unitarios bajo `backend/src/subsystems/quoting/`; integ
 · `UC-<x>` = `core/application/use-cases/<x>.use-case.spec.ts` · `INT-C` = `quotations.int.spec.ts` (`POST`)
 · `INT-M` = `modify-quotation.int.spec.ts` (`PATCH`) · `INT-D` = `delete-quotation.int.spec.ts` (`DELETE`)
 · `INT-I` = `issue-quotation.int.spec.ts` (`issue`) · `INT-G` = `quotation-guards.int.spec.ts` (id, sesión, rol y estado de los 4 endpoints de escritura)
-· `INT-R` = `get-quotation.int.spec.ts` (`GET`).
+· `INT-R` = `get-quotation-detail.int.spec.ts` (`GET`, de HU-14.1/14.3; HU-14 no lo repite).
 
 ## Escenario → test
 
@@ -42,7 +42,7 @@ Cada escenario va **una sola vez**, en el nivel más bajo que lo puede demostrar
 | 11j | U | `UC-create-quotation` › `notes` omitido o `null` se crea igual | ✅ |
 | 11k | → | ya cubierto por `INT-C` › validación › cada `400` verifica que no hay cotización y la solicitud sigue `PENDING` | — |
 | 12 | — | sin test: es del cliente, no llama a la API | — |
-| 13 | I | `INT-R` › borrador con ítems devuelve datos generales, ítems con desglose, condiciones comerciales, totales y solicitud | ✅ |
+| 13 | → | ya cubierto por `INT-R` › para un EC devuelve el detalle completo del borrador, con lo registrado y el vencimiento proyectado | — |
 | 14a | U | `UC-modify-general-data` › actualiza dólar, plazo y notas sin cambiar `code` ni crear otra cotización | ✅ |
 | 14a | I | `INT-M` › `PATCH /quotations/{id}` › `200` y persistencia | ✅ |
 | 14b | I | `INT-M` › `PATCH` › `currency` → `400` "La moneda no se puede modificar" | ✅ |
@@ -74,13 +74,13 @@ Cada escenario va **una sola vez**, en el nivel más bajo que lo puede demostrar
 | 30 | → | ya cubierto por `INT-C` › `POST` › forma del `201` (`quotedAt`/`expiresAt` `null`, `projectedExpiresAt`) | — |
 | 31 | I | `INT-M`, `INT-D` e `INT-I` › un EC distinto del creador modifica, elimina y emite el borrador (D-73) | ✅ |
 | 32 | — | sin test: el sistema no tiene historial de cotizaciones; no hay nada que verificar (RN32) | — |
-| 33 | I | `INT-G` › `quotationId` no entero en `PATCH`, `DELETE` e `issue` (`it.each`) · `INT-R` › id no entero en `GET` | ✅ |
-| 34 | I | `INT-G` › `quotationId` inexistente en `PATCH`, `DELETE` e `issue` (`it.each`) · `INT-R` › inexistente en `GET` | ✅ |
-| 35 | I | `INT-G` › sin sesión en `POST`, `PATCH`, `DELETE` e `issue` (`it.each`) · `INT-R` › sin sesión en `GET` | ✅ |
+| 33 | I | `INT-G` › `quotationId` no entero en `PATCH`, `DELETE` e `issue` (`it.each`) · `INT-R` › 400 `INVALID_PATH_PARAMETER` en `GET` | ✅ |
+| 34 | I | `INT-G` › `quotationId` inexistente en `PATCH`, `DELETE` e `issue` (`it.each`) · `INT-R` › 404 `QUOTATION_NOT_FOUND` en `GET` | ✅ |
+| 35 | I | `INT-G` › sin sesión en `POST`, `PATCH`, `DELETE` e `issue` (`it.each`) · `INT-R` › permisos › sin sesión en `GET` | ✅ |
 | 36 | I | `INT-G` › rol sin `EC` en `POST`, `PATCH`, `DELETE` e `issue` (`it.each`) | ✅ |
-| 37 | I | `INT-R` › `ERP` recibe la cotización sin las claves del desglose de costos | ✅ |
-| 38 | I | `INT-R` › rol sin `ERP` ni `EC` → `403 FORBIDDEN` (`it.each`) | ✅ |
-| 39 | I | `INT-R` › usuario con `ERP` y `EC` recibe el desglose | ✅ |
+| 37 | → | ya cubierto por `INT-R` › para un ERP omite el desglose de costos de cada ítem | — |
+| 38 | → | ya cubierto por `INT-R` › permisos › `JT`, `ER`, `AT` y `AS` → `403 FORBIDDEN` | — |
+| 39 | → | ya cubierto por `INT-R` › con ERP y EC devuelve la versión del EC | — |
 
 Niveles: **U** unitario · **I** integración (lo escribe el autor-tests) · **—** sin test, con motivo · **→** ya
 cubierto, con la cita.
@@ -103,11 +103,11 @@ fuera de alcance).
 | | Previsto | Real |
 | --- | --- | --- |
 | Unitarias | 24 | 54 |
-| Integración | 31 | 32 |
+| Integración | 31 | 25 |
 
 ## Revisión manual
 
 - 5 y 4: dependen del cliente y de `GET /exchange-rate`; se verifican en HU de frontend.
 - 32: se revisa a mano que no exista ninguna escritura de historial en el código nuevo.
 
-Conteo real: cada `it.each` cuenta como una declaración. Unitarias de HU-14: `QuoteRequest` 7, `Quotation` 16 (alta, datos generales, emisión y baja), `GeneralData` 11, casos de uso 19 (crear 7, modificar 3, eliminar 6, emitir 3) y 1 del detalle (`otherItemCount`). Integración: 32 en 6 archivos. Quedan sin test, por decisión, los mensajes de `currency` inválida ('EUR') y de `requestId` no entero o ausente (fijados en código y DTO).
+Conteo real: cada `it.each` cuenta como una declaración. Unitarias de HU-14: `QuoteRequest` 7, `Quotation` 16 (alta, datos generales, emisión y baja), `GeneralData` 11, casos de uso 19 (crear 7, modificar 3, eliminar 6, emitir 3) y 1 del detalle (`otherItemCount`). Integración: 25 en 5 archivos (el `GET` lo cubre `get-quotation-detail.int.spec.ts`). Quedan sin test, por decisión, los mensajes de `currency` inválida ('EUR') y de `requestId` no entero o ausente (fijados en código y DTO).

@@ -49,7 +49,6 @@ export class QuotationPrismaMapper {
         }),
         quotedAt: row.quotedAt ? row.quotedAt.toISOString().slice(0, 10) : null,
         expiresAt: row.expiresAt ? row.expiresAt.toISOString().slice(0, 10) : null,
-        paymentTerms: row.paymentTerms,
       },
     });
   }
