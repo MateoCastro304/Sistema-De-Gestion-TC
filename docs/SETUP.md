@@ -14,6 +14,22 @@ Guía de incorporación: cómo poner en funcionamiento el proyecto localmente de
 
 > El flujo habitual de desarrollo ejecuta el **backend, frontend y PostgreSQL** dentro de Docker. No es necesario instalar Node.js localmente, salvo que quieras ejecutar herramientas del proyecto directamente en tu máquina.
 
+### En Windows: finales de línea
+
+El repositorio guarda todo con finales de línea LF (`.gitattributes`: `* text=auto eol=lf`), y Prettier los exige. Git for Windows trae `core.autocrlf=true`, que puede dejar archivos con CRLF en tu copia de trabajo; `git status` no lo muestra, pero la verificación del backend falla en `format:check`. Después de clonar, desde la raíz del repositorio:
+
+```bash
+git config core.autocrlf false
+```
+
+Para ver si quedaron archivos con CRLF en el disco:
+
+```bash
+git ls-files --eol | grep w/crlf
+```
+
+Si aparece alguno, con `git status` limpio, borralo y volvé a hacer `git checkout -- <archivo>`: git lo reescribe con LF. **Las migraciones de `backend/prisma/migrations/` no se tocan**: Prisma guarda un checksum de cada migración aplicada y cambiarles los finales de línea puede hacer que `make migrate-dev` las tome como modificadas. Prettier no las revisa, así que pueden quedar como están.
+
 ---
 
 ## 2. Inicio rápido
@@ -468,6 +484,7 @@ Nunca incluyas este archivo en un commit del repositorio.
 | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `port is already allocated` | Otro proceso usa uno de los puertos requeridos por los servicios. Cambiá el lado del host del mapeo en `docker-compose.dev.yaml` (por ejemplo `"5433:5432"`); no cambies `PORT` en `.env.dev`. |
 | El backend no puede conectarse a la base de datos | En Docker, no definas `DATABASE_URL` en `.env.dev`: la arma el compose con host `postgres`. Fuera de Docker (`backend/.env`), el host es `localhost`. |
+| `format:check` del backend falla en archivos que no tocaste | Tienen CRLF en tu copia de trabajo (Windows). Ver [En Windows: finales de línea](#en-windows-finales-de-línea). |
 | Falla la validación de entorno al iniciar | El log del backend lista cada variable con su error. Comprobá que estén **todas** las de `.env.example` (`NODE_ENV`, `PORT`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, y `DATABASE_URL` fuera de Docker), que los secretos tengan 32 caracteres o más y que sean **distintos entre sí**. |
 | Error de Prisma porque no encuentra `schema.prisma` | Reconstruí la imagen del backend con `make backend-build` o `make dev-build` si la imagen Docker contiene una compilación desactualizada o incompleta. |
 | Los cambios de código no se reflejan en el backend | Confirmá que el montaje de enlace del backend esté activo en la configuración Compose de desarrollo. |
