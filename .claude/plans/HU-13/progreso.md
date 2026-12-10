@@ -200,6 +200,21 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 - 2026-12-09 — Cerrado el paso 9 y aprobado el paso 10: archivos de integración divididos por caso de uso (máximo 5 `describe`), fake de `FileStoragePort`, factories, escenario 118 (confirmaciones simultáneas contra PostgreSQL) y regla de 24 h o más en la fila 46. Sin ejecutar la integración ni `verificar.mjs` completo; sin migraciones, seeds, commits ni cambios en Prisma o `.env`.
 
+- 2026-12-10 — El encolado de los derivados al confirmar (DOC-25) queda como pendiente externo a HU-13, sujeto a una decisión de arquitectura del equipo (ADR de P-09).
+
+- 2026-12-10 — Documentar la excepción de HU-13 en el orden de validaciones, distinguiendo el comportamiento de los guards de la prioridad del contenido (ver "Orden de las validaciones"). Sin modificar el contrato, sin resolver H5 y sin incorporar todavía los mensajes propuestos para DOC-24.
+
+## Orden de las validaciones
+
+La regla general (`.claude/rules/backend.md`, "Orden de los chequeos", y `docs/arquitectura/backend.md`, "Modelo de errores") es: 401 → 400 de forma → 403 → 404 → 409/422 → 400 de contenido. HU-13 difiere en dos puntos de distinta naturaleza (DOC-26 b):
+
+- **El 403 sale antes que el 400 de forma. No es propio de HU-13.** Los guards de sesión y permisos son globales y NestJS los ejecuta antes que los pipes de validación. Lo impreciso es el texto de la regla general; corregirlo está sin decidir y es del equipo.
+- **El contenido se valida antes que el 404, el 409 y el 422. Es la excepción de HU-13**, según las decisiones del 2026-12-06 y 2026-12-07:
+  - En `POST /quotation-requests`, la fecha, el N.º de pedido y la descripción se validan antes que la fábrica, el encargado y el asignado.
+  - En `POST /quotation-requests/{requestId}/documents`, el nombre, el formato y el tamaño del archivo se validan antes que la existencia y el estado de la solicitud.
+
+El contrato todavía no fija este orden y no se modificó.
+
 ## Pendientes
 
 Siguen abiertos aunque se apruebe el cierre.
@@ -208,6 +223,10 @@ Siguen abiertos aunque se apruebe el cierre.
 
 - H5, **sin decisión**: al reemplazar un `REQUEST_PDF` pendiente, el anterior se borra antes del alta del nuevo (DOC-26 f). El borrado está aprobado; ese orden, no.
 - H2 a H11: sin corrección autorizada.
+
+**Externo a HU-13:**
+
+- Encolado de los derivados al confirmar (DOC-25): requiere una decisión de arquitectura del equipo antes de implementarse. Mientras tanto, los archivos confirmados quedan en `PROCESSING`. La auditoría lo sigue señalando en el punto 3.
 
 **Contrato y comportamiento:**
 
@@ -319,3 +338,4 @@ El **escenario 118** (dos confirmaciones simultáneas del mismo archivo) quedó 
 - 2026-12-10 — Segunda revisión independiente de los puntos 3 y 9: los dos, parcialmente resueltos.
 - 2026-12-10 — Paso 13c: correcciones documentales aprobadas (flujo de subida, dependencia `quoting → identity`, DA-05, archivos de integración, DOC-24 a DOC-26). Sin tocar código, pruebas ni contrato.
 - 2026-12-10 — Paso 14: cierre administrativo aprobado por el desarrollador, con la auditoría sin resolver y sin autorización para mergear. Estados y conteo de `tests.md` actualizados por lectura de las pruebas; tareas previas al merge en A-09. Sin tocar código ni ejecutar pruebas.
+- 2026-12-10 — Correcciones documentales aprobadas: tres frases de `backend/test/README.md`, el encolado (DOC-25) como pendiente externo y el orden de las validaciones. Sin tocar código, pruebas ni contrato; sin ejecutar pruebas ni verificaciones.

@@ -9,7 +9,7 @@ Cada prueba de integración:
 1. **Levanta la aplicación NestJS completa:** `AppModule` con `configureApp()`, la misma configuración HTTP que `main.ts`.
 2. **Hace una petición HTTP real con Supertest**, que recorre controller → caso de uso → dominio → repositorio Prisma → **PostgreSQL real**.
 3. **Verifica en la misma prueba el contrato y la base:**
-   - el contrato: status y forma de la respuesta según `docs/openapi/`;
+   - el contrato: status y forma de la respuesta según el contrato vigente (el `API_CONTRACT_SPRINT_<n>.md` de número más alto en `docs/api-contract/`);
    - la base: qué quedó guardado y qué no.
 
 ## Estructura
@@ -79,11 +79,11 @@ El fake guarda claves y tamaños, no contenido: no comprueba las URL firmadas ni
 - **Rutas sin prefijo:** nginx quita `/api` antes de llegar al backend.
 - **Errores:** se distinguen por `statusCode`, `error` y `details`, nunca por el texto de `message`. La forma esperada es `{ statusCode, error, message, path, timestamp, details? }`.
 - **La base es real:** no se mockean repositorios ni `PrismaService`.
-- **Sin 401 ni 403 por ahora:** todavía no existe el módulo de sesión.
+- **Autenticación:** las pruebas inician sesión con `signInAs` (`shared/harness/auth.ts`). Cada endpoint suma un 401 y, si exige un permiso, un 403 representativos.
 
 ## Las pruebas obedecen al contrato
 
-Donde el backend se desvía del OpenAPI, la prueba queda **en rojo a propósito**. Es una brecha a corregir en el código, no una prueba rota. Nunca se ajusta la prueba al comportamiento actual.
+Donde el backend se desvía del contrato vigente, la prueba queda **en rojo a propósito**. Es una brecha a corregir en el código, no una prueba rota. Nunca se ajusta la prueba al comportamiento actual.
 
 ## Cómo correr
 
