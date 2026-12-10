@@ -35,20 +35,21 @@ const keptKeyOf = (fileId: string) => new RegExp(`^files/${fileId}/[^/]+/origina
 
 const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
 
-/** Espera, con un máximo, a que haya `expected` sesiones de la base detenidas en un bloqueo. */
+/** Espera, con un máximo, a que haya `expected` sesiones detenidas en un bloqueo al ejecutar un UPDATE de `file`. */
 async function waitForLockedSessions(expected: number): Promise<void> {
   const deadline = Date.now() + LOCK_WAIT_LIMIT;
   let waiting = 0;
   while (Date.now() < deadline) {
     const rows = await getPrisma().$queryRaw<{ waiting: number }[]>`
       SELECT count(*)::int AS waiting FROM pg_stat_activity
-      WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+      WHERE datname = current_database() AND wait_event_type = 'Lock'
+        AND query ILIKE 'UPDATE %"file" SET %'`;
     waiting = rows[0].waiting;
     if (waiting >= expected) return;
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   throw new Error(
-    `Se esperaban ${expected} sesiones bloqueadas en PostgreSQL y hubo ${waiting}: ` +
+    `Se esperaban ${expected} UPDATE de file bloqueados en PostgreSQL y hubo ${waiting}: ` +
       'las confirmaciones no llegaron a competir por la escritura del archivo.',
   );
 }
