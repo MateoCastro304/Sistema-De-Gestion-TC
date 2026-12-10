@@ -1,6 +1,6 @@
 # Progreso — HU-13 Registrar solicitud de cotización
 
-Estado: esperando-usuario: aprobar el paso 11 (verificación completa con integración)
+Estado: esperando-usuario: revisar el cierre documental (pasos 1-12 hechos; faltan el 13 y el 14)
 Plan aprobado: sí (2026-12-07)
 Rama: feat/hu-13-registrar-solicitud-cotizacion
 HU: `docs/dominio/historias-de-usuario/sprint3/hu-13-registrar-solicitud-de-cotizacion.md`
@@ -29,9 +29,9 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 7 | Almacenamiento: adaptador de `FileStoragePort` (S3) y configuración. SDK de AWS aprobado | `subsystems/files/infrastructure/external/**`, `config/**`, `package.json` | `verificar.mjs --rapido` | ✅ | sí |
 | 8 | HTTP y módulos: DTO, controllers, mappers de respuesta, ACL, `QuotingModule`, `FilesModule`, `AppModule` | `subsystems/quoting/infrastructure/{http,acl}/**`, `*.module.ts`, `app.module.ts` | `verificar.mjs --rapido` | ✅ | sí |
 | 9 | Limpieza a las 24 h: `PurgeUnconfirmedFiles`, tarea programada, métodos de repositorio (puerto, memoria y Prisma), `@nestjs/schedule` + specs | `subsystems/files/**`, `app.module.ts`, `package.json` | `verificar.mjs --rapido` | ✅ | sí |
-| 10 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan). Integración escrita y compilada, **sin ejecutar** | ✅ | sí |
-| 11 | Verificación completa | — | `verificar.mjs` | ⏳ | |
-| 12 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md`, `docs/seguimiento/inconsistencias-documentales.md` | relectura contra el código | ⏳ | |
+| 10 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan). Integración escrita y compilada; ejecutada en el paso 11 | ✅ | sí |
+| 11 | Verificación completa | — | `verificar.mjs`, corrida por el desarrollador: 1042/1042 unitarias y 535/535 de integración | ✅ | sí |
+| 12 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md`, `docs/seguimiento/inconsistencias-documentales.md` | Alcance autorizado: solo los fakes en `backend/test/README.md` (`e273080`). El resto de lo previsto está en "Pendientes" | ✅ | sí |
 | 13 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ⏳ | |
 | 14 | Cierre: `tests.md` y `progreso.md` finales, resumen | `.claude/plans/HU-13/**` | — | ⏳ | |
 
@@ -134,6 +134,13 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 ## Pendientes
 
+- Pasos 13 (revisión independiente; todavía no hay `revision.md`) y 14 (cierre). La HU no está cerrada.
+- Documentación prevista en el paso 12 que no se actualizó:
+  - `docs/arquitectura/backend.md`: la excepción autorizada de borrado físico (archivos sin confirmar y `REQUEST_PDF` pendiente reemplazado), el estado de `quoting` y `files` (figuran como "Propuesto") y la tarea programada de limpieza.
+  - `docs/seguimiento/inconsistencias-documentales.md`: la entrada DOC-24 (ids del alta).
+  - `docs/testing/pruebas-backend.md`: sin cambios de HU-13; revisar si corresponde alguno.
+- Las filas de integración de `tests.md` siguen en ⏳ aunque las pruebas ya se ejecutaron (paso 14).
+- Frases viejas en `backend/test/README.md`, anteriores a HU-13: el contrato se verifica contra `docs/openapi/` y "sin 401 ni 403 por ahora".
 - Cierre general, observaciones documentales del paso 9 (no bloquean):
   1. `escenarios.md` dice "más de 24 h" en los escenarios 46, 93, 97, 98, 99, 102, 111 y 115.
   2. El escenario 94 y "Datos fijos" citan la línea 5003 del contrato (la frase está en la 5081), y el encabezado no menciona la decisión del 2026-12-09.
@@ -147,13 +154,27 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - Fuera de la HU: el 500 del filtro global dice "Unexpected error." y el contrato (§5.2) muestra "Ocurrió un error inesperado.".
 - Fuera de la HU: `supplier` y `customers` leen `meta.target` en los `P2002`, que con el adaptador `pg` llega vacío. Propuesto como arreglo aparte.
 
-- Paso 12: documentar en `backend.md` la excepción de borrado físico (autorizada).
-- Paso 9: las 24 h como constante configurable.
-- autor-tests: lanzarlo en el paso 10 (aprobado).
-- Paso 12: sumar a la excepción de borrado físico el `REQUEST_PDF` pendiente reemplazado.
-- La entrada DOC prevista para los ids del alta es DOC-24.
-- Paso 6: `search` sin acentos sobre nombre de encargado y de fábrica (escenario 59) con `immutable_unaccent`, sin migración nueva (aprobado).
-- Paso 6: los repositorios usan la tabla `status` (ADR-016), buscando por `(scope, name)`.
+## Resultado de la verificación completa (paso 11)
+
+Corrida por el desarrollador el 2026-12-09, en verde: tipos, lint, formato, fronteras, **1042/1042 unitarias** y **535/535 de integración** (base descartable de Testcontainers).
+
+Se ejecutaron los 7 archivos de integración de HU-13, sin fallos:
+
+- `test/modules/quoting/register-quotation-request.int.spec.ts`
+- `test/modules/quoting/list-quotation-requests.int.spec.ts`
+- `test/modules/quoting/quotation-assignees.int.spec.ts`
+- `test/modules/quoting/request-document-upload.int.spec.ts`
+- `test/modules/quoting/confirm-document-upload.int.spec.ts`
+- `test/modules/quoting/replace-request-pdf.int.spec.ts`
+- `test/modules/files/purge-unconfirmed-files.int.spec.ts`
+
+El **escenario 118** (dos confirmaciones simultáneas del mismo archivo) quedó aprobado contra PostgreSQL.
+
+## Limitaciones conocidas
+
+1. **Objetos huérfanos en S3:** pueden quedar copias en el contenedor definitivo (caída entre la copia y el guardado, guardado con error que no escribió, o falla al borrar la copia propia). La limpieza actual no las elimina.
+2. **Sin prueba contra un S3 real:** la integración usa un fake de `FileStoragePort`. La comprobación en un SeaweedFS descartable (paso 7c) es anterior a las operaciones de almacenamiento de la opción B.
+3. **Concurrencia entre la limpieza y la confirmación:** probada solo con unitarias, no contra PostgreSQL.
 
 ## Riesgos R-1 y R-1b (paso 3)
 
@@ -162,13 +183,9 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 **Corrección implementada** (2026-12-09, opción B, aprobada por el desarrollador): cada intento de confirmación copia a su propia clave (`files/{id}/{intento}/original`), el guardado es condicional (registro activo y sin confirmar) y el reemplazo y la limpieza borran solo del contenedor de subidas. Las pruebas unitarias de concurrencia (`confirm-file-upload.concurrency.spec.ts`) pasan, 11/11; `--rapido` 1042/1042, fronteras, lint y formato en verde.
 
-**Atomicidad:** respaldada por el SQL que genera Prisma (una sola sentencia con la condición en el `WHERE`, sin `SELECT` previo), capturado sin base de datos. **Todavía no está verificada contra un PostgreSQL real.**
+**Atomicidad:** el guardado es una sola sentencia con la condición en el `WHERE`, sin `SELECT` previo. Para dos confirmaciones simultáneas quedó verificada contra PostgreSQL (escenario 118, paso 11).
 
-**Limitación conocida, pendiente de resolver:** pueden quedar copias huérfanas en el contenedor definitivo de S3 (caída entre la copia y el guardado, guardado con error que no escribió, o falla al borrar la copia propia). La limpieza actual no las elimina.
-
-**Verificaciones pendientes de esta corrección:**
-- Atomicidad contra PostgreSQL real, con integración (requiere autorización del desarrollador).
-- Verificación completa (`verificar.mjs`).
+**Verificaciones pendientes de esta corrección** (además de las "Limitaciones conocidas"):
 - Confirmación, reemplazo y limpieza contra un S3 real o descartable.
 - Reiniciar el backend de desarrollo para que tome el código nuevo (no se reinició).
 
@@ -204,3 +221,6 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-09 — Autorizado y hecho: reconstruir y recrear solo el backend (`build backend` y `up -d -V --no-deps backend`), sin servicio de migraciones ni seed. `--rapido` 1028/1028 y fronteras en verde, con marca. Base sin cambios. R-1 y R-1b siguen pendientes de revisión.
 - 2026-12-09 — Paso 10 escrito por autor-tests: 7 archivos de integración (65 escenarios, incluido el 118), fake de `FileStoragePort` y 2 factories. `--rapido` 1042/1042 con los tests compilando, fronteras, lint y formato en verde. **La integración no se ejecutó** (paso 11, requiere autorización: Testcontainers, `migrate deploy` y seed en base descartable).
 - 2026-12-09 — Paso 10 cerrado y aprobado, con el filtro del escenario 118 por `UPDATE` de `file` (`4b95c60`). Las pruebas de integración están **escritas y compiladas, todavía no ejecutadas**: su resultado, incluida la atomicidad contra PostgreSQL, sale recién del paso 11.
+- 2026-12-09 — Paso 11 hecho: el desarrollador corrió `verificar.mjs` completo, en verde (1042/1042 unitarias, 535/535 de integración, escenario 118 incluido).
+- 2026-12-09 — Paso 12 hecho con el alcance autorizado: fakes compartidos documentados en `backend/test/README.md` (`e273080`).
+- 2026-12-09 — Cierre documental de los pasos 1-12, a la espera de revisión. Faltan los pasos 13 y 14.
