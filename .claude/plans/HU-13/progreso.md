@@ -1,6 +1,6 @@
 # Progreso — HU-13 Registrar solicitud de cotización
 
-Estado: esperando-aprobacion (paso 10)
+Estado: esperando-usuario: aprobar el paso 11 (verificación completa con integración)
 Plan aprobado: sí (2026-12-07)
 Rama: feat/hu-13-registrar-solicitud-cotizacion
 HU: `docs/dominio/historias-de-usuario/sprint3/hu-13-registrar-solicitud-de-cotizacion.md`
@@ -29,7 +29,7 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 7 | Almacenamiento: adaptador de `FileStoragePort` (S3) y configuración. SDK de AWS aprobado | `subsystems/files/infrastructure/external/**`, `config/**`, `package.json` | `verificar.mjs --rapido` | ✅ | sí |
 | 8 | HTTP y módulos: DTO, controllers, mappers de respuesta, ACL, `QuotingModule`, `FilesModule`, `AppModule` | `subsystems/quoting/infrastructure/{http,acl}/**`, `*.module.ts`, `app.module.ts` | `verificar.mjs --rapido` | ✅ | sí |
 | 9 | Limpieza a las 24 h: `PurgeUnconfirmedFiles`, tarea programada, métodos de repositorio (puerto, memoria y Prisma), `@nestjs/schedule` + specs | `subsystems/files/**`, `app.module.ts`, `package.json` | `verificar.mjs --rapido` | ✅ | sí |
-| 10 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ✅ | |
+| 10 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan). Integración escrita y compilada, **sin ejecutar** | ✅ | sí |
 | 11 | Verificación completa | — | `verificar.mjs` | ⏳ | |
 | 12 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md`, `docs/seguimiento/inconsistencias-documentales.md` | relectura contra el código | ⏳ | |
 | 13 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ⏳ | |
@@ -203,3 +203,4 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-09 — Paso 9 escrito: `PurgeUnconfirmedFiles` (cada hora, con reserva previa del registro), planificador, repositorios y `@nestjs/schedule` 6.1.3 en `package.json` y lockfile. Verificado en un contenedor descartable: tsc, 1028/1028, lint y formato; fronteras en verde. En el contenedor de desarrollo `tsc` falla porque falta instalar el paquete, así que no hay marca de `verificar.mjs`.
 - 2026-12-09 — Autorizado y hecho: reconstruir y recrear solo el backend (`build backend` y `up -d -V --no-deps backend`), sin servicio de migraciones ni seed. `--rapido` 1028/1028 y fronteras en verde, con marca. Base sin cambios. R-1 y R-1b siguen pendientes de revisión.
 - 2026-12-09 — Paso 10 escrito por autor-tests: 7 archivos de integración (65 escenarios, incluido el 118), fake de `FileStoragePort` y 2 factories. `--rapido` 1042/1042 con los tests compilando, fronteras, lint y formato en verde. **La integración no se ejecutó** (paso 11, requiere autorización: Testcontainers, `migrate deploy` y seed en base descartable).
+- 2026-12-09 — Paso 10 cerrado y aprobado, con el filtro del escenario 118 por `UPDATE` de `file` (`4b95c60`). Las pruebas de integración están **escritas y compiladas, todavía no ejecutadas**: su resultado, incluida la atomicidad contra PostgreSQL, sale recién del paso 11.

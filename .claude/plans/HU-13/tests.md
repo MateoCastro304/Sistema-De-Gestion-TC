@@ -179,8 +179,9 @@ tamaño, extensión) lo toma `DP`/DTO antes de leer la solicitud, salvo el segun
 - **118: que las dos compitan en PostgreSQL.** El test bloquea la fila del archivo con `SELECT … FOR UPDATE`
   dentro de `getPrisma().$transaction(…, { timeout: 20000 })`, lanza ahí las dos confirmaciones sin esperarlas
   (`Promise.all`, que las inicia) y, consultando por fuera de la transacción, espera (con un máximo) a que
-  `pg_stat_activity` muestre 2 sesiones de `current_database()` con `wait_event_type = 'Lock'`. Recién entonces
-  cierra la transacción y espera las respuestas. Verifica: los dos `200` iguales; la fila con
+  `pg_stat_activity` muestre 2 sesiones de `current_database()` ejecutando un `UPDATE` sobre `file` y esperando
+  un bloqueo (`waitForLockedSessions` filtra por `wait_event_type = 'Lock'` y por el texto de la consulta, para que
+  otra espera no cuente). Recién entonces cierra la transacción y espera las respuestas. Verifica: los dos `200` iguales; la fila con
   `uploadConfirmedAt`, el contenedor definitivo en `s3Bucket` y en `s3Key` una clave
   `files/{id}/{intento}/original`; en el fake, dos copias creadas con claves distintas y como única copia
   existente la de `s3Key`; y el archivo una sola vez en `documents`.
