@@ -52,6 +52,18 @@ describe('StoredFile', () => {
     expect([99, 100, 101].map((size) => newFile().matchesUpload(size))).toEqual([false, true, false]);
   });
 
+  it('cada intento de confirmación tiene su clave, y confirmar la deja como clave del archivo', () => {
+    const file = newFile();
+    expect([file.keptKeyFor('uno'), file.keptKeyFor('dos')]).toEqual([
+      'files/abc/uno/original',
+      'files/abc/dos/original',
+    ]);
+
+    file.confirmUpload(CREATED_AT, 'files', file.keptKeyFor('uno'));
+
+    expect(file.toSnapshot()).toMatchObject({ bucket: 'files', key: 'files/abc/uno/original' });
+  });
+
   it('pertenece solo a su entidad', () => {
     expect(newFile().belongsTo({ entityType: 'QUOTE_REQUEST', entityId: 1 })).toBe(true);
     expect(newFile().belongsTo({ entityType: 'QUOTE_REQUEST', entityId: 2 })).toBe(false);

@@ -23,7 +23,11 @@ export class UnconfiguredFileStorageAdapter extends FileStoragePort {
     return this.fail();
   }
 
-  deleteObject(): Promise<void> {
+  deleteUpload(): Promise<void> {
+    return this.fail();
+  }
+
+  deleteKept(): Promise<void> {
     return this.fail();
   }
 

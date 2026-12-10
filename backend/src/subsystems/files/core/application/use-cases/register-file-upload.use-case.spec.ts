@@ -66,7 +66,7 @@ describe('RegisterFileUpload', () => {
   it('no admite otro si hay uno confirmado, aunque sea viejo', async () => {
     const { file } = await registered();
     const stored = (await files.findById(file.id))!;
-    stored.confirmUpload(clock.now(), 'test-files');
+    stored.confirmUpload(clock.now(), 'test-files', stored.keptKeyFor('intento'));
     await files.saveConfirmation(stored);
     clock.advanceSeconds(48 * 3600);
 
@@ -105,7 +105,7 @@ describe('RegisterFileUpload', () => {
       expect(storage.objects.size).toBe(1);
     });
 
-    it.each(['statObject', 'deleteObject', 'createUploadUrl'] as const)(
+    it.each(['statObject', 'deleteUpload', 'createUploadUrl'] as const)(
       'si falla %s, falla sin cambiar los registros',
       async (operation) => {
         upload(previousId, 99);

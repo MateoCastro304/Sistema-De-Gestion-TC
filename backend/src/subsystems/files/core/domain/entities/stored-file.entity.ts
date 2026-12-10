@@ -86,9 +86,14 @@ export class StoredFile {
     return uploadedSizeBytes === this.fields.sizeBytes;
   }
 
-  /** Al confirmarse, el contenido pasa a estar en el contenedor definitivo. La clave no cambia. */
-  confirmUpload(now: Date, bucket: string): void {
-    this.fields = { ...this.fields, uploadConfirmedAt: now, bucket };
+  /** La clave definitiva de un intento de confirmación: cada uno escribe la suya. */
+  keptKeyFor(attemptId: string): string {
+    return `files/${this.fields.id}/${attemptId}/original`;
+  }
+
+  /** Al confirmarse, el archivo pasa a ser la copia definitiva: otro contenedor y otra clave. */
+  confirmUpload(now: Date, bucket: string, key: string): void {
+    this.fields = { ...this.fields, uploadConfirmedAt: now, bucket, key };
   }
 
   getCategory(): FileCategory {

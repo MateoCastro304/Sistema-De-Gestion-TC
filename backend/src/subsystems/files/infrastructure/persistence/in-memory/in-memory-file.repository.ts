@@ -48,18 +48,15 @@ export class InMemoryFileRepository extends FileRepository {
   }
 
   saveConfirmation(file: StoredFile): Promise<boolean> {
-    if (!this.rows.has(file.getId()) || this.claimed.has(file.getId())) {
+    if (this.rows.get(file.getId())?.uploadConfirmedAt !== null || this.claimed.has(file.getId())) {
       return Promise.resolve(false);
     }
     this.rows.set(file.getId(), file.toSnapshot());
     return Promise.resolve(true);
   }
 
-  deleteUnconfirmed(id: string): Promise<void> {
-    if (this.rows.get(id)?.uploadConfirmedAt === null) {
-      this.rows.delete(id);
-    }
-    return Promise.resolve();
+  deleteUnconfirmed(id: string): Promise<boolean> {
+    return Promise.resolve(this.rows.get(id)?.uploadConfirmedAt === null && this.rows.delete(id));
   }
 
   findUnconfirmedCreatedUpTo(cutoff: Date): Promise<StoredFile[]> {

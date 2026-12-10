@@ -1,6 +1,6 @@
 import { FileStoragePort, KeptObject, UploadTicket } from '../../../core/domain/ports/file-storage.port';
 
-type StorageOperation = 'createUploadUrl' | 'statObject' | 'keepObject' | 'deleteObject';
+type StorageOperation = 'createUploadUrl' | 'statObject' | 'keepObject' | 'deleteUpload' | 'deleteKept';
 
 /** Fake del almacenamiento para los tests unitarios. */
 export class InMemoryFileStorage extends FileStoragePort {
@@ -8,6 +8,9 @@ export class InMemoryFileStorage extends FileStoragePort {
   readonly objects = new Map<string, number>();
   /** Clave → tamaño de la copia definitiva. */
   readonly kept = new Map<string, number>();
+  /** Marcas de contenido, para distinguir dos archivos del mismo tamaño. */
+  readonly contents = new Map<string, string>();
+  readonly keptContents = new Map<string, string>();
   /** Las operaciones que fallan, para probar el almacenamiento caído. */
   readonly failing = new Set<StorageOperation>();
   /** Para simular que lo subido cambió justo antes de copiarlo. */
@@ -32,21 +35,30 @@ export class InMemoryFileStorage extends FileStoragePort {
     });
   }
 
-  keepObject(key: string): Promise<KeptObject> {
+  keepObject(uploadKey: string, keptKey: string): Promise<KeptObject> {
     return this.run('keepObject', () => {
-      const sizeBytes = this.sizeAtCopy ?? this.objects.get(key);
-      if (sizeBytes === undefined) {
-        throw new Error(`No hay nada que copiar: ${key}`);
+      const uploaded = this.objects.get(uploadKey);
+      if (uploaded === undefined) {
+        throw new Error(`No hay nada que copiar: ${uploadKey}`);
       }
-      this.kept.set(key, sizeBytes);
+      const sizeBytes = this.sizeAtCopy ?? uploaded;
+      this.kept.set(keptKey, sizeBytes);
+      this.keptContents.set(keptKey, this.contents.get(uploadKey) ?? '');
       return { bucket: 'test-files', sizeBytes };
     });
   }
 
-  deleteObject(key: string): Promise<void> {
-    return this.run('deleteObject', () => {
+  deleteUpload(key: string): Promise<void> {
+    return this.run('deleteUpload', () => {
       this.objects.delete(key);
+      this.contents.delete(key);
+    });
+  }
+
+  deleteKept(key: string): Promise<void> {
+    return this.run('deleteKept', () => {
       this.kept.delete(key);
+      this.keptContents.delete(key);
     });
   }
 

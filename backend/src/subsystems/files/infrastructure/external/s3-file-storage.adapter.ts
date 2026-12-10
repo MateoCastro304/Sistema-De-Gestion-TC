@@ -53,27 +53,29 @@ export class S3FileStorageAdapter extends FileStoragePort {
     return this.head(this.buckets.uploads, key);
   }
 
-  async keepObject(key: string): Promise<KeptObject> {
+  async keepObject(uploadKey: string, keptKey: string): Promise<KeptObject> {
     // La copia la hace el almacenamiento: el contenido no pasa por el backend.
     await this.client.send(
       new CopyObjectCommand({
         Bucket: this.buckets.files,
-        Key: key,
-        CopySource: encodeURI(`${this.buckets.uploads}/${key}`),
+        Key: keptKey,
+        CopySource: encodeURI(`${this.buckets.uploads}/${uploadKey}`),
       }),
     );
 
-    const copy = await this.head(this.buckets.files, key);
+    const copy = await this.head(this.buckets.files, keptKey);
     if (!copy) {
-      throw new Error(`La copia definitiva de ${key} no aparece en el almacenamiento`);
+      throw new Error(`La copia definitiva de ${keptKey} no aparece en el almacenamiento`);
     }
     return { bucket: this.buckets.files, sizeBytes: copy.sizeBytes };
   }
 
-  async deleteObject(key: string): Promise<void> {
-    for (const bucket of [this.buckets.uploads, this.buckets.files]) {
-      await this.client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
-    }
+  async deleteUpload(key: string): Promise<void> {
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.buckets.uploads, Key: key }));
+  }
+
+  async deleteKept(key: string): Promise<void> {
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.buckets.files, Key: key }));
   }
 
   /** `null` solo si el objeto no está: cualquier otra falla se propaga. */

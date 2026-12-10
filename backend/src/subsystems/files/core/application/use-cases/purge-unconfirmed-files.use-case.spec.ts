@@ -89,7 +89,7 @@ describe('PurgeUnconfirmedFiles', () => {
 
     await expect(purge.execute()).resolves.toEqual({ purged: 0, failed: 0 });
     expect((await files.findById(fileId))?.isConfirmed()).toBe(true);
-    expect(storage.kept.has(key(fileId))).toBe(true);
+    expect(storage.kept.has((await files.findById(fileId))!.getKey())).toBe(true);
     await expect(register.execute(aPdf)).resolves.toEqual({ outcome: 'SLOT_OCCUPIED' });
   });
 
@@ -105,14 +105,14 @@ describe('PurgeUnconfirmedFiles', () => {
 
     await expect(purge.execute()).resolves.toEqual({ purged: 0, failed: 0 });
     expect((await files.findById(fileId))?.isConfirmed()).toBe(true);
-    expect(storage.kept.has(key(fileId))).toBe(true);
+    expect(storage.kept.has((await files.findById(fileId))!.getKey())).toBe(true);
   });
 
   it('mientras borra el contenido, el archivo ya no se puede confirmar', async () => {
     const fileId = await given();
     clock.advanceSeconds(25 * HOUR);
-    const remove = storage.deleteObject.bind(storage);
-    jest.spyOn(storage, 'deleteObject').mockImplementation(async (objectKey) => {
+    const remove = storage.deleteUpload.bind(storage);
+    jest.spyOn(storage, 'deleteUpload').mockImplementation(async (objectKey) => {
       await expect(confirm.execute({ owner: OWNER, fileId })).rejects.toThrow(FileNotFound);
       await remove(objectKey);
     });
@@ -123,7 +123,7 @@ describe('PurgeUnconfirmedFiles', () => {
   it('si falla el borrado, conserva el registro como estaba y lo reintenta', async () => {
     const fileId = await given();
     clock.advanceSeconds(25 * HOUR);
-    storage.failing.add('deleteObject');
+    storage.failing.add('deleteUpload');
 
     await expect(purge.execute()).resolves.toEqual({ purged: 0, failed: 1 });
     expect((await files.findById(fileId))?.isConfirmed()).toBe(false);
@@ -137,8 +137,8 @@ describe('PurgeUnconfirmedFiles', () => {
     const broken = await given();
     const healthy = await given();
     clock.advanceSeconds(25 * HOUR);
-    const remove = storage.deleteObject.bind(storage);
-    jest.spyOn(storage, 'deleteObject').mockImplementation((objectKey) => {
+    const remove = storage.deleteUpload.bind(storage);
+    jest.spyOn(storage, 'deleteUpload').mockImplementation((objectKey) => {
       return objectKey === key(broken) ? Promise.reject(new Error('sin respuesta')) : remove(objectKey);
     });
 

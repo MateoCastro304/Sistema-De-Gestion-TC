@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { InMemoryFileStorage } from '../../../infrastructure/persistence/in-memory/in-memory-file-storage';
 import { InMemoryFileRepository } from '../../../infrastructure/persistence/in-memory/in-memory-file.repository';
 import { FileNotFound } from '../../domain/errors/file-not-found.error';
@@ -58,8 +59,10 @@ describe('ConfirmFileUpload', () => {
 
     await run();
 
-    expect(storage.kept.get(`files/${fileId}/original`)).toBe(100);
-    expect((await files.findById(fileId))?.toSnapshot().bucket).toBe('test-files');
+    const stored = (await files.findById(fileId))!.toSnapshot();
+    expect(stored.bucket).toBe('test-files');
+    expect(stored.key).toMatch(new RegExp(`^files/${fileId}/[0-9a-f-]{36}/original$`));
+    expect([...storage.kept]).toEqual([[stored.key, 100]]);
   });
 
   it('si falla la copia, el registro sigue sin confirmar y en subidas', async () => {
@@ -120,7 +123,17 @@ describe('ConfirmFileUpload', () => {
     await expect(registerPdf()).resolves.not.toBe(fileId);
   });
 
-  it.each(['statObject', 'deleteObject'] as const)('si falla %s, falla sin cambiar nada', async (operation) => {
+  it('si no puede borrar la copia propia, igual responde por el motivo del intento', async () => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    upload(100);
+    storage.sizeAtCopy = 101;
+    storage.failing.add('deleteKept');
+
+    await expect(run()).rejects.toThrow(FileSizeMismatch);
+    expect(await files.findById(fileId)).toBeNull();
+  });
+
+  it.each(['statObject', 'deleteUpload'] as const)('si falla %s, falla sin cambiar nada', async (operation) => {
     upload(99);
     storage.failing.add(operation);
 

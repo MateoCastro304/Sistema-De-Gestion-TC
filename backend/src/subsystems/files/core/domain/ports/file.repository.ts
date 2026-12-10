@@ -1,7 +1,7 @@
 import type { FileDocumentType, FileOwner, StoredFile } from '../entities/stored-file.entity';
 
 export abstract class FileRepository {
-  /** El id del próximo archivo: forma parte de su clave en el almacenamiento. */
+  /** Un identificador nuevo, para un archivo o un intento de confirmación: forma parte de las claves. */
   abstract nextId(): string;
 
   abstract findById(id: string): Promise<StoredFile | null>;
@@ -19,11 +19,15 @@ export abstract class FileRepository {
    */
   abstract addIfSlotFree(file: StoredFile): Promise<boolean>;
 
-  /** Marca la confirmación. Devuelve `false` si el registro ya no existe. */
+  /**
+   * Marca la confirmación y guarda dónde quedó la copia, en una sola escritura y
+   * solo si el registro sigue activo y sin confirmar: entre dos intentos
+   * simultáneos gana uno. Devuelve `false` si no escribió.
+   */
   abstract saveConfirmation(file: StoredFile): Promise<boolean>;
 
-  /** Borrado físico, solo de un registro sin confirmar. */
-  abstract deleteUnconfirmed(id: string): Promise<void>;
+  /** Borrado físico, solo de un registro sin confirmar. Devuelve `false` si no borró. */
+  abstract deleteUnconfirmed(id: string): Promise<boolean>;
 
   /**
    * Los sin confirmar creados en `cutoff` o antes, incluidos los que quedaron

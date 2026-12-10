@@ -21,6 +21,7 @@ const SETTINGS: StorageSettings = {
   s3SecretAccessKey: 'testsecretkey',
 };
 const KEY = 'files/abc/original';
+const KEPT_KEY = 'files/abc/intento/original';
 
 const missing = () => new NotFound({ message: 'no está', $metadata: { httpStatusCode: 404 } });
 const forbidden = () =>
@@ -80,34 +81,38 @@ describe('S3FileStorageAdapter', () => {
     await expect(storage.statObject(KEY)).rejects.toMatchObject({ name: 'AccessDenied' });
   });
 
-  it('copia de subidas al definitivo e informa el tamaño de la copia', async () => {
+  it('copia de subidas a la clave definitiva pedida e informa el tamaño de la copia', async () => {
     send.mockResolvedValueOnce({}).mockResolvedValueOnce({ ContentLength: 100 });
 
-    await expect(storage.keepObject(KEY)).resolves.toEqual({ bucket: 'files', sizeBytes: 100 });
+    await expect(storage.keepObject(KEY, KEPT_KEY)).resolves.toEqual({ bucket: 'files', sizeBytes: 100 });
     expect(sent()).toEqual([
-      [CopyObjectCommand, { Bucket: 'files', Key: KEY, CopySource: `uploads/${KEY}` }],
-      [HeadObjectCommand, { Bucket: 'files', Key: KEY }],
+      [CopyObjectCommand, { Bucket: 'files', Key: KEPT_KEY, CopySource: `uploads/${KEY}` }],
+      [HeadObjectCommand, { Bucket: 'files', Key: KEPT_KEY }],
     ]);
   });
 
   it('falla si la copia no aparece', async () => {
     send.mockResolvedValueOnce({}).mockRejectedValueOnce(missing());
 
-    await expect(storage.keepObject(KEY)).rejects.toThrow('no aparece');
+    await expect(storage.keepObject(KEY, KEPT_KEY)).rejects.toThrow('no aparece');
   });
 
-  it('borra la clave en los dos contenedores', async () => {
-    await storage.deleteObject(KEY);
+  it('borra lo subido solo en subidas', async () => {
+    await storage.deleteUpload(KEY);
 
-    expect(sent()).toEqual([
-      [DeleteObjectCommand, { Bucket: 'uploads', Key: KEY }],
-      [DeleteObjectCommand, { Bucket: 'files', Key: KEY }],
-    ]);
+    expect(sent()).toEqual([[DeleteObjectCommand, { Bucket: 'uploads', Key: KEY }]]);
+  });
+
+  it('borra una copia solo en el definitivo', async () => {
+    await storage.deleteKept(KEPT_KEY);
+
+    expect(sent()).toEqual([[DeleteObjectCommand, { Bucket: 'files', Key: KEPT_KEY }]]);
   });
 
   it('propaga la falla de un borrado', async () => {
     send.mockRejectedValue(forbidden());
 
-    await expect(storage.deleteObject(KEY)).rejects.toMatchObject({ name: 'AccessDenied' });
+    await expect(storage.deleteUpload(KEY)).rejects.toMatchObject({ name: 'AccessDenied' });
+    await expect(storage.deleteKept(KEPT_KEY)).rejects.toMatchObject({ name: 'AccessDenied' });
   });
 });

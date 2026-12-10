@@ -58,7 +58,8 @@ export class RegisterFileUpload {
     const upload = await this.storage.createUploadUrl(file.getKey(), file.getMimeType(), StoredFile.UPLOAD_URL_SECONDS);
 
     for (const previous of replaceable) {
-      await this.storage.deleteObject(previous.getKey());
+      // Solo lo subido: si se confirmó mientras tanto, su copia definitiva no se toca.
+      await this.storage.deleteUpload(previous.getKey());
       await this.files.deleteUnconfirmed(previous.getId());
     }
 

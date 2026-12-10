@@ -11,7 +11,7 @@ export type PurgeUnconfirmedFilesResult = {
 
 /**
  * Elimina las subidas que nunca se confirmaron y ya cumplieron su plazo (D-87):
- * el contenido y el registro. Cada archivo se trata por separado, así uno que
+ * lo subido y el registro. Nunca toca el contenedor definitivo. Cada archivo se trata por separado, así uno que
  * falla no frena a los demás y se reintenta en la corrida siguiente.
  */
 @Injectable()
@@ -49,9 +49,8 @@ export class PurgeUnconfirmedFiles {
       return false;
     }
     try {
-      await this.storage.deleteObject(file.getKey());
-      await this.files.deleteUnconfirmed(file.getId());
-      return true;
+      await this.storage.deleteUpload(file.getKey());
+      return await this.files.deleteUnconfirmed(file.getId());
     } catch (error) {
       await this.files.releaseFromPurge(file.getId());
       throw error;

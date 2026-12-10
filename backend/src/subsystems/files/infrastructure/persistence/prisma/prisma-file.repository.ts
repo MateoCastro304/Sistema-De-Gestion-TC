@@ -54,18 +54,23 @@ export class PrismaFileRepository extends FileRepository {
     }
   }
 
+  /**
+   * La condición va en el mismo UPDATE: en PostgreSQL, el segundo que llega
+   * espera el bloqueo de la fila, vuelve a evaluarla y no escribe.
+   */
   async saveConfirmation(file: StoredFile): Promise<boolean> {
-    const { id, uploadConfirmedAt, bucket } = file.toSnapshot();
+    const { id, uploadConfirmedAt, bucket, key } = file.toSnapshot();
     const { count } = await this.clients.current().file.updateMany({
-      where: { id, isActive: true },
-      data: { uploadConfirmedAt, s3Bucket: bucket },
+      where: { id, isActive: true, uploadConfirmedAt: null },
+      data: { uploadConfirmedAt, s3Bucket: bucket, s3Key: key },
     });
     return count > 0;
   }
 
-  async deleteUnconfirmed(id: string): Promise<void> {
+  async deleteUnconfirmed(id: string): Promise<boolean> {
     // La condición va en el mismo borrado: una confirmación simultánea lo deja sin efecto.
-    await this.clients.current().file.deleteMany({ where: { id, uploadConfirmedAt: null } });
+    const { count } = await this.clients.current().file.deleteMany({ where: { id, uploadConfirmedAt: null } });
+    return count > 0;
   }
 
   async findUnconfirmedCreatedUpTo(cutoff: Date): Promise<StoredFile[]> {
@@ -79,7 +84,7 @@ export class PrismaFileRepository extends FileRepository {
 
   /**
    * Una sola escritura condicionada: compite con `saveConfirmation`, que exige el
-   * registro activo, y solo una de las dos gana.
+   * registro activo y sin confirmar, y solo una de las dos gana.
    */
   async claimForPurge(id: string): Promise<boolean> {
     const { count } = await this.clients.current().file.updateMany({
