@@ -1,6 +1,6 @@
 # Progreso — HU-13 Registrar solicitud de cotización
 
-Estado: esperando-usuario: instalar @nestjs/schedule en el contenedor del backend y revisar el paso 9
+Estado: esperando-aprobacion (paso 9)
 Plan aprobado: sí (2026-12-07)
 Rama: feat/hu-13-registrar-solicitud-cotizacion
 HU: `docs/dominio/historias-de-usuario/sprint3/hu-13-registrar-solicitud-de-cotizacion.md`
@@ -133,7 +133,6 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 ## Pendientes
 
 - Antes del paso 10: el analista-spec ajusta el escenario 94 y "Datos fijos" (a las 24 h exactas se elimina).
-- Sin resolver (paso 3): el reemplazo del `REQUEST_PDF` borra el contenido sin reservar el registro; una confirmación simultánea podría perderlo. Propuesto usar `claimForPurge`.
 - Antes del paso 10: corregir la primera línea de `tests.md` (filas pegadas antes del título).
 - El backend de desarrollo no recarga solo los cambios: reiniciarlo para ver las rutas nuevas.
 - Fuera de la HU: dos casos de `hooks/pruebas` (G10 "sin HU activa") fallan mientras haya una HU en curso.
@@ -148,6 +147,13 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - La entrada DOC prevista para los ids del alta es DOC-24.
 - Paso 6: `search` sin acentos sobre nombre de encargado y de fábrica (escenario 59) con `immutable_unaccent`, sin migración nueva (aprobado).
 - Paso 6: los repositorios usan la tabla `status` (ADR-016), buscando por `(scope, name)`.
+
+## Riesgos a revisar (sin autorización para modificar)
+
+El desarrollador lo revisa antes de autorizar cualquier cambio.
+
+- **R-1 (paso 3): confirmación simultánea al reemplazar un `REQUEST_PDF` vencido.** `RegisterFileUpload` comprueba que el anterior no llegó (o llegó mal) y después borra su contenido y su registro. Si entre las dos cosas termina una subida iniciada antes de vencer la URL y se confirma, `deleteObject` borra también la copia definitiva: queda un registro confirmado sin contenido (`deleteUnconfirmed` no lo borra). Ventana muy corta. Propuesta: reservar con `claimForPurge` antes de borrar; si falla, responder grupo ocupado; si falla el borrado, `releaseFromPurge`. Toca `register-file-upload.use-case.ts` y su spec.
+- **R-1b (paso 3), misma familia:** en `ConfirmFileUpload.discard`, dos confirmaciones simultáneas del mismo archivo, con el contenido reemplazado entre ambas, podrían borrar la copia que la otra acaba de confirmar.
 
 ## Bitácora
 
@@ -178,3 +184,4 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-09 — Paso 8c hecho: DTO, respuestas y controllers de `quoting`, `ParseUuidPathPipe`, `code` en los 500 e ids fuera de rango. `--rapido` 1013/1013, fronteras, lint y formato en verde; integración sin correr. A la espera de revisión; falta 8d.
 - 2026-12-09 — Paso 8d hecho: `QuotingModule`, `AppModule` y excepción F1 movida a `infrastructure/` (solo clases `*Module`). `--rapido` 1014/1014, fronteras, lint y formato en verde; `AppModule` arranca sin base y las 6 rutas responden 401. Integración sin correr.
 - 2026-12-09 — Paso 9 escrito: `PurgeUnconfirmedFiles` (cada hora, con reserva previa del registro), planificador, repositorios y `@nestjs/schedule` 6.1.3 en `package.json` y lockfile. Verificado en un contenedor descartable: tsc, 1028/1028, lint y formato; fronteras en verde. En el contenedor de desarrollo `tsc` falla porque falta instalar el paquete, así que no hay marca de `verificar.mjs`.
+- 2026-12-09 — Autorizado y hecho: reconstruir y recrear solo el backend (`build backend` y `up -d -V --no-deps backend`), sin servicio de migraciones ni seed. `--rapido` 1028/1028 y fronteras en verde, con marca. Base sin cambios. R-1 y R-1b siguen pendientes de revisión.
