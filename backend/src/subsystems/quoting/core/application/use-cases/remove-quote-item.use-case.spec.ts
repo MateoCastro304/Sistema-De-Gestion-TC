@@ -1,3 +1,4 @@
+import { aDraftDetails } from '../../../infrastructure/persistence/in-memory/quotation-details';
 import { RemoveQuoteItem } from './remove-quote-item.use-case';
 import { Quotation } from '../../domain/entities/quotation.entity';
 import { QuoteItem } from '../../domain/entities/quote-item.entity';
@@ -34,6 +35,7 @@ describe('RemoveQuoteItem', () => {
         items: partIds.map((partId, index) =>
           QuoteItem.create(world.itemProps(partId), world.itemCatalog()).withId(index + 1),
         ),
+        details: aDraftDetails(),
       }),
     );
 

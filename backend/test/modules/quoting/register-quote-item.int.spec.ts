@@ -58,7 +58,7 @@ const ITEM_KEYS = [
   'unitPrice',
 ];
 
-const PART_KEYS = ['drawingNumber', 'id', 'internalCode', 'name', 'revision', 'variant'];
+const PART_KEYS = ['drawingNumber', 'id', 'internalCode', 'name', 'otherItemCount', 'revision', 'variant'];
 const DOCUMENT_KEYS = [
   'category',
   'extension',
@@ -120,6 +120,7 @@ describe('POST /quotations/:quotationId/items', () => {
         variant: null,
         internalCode: null,
         name: 'Eje de transmisión',
+        otherItemCount: 0,
       });
       expect(item.documents).toHaveLength(2);
       for (const document of item.documents) {
@@ -164,6 +165,7 @@ describe('POST /quotations/:quotationId/items', () => {
         variant: null,
         internalCode: null,
         name: 'Brida ciega',
+        otherItemCount: 0,
       });
       expect(await getPrisma().part.count({ where: { factoryId: factory.id } })).toBe(1);
       expect(await getPrisma().quoteItem.count({ where: { quoteId: quote.id, partId: part.id } })).toBe(1);
@@ -195,6 +197,7 @@ describe('POST /quotations/:quotationId/items', () => {
         variant: null,
         internalCode: 'OXY-0003',
         name: 'Buje de bronce',
+        otherItemCount: 0,
       });
       const stored = await getPrisma().part.findUniqueOrThrow({ where: { id: quotation.items[0].part.id } });
       expect(stored.internalCode).toBe('OXY-0003');

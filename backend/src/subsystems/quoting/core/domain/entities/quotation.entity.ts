@@ -3,13 +3,16 @@ import { QuoteItem, ItemChanges, ItemPricing, NewItemProps } from './quote-item.
 import { ItemCatalog } from '../ports/catalog-directory.port';
 import { QuotationNotDraft } from '../errors/quotation-not-draft.error';
 import { QuoteItemNotFound } from '../errors/quote-item-not-found.error';
-import { QuotationWithoutItems } from '../errors/quotation-without-items.error';
 import { QuotingValidationError } from '../errors/quoting-validation.error';
+import { QuotationWithoutItems } from '../errors/quotation-without-items.error';
+import { PaymentTermsRequired } from '../errors/payment-terms-required.error';
+import { BusinessDays } from '../value-objects/business-days.vo';
 import {
   CommercialConditions,
   FOREIGN_ITEM_MESSAGE,
   ItemDiscountEntry,
 } from '../value-objects/commercial-conditions.vo';
+import { GeneralData, GeneralDataInput } from '../value-objects/quotation-general-data.vo';
 
 export type QuotationStatus = 'DRAFT' | 'QUOTED' | 'EXPIRED' | 'AWARDED' | 'PARTIALLY_AWARDED';
 export type QuotationCurrency = 'ARS' | 'USD';
@@ -23,24 +26,92 @@ export type QuotationTotals = {
   downPaymentAmount: number | null;
 };
 
+/** Los datos de la cotización que no son sus ítems ni sus condiciones comerciales: número, responsable, datos generales y fechas. */
+export type QuotationDetails = {
+  sequence: number;
+  responsibleUserId: number;
+  general: GeneralData;
+  /** `YYYY-MM-DD`. Solo con valor desde que se emite. */
+  quotedAt: string | null;
+  /** `YYYY-MM-DD`. Solo con valor desde que se emite. */
+  expiresAt: string | null;
+};
+
+/** Una cotización nueva, todavía sin guardar: el repositorio le da el id. Siempre nace en borrador, sin ítems. */
+export type NewQuotation = {
+  quoteRequestId: number;
+  factoryId: number;
+  sequence: number;
+  responsibleUserId: number;
+  currency: QuotationCurrency;
+  general: GeneralData;
+};
+
+const CURRENCIES: QuotationCurrency[] = ['ARS', 'USD'];
+
 /**
- * Cotización de una solicitud, vista desde sus ítems (CU-14.1). Solo un borrador admite cargar, modificar o
- * eliminar ítems. Los importes se calculan siempre desde los ítems: el descuento general de la cotización alcanza
- * a todos (RN26).
+ * Cotización de una solicitud (CU-14, CU-14.1). Solo un borrador admite modificar sus datos generales, cargar,
+ * modificar o eliminar ítems y eliminarse. Los importes se calculan siempre desde los ítems: el descuento general
+ * de la cotización alcanza a todos (RN26).
  */
 export class Quotation {
   private constructor(
     private readonly _id: number,
     private readonly _quoteRequestId: number,
     private readonly _factoryId: number,
-    private readonly _status: QuotationStatus,
+    private _status: QuotationStatus,
     private readonly _currency: QuotationCurrency,
     private _generalDiscountPercentage: number | null,
     private _downPaymentPercentage: number | null,
     private _items: QuoteItem[],
+    private readonly _sequence: number,
+    private readonly _responsibleUserId: number,
+    private _general: GeneralData,
+    private _quotedAt: string | null,
+    private _expiresAt: string | null,
     private _paymentTerms: string | null,
     private _generalDiscountReason: string | null,
   ) {}
+
+  /** La moneda de la cotización: ARS o USD. Sin valor o con otro, informa el campo `currency`. */
+  static assertCurrency(value: unknown): QuotationCurrency {
+    if (value === undefined || value === null || value === '') {
+      throw new QuotingValidationError('currency', 'Elegí la moneda de la cotización');
+    }
+    if (!CURRENCIES.includes(value as QuotationCurrency)) {
+      throw new QuotingValidationError('currency', 'La moneda tiene que ser ARS o USD');
+    }
+    return value as QuotationCurrency;
+  }
+
+  /**
+   * Los datos de una cotización nueva (CU-14). Valida la moneda y los datos generales; el repositorio la guarda
+   * y le da el id.
+   */
+  static draft(props: {
+    quoteRequestId: number;
+    factoryId: number;
+    sequence: number;
+    responsibleUserId: number;
+    currency: QuotationCurrency;
+    exchangeRate: number;
+    validityDays: number;
+    notes: string | null;
+  }): NewQuotation {
+    Quotation.assertCurrency(props.currency);
+    return {
+      quoteRequestId: props.quoteRequestId,
+      factoryId: props.factoryId,
+      sequence: props.sequence,
+      responsibleUserId: props.responsibleUserId,
+      currency: props.currency,
+      general: GeneralData.of({
+        exchangeRate: props.exchangeRate,
+        validityDays: props.validityDays,
+        notes: props.notes,
+      }),
+    };
+  }
 
   static reconstruct(props: {
     id: number;
@@ -51,6 +122,7 @@ export class Quotation {
     generalDiscountPercentage: number | null;
     downPaymentPercentage: number | null;
     items: QuoteItem[];
+    details: QuotationDetails;
     paymentTerms?: string | null;
     generalDiscountReason?: string | null;
   }): Quotation {
@@ -63,6 +135,11 @@ export class Quotation {
       props.generalDiscountPercentage,
       props.downPaymentPercentage,
       [...props.items],
+      props.details.sequence,
+      props.details.responsibleUserId,
+      props.details.general,
+      props.details.quotedAt,
+      props.details.expiresAt,
       props.paymentTerms ?? null,
       props.generalDiscountReason ?? null,
     );
@@ -76,6 +153,43 @@ export class Quotation {
     if (!this.isDraft()) {
       throw new QuotationNotDraft();
     }
+  }
+
+  /**
+   * Modifica los datos generales (CU-14, A4). Primero revisa el estado y después los datos; si algo no cumple, la
+   * cotización queda como estaba. No recalcula costos ni precios: el dólar es informativo (RN28).
+   */
+  modifyGeneralData(changes: Partial<GeneralDataInput>): void {
+    this.assertDraft();
+    if (changes.exchangeRate === undefined && changes.validityDays === undefined && changes.notes === undefined) {
+      throw new QuotingValidationError(
+        'body',
+        'Enviá al menos un dato para modificar: el valor del dólar, el plazo de validez o las notas',
+      );
+    }
+    this._general = this._general.with(changes);
+  }
+
+  /**
+   * Emite la cotización (CU-14, C4): registra la fecha de cotización y fija el vencimiento en días hábiles desde
+   * ella (RN29). Antes revisa el estado, los ítems y la condición de pago, en ese orden. `today` es `YYYY-MM-DD`.
+   */
+  issue(today: string): void {
+    this.assertDraft();
+    if (this._items.length === 0) {
+      throw QuotationWithoutItems.whenIssuing();
+    }
+    if (this._paymentTerms === null || this._paymentTerms.trim() === '') {
+      throw new PaymentTermsRequired();
+    }
+    this._status = 'QUOTED';
+    this._quotedAt = today;
+    this._expiresAt = BusinessDays.add(today, this._general.validityDays);
+  }
+
+  /** Solo un borrador se elimina (RN31). */
+  assertDeletable(): void {
+    this.assertDraft();
   }
 
   /** Crea el ítem y lo deja al final de la cotización (CU-14.1). Solo un borrador admite ítems nuevos. */
@@ -179,6 +293,27 @@ export class Quotation {
   }
   getDownPaymentPercentage(): number | null {
     return this._downPaymentPercentage;
+  }
+  getSequence(): number {
+    return this._sequence;
+  }
+  getResponsibleUserId(): number {
+    return this._responsibleUserId;
+  }
+  getExchangeRate(): number {
+    return this._general.exchangeRate;
+  }
+  getValidityDays(): number {
+    return this._general.validityDays;
+  }
+  getNotes(): string | null {
+    return this._general.notes;
+  }
+  getQuotedAt(): string | null {
+    return this._quotedAt;
+  }
+  getExpiresAt(): string | null {
+    return this._expiresAt;
   }
   getPaymentTerms(): string | null {
     return this._paymentTerms;

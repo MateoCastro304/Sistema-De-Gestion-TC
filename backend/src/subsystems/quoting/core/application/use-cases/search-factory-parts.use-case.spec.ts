@@ -1,3 +1,4 @@
+import { aDraftDetails } from '../../../infrastructure/persistence/in-memory/quotation-details';
 import { SearchFactoryParts } from './search-factory-parts.use-case';
 import { ByDrawingCriteria, WithoutDrawingCriteria } from '../../domain/part-search-criteria';
 import { Quotation } from '../../domain/entities/quotation.entity';
@@ -26,6 +27,7 @@ describe('SearchFactoryParts', () => {
         items: partIds.map((partId, index) =>
           QuoteItem.create(world.itemProps(partId), world.itemCatalog()).withId(id * 10 + index),
         ),
+        details: aDraftDetails(),
       }),
     );
 

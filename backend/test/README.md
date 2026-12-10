@@ -25,12 +25,12 @@ backend/test/
 │   (technical-catalog/process-type/ usa <verbo>-<recurso>: post-process-type, get-process-type, get-exchange-rate)
 └── shared/
     ├── harness/    global-setup, global-teardown, container-registry, test-app
-    ├── contract/   envelopes.ts → expectData / expectError / expectNoContent
+    ├── contract/   envelopes.ts → expectData / expectError / expectNoContent · errors.ts → expectErrorCode (status, `error`, `code` y `details` exactos) · <recurso>.ts → la forma exacta de un recurso (por ejemplo `quotation.ts`)
     └── factories/  <entidad>.factory.ts → a<Entidad>Body() y create<Entidad>()
 ```
 
 - **Base de datos:** `global-setup` levanta un PostgreSQL efímero con Testcontainers, aplica las migraciones y corre el seed mínimo (`prisma db seed`: los estados de la tabla `status`, sin datos de demostración). Hay **un contenedor por corrida**.
-- **Aplicación:** `startTestApp()`, `stopTestApp()` y `getPrisma()` están en `shared/harness/test-app.ts`. `startTestApp([overrides])` reemplaza el proveedor de un puerto que sale del proceso: por ejemplo, `FILE_STORAGE_OVERRIDE` (`factories/file.factory.ts`) cambia el almacenamiento S3 por URLs `https://files.test/<key>`.
+- **Aplicación:** `startTestApp()`, `stopTestApp()` y `getPrisma()` están en `shared/harness/test-app.ts`. `startTestApp([overrides])` reemplaza el proveedor de un puerto que sale del proceso: por ejemplo, `FILE_STORAGE_OVERRIDE` (`factories/file.factory.ts`) cambia el almacenamiento S3 por URLs `https://files.test/<key>`, y `CLOCK_OVERRIDE` (`factories/clock.factory.ts`) fija `ClockPort.today()` en `2026-11-20` para lo que depende de la fecha.
 - **Datos:**
   - `a<Entidad>Body()` arma el **cuerpo de la petición** con los nombres del contrato y no toca la base.
   - `create<Entidad>()` **guarda** con Prisma el estado previo que necesita la prueba.
@@ -40,7 +40,7 @@ backend/test/
 ## Convenciones
 
 - **Organización:**
-  - Un archivo por recurso (`categories.int.spec.ts`) o por caso de uso específico (`register-supplier.int.spec.ts`). Hoy todos son por recurso; las dos formas son válidas.
+  - Un archivo por recurso (`categories.int.spec.ts`) o por caso de uso específico (`register-supplier.int.spec.ts`). Las dos formas son válidas y conviven (por ejemplo, `quoting/` tiene un archivo por caso de uso).
   - **Como mucho 5 `describe` por archivo, cada uno con hasta 5 `it`.** Si no alcanza, el archivo se divide por caso de uso. Las variantes del mismo caso van con `it.each`.
   - Un `describe` por recurso y uno anidado por endpoint, por ejemplo `describe('POST /categories')`.
   - El `it` describe el comportamiento esperado, sin etiquetas de caso de uso.

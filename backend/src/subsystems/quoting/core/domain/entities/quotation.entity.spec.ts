@@ -1,7 +1,9 @@
+import { aDraftDetails } from '../../../infrastructure/persistence/in-memory/quotation-details';
 import { ItemCatalog } from '../ports/catalog-directory.port';
-import { Quotation } from './quotation.entity';
+import { Quotation, QuotationDetails } from './quotation.entity';
 import { NewItemProps, QuoteItem } from './quote-item.entity';
 import { QuotationNotDraft } from '../errors/quotation-not-draft.error';
+import { PaymentTermsRequired } from '../errors/payment-terms-required.error';
 import { QuoteItemNotFound } from '../errors/quote-item-not-found.error';
 import { QuotationWithoutItems } from '../errors/quotation-without-items.error';
 import { CommercialConditions, CommercialConditionsInput } from '../value-objects/commercial-conditions.vo';
@@ -71,6 +73,8 @@ describe('Quotation', () => {
       general: number | null;
       downPayment: number | null;
       items: QuoteItem[];
+      details: Partial<QuotationDetails>;
+      paymentTerms: string | null;
     }> = {},
   ) =>
     Quotation.reconstruct({
@@ -82,6 +86,8 @@ describe('Quotation', () => {
       generalDiscountPercentage: overrides.general ?? null,
       downPaymentPercentage: overrides.downPayment ?? null,
       items: overrides.items ?? [],
+      paymentTerms: overrides.paymentTerms ?? null,
+      details: aDraftDetails(overrides.details),
     });
 
   describe('registerItem()', () => {
@@ -160,6 +166,155 @@ describe('Quotation', () => {
 
       expect(() => quotation.modifyItem(1, { quantity: 2 }, catalog)).toThrow(QuotationNotDraft);
       expect(() => quotation.removeItem(1)).toThrow(QuotationNotDraft);
+    });
+  });
+
+  describe('draft()', () => {
+    const props = {
+      quoteRequestId: 10,
+      factoryId: 2,
+      sequence: 1,
+      responsibleUserId: 5,
+      currency: 'ARS' as const,
+      exchangeRate: 1385.5,
+      validityDays: 7,
+      notes: null,
+    };
+
+    it('arma los datos de una cotización nueva con los datos generales validados', () => {
+      const draft = Quotation.draft(props);
+
+      expect(draft).toMatchObject({
+        quoteRequestId: 10,
+        factoryId: 2,
+        sequence: 1,
+        responsibleUserId: 5,
+        currency: 'ARS',
+      });
+      expect(draft.general).toMatchObject({ exchangeRate: 1385.5, validityDays: 7, notes: null });
+    });
+
+    it('rechaza una moneda que no es ARS ni USD', () => {
+      expect(() => Quotation.draft({ ...props, currency: 'EUR' as never })).toThrow(
+        expect.objectContaining({ code: 'VALIDATION_ERROR', field: 'currency' }),
+      );
+    });
+
+    it('rechaza datos generales inválidos', () => {
+      expect(() => Quotation.draft({ ...props, exchangeRate: 0 })).toThrow(
+        expect.objectContaining({ field: 'exchangeRate' }),
+      );
+    });
+  });
+
+  describe('modifyGeneralData()', () => {
+    it('actualiza lo que llega y deja lo demás', () => {
+      const quotation = aQuotation();
+
+      quotation.modifyGeneralData({ validityDays: 10, notes: 'Entrega en planta' });
+
+      expect(quotation.getValidityDays()).toBe(10);
+      expect(quotation.getNotes()).toBe('Entrega en planta');
+      expect(quotation.getExchangeRate()).toBe(1050);
+    });
+
+    it('con notes en null borra las notas', () => {
+      const quotation = aQuotation();
+      quotation.modifyGeneralData({ notes: 'algo' });
+
+      quotation.modifyGeneralData({ notes: null });
+
+      expect(quotation.getNotes()).toBeNull();
+    });
+
+    it('no recalcula los costos ni los precios de los ítems cuando cambia el dólar (RN28)', () => {
+      const quotation = aQuotation({ items: [anItem(1, 100000)] });
+      const before = quotation.totals();
+
+      quotation.modifyGeneralData({ exchangeRate: 1500 });
+
+      expect(quotation.totals()).toEqual(before);
+    });
+
+    it('rechaza un cuerpo sin ningún dato', () => {
+      expect(() => aQuotation().modifyGeneralData({})).toThrow(expect.objectContaining({ field: 'body' }));
+    });
+
+    it('deja la cotización como estaba si un dato no cumple', () => {
+      const quotation = aQuotation();
+
+      expect(() => quotation.modifyGeneralData({ validityDays: 400, notes: 'x' })).toThrow(
+        expect.objectContaining({ field: 'validityDays' }),
+      );
+      expect(quotation.getValidityDays()).toBe(7);
+      expect(quotation.getNotes()).toBeNull();
+    });
+
+    it('revisa el estado antes que los datos', () => {
+      const quotation = aQuotation({ status: 'QUOTED' });
+
+      expect(() => quotation.modifyGeneralData({ exchangeRate: -1 })).toThrow(QuotationNotDraft);
+    });
+  });
+
+  describe('issue()', () => {
+    const issuable = (overrides: Parameters<typeof aQuotation>[0] = {}) =>
+      aQuotation({ items: [anItem(1)], paymentTerms: '50 % anticipo', ...overrides });
+
+    it('pasa a cotizada, registra la fecha y fija el vencimiento en días hábiles (RN29)', () => {
+      const quotation = issuable();
+
+      quotation.issue('2026-11-20');
+
+      expect(quotation.getStatus()).toBe('QUOTED');
+      expect(quotation.getQuotedAt()).toBe('2026-11-20');
+      expect(quotation.getExpiresAt()).toBe('2026-12-01');
+      expect(quotation.getExchangeRate()).toBe(1050);
+    });
+
+    it('el precio final es la suma de los precios totales de los ítems con sus descuentos (RN25)', () => {
+      const quotation = issuable({ items: [anItem(1, 100000), anItem(2, 50000)], general: 10 });
+
+      quotation.issue('2026-11-20');
+
+      const expected = quotation.getItems().reduce((total, item) => total + quotation.pricingOf(item).totalPrice, 0);
+      expect(quotation.totals().finalPrice).toBeCloseTo(expected, 2);
+    });
+
+    it('rechaza una cotización sin ítems', () => {
+      expect(() => issuable({ items: [] }).issue('2026-11-20')).toThrow(QuotationWithoutItems);
+    });
+
+    it('rechaza una cotización sin condición de pago', () => {
+      const quotation = issuable({ paymentTerms: null });
+
+      expect(() => quotation.issue('2026-11-20')).toThrow(PaymentTermsRequired);
+      expect(quotation.getStatus()).toBe('DRAFT');
+    });
+
+    it('sin ítems y sin condición de pago, prevalece la falta de ítems', () => {
+      const quotation = aQuotation({ items: [], paymentTerms: null });
+
+      expect(() => quotation.issue('2026-11-20')).toThrow(QuotationWithoutItems);
+    });
+
+    it('rechaza emitir otra vez y no cambia las fechas', () => {
+      const quotation = issuable({
+        status: 'QUOTED',
+        paymentTerms: 'x',
+        details: { quotedAt: '2026-11-01', expiresAt: '2026-11-10' },
+      });
+
+      expect(() => quotation.issue('2026-11-20')).toThrow(QuotationNotDraft);
+      expect(quotation.getQuotedAt()).toBe('2026-11-01');
+      expect(quotation.getExpiresAt()).toBe('2026-11-10');
+    });
+  });
+
+  describe('assertDeletable()', () => {
+    it('acepta un borrador y rechaza una cotización emitida (RN31)', () => {
+      expect(() => aQuotation().assertDeletable()).not.toThrow();
+      expect(() => aQuotation({ status: 'QUOTED' }).assertDeletable()).toThrow(QuotationNotDraft);
     });
   });
 

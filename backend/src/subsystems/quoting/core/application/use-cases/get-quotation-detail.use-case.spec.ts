@@ -1,3 +1,4 @@
+import { aDraftDetails } from '../../../infrastructure/persistence/in-memory/quotation-details';
 import { GetQuotationDetail } from './get-quotation-detail.use-case';
 import { Quotation } from '../../domain/entities/quotation.entity';
 import { QuoteItem } from '../../domain/entities/quote-item.entity';
@@ -48,6 +49,7 @@ describe('GetQuotationDetail', () => {
         generalDiscountPercentage: null,
         downPaymentPercentage: 30,
         items: [item],
+        details: aDraftDetails(),
       }),
     );
 
@@ -68,6 +70,36 @@ describe('GetQuotationDetail', () => {
     });
     expect(detail.items[0].pricing.totalPrice).toBe(detail.totals.finalPrice);
     expect(detail.totals.downPaymentAmount).toBe(Math.round(detail.totals.finalPrice * 30) / 100);
+  });
+
+  it('informa cuántos otros ítems, de esta u otra cotización, usan la pieza de cada ítem (D-97)', async () => {
+    const shared = world.parts.add(FACTORY_ID);
+    const alone = world.parts.add(FACTORY_ID);
+    const seedWith = (id: number, partIds: number[]) =>
+      world.quotations.seed(
+        Quotation.reconstruct({
+          id,
+          quoteRequestId: REQUEST_ID,
+          factoryId: FACTORY_ID,
+          status: 'DRAFT',
+          currency: 'ARS',
+          generalDiscountPercentage: null,
+          downPaymentPercentage: null,
+          items: partIds.map((partId, index) =>
+            QuoteItem.create(world.itemProps(partId), world.itemCatalog()).withId(id * 10 + index),
+          ),
+          details: aDraftDetails({ sequence: id }),
+        }),
+      );
+    seedWith(QUOTATION_ID, [shared.id, alone.id]);
+    seedWith(2, [shared.id]);
+
+    const detail = await useCase.execute(QUOTATION_ID);
+
+    expect(detail.items.map((item) => [item.part.id, item.part.otherItemCount])).toEqual([
+      [shared.id, 1],
+      [alone.id, 0],
+    ]);
   });
 
   it('completa el encabezado con el encargado, la fábrica y los usuarios de los otros subsistemas', async () => {

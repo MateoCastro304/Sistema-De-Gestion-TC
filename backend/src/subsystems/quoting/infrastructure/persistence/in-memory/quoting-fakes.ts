@@ -143,13 +143,17 @@ export class FakeItemDocuments extends ItemDocuments {
   }
 }
 
-/** Reloj fijo: hoy es el viernes 04/12/2026. */
+/** Reloj fijo: por omisión, hoy es el viernes 04/12/2026. */
 export class FakeClock extends ClockPort {
+  constructor(private readonly date = '2026-12-04') {
+    super();
+  }
+
   now(): Date {
-    return new Date('2026-12-04T12:00:00.000Z');
+    return new Date(`${this.date}T12:00:00.000Z`);
   }
   today(): string {
-    return '2026-12-04';
+    return this.date;
   }
   endOfDay(date: string): Date {
     return new Date(`${date}T23:59:59.999Z`);

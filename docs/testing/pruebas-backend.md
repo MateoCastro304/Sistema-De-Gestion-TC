@@ -62,14 +62,14 @@ Es una **referencia para orientarse, no un umbral** que haga fallar la CI. Sirve
 
 - **Ubicación y ejecución.** Van en `*.spec.ts` al lado del archivo que prueban y se corren con `npm test`. La configuración está en `backend/package.json`, con `rootDir: src`.
 - **Dependencias.** Los casos de uso se prueban con los **repositorios en memoria** de `infrastructure/persistence/in-memory/`, que implementan el mismo puerto que el repositorio de Prisma. No se mockea Prisma.
-- **Reloj.** Una prueba que depende de la fecha fija el reloj. Cuando exista el `ClockPort` de `shared/` ([arquitectura](../arquitectura/backend.md#reloj-y-zona-horaria)), se inyecta un reloj de prueba.
+- **Reloj.** Una prueba que depende de la fecha fija el reloj. Con el `ClockPort` de `shared/` ([arquitectura](../arquitectura/backend.md#reloj-y-zona-horaria)) se inyecta un reloj de prueba: en integración, `CLOCK_OVERRIDE` (`test/shared/factories/clock.factory.ts`) fija el día de hoy; en unitarios, el `FakeClock` de `QuotingWorld`, que acepta la fecha.
 - **Specs que hoy existen y sirven de molde:**
   - entidades: `supplier.spec.ts`, `category.spec.ts`, `factory.spec.ts`, `manager.spec.ts`;
   - objeto de valor: `shared/domain/cuit.spec.ts`;
   - objetos de valor de `customers`: `factory-code.vo.spec.ts`, `deactivation.vo.spec.ts`;
   - DTO de entrada: `quote-item.request.dto.spec.ts` y `material.request.dto.spec.ts` pasan el cuerpo por el mismo `ValidationPipe` de `app.setup.ts` y comparan el `details` completo. La forma, los largos y los mensajes de un cuerpo se prueban ahí, no en integración;
   - filtros de errores y mappers HTTP: `quoting-domain-error.filter.spec.ts` (cada `code` a su status) y `quote-item-request.mapper.spec.ts`;
-  - casos de uso: los de `supplier` y los de `customers` (rubros, fábricas, encargados y piezas). Los de `customers` se arman con `CustomersWorld` (`customers/infrastructure/persistence/in-memory/customers-world.ts`): repositorios en memoria, `FixedClock`, transacción y cotizaciones falsas. Los de `files` usan `FilesWorld` y los de `quoting`, `QuotingWorld`, con fakes de los puertos de piezas, catálogo, archivos, encabezado y lista de cotizaciones en `quoting/infrastructure/persistence/in-memory/`.
+  - casos de uso: los de `supplier` y los de `customers` (rubros, fábricas, encargados y piezas). Los de `customers` se arman con `CustomersWorld` (`customers/infrastructure/persistence/in-memory/customers-world.ts`): repositorios en memoria, `FixedClock`, transacción y cotizaciones falsas. Los de `files` usan `FilesWorld` y los de `quoting`, `QuotingWorld`, con repositorios en memoria de la cotización y de la solicitud, y fakes de los puertos de piezas, catálogo, archivos, encabezado y lista de cotizaciones, todos en `quoting/infrastructure/persistence/in-memory/`.
 
 ---
 
