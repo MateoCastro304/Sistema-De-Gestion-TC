@@ -26,7 +26,8 @@ backend/test/
 └── shared/
     ├── harness/    global-setup, global-teardown, container-registry, test-app
     ├── contract/   envelopes.ts → expectData / expectError / expectNoContent
-    └── factories/  <entidad>.factory.ts → a<Entidad>Body() y create<Entidad>()
+    ├── factories/  <entidad>.factory.ts → a<Entidad>Body() y create<Entidad>()
+    └── fakes/      file-storage.fake.ts → FakeFileStorage, en lugar del almacenamiento de archivos
 ```
 
 - **Base de datos:** `global-setup` levanta un PostgreSQL efímero con Testcontainers, aplica las migraciones y corre el seed mínimo (`prisma db seed`: los estados de la tabla `status`, sin datos de demostración). Hay **un contenedor por corrida**.
@@ -36,6 +37,32 @@ backend/test/
   - `create<Entidad>()` **guarda** con Prisma el estado previo que necesita la prueba.
 
 > **Excepción heredada.** `modules/supplier/` tiene sus pruebas repartidas en `int/` y `api/`, con una configuración aparte (`jest-api.config.ts`, script `test:api`) y escenarios duplicados. No es el modelo a seguir: está pendiente unificarlas en `modules/supplier/*.int.spec.ts` ([A-06](../../docs/seguimiento/pendientes-actuales.md#a-06--p2--unificar-los-tests-de-proveedores-y-quitar-el-nivel-de-api)).
+
+## Fakes
+
+`shared/fakes/` guarda implementaciones en memoria que reemplazan en las pruebas a un puerto hacia un servicio externo. Hoy hay una: `file-storage.fake.ts`, con la clase `FakeFileStorage`, que implementa `FileStoragePort` (subsistema `files`). Así las pruebas no usan S3 ni la red.
+
+Cada suite crea su instancia y la pasa al arrancar la aplicación:
+
+```ts
+const storage = new FakeFileStorage();
+app = await startTestApp([{ provide: FileStoragePort, useValue: storage }]);
+```
+
+La usan las suites de `modules/quoting/` y `modules/files/`. Si la prueba depende de lo que haya en el almacenamiento, se vacía con `storage.reset()` en `beforeEach`.
+
+| Para | Se usa |
+| --- | --- |
+| Simular que el cliente subió el original, con un tamaño dado | `upload(key, sizeBytes)` |
+| Saber si lo subido sigue ahí | `hasUpload(key)` |
+| Ver qué subidas se borraron | `deletedUploads` |
+| Ver las copias definitivas que existen | `keptKeys()` |
+| Ver todas las copias que se crearon, incluidas las ya borradas | `createdCopies` |
+| Comparar la URL de subida que devuelve la API | `uploadUrl(key)` |
+
+El archivo exporta además los nombres de los dos contenedores, `UPLOADS_BUCKET` (subidas) y `KEPT_BUCKET` (copias definitivas), que también usa `factories/file.factory.ts`.
+
+El fake guarda claves y tamaños, no contenido: no comprueba las URL firmadas ni su vencimiento, ni reproduce fallas de S3. El adaptador real tiene sus pruebas unitarias en `src/subsystems/files/infrastructure/external/`.
 
 ## Convenciones
 
