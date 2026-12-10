@@ -29,6 +29,8 @@ Diferencias entre documentos detectadas durante la reorganización de la documen
 | DOC-21 | Formatos de la documentación: HU-13, CU-13 y RNF17 frente al flujo de vistas previas | Decidida en el contrato (D-59) |
 | DOC-22 | Documentación de una solicitud cancelada: HU-13 frente a la subida previa | Resuelta (05/12/2026): la documentación se sube después del alta (D-57, D-87) |
 | DOC-23 | `factory.code` en las solicitudes de cotización: contrato frente a la base sin la columna | Resuelta (07/12/2026) con el fix de fábricas |
+| DOC-24 | Alta de solicitudes y su documentación: tipos de `factoryId` y `managerId` y mensajes de error sin definir en el contrato | Abierta |
+| DOC-25 | Confirmación de una subida: el contrato encola los derivados y la implementación no | Abierta: depende del ADR de P-09; fuera de HU-13 |
 
 ---
 
@@ -164,3 +166,29 @@ La [matriz de permisos](../dominio/Matriz%20de%20permisos.md) da al JT el alta d
 El [contrato del Sprint 3](../api-contract/API_CONTRACT_SPRINT_3.md) (§3.11) devuelve `factory.code` y `factory.paymentTerms` en las solicitudes, y la base no tenía la columna `code`.
 
 > **Resuelta el 07/12/2026.** El [fix de fábricas](../dominio/historias-de-usuario/sprint3/fix-fabricas-codigo-condicion-de-pago-y-baja.md) agregó `code`, obligatorio y único, y `paymentTerms` (que sigue en la columna `pay_method`, limitado a 200 caracteres por el dominio). `FindRequester` devuelve los dos. El CUIT pasó a ser opcional: en la solicitud, `factory.cuit` puede ser `null`.
+
+### DOC-24 · Tipos y mensajes de error del alta de solicitudes
+
+**Tipos.** El [contrato del Sprint 3](../api-contract/API_CONTRACT_SPRINT_3.md) declara `factoryId` y `managerId` como `Integer` en el cuerpo de `POST /quotation-requests` (tabla y ejemplo), mientras que las respuestas y D-79 los definen como texto. La implementación sigue a D-79: acepta solo texto, y un cuerpo con números, como el del ejemplo, responde `400 VALIDATION_ERROR` en `managerId`.
+
+**Mensajes.** El contrato no define el mensaje de `details` para estos casos, y la implementación usa los siguientes:
+
+| Caso | `field` | Mensaje implementado |
+| --- | --- | --- |
+| `factoryId` ausente o mal formado, o `managerId` mal formado. Los dos se validan juntos y ningún `details` lleva `field` `factoryId`; el contrato solo define este texto para «Falta el encargado» | `managerId` | «Elegí el encargado cliente solicitante» |
+| Alta: `requestDate`, `customerReference`, `description` o `assigneeId` con un tipo que no corresponde | el del dato | «Valor inválido» |
+| Alta: `requestDate` que no es una fecha `AAAA-MM-DD` válida, `customerReference` de más de 60 o `description` de más de 1000 caracteres | el del dato | «Valor inválido» |
+| Pedido de subida: falta `type`, `fileName`, `mimeType` o `sizeBytes` (ausente o `null`; en `type` y `mimeType`, también vacío) | el del dato | «Ingresá el dato» |
+| Pedido de subida: `type`, `fileName`, `mimeType` o `sizeBytes` presente pero inválido (otro tipo, grupo desconocido, `mimeType` de más de 100 caracteres o tamaño no entero) | el del dato | «Valor inválido» |
+| Pedido de subida: `fileName` vacío o de más de 255 caracteres; `sizeBytes` igual o menor que 0 | el del dato | «Valor inválido» |
+| `page` o `limit` fuera de rango en el listado | el del parámetro | «Debe ser un número entero…», con el rango |
+| `search` de más de 120 caracteres | `search` | «Valor inválido» |
+| Formato no permitido en `REQUEST_PDF`, `PATTERN_PHOTO` o `MODEL_3D` (el contrato solo da el ejemplo de un plano) | `fileName` | «El archivo «{fileName}» no tiene un formato permitido.», seguido de los formatos del grupo. Provisorio hasta su aprobación |
+
+**Propuesta:** corregir los tipos en el contrato y decidir si esos mensajes se incorporan.
+
+### DOC-25 · Encolado de los derivados al confirmar una subida
+
+El [contrato del Sprint 3](../api-contract/API_CONTRACT_SPRINT_3.md) (§3.15) dice que `POST …/documents/{fileId}/confirm` encola la generación de los derivados y que confirmar dos veces no encola dos tareas. **Confirmar un archivo no encola la generación de derivados**: no hay cola ni worker, y un archivo confirmado queda en `PROCESSING`, sin miniatura ni vista previa. La confirmación en sí está implementada.
+
+La cola, el worker y los conversores son infraestructura nueva y requieren un ADR antes de implementarse (P-09). **Esta funcionalidad no se implementa en HU-13.**

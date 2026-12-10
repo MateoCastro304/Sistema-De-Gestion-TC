@@ -63,11 +63,11 @@ El backend es un **monolito modular**. El código de negocio vive en `backend/sr
 | --- | --- | --- |
 | `customers` | Rubros, fábricas y encargados | Implementado |
 | `technical-catalog` | Proveedores, materiales, tipos de proceso, tipo de cambio y parámetros del negocio | Proveedores implementados en `subsystems/supplier` (pendiente moverlos); el resto, contratado en el Sprint 2 |
-| `identity` | Usuarios, roles, sesiones y empleados | Contratado en el Sprint 2 |
-| `quoting` | Solicitudes, cotizaciones e ítems | Propuesto |
+| `identity` | Usuarios, roles, sesiones y empleados | Implementados el ingreso, la renovación y el cierre de sesión, el control de acceso por permisos y el alta y la consulta de empleados y usuarios; el cambio de contraseña y la modificación y baja de usuarios y empleados, sin implementar |
+| `quoting` | Solicitudes, cotizaciones e ítems | Implementados el alta, el listado, el detalle, los usuarios asignables y la subida de documentación de las solicitudes; cotizaciones e ítems, sin implementar |
 | `work-orders` | Órdenes de trabajo, ejecución, remitos y facturas | Propuesto |
 | `reporting` | Reportes y consultas gerenciales, solo lectura | Propuesto |
-| `files` | Archivos y su almacenamiento en S3 | Propuesto |
+| `files` | Archivos y su almacenamiento en S3 | Implementados el registro, la confirmación y la limpieza de subidas; derivados, vistas previas, impresión y descarga, sin implementar |
 
 ### Anatomía de un subsistema
 
@@ -184,7 +184,7 @@ Es el único lugar que dice qué implementación va en cada puerto, con `{ provi
 
 | Elemento | Ubicación | Estado |
 | --- | --- | --- |
-| `DomainError`, `DomainValidationError` y las familias del [modelo de errores](#modelo-de-errores) | `shared/domain/errors/` | Base existente; las familias, pendientes |
+| `DomainError`, `DomainValidationError` y las familias del [modelo de errores](#modelo-de-errores) | `shared/domain/errors/` | Existen la base y las familias de validación, no encontrado, conflicto y regla de negocio; `ForbiddenActionError` y `LockedError`, pendientes |
 | `Cuit`, `Mail`, `Phone` | `shared/domain/` | Existen |
 | Paginación | `shared/domain/pagination.ts` | Existe, como función suelta (deuda) |
 | Reloj (`ClockPort` y su implementación) | `shared/clock/` | Existe (`now`, `today`, `endOfDay`) |
@@ -306,7 +306,9 @@ De esta forma, el `entity_id` polimórfico de la tabla `file` se valida en la ap
 
 ### Tareas programadas
 
-El vencimiento de cotizaciones (CU-22) y la detección de órdenes demoradas (CU-29) se disparan por tiempo, con `@nestjs/schedule` ([ADR-001](../decisiones/001-backend-framework.md)).
+El vencimiento de cotizaciones (CU-22) y la detección de órdenes demoradas (CU-29) se disparan por tiempo, con `@nestjs/schedule` ([ADR-001](../decisiones/001-backend-framework.md)). Ninguna de las dos está implementada.
+
+La tarea implementada es la limpieza de subidas sin confirmar de `files` (`PurgeUnconfirmedFiles`): corre cada hora y elimina el original subido y el registro de las que tienen 24 horas o más.
 
 - El disparador vive en `infrastructure/scheduler/` y es un **adaptador de entrada**, igual que un controller: solo invoca casos de uso.
 - Los casos de uso son **idempotentes**: ejecutarlos dos veces el mismo día no duplica efectos.
@@ -329,7 +331,7 @@ Consecuencia: `reporting` queda acoplado al esquema. Sus tests corren contra una
 
 ### Modelo de errores
 
-> **Propuesta, todavía sin implementar.** El código actual tiene varios modelos de error en paralelo (ver [desvíos](#desvíos-conocidos-del-código-actual)). Este modelo se diseñó para sumarse sin romper lo que existe.
+> **Implementado en parte.** Existen `ValidationError`, `NotFoundError`, `ConflictError` y `BusinessRuleError`, el filtro global las traduce y las usan `quoting` y `files`. `ForbiddenActionError` y `LockedError` todavía no existen. El resto del código conserva varios modelos de error en paralelo (ver [desvíos](#desvíos-conocidos-del-código-actual)). Este modelo se diseñó para sumarse sin romper lo que existe.
 
 **El dominio no conoce HTTP.** Un error de dominio no sabe que existe el código 404. Así, el mismo caso de uso se puede invocar desde un controller o desde una tarea programada sin arrastrar vocabulario HTTP.
 
@@ -390,7 +392,10 @@ El dominio **nunca** llama a `new Date()`. Usa un `ClockPort` de `shared/clock/`
 
 - Hay un único `backend/prisma/schema.prisma`.
 - Las tablas y columnas van en `snake_case`, con `@@map` y `@map`; los modelos, en `PascalCase`.
-- **Baja lógica:** las entidades principales tienen `isActive`, y ningún repositorio hace borrado físico. **La API expone la baja con `DELETE`**, aunque sea lógica.
+- **Baja lógica:** las entidades principales tienen `isActive`, y su baja no las borra físicamente. **La API expone la baja con `DELETE`**, aunque sea lógica.
+- **Borrados físicos:** los repositorios solo borran filas en estos casos:
+  - `files`: el registro de una subida **nunca confirmada**, en la limpieza a las 24 horas, cuando al confirmar el tamaño no coincide con el declarado y al reemplazar un `REQUEST_PDF` pendiente. El registro de un archivo confirmado no se borra.
+  - `identity`: los intentos de ingreso fallidos (`login_attempt`), cuando el ingreso tiene éxito; y las asignaciones de rol (`user_role`) al guardar un usuario existente, que se borran y se vuelven a crear en la misma transacción. Ningún caso de uso guarda todavía un usuario existente.
 - **Cambios de esquema:** se modifica `schema.prisma` y después se genera la migración con `make migrate-create name=<nombre>`, que la crea sin aplicarla. El SQL a mano se agrega a esa migración solo para lo que Prisma no puede expresar: índices únicos parciales, CHECK, secuencias, triggers, funciones y `ALTER TYPE … ADD VALUE`. Nunca se edita una migración ya aplicada ([migraciones](../database/Prisma/Migrations.md)).
 - **La IA nunca ejecuta migraciones** (`make migrate-*`, `prisma migrate`, `prisma db push`): edita `schema.prisma` y el SQL, y las migraciones las genera y aplica una persona. Además de estar escrito acá, lo bloquea `.claude/settings.local.json`.
 - `$queryRaw` se usa solo para reportes o para SQL específico de PostgreSQL ([ADR-003](../decisiones/003-orm.md)).
