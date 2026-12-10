@@ -1,6 +1,6 @@
 # Progreso — HU-13 Registrar solicitud de cotización
 
-Estado: esperando-usuario: revisar el paso 13c y la segunda revisión; falta el paso 14
+Estado: cerrada
 Plan aprobado: sí (2026-12-07)
 Rama: feat/hu-13-registrar-solicitud-cotizacion
 HU: `docs/dominio/historias-de-usuario/sprint3/hu-13-registrar-solicitud-de-cotizacion.md`
@@ -13,6 +13,72 @@ Las dos primeras líneas las leen los hooks y init.mjs; no se repiten en otro lu
   - La aprobación del plan queda en "no" hasta que el desarrollador lo aprueba; después "sí (<fecha>)".
     Con "sí", los tests de integración quedan reservados al autor-tests (hook guardia, G10).
 -->
+
+## Resumen de cierre
+
+HU-13 cerrada **administrativamente**, con la aprobación del desarrollador del 2026-12-10 y con los pendientes y
+limitaciones de abajo. El cierre **no aprueba la auditoría ni autoriza el merge**. La auditoría **no está resuelta**: el veredicto de
+`revision.md` sigue en «requiere cambios», con los puntos 3 y 9 parcialmente resueltos. El cierre no resuelve ningún
+pendiente.
+
+### Implementado
+
+- Alta, listado y detalle de solicitudes de cotización, y usuarios asignables.
+- Pedido y confirmación de la subida de documentación.
+- Subsistema `files`: registro, confirmación, adaptador S3 con dos contenedores y limpieza horaria.
+- Permisos por rol, consultas nuevas en `customers` e `identity`, familias de errores y una migración con el índice
+  único del PDF de la solicitud.
+
+### Verificado
+
+- `verificar.mjs` completo, corrido por el desarrollador el 2026-12-09: 1042/1042 unitarias y 535/535 de integración
+  (totales de todo el backend), con el escenario 118 contra PostgreSQL.
+- Auditoría independiente y segunda revisión de los puntos 3 y 9, por lectura.
+- **No realizado:** ver la limpieza ejecutarse en el backend levantado ni probar contra un S3 real con el código
+  actual.
+
+### Decisiones aprobadas
+
+- Dos contenedores en S3: subidas y definitivo.
+- Cada intento de confirmación copia a su propia clave y el guardado es condicional.
+- La limpieza borra físicamente lo nunca confirmado con 24 horas o más.
+- `factoryId` y `managerId` como texto, `404 FACTORY_NOT_FOUND` y orden de validación propio de HU-13.
+- Dependencias: `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner` y `@nestjs/schedule`.
+- Reemplazo del `REQUEST_PDF` pendiente, **solo en cuanto a cuándo se permite**: sin confirmar, con la URL de subida
+  vencida (más de 30 minutos) y sin contenido válido en S3 (no llegó, llegó con otro tamaño o con más de 50 MB). Un
+  PDF confirmado, con la URL vigente o bien subido sigue ocupando el lugar y el pedido nuevo responde `400` en `type`.
+
+### Sin decisión: H5
+
+**No hay ninguna decisión aprobada sobre el orden destructivo del reemplazo.** El PDF anterior puede borrarse antes de
+que se confirme el alta del nuevo, incluso si esa alta finalmente falla (error de la base u otro pedido que gana el
+lugar).
+
+El **borrado físico** del PDF reemplazado sí está aprobado (2026-12-07, revisión del paso 1). Esa aprobación, y la de
+cuándo se permite reemplazar, **no incluyen** borrarlo antes de confirmar el alta del nuevo (DOC-26 f).
+
+### Limitaciones
+
+- El encolado de derivados está pendiente (DTC-245, condicionado al ADR de P-09): los archivos confirmados quedan en
+  `PROCESSING`.
+- Pueden quedar objetos huérfanos en el contenedor definitivo.
+- No se probó contra un S3 real después de la corrección de concurrencia.
+- La limpieza frente a una confirmación concurrente tiene solo cobertura unitaria.
+
+### Hallazgos pendientes
+
+- H5, sin decisión.
+- H2 a H11 de `revision.md`, sin corregir (H5 incluido).
+- D-79 y las diferencias de DOC-26 sin reflejar en el contrato.
+- El error 500 está en inglés.
+- La documentación de pruebas conserva pendientes.
+
+### Antes del merge
+
+- Auditar la posible duplicación del subsistema `quoting`.
+- Preparar AWS: contenedores, CORS, expiración y permisos, y verificar `STORAGE_DRIVER=s3`.
+
+Están registrados en `docs/seguimiento/pendientes-actuales.md` (A-09).
 
 ## Pasos
 
@@ -34,8 +100,8 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 12 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md`, `docs/seguimiento/inconsistencias-documentales.md` | Alcance autorizado: solo los fakes en `backend/test/README.md` (`e273080`). El resto de lo previsto está en "Pendientes" | ✅ | sí |
 | 13 | Revisión independiente | `revision.md` | Auditoría realizada por revisor-hu: «requiere cambios» (puntos 3 y 9) | ✅ | sí (el informe, no el cierre de la HU) |
 | 13b | Correcciones documentales de la revisión | `docs/arquitectura/backend.md`, `docs/seguimiento/inconsistencias-documentales.md`, `tests.md`, `progreso.md` | relectura contra el código y el contrato | ✅ | sí |
-| 13c | Segunda revisión (puntos 3 y 9) y correcciones documentales | `docs/arquitectura/backend.md`, `backend/test/README.md`, `docs/testing/pruebas-backend.md`, `docs/seguimiento/inconsistencias-documentales.md`, `progreso.md`, `revision.md` | relectura contra el código; revisor-hu | ✅ | |
-| 14 | Cierre: `tests.md` y `progreso.md` finales, resumen | `.claude/plans/HU-13/**` | — | ⏳ | |
+| 13c | Segunda revisión (puntos 3 y 9) y correcciones documentales | `docs/arquitectura/backend.md`, `backend/test/README.md`, `docs/testing/pruebas-backend.md`, `docs/seguimiento/inconsistencias-documentales.md`, `progreso.md`, `revision.md` | relectura contra el código; revisor-hu | ✅ | sí |
+| 14 | Cierre: `tests.md` y `progreso.md` finales, resumen | `tests.md`, `progreso.md`, `docs/seguimiento/pendientes-actuales.md` | lectura de las pruebas citadas; sin ejecutar nada | ✅ | sí (2026-12-10; cierre administrativo) |
 
 Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
@@ -136,25 +202,45 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 ## Pendientes
 
-- Paso 14 (cierre). La HU no está cerrada y el veredicto de `revision.md` sigue en «requiere cambios».
-- Observaciones H2 a H11 de `revision.md`: pendientes, sin corrección autorizada.
-- `docs/testing/pruebas-backend.md`: corregida solo la descripción de los archivos de integración; la revisión general queda para más adelante.
-- El error 500 del filtro global está en inglés y el contrato lo muestra en español (DOC-26 e).
-- H5, **sin decisión**: al reemplazar un `REQUEST_PDF` pendiente, el anterior se borra antes del alta del nuevo (DOC-26 f).
-- Las filas de integración de `tests.md` siguen en ⏳ aunque las pruebas ya se ejecutaron (paso 14).
+Siguen abiertos aunque se apruebe el cierre.
+
+**Auditoría** (`revision.md`):
+
+- H5, **sin decisión**: al reemplazar un `REQUEST_PDF` pendiente, el anterior se borra antes del alta del nuevo (DOC-26 f). El borrado está aprobado; ese orden, no.
+- H2 a H11: sin corrección autorizada.
+
+**Contrato y comportamiento:**
+
+- D-79 y las diferencias de DOC-26 sin reflejar en el contrato.
+- DOC-24: mensajes de error que el contrato no define; los de formato por grupo son provisorios hasta su aprobación.
+- CU-13 dice que ante un fracaso no se registra la solicitud ni se guarda documentación; falta ajustar Fracaso, A2 y A6 (propuesta N1 de `escenarios.md`, pedida el 2026-12-06).
+- El contrato sigue asignando `/files…` a DTC-2; la vista previa, la impresión y la descarga auditada quedaron en DTC-245 (propuesta N6).
+- El error 500 del filtro global dice "Unexpected error." y el contrato (§5.2) muestra "Ocurrió un error inesperado." (DOC-26 e). Es anterior a HU-13.
+- Decidir si las 24 h como constante de código cumplen "constante configurable".
+
+**Pruebas:**
+
+- `tests.md`, fila 29: ninguna prueba demuestra el orden de los asignables por nombre y después apellido.
+- Escenarios 48, 92 y 116: integración diferida hasta que se pueda llegar a `CONCLUDED` y `DISMISSED`; hoy solo unitarias.
+- `tests.md`, filas 51 y 52: el encolado de derivados no está implementado ni probado.
+- `tests.md`, fila 95: falta probar que después de la limpieza se puede confirmar el mismo registro.
+- Escenarios 109, 110, 112 y 114: el `500` no se comprueba por HTTP.
+- Escenarios 4 y 117: las pruebas no fuerzan que los dos pedidos se crucen en la base.
+
+**Documentación:**
+
+- `docs/testing/pruebas-backend.md`: corregida solo la descripción de los archivos de integración; falta la revisión general.
 - Frases viejas en `backend/test/README.md`, anteriores a HU-13: el contrato se verifica contra `docs/openapi/` y "sin 401 ni 403 por ahora".
-- Cierre general, observaciones documentales del paso 9 (no bloquean):
-  1. `escenarios.md` dice "más de 24 h" en los escenarios 46, 93, 97, 98, 99, 102, 111 y 115.
-  2. El escenario 94 y "Datos fijos" citan la línea 5003 del contrato (la frase está en la 5081), y el encabezado no menciona la decisión del 2026-12-09.
-  3. La fila 95 de `tests.md` sigue pendiente: falta probar que después de la limpieza se puede confirmar.
-  4. El escenario 59 figura en dos filas de `tests.md`.
-  5. Falta auditar los estados de las demás filas unitarias.
-  6. Decidir si las 24 h como constante de código cumplen "constante configurable".
+- `escenarios.md` dice "más de 24 h" en los escenarios 46, 93, 97, 98, 99, 102, 111 y 115.
+- El escenario 94 y "Datos fijos" citan la línea 5003 del contrato (la frase está en la 5081), y el encabezado no menciona la decisión del 2026-12-09.
+
+**Entorno y fuera de la HU:**
+
+- En producción sin `STORAGE_DRIVER=s3` la aplicación arranca con una advertencia y las subidas responden `500`: verificarlo al desplegar (A-09).
 - El backend de desarrollo no recarga solo los cambios: reiniciarlo para ver las rutas nuevas.
-- Fuera de la HU: dos casos de `hooks/pruebas` (G10 "sin HU activa") fallan mientras haya una HU en curso.
-- Incidencia independiente: los respaldos no restauran completos (A-08 en `docs/seguimiento/pendientes-actuales.md`). No resolverla en esta HU.
-- Fuera de la HU: el 500 del filtro global dice "Unexpected error." y el contrato (§5.2) muestra "Ocurrió un error inesperado.".
-- Fuera de la HU: `supplier` y `customers` leen `meta.target` en los `P2002`, que con el adaptador `pg` llega vacío. Propuesto como arreglo aparte.
+- Dos casos de `hooks/pruebas` (G10 "sin HU activa") fallan mientras haya una HU en curso.
+- Los respaldos no restauran completos (A-08 en `docs/seguimiento/pendientes-actuales.md`).
+- `supplier` y `customers` leen `meta.target` en los `P2002`, que con el adaptador `pg` llega vacío. Propuesto como arreglo aparte.
 
 ## Resultado de la verificación completa (paso 11)
 
@@ -232,3 +318,4 @@ El **escenario 118** (dos confirmaciones simultáneas del mismo archivo) quedó 
 - 2026-12-10 — Decisión del desarrollador (al aprobar 13b): `docs/arquitectura/backend.md` documenta los borrados físicos de `identity` (`login_attempt` y `user_role`) además de los de `files`.
 - 2026-12-10 — Segunda revisión independiente de los puntos 3 y 9: los dos, parcialmente resueltos.
 - 2026-12-10 — Paso 13c: correcciones documentales aprobadas (flujo de subida, dependencia `quoting → identity`, DA-05, archivos de integración, DOC-24 a DOC-26). Sin tocar código, pruebas ni contrato.
+- 2026-12-10 — Paso 14: cierre administrativo aprobado por el desarrollador, con la auditoría sin resolver y sin autorización para mergear. Estados y conteo de `tests.md` actualizados por lectura de las pruebas; tareas previas al merge en A-09. Sin tocar código ni ejecutar pruebas.
