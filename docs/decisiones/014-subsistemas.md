@@ -34,7 +34,7 @@ Los archivos (pedido en PDF, planos, fotos de la pieza patrón, modelos 3D) se g
 | `quoting` | [Solicitudes y cotizaciones](../funcionalidades/cotizaciones.md) | SolicitudCotizacion, Cotizacion, ItemCotizacion (Composite), Descuento, HistorialCambio, ProcesoPlanificado, Repuesto | En implementación: ítems de cotización (CU-14.1) |
 | `work-orders` | [Órdenes de trabajo](../funcionalidades/ordenes-de-trabajo.md) | OrdenDeTrabajo, EjecucionProceso, Remito, Factura | Propuesto |
 | `reporting` | [Reportes](../funcionalidades/reportes.md) | Ninguno: solo modelos de lectura | Propuesto |
-| `files` | Transversal; sin funcionalidad propia | Archivo (tabla `file`) y su almacenamiento en S3 | En implementación, mínimo: asociar archivos a una pieza y describirlos con miniatura firmada (CU-14.1) |
+| `files` | Transversal; sin funcionalidad propia | Archivo (tabla `file`) y su almacenamiento en S3 | Implementado para la documentación de las solicitudes (CU-13, CU-14.1): subida en dos pasos, confirmación, limpieza programada, asociación con una pieza y miniaturas firmadas. Sin generación de vistas previas ni descarga |
 
 Notas sobre la tabla:
 
@@ -59,11 +59,24 @@ Cada subsistema escribe solo en sus tablas. Las claves foráneas entre tablas de
 
 ### Subsistema `files`
 
-- **Qué tiene.** Es dueño de la tabla `file` y de un puerto de almacenamiento (`FileStoragePort`). La implementación de producción usa S3. En desarrollo se usa SeaweedFS, que expone la API de S3 (`make storage-up`), así que el mismo adaptador sirve para los dos entornos: [`storage.config.ts`](../../backend/src/config/storage.config.ts) configura el *endpoint* y el *endpoint* público de las URL firmadas. Las miniaturas se entregan como URL firmadas de 1 hora.
-- **Qué no expone.** No hay un alta genérica de archivos.
-- **Quién valida la entidad.** Lo hace el subsistema dueño de la entidad a la que pertenece el archivo. Primero valida esa entidad: que exista, que esté activa y que el usuario tenga permiso. Después invoca, mediante su adaptador anticorrupción, el caso de uso de registro de `files`. Por ejemplo, para adjuntar un plano a una pieza, `quoting` valida la pieza y llama a `files`.
+- **Qué tiene.** Es dueño de la tabla `file` y de **un único puerto de almacenamiento**, `FileStoragePort`. La implementación de producción usa S3. En desarrollo se usa SeaweedFS, que expone la API de S3 (`make storage-up`), así que el mismo adaptador sirve para los dos entornos: [`storage.config.ts`](../../backend/src/config/storage.config.ts) configura el *endpoint* del backend, el *endpoint* público de las URL firmadas y dos contenedores: el de las subidas, cuyo contenido es temporal, y el de los archivos confirmados. Ningún otro subsistema usa el SDK de S3.
+- **Qué ofrece.** Casos de uso que exporta su módulo y que invoca el subsistema dueño de la entidad, por su adaptador anticorrupción. `files` no tiene endpoints HTTP propios.
+
+  | Caso de uso | Qué hace |
+  | --- | --- |
+  | Registrar una subida | Crea el registro del archivo, sin confirmar, y entrega una URL firmada para que el navegador suba el contenido directo al almacenamiento. Si la entidad admite un solo archivo de ese tipo (el PDF de la solicitud), un índice único parcial de la base lo garantiza |
+  | Confirmar una subida | Comprueba que el contenido llegó con el tamaño declarado, lo copia al contenedor definitivo y marca el archivo como confirmado. Confirmar dos veces devuelve el mismo resultado |
+  | Listar los archivos confirmados | Los de una o varias entidades. Los sin confirmar no se muestran |
+  | Asociar archivos a una pieza | Ver [ADR-015](015-archivos-de-cotizacion.md) |
+  | Describir archivos por id | Para los ítems de cotización |
+  | Limpiar las subidas sin confirmar | Tarea programada de `files`, cada hora: elimina el contenido subido y el registro de las subidas que no se confirmaron en 24 horas. Nunca toca el contenedor definitivo |
+
+- **Miniaturas.** Cuando la vista previa de un archivo está lista, `files` entrega su miniatura como URL firmada de 1 hora. **La generación de miniaturas y vistas previas no está implementada:** un archivo confirmado queda en procesamiento. La cola y los conversores necesitan su propio ADR (P-09 del contrato).
+- **Qué no expone.** No hay un alta genérica de archivos: el registro de una subida lo pide siempre el subsistema dueño de la entidad.
+- **Quién valida la entidad.** Lo hace el subsistema dueño de la entidad a la que pertenece el archivo. Primero valida esa entidad: que exista, que admita archivos y que el usuario tenga permiso. Después invoca, mediante su adaptador anticorrupción, el caso de uso de registro de `files`. Por ejemplo, para la documentación de una solicitud, `quoting` valida la solicitud y llama a `files`.
 - **Por qué así.** `entity_id` se valida donde está el conocimiento sobre esa entidad, y `files` no depende de ningún otro subsistema.
-- **Orden de las operaciones.** La subida a S3 se hace **fuera** de la transacción de base de datos.
+- **Capas.** El dominio (la entidad del archivo y sus reglas, los errores y los puertos del repositorio y del almacenamiento) no conoce S3 ni Prisma. Los casos de uso usan solo esos puertos y el reloj. S3, Prisma, la configuración y la tarea programada viven en la infraestructura del subsistema.
+- **Orden de las operaciones.** El contenido no pasa por el backend: lo sube el navegador con la URL firmada y la copia al contenedor definitivo la hace el almacenamiento. Las operaciones sobre el almacenamiento se hacen **fuera** de las transacciones de base de datos. Las carreras entre pedidos se resuelven con escrituras condicionales, como confirmar una sola vez o reservar un archivo antes de limpiarlo, y con el índice único parcial.
 
 ## Alternativas consideradas
 

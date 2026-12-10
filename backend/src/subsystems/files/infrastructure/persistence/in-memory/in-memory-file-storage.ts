@@ -16,6 +16,8 @@ export class InMemoryFileStorage extends FileStoragePort {
   readonly failing = new Set<StorageOperation>();
   /** Para simular que lo subido cambió justo antes de copiarlo. */
   sizeAtCopy: number | null = null;
+  /** Para simular que no hay almacenamiento configurado: no hay URL de lectura. */
+  readsUnavailable = false;
 
   bucketName(): string {
     return 'test-uploads';
@@ -63,9 +65,11 @@ export class InMemoryFileStorage extends FileStoragePort {
     });
   }
 
-  /** Firma falsa: `https://files.test/<key>?ttl=<segundos>`. */
-  signedReadUrl(key: string, ttlSeconds: number): Promise<string> {
-    return this.run('signedReadUrl', () => `https://files.test/${key}?ttl=${ttlSeconds}`);
+  /** Firma falsa: `https://files.test/<key>?ttl=<segundos>`, o `null` sin almacenamiento. */
+  signedReadUrl(key: string, ttlSeconds: number): Promise<string | null> {
+    return this.run('signedReadUrl', () =>
+      this.readsUnavailable ? null : `https://files.test/${key}?ttl=${ttlSeconds}`,
+    );
   }
 
   private run<T>(operation: StorageOperation, action: () => T): Promise<T> {

@@ -32,6 +32,27 @@ describe('GetFileViews', () => {
     expect(view.thumbnailUrl).toBeNull();
   });
 
+  it('sin almacenamiento configurado describe el archivo sin miniatura', async () => {
+    const world = new FilesWorld();
+    const file = world.file();
+    world.storage.readsUnavailable = true;
+
+    const [view] = await new GetFileViews(world.files, world.storage).execute([file.getId()]);
+
+    expect(view.status).toBe('READY');
+    expect(view.thumbnailUrl).toBeNull();
+  });
+
+  it('no oculta una falla del almacenamiento al firmar la miniatura', async () => {
+    const world = new FilesWorld();
+    const file = world.file();
+    world.storage.failing.add('signedReadUrl');
+
+    await expect(new GetFileViews(world.files, world.storage).execute([file.getId()])).rejects.toThrow(
+      'Falló el almacenamiento: signedReadUrl',
+    );
+  });
+
   it('respeta el orden pedido y omite los inexistentes', async () => {
     const world = new FilesWorld();
     const first = world.file();

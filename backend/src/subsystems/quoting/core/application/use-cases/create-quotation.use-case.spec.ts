@@ -61,21 +61,54 @@ describe('CreateQuotation', () => {
     expect((await world.quotations.findById(quotationId))?.getNotes()).toBeNull();
   });
 
+  it('lee la solicitud bloqueada dentro de la transacción, antes de reservar el número', async () => {
+    world.request();
+    const events: string[] = [];
+    const run = world.transactions.runInTransaction.bind(world.transactions);
+    jest.spyOn(world.transactions, 'runInTransaction').mockImplementation(async (work) => {
+      events.push('begin');
+      const result = await run(work);
+      events.push('commit');
+      return result;
+    });
+    const lockedRead = world.requests.findByIdForUpdate.bind(world.requests);
+    jest.spyOn(world.requests, 'findByIdForUpdate').mockImplementation(async (id) => {
+      events.push('lockedRead');
+      return await lockedRead(id);
+    });
+    const reserve = world.requests.reserveQuotationSequence.bind(world.requests);
+    jest.spyOn(world.requests, 'reserveQuotationSequence').mockImplementation(async (id) => {
+      events.push('reserve');
+      return await reserve(id);
+    });
+
+    await useCase.execute(input());
+
+    expect(events).toEqual(['begin', 'lockedRead', 'reserve', 'commit']);
+    expect(world.requests.lockedReads).toEqual([REQUEST_ID]);
+  });
+
   it('rechaza una solicitud inexistente con una validación sobre requestId', async () => {
     await expect(useCase.execute(input({ requestId: 999 }))).rejects.toMatchObject({
       code: 'VALIDATION_ERROR',
       field: 'requestId',
     });
+    expect(world.requests.lockedReads).toEqual([999]);
   });
 
-  it('con la solicitud cerrada no crea nada ni consume un número', async () => {
-    world.request({ status: 'CONCLUDED', lastSequence: 3 });
+  it.each(['CONCLUDED', 'DISMISSED'] as const)(
+    'con la solicitud %s al leerla bloqueada no crea nada, no consume un número ni cambia su estado',
+    async (status) => {
+      world.request({ status, lastSequence: 3 });
 
-    await expect(useCase.execute(input())).rejects.toThrow(QuoteRequestClosed);
+      await expect(useCase.execute(input())).rejects.toThrow(QuoteRequestClosed);
 
-    expect(await world.quotations.countByRequest(REQUEST_ID)).toBe(0);
-    expect(world.requests.lastSequenceOf(REQUEST_ID)).toBe(3);
-  });
+      expect(world.requests.lockedReads).toEqual([REQUEST_ID]);
+      expect(await world.quotations.countByRequest(REQUEST_ID)).toBe(0);
+      expect(world.requests.lastSequenceOf(REQUEST_ID)).toBe(3);
+      expect((await world.requests.findById(REQUEST_ID))?.getStatus()).toBe(status);
+    },
+  );
 
   it('con datos inválidos no crea la cotización y la solicitud sigue pendiente', async () => {
     world.request();

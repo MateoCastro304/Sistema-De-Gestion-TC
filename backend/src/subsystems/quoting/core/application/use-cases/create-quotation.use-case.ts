@@ -31,13 +31,15 @@ export class CreateQuotation {
    * la solicitud se guardan juntos: si algo falla, no se consume el número. Devuelve el id de la cotización.
    */
   async execute(input: CreateQuotationInput): Promise<{ quotationId: number }> {
-    const request = await this.requests.findById(input.requestId);
-    if (!request) {
-      throw new QuotingValidationError('requestId', 'No existe una solicitud con ese identificador.');
-    }
-    request.assertOpen();
-
     const created = await this.transactions.runInTransaction(async () => {
+      // La solicitud se lee ya bloqueada: si otro pedido la concluye o la desestima, esperamos a que termine y
+      // validamos su estado final. Así no se crea una cotización en una solicitud cerrada ni se pisa su estado (RN05).
+      const request = await this.requests.findByIdForUpdate(input.requestId);
+      if (!request) {
+        throw new QuotingValidationError('requestId', 'No existe una solicitud con ese identificador.');
+      }
+      request.assertOpen();
+
       const sequence = await this.requests.reserveQuotationSequence(request.getId());
       const draft = Quotation.draft({
         quoteRequestId: request.getId(),

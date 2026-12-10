@@ -55,7 +55,7 @@ que se confirme el alta del nuevo, incluso si esa alta finalmente falla (error d
 lugar).
 
 El **borrado físico** del PDF reemplazado sí está aprobado (2026-12-07, revisión del paso 1). Esa aprobación, y la de
-cuándo se permite reemplazar, **no incluyen** borrarlo antes de confirmar el alta del nuevo (DOC-26 f).
+cuándo se permite reemplazar, **no incluyen** borrarlo antes de confirmar el alta del nuevo (DOC-39 f).
 
 ### Limitaciones
 
@@ -69,7 +69,7 @@ cuándo se permite reemplazar, **no incluyen** borrarlo antes de confirmar el al
 
 - H5, sin decisión.
 - H2 a H11 de `revision.md`, sin corregir (H5 incluido).
-- D-79 y las diferencias de DOC-26 sin reflejar en el contrato.
+- D-79 y las diferencias de DOC-39 sin reflejar en el contrato.
 - El error 500 está en inglés.
 - La documentación de pruebas conserva pendientes.
 
@@ -208,7 +208,7 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 ## Orden de las validaciones
 
-La regla general (`.claude/rules/backend.md`, "Orden de los chequeos", y `docs/arquitectura/backend.md`, "Modelo de errores") es: 401 → 400 de forma → 403 → 404 → 409/422 → 400 de contenido. HU-13 difiere en dos puntos de distinta naturaleza (DOC-26 b):
+La regla general (`.claude/rules/backend.md`, "Orden de los chequeos", y `docs/arquitectura/backend.md`, "Modelo de errores") es: 401 → 400 de forma → 403 → 404 → 409/422 → 400 de contenido. HU-13 difiere en dos puntos de distinta naturaleza (DOC-39 b):
 
 - **El 403 sale antes que el 400 de forma. No es propio de HU-13.** Los guards de sesión y permisos son globales y NestJS los ejecuta antes que los pipes de validación. Lo impreciso es el texto de la regla general; corregirlo está sin decidir y es del equipo.
 - **El contenido se valida antes que el 404, el 409 y el 422. Es la excepción de HU-13**, según las decisiones del 2026-12-06 y 2026-12-07:
@@ -223,20 +223,20 @@ Siguen abiertos aunque se apruebe el cierre.
 
 **Auditoría** (`revision.md`):
 
-- H5, **sin decisión**: al reemplazar un `REQUEST_PDF` pendiente, el anterior se borra antes del alta del nuevo (DOC-26 f). El borrado está aprobado; ese orden, no.
+- H5, **sin decisión**: al reemplazar un `REQUEST_PDF` pendiente, el anterior se borra antes del alta del nuevo (DOC-39 f). El borrado está aprobado; ese orden, no.
 - H2 a H11: sin corrección autorizada.
 
 **Externo a HU-13:**
 
-- Encolado de los derivados al confirmar (DOC-25): requiere una decisión de arquitectura del equipo antes de implementarse. Mientras tanto, los archivos confirmados quedan en `PROCESSING`. La auditoría lo sigue señalando en el punto 3.
+- Encolado de los derivados al confirmar (DOC-38): requiere una decisión de arquitectura del equipo antes de implementarse. Mientras tanto, los archivos confirmados quedan en `PROCESSING`. La auditoría lo sigue señalando en el punto 3.
 
 **Contrato y comportamiento:**
 
-- D-79 y las diferencias de DOC-26 sin reflejar en el contrato.
-- DOC-24: mensajes de error que el contrato no define; los de formato por grupo son provisorios hasta su aprobación.
+- D-79 y las diferencias de DOC-39 sin reflejar en el contrato.
+- DOC-37: mensajes de error que el contrato no define; los de formato por grupo son provisorios hasta su aprobación.
 - CU-13 dice que ante un fracaso no se registra la solicitud ni se guarda documentación; falta ajustar Fracaso, A2 y A6 (propuesta N1 de `escenarios.md`, pedida el 2026-12-06).
 - El contrato sigue asignando `/files…` a DTC-2; la vista previa, la impresión y la descarga auditada quedaron en DTC-245 (propuesta N6).
-- El error 500 del filtro global dice "Unexpected error." y el contrato (§5.2) muestra "Ocurrió un error inesperado." (DOC-26 e). Es anterior a HU-13.
+- El error 500 del filtro global dice "Unexpected error." y el contrato (§5.2) muestra "Ocurrió un error inesperado." (DOC-39 e). Es anterior a HU-13.
 - Decidir si las 24 h como constante de código cumplen "constante configurable".
 
 **Pruebas:**
@@ -284,7 +284,7 @@ El **escenario 118** (dos confirmaciones simultáneas del mismo archivo) quedó 
 1. **Objetos huérfanos en S3:** pueden quedar copias en el contenedor definitivo (caída entre la copia y el guardado, guardado con error que no escribió, o falla al borrar la copia propia). La limpieza actual no las elimina.
 2. **Sin prueba contra un S3 real:** la integración usa un fake de `FileStoragePort`. La comprobación en un SeaweedFS descartable (paso 7c) es anterior a las operaciones de almacenamiento de la opción B.
 3. **Concurrencia entre la limpieza y la confirmación:** probada solo con unitarias, no contra PostgreSQL.
-4. **Sin encolado de derivados (H1):** confirmar un archivo no encola su generación y el archivo queda en `PROCESSING`. No se implementa en HU-13: el encolado está contemplado en DTC-245 y condicionado al ADR de P-09 (DOC-25).
+4. **Sin encolado de derivados (H1):** confirmar un archivo no encola su generación y el archivo queda en `PROCESSING`. No se implementa en HU-13: el encolado está contemplado en DTC-245 y condicionado al ADR de P-09 (DOC-38).
 
 ## Riesgos R-1 y R-1b (paso 3)
 

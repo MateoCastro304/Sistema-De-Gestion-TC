@@ -40,6 +40,10 @@ export abstract class FileStoragePort {
    */
   abstract deleteKept(key: string): Promise<void>;
 
-  /** URL firmada para leer un objeto del lugar definitivo, que vence a los `ttlSeconds`. */
-  abstract signedReadUrl(key: string, ttlSeconds: number): Promise<string>;
+  /**
+   * URL firmada para leer un objeto del lugar definitivo, que vence a los `ttlSeconds`. `null` solo cuando no hay
+   * almacenamiento configurado: así se puede consultar lo que muestra archivos sin poder abrirlos. Cualquier otra
+   * falla (credenciales, permisos, red) se propaga.
+   */
+  abstract signedReadUrl(key: string, ttlSeconds: number): Promise<string | null>;
 }

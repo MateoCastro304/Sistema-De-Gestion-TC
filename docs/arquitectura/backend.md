@@ -338,7 +338,7 @@ Consecuencia: `reporting` queda acoplado al esquema. Sus tests corren contra una
 
 ### Modelo de errores
 
-> **Implementado en parte.** Existen `ValidationError`, `NotFoundError`, `ConflictError` y `BusinessRuleError`, el filtro global las traduce y las usan `quoting` y `files`. `ForbiddenActionError` y `LockedError` todavía no existen. El resto del código conserva varios modelos de error en paralelo (ver [desvíos](#desvíos-conocidos-del-código-actual)). Este modelo se diseñó para sumarse sin romper lo que existe.
+> **Implementado en parte.** Existen `ValidationError`, `NotFoundError`, `ConflictError` y `BusinessRuleError`, el filtro global las traduce y las usan `quoting` y `files`. `ForbiddenActionError` y `LockedError` todavía no existen. El resto del código conserva varios modelos de error en paralelo, cada uno con su filtro de módulo (ver [desvíos](#desvíos-conocidos-del-código-actual)). Este modelo se diseñó para sumarse sin romper lo que existe.
 
 **El dominio no conoce HTTP.** Un error de dominio no sabe que existe el código 404. Así, el mismo caso de uso se puede invocar desde un controller o desde una tarea programada sin arrastrar vocabulario HTTP.
 
@@ -354,21 +354,26 @@ Los errores se agrupan en familias. Las familias son clases abstractas de `share
 
 | Familia | HTTP | Ejemplo |
 | --- | --- | --- |
-| `ValidationError` | 400 | CUIT inválido. `DomainValidationError` queda como alias para no cambiar el código existente |
-| `NotFoundError` | 404 | Proveedor inexistente |
-| `ConflictError` | 409 | CUIT duplicado; rubro con fábricas activas |
-| `ForbiddenActionError` | 403 | Acción no permitida al rol, cuando depende del recurso |
-| `BusinessRuleError` | 422 | Transición de estado ilegal |
-| `LockedError` | 423 | Usuario bloqueado por intentos fallidos (RNF08) |
+| `ValidationError` | 400 | Datos de una solicitud de cotización inválidos (`InvalidQuoteRequestData`). Es la única familia que lleva `details`. Extiende `DomainValidationError`, así los filtros de módulo que ya reconocen ese tipo la tratan como 400 |
+| `NotFoundError` | 404 | Solicitud de cotización inexistente (`QuoteRequestNotFound`); archivo inexistente (`FileNotFound`) |
+| `ConflictError` | 409 | Solicitud cerrada (`QuoteRequestClosed`); confirmar un archivo que no se subió (`FileNotUploaded`) |
+| `ForbiddenActionError` | 403 | Pendiente. Acción no permitida al rol, cuando depende del recurso |
+| `BusinessRuleError` | 422 | Solicitante dado de baja (`RequesterInactive`); el archivo subido no tiene el tamaño declarado (`FileSizeMismatch`) |
+| `LockedError` | 423 | Pendiente. Usuario bloqueado por intentos fallidos (RNF08) |
 
-- **Dónde se traduce a HTTP.** En un único lugar: el `AllExceptionsFilter` global (`shared/http/filters/`). Reconoce la familia y arma el cuerpo de `Error.yaml`: `{ statusCode, error, code, message, details?, path, timestamp }`.
+- **Dónde se traduce a HTTP.** En un único lugar para las familias: `DomainErrorTranslation`, que usa el `AllExceptionsFilter` global (`shared/http/filters/`). Reconoce la familia y arma el cuerpo de `Error.yaml`: `{ statusCode, error, code, message, details?, path, timestamp }`. `code` y `message` son los del error; el filtro no los cambia.
+- **Un `DomainError` que no es de ninguna familia** no lo traduce el filtro global: responde 500. Por ejemplo, un `DomainValidationError` suelto, como el del CUIT, solo lo traducen los filtros de módulo que lo reconocen.
 - **Errores que no son de dominio.** Una base caída o un servicio externo que no responde son errores de infraestructura: responden 500 o 502, registran el detalle en el log y no lo exponen.
 
-**Por qué el impacto es bajo:**
+**Convivencia con los filtros de módulo:**
 
-- Los filtros por controller que existen hoy tienen prioridad sobre el global y siguen funcionando.
-- La migración es gradual: cuando se toca un módulo, sus errores pasan a extender una familia y se borra su filtro propio.
-- Los módulos nuevos nacen con este modelo.
+- **Los filtros de módulo que ya existen siguen como están.** Reemplazarlos es una tarea aparte: no se hace al pasar por un módulo, ni se migran sus errores.
+- **Un error nuevo** extiende una familia, y un controller nuevo no agrega filtro propio.
+- **Un filtro de controller tiene prioridad sobre el global.** Si un error de familia sale por un controller con filtro propio, lo traduce ese filtro y no el global. `QuotingDomainErrorFilter` (cotizaciones, ítems, condiciones comerciales, responsables y piezas de una fábrica) traduce por `code`, así que:
+  - el `code` tiene que estar en sus listas; si no, responde 500;
+  - el `details` de un `ValidationError` no lo usa: arma `details` con el `field` del error.
+
+  Por eso, si un caso de uso que se invoca desde esos controllers empieza a lanzar un error de familia nuevo, se agrega su `code` a ese filtro, con el mismo status que le da su familia.
 
 **Orden de los chequeos.** 401 → 400 de forma → 403 → 404 → 409/422 → 400 de contenido. Un pedido rechazado no escribe nada.
 

@@ -2,7 +2,7 @@ import { FileStoragePort, KeptObject, UploadTicket } from '../../core/domain/por
 
 /**
  * Cuando `STORAGE_DRIVER` no es `s3`: la aplicación arranca igual y falla recién
- * al usar archivos.
+ * al subir, confirmar o borrar archivos. Las consultas responden sin miniatura.
  */
 export class UnconfiguredFileStorageAdapter extends FileStoragePort {
   private static readonly MESSAGE = 'El almacenamiento de archivos no está configurado (STORAGE_DRIVER)';
@@ -31,8 +31,9 @@ export class UnconfiguredFileStorageAdapter extends FileStoragePort {
     return this.fail();
   }
 
-  signedReadUrl(): Promise<string> {
-    return this.fail();
+  /** Sin almacenamiento no hay URL: se responde sin miniatura en lugar de fallar la consulta. */
+  signedReadUrl(): Promise<string | null> {
+    return Promise.resolve(null);
   }
 
   private fail(): Promise<never> {

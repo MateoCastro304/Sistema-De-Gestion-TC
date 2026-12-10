@@ -78,8 +78,8 @@ Cada escenario va **una sola vez**, en el nivel más bajo que lo puede demostrar
 | 48 | U | `UPL.spec` › rechaza una solicitud CONCLUDED o DISMISSED. Integración diferida (Dec. 8) | ✅ |
 | 49 | I | `INT-UPL` › `POST …/documents` › 404 con `requestId` inexistente | ✅ |
 | 50 | I | `INT-UPL` › rutas de documentos › 400 `INVALID_PATH_PARAMETER` (`requestId` no entero, `fileId` no UUID) | ✅ |
-| 51 | I | `INT-CONF` › `POST …/documents/{fileId}/confirm` › 200 y el archivo pasa a `documents`. La confirmación está implementada y probada; el encolado de derivados **no está implementado ni probado** (ADR P-09, DOC-25). El test citado pasa; la fila sigue pendiente por el encolado | ⏳ |
-| 52 | I | `INT-CONF` › `POST …/documents/{fileId}/confirm` › confirmar dos veces devuelve 200 sin duplicar. La segunda confirmación está implementada y probada; que no se encole otra tarea **no está implementado ni probado**, porque no existe el encolado (ADR P-09, DOC-25). El test citado pasa; la fila sigue pendiente por el encolado | ⏳ |
+| 51 | I | `INT-CONF` › `POST …/documents/{fileId}/confirm` › 200 y el archivo pasa a `documents`. La confirmación está implementada y probada; el encolado de derivados **no está implementado ni probado** (ADR P-09, DOC-38). El test citado pasa; la fila sigue pendiente por el encolado | ⏳ |
+| 52 | I | `INT-CONF` › `POST …/documents/{fileId}/confirm` › confirmar dos veces devuelve 200 sin duplicar. La segunda confirmación está implementada y probada; que no se encole otra tarea **no está implementado ni probado**, porque no existe el encolado (ADR P-09, DOC-38). El test citado pasa; la fila sigue pendiente por el encolado | ⏳ |
 | 53 | I | `INT-CONF` › `POST …/documents/{fileId}/confirm` › 409 `FILE_NOT_UPLOADED` | ✅ |
 | 54 | I | `INT-CONF` › `POST …/documents/{fileId}/confirm` › 422 `FILE_SIZE_MISMATCH` y el archivo se descarta | ✅ |
 | 55 | I | `INT-CONF` › `POST …/documents/{fileId}/confirm` › 404 `FILE_NOT_FOUND` con archivo de otra solicitud | ✅ |
