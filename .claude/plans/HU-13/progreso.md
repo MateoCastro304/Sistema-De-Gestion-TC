@@ -132,8 +132,6 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 ## Pendientes
 
-- Antes del paso 10: el analista-spec ajusta el escenario 94 y "Datos fijos" (a las 24 h exactas se elimina).
-- Antes del paso 10: corregir la primera línea de `tests.md` (filas pegadas antes del título).
 - El backend de desarrollo no recarga solo los cambios: reiniciarlo para ver las rutas nuevas.
 - Fuera de la HU: dos casos de `hooks/pruebas` (G10 "sin HU activa") fallan mientras haya una HU en curso.
 - Incidencia independiente: los respaldos no restauran completos (A-08 en `docs/seguimiento/pendientes-actuales.md`). No resolverla en esta HU.

@@ -1,4 +1,4 @@
-| 92 | U | `UPL.spec` › informa el archivo inválido antes que la solicitud cerrada o inexistente. Integración diferida (Dec. 8) | ✅ || 48 | U | `UPL.spec` › rechaza una solicitud CONCLUDED o DISMISSED. Integración diferida (Dec. 8) | ✅ || 47 | U | `UPL.spec` › admite una solicitud en PENDING e IN_QUOTATION | ✅ || 78 | U | `UPL.spec` › rechaza un segundo PDF de la solicitud en `type`; `RFU.spec` › no admite otro mientras la URL del pendiente esté vigente | ✅ || 39 | U | `UPL.spec` › rechaza un segundo PDF de la solicitud en `type`; `RFU.spec` › no admite otro si hay uno confirmado | ✅ || 79 | U | `REG.spec` › con encargado inexistente en la fábrica y EC no disponible gana ManagerNotInFactory | ✅ || 76 | U | `REG.spec` › con encargado dado de baja y EC no disponible gana RequesterInactive | ✅ || 24 | U | `REG.spec` › rechaza cuando no hay ningún EC activo | ✅ || 22 | U | `REG.spec` › rechaza a un usuario activo sin rol EC | ✅ || 21 | U | `REG.spec` › rechaza a un EC dado de baja | ✅ || 10 | U | `REG.spec` › toma como hoy la fecha del negocio, no la de UTC | ✅ || 113 | U | `RFU.spec` › no admite otro mientras la URL del pendiente esté vigente, incluso a los 30 minutos exactos | ✅ || 112 | U | `CONF.spec` › si falla deleteObject, falla sin cambiar nada | ✅ || 110 | U | `RFU.spec` › con un pendiente de URL vencida › si falla deleteObject, falla sin cambiar los registros | ✅ || 109 | U | `RFU.spec` › con un pendiente de URL vencida › si falla statObject, falla sin cambiar los registros | ✅ || 103 | U | `CONF.spec` › descarta registro y objeto si el tamaño no coincide, y libera el grupo | ✅ |# Plan de tests — HU-13 Registrar solicitud de cotización✅ |✅ |✅ |✅ |✅ |✅ |✅ |
+# Plan de tests — HU-13 Registrar solicitud de cotización
 
 Escrito por: principal. Ubica cada escenario de `escenarios.md` en un nivel y un archivo. **No se quitan ni
 se reescriben escenarios**: si uno sobra, se marca como ya cubierto con la cita, y el revisor lo controla.
@@ -34,7 +34,7 @@ Cada escenario va **una sola vez**, en el nivel más bajo que lo puede demostrar
 | 7 | I | `INT-REQ` › `POST /quotation-requests` › sin N.º de pedido guarda `null` (ausente, `null` y vacío) | ⏳ |
 | 8 | → | ya cubierto por escenario 1 (`documents: []`) | — |
 | 9 | U | `QRD.spec` › `create` › acepta una fecha pasada | ✅ |
-| 10 | U | `REG.spec` › `execute` › acepta la fecha de hoy en Córdoba (reloj fijo cerca de medianoche UTC) | ⏳ |
+| 10 | U | `REG.spec` › toma como hoy la fecha del negocio, no la de UTC | ✅ |
 | 11 | U | `QRD.spec` › `create` › rechaza una fecha futura | ✅ |
 | 12 | I | `INT-REQ` › `POST /quotation-requests` › 400 por cada dato obligatorio ausente (`it.each` `managerId`, `requestDate`, `description`, `assigneeId`) | ⏳ |
 | 13 | → | ya cubierto por escenario 12 (fila `requestDate` del `it.each`) | — |
@@ -45,10 +45,10 @@ Cada escenario va **una sola vez**, en el nivel más bajo que lo puede demostrar
 | 18 | I | `INT-REQ` › `POST /quotation-requests` › encargado que no es de esa fábrica: 400 `managerId` | ⏳ |
 | 19 | I | `INT-REQ` › `POST /quotation-requests` › 422 `REQUESTER_INACTIVE` con encargado dado de baja | ⏳ |
 | 20 | I | `INT-REQ` › `POST /quotation-requests` › 422 `REQUESTER_INACTIVE` con fábrica dada de baja | ⏳ |
-| 21 | U | `REG.spec` › `execute` › rechaza a un EC dado de baja con `AssigneeNotAvailable` | ⏳ |
-| 22 | U | `REG.spec` › `execute` › rechaza a un usuario activo sin rol EC | ⏳ |
+| 21 | U | `REG.spec` › rechaza a un EC dado de baja | ✅ |
+| 22 | U | `REG.spec` › rechaza a un usuario activo sin rol EC | ✅ |
 | 23 | I | `INT-REQ` › `POST /quotation-requests` › 422 `ASSIGNEE_NOT_AVAILABLE` con un `assigneeId` inexistente | ⏳ |
-| 24 | U | `REG.spec` › `execute` › rechaza cuando no hay ningún EC activo | ⏳ |
+| 24 | U | `REG.spec` › rechaza cuando no hay ningún EC activo | ✅ |
 | 25 | I | `INT-REQ` › `POST /quotation-requests` › límites de `customerReference` (`it.each` 60 acepta, 61 rechaza) | ⏳ |
 | 26 | → | ya cubierto por escenario 25 (fila de 61 caracteres) | — |
 | 27 | I | `INT-REQ` › `POST /quotation-requests` › límites de `description` (`it.each` 1000 acepta, 1001 rechaza) | ⏳ |
@@ -63,7 +63,7 @@ Cada escenario va **una sola vez**, en el nivel más bajo que lo puede demostrar
 | 36 | I | `INT-DOC` › `POST …/documents` › 400 `sizeBytes` con 0 o negativo | ⏳ |
 | 37 | I | `INT-DOC` › `POST …/documents` › 400 `fileName` vacío o de más de 255 caracteres | ⏳ |
 | 38 | I | `INT-DOC` › `POST …/documents` › 400 por cada campo faltante (`it.each`) | ⏳ |
-| 39 | U | `UPL.spec` › `execute` › rechaza un segundo `REQUEST_PDF` si hay uno confirmado | ⏳ |
+| 39 | U | `UPL.spec` › rechaza un segundo PDF de la solicitud en `type`; `RFU.spec` › no admite otro si hay uno confirmado, aunque sea viejo | ✅ |
 | 40 | U | `DP.spec` › extensiones › compara sin distinguir mayúsculas y devuelve minúsculas | ⏳ |
 | 41 | I | `INT-DOC` › `POST …/documents` › 201 con `file` en PROCESSING y `upload` (PUT, 30 min) | ⏳ |
 | 42 | U | `DP.spec` › extensiones › acepta cada extensión del contrato en su `type` | ⏳ |
@@ -71,8 +71,8 @@ Cada escenario va **una sola vez**, en el nivel más bajo que lo puede demostrar
 | 44 | I | `INT-DOC` › `POST …/documents` › el archivo sin confirmar no aparece en el detalle | ⏳ |
 | 45 | — | sin test: cancelar antes de confirmar no llama a la API (lo resuelve el cliente) | — |
 | 46 | I | `INT-PRG` › limpieza › elimina el registro y el objeto de un sin confirmar de más de 24 h | ⏳ |
-| 47 | U | `UPL.spec` › `execute` › admite solicitudes PENDING e IN_QUOTATION | ⏳ |
-| 48 | U | `UPL.spec` › `execute` › 409 `QUOTATION_REQUEST_CLOSED` con CONCLUDED o DISMISSED. Integración diferida (Dec. 8) | ⏳ |
+| 47 | U | `UPL.spec` › admite una solicitud en PENDING e IN_QUOTATION | ✅ |
+| 48 | U | `UPL.spec` › rechaza una solicitud CONCLUDED o DISMISSED. Integración diferida (Dec. 8) | ✅ |
 | 49 | I | `INT-DOC` › `POST …/documents` › 404 con `requestId` inexistente | ⏳ |
 | 50 | I | `INT-DOC` › rutas de documentos › 400 `INVALID_PATH_PARAMETER` (`requestId` no entero, `fileId` no UUID) | ⏳ |
 | 51 | I | `INT-DOC` › `POST …/documents/{fileId}/confirm` › 200 y el archivo pasa a `documents` | ⏳ |
@@ -101,10 +101,10 @@ Cada escenario va **una sola vez**, en el nivel más bajo que lo puede demostrar
 | 73 | → | ya cubierto por los `it` felices de los escenarios 1, 29, 41, 51, 58 y 62 (todos con sesión ERP) | — |
 | 74 | I | `INT-REQ` › autenticación › 401 sin token en los 6 endpoints (`it.each`) | ⏳ |
 | 75 | I | `INT-REQ` › orden de validación › falta un campo y el EC no está disponible: 400, no 422 | ⏳ |
-| 76 | U | `REG.spec` › `execute` › con encargado dado de baja y EC no disponible gana `RequesterInactive` | ⏳ |
+| 76 | U | `REG.spec` › con encargado dado de baja y EC no disponible gana RequesterInactive | ✅ |
 | 77 | I | `INT-REQ` › `POST /quotation-requests` › 404 `FACTORY_NOT_FOUND` con `factoryId` numérico inexistente | ⏳ |
-| 78 | U | `UPL.spec` › `execute` › rechaza un segundo `REQUEST_PDF` si hay uno registrado sin confirmar | ⏳ |
-| 79 | U | `REG.spec` › `execute` › con encargado inexistente en la fábrica y EC no disponible gana `ManagerNotInFactory` | ⏳ |
+| 78 | U | `UPL.spec` › rechaza un segundo PDF de la solicitud en `type`; `RFU.spec` › no admite otro mientras la URL del pendiente esté vigente | ✅ |
+| 79 | U | `REG.spec` › con encargado inexistente en la fábrica y EC no disponible gana ManagerNotInFactory | ✅ |
 | 80 | I | `INT-REQ` › `GET /quotation-requests` › `documentCounts` cuenta solo confirmados | ⏳ |
 | 81 | U | `DP.spec` › extensiones › `REQUEST_PDF` rechaza `.dwg` | ⏳ |
 | 82 | U | `DP.spec` › extensiones › `PATTERN_PHOTO` rechaza `.pdf` | ⏳ |
@@ -117,28 +117,28 @@ Cada escenario va **una sola vez**, en el nivel más bajo que lo puede demostrar
 | 89 | I | `INT-DOC` › reintento › 422 `FILE_SIZE_MISMATCH`, la solicitud sigue PENDING y se reintenta | ⏳ |
 | 90 | I | `INT-REQ` › `POST /quotation-requests` › `managerId` no numérico: 400 `managerId` | ⏳ |
 | 91 | → | ya cubierto por escenario 90 (fila `factoryId` no numérico del `it.each`) | — |
-| 92 | U | `UPL.spec` › `execute` › con solicitud cerrada y datos inválidos gana el 400. Integración diferida (Dec. 8) | ⏳ |
-| 93 | U | `PRG.spec` › `execute` › elimina el registro vencido aunque el objeto no esté en el almacenamiento | ⏳ |
-| 94 | U | `PRG.spec` › `execute` › no toca un registro de 24 h exactas (reloj fijo) | ⏳ |
+| 92 | U | `UPL.spec` › informa el archivo inválido antes que la solicitud cerrada o inexistente. Integración diferida (Dec. 8) | ✅ |
+| 93 | U | `PRG.spec` › elimina el registro aunque el contenido nunca haya llegado | ✅ |
+| 94 | U | `PRG.spec` › elimina a las 24 horas exactas y no un segundo antes | ✅ |
 | 95 | U | `PRG.spec` › `execute` › no toca un registro de menos de 24 h | ⏳ |
 | 96 | → | ya cubierto por escenario 97 (incluye un confirmado de más de 24 h en PROCESSING) | — |
 | 97 | I | `INT-PRG` › limpieza › con archivos mezclados elimina solo el vencido sin confirmar y la solicitud no cambia | ⏳ |
-| 98 | U | `SCH.spec` › la tarea programada invoca `PurgeUnconfirmedFiles` (además, 👀 revisión manual) | ⏳ |
+| 98 | U | `SCH.spec` › corre la limpieza e informa lo que hizo; `files.module.spec.ts` › deja programada cada hora la limpieza de subidas sin confirmar (además, 👀 revisión manual, pendiente) | ✅ |
 | 99 | I | `INT-PRG` › limpieza › confirmar un registro eliminado responde 404 `FILE_NOT_FOUND` | ⏳ |
 | 100 | I | `INT-DOC` › reintento › tras 409 `FILE_NOT_UPLOADED` se sube y se confirma el mismo registro | ⏳ |
 | 101 | → | ya cubierto por escenario 99 (el mismo `it` pide una subida nueva y recibe 201) | — |
 | 102 | I | `INT-PRG` › limpieza › eliminado el `REQUEST_PDF` pendiente, se admite otro | ⏳ |
-| 103 | U | `CONF.spec` › `execute` › al descartar por `FILE_SIZE_MISMATCH` borra registro y objeto, y libera el límite | ⏳ |
-| 104 | U | `PRG.spec` › `execute` › el `REQUEST_PDF` confirmado sobrevive y sigue ocupando el límite | ⏳ |
+| 103 | U | `CONF.spec` › descarta registro y objeto si el tamaño no coincide, y libera el grupo | ✅ |
+| 104 | U | `PRG.spec` › no toca un archivo confirmado, por antiguo que sea, y su grupo sigue ocupado; `UPL.spec` › rechaza un segundo PDF de la solicitud en `type` | ✅ |
 | 105 | I | `INT-DOC` › reemplazo del PDF › con la URL vencida y sin objeto en S3, el pedido nuevo responde 201 con otro `file.id` | ⏳ |
 | 106 | I | `INT-DOC` › reemplazo del PDF › con la URL vencida y el objeto bien subido, no se descarta y su confirmación responde 200 | ⏳ |
 | 107 | I | `INT-DOC` › reemplazo del PDF › con la URL vigente se mantiene el límite (400 `type`) | ⏳ |
 | 108 | I | `INT-DOC` › reemplazo del PDF › con la URL vencida y un objeto de tamaño incorrecto, se descarta, responde 201 y el id anterior da 404 `FILE_NOT_FOUND` | ⏳ |
-| 109 | U | `UPL.spec` › `execute` › si falla el almacenamiento al verificar el PDF anterior, falla sin cambios | ⏳ |
-| 110 | U | `UPL.spec` › `execute` › si falla el borrado en el reemplazo, falla sin cambios | ⏳ |
-| 111 | U | `PRG.spec` › `execute` › si falla el borrado del objeto, conserva el registro y lo reintenta en la corrida siguiente | ⏳ |
-| 112 | U | `CONF.spec` › `execute` › si falla el borrado al descartar por tamaño, falla sin cambios | ⏳ |
-| 113 | U | `UPL.spec` › `execute` › a los 30 minutos exactos el PDF pendiente sigue ocupando el límite | ⏳ |
+| 109 | U | `RFU.spec` › con un pendiente de URL vencida › si falla statObject, falla sin cambiar los registros | ✅ |
+| 110 | U | `RFU.spec` › con un pendiente de URL vencida › si falla deleteUpload, falla sin cambiar los registros | ✅ |
+| 111 | U | `PRG.spec` › si falla el borrado, conserva el registro como estaba y lo reintenta | ✅ |
+| 112 | U | `CONF.spec` › si falla deleteUpload, falla sin cambiar nada | ✅ |
+| 113 | U | `RFU.spec` › no admite otro mientras la URL del pendiente esté vigente, incluso a los 30 minutos exactos | ✅ |
 | 114 | U | `CONF.spec` › si falla statObject, falla sin cambiar nada | ✅ |
 | 115 | U | `CONF.spec` › confirma después de 24 horas si el archivo sigue disponible | ✅ |
 | 116 | U | `UPL.spec` › en una solicitud cerrada con el PDF ocupado gana el 409. Integración diferida (Dec. 8) | ✅ |

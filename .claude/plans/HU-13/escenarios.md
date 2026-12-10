@@ -25,11 +25,11 @@ Contrato vigente: `docs/api-contract/API_CONTRACT_SPRINT_3.md`
 
 ## Alcance de HU-13 (R3-6, Rev. 3)
 
-HU-13 incluye `POST /quotation-requests/{requestId}/documents` y `POST …/documents/{fileId}/confirm`, la asociación de documentos a la solicitud, el reintento de subidas fallidas y que la solicitud siga `PENDING` si una subida falla. Incluye también la limpieza automática de las subidas sin confirmar de más de 24 h, registro y objeto en S3 (D-87; Rev. 3, `progreso.md` L76). Fuera de HU-13 (DTC-245): `GET /files/{fileId}`, `/preview`, `/printable`, `/download`; no tienen escenarios.
+HU-13 incluye `POST /quotation-requests/{requestId}/documents` y `POST …/documents/{fileId}/confirm`, la asociación de documentos a la solicitud, el reintento de subidas fallidas y que la solicitud siga `PENDING` si una subida falla. Incluye también la limpieza automática de las subidas sin confirmar de 24 h o más, registro y objeto en S3 (D-87; Rev. 3, `progreso.md` L76). Fuera de HU-13 (DTC-245): `GET /files/{fileId}`, `/preview`, `/printable`, `/download`; no tienen escenarios.
 
 Endpoints alcanzados por la HU (contrato L35, L123-128): `POST /quotation-requests`, `GET /quotation-assignees`, `GET /quotation-requests`, `GET /quotation-requests/{requestId}`, `POST /quotation-requests/{requestId}/documents`, `POST …/documents/{fileId}/confirm`.
 
-**Excepción de borrado físico (Apr. 1, `progreso.md` L80; ampliada por RP1, L88):** solo para (a) archivos nunca confirmados de más de 24 h, (b) los descartados por `FILE_SIZE_MISMATCH` y (c) el `REQUEST_PDF` pendiente con URL vencida que se reemplaza, aunque tenga menos de 24 h; en todos, objeto en S3 y registro. No habilita borrado físico general (`backend.md` L393).
+**Excepción de borrado físico (Apr. 1, `progreso.md` L80; ampliada por RP1, L88):** solo para (a) archivos nunca confirmados de 24 h o más, (b) los descartados por `FILE_SIZE_MISMATCH` y (c) el `REQUEST_PDF` pendiente con URL vencida que se reemplaza, aunque tenga menos de 24 h; en todos, objeto en S3 y registro. No habilita borrado físico general (`backend.md` L393).
 
 ## Orden de evaluación (Dec. 1-2; R3-4; Apr. 3; P3-4)
 
@@ -135,7 +135,7 @@ Precisiones (Apr. 3, `progreso.md` L82): un id de ruta inválido gana sobre un b
 | 91 | R3-1; contrato L5538-5539 | `factoryId` no numérico (p. ej. `"abc"`) | `POST /quotation-requests` | No se registra; se señala en `managerId`, no `404 FACTORY_NOT_FOUND` | `400 VALIDATION_ERROR`, `details` `field` `managerId` |
 | 92 | R3-4 (diferida, como 48) | Solicitud `CONCLUDED` o `DISMISSED` **y** body inválido | `POST …/documents` | Los datos y archivos se validan antes que el estado | `400 VALIDATION_ERROR`, no `409`. **Prueba diferida** (Dec. 8) |
 | 93 | Contrato L5001-5003; D-87; Rev. 3 | Archivo sin confirmar, de más de 24 h, **sin** objeto en S3 (el navegador se cerró o la subida falló) | Se ejecuta la limpieza | El registro se elimina igual | (efecto de fondo) |
-| 94 | Rev. 3 (`progreso.md` L76); contrato L5003 | Archivo sin confirmar creado hace **exactamente** 24 h | Se ejecuta la limpieza | No se toca: se conservan el registro y el objeto en S3 (límite) | (efecto de fondo) |
+| 94 | Rev. 3 (`progreso.md` L76); contrato L5003; decisión del desarrollador 2026-12-09 | Archivo sin confirmar creado hace **exactamente** 24 h | Se ejecuta la limpieza | Se eliminan el registro y lo subido a S3 (el límite está incluido); un segundo antes se conservan | (efecto de fondo) |
 | 95 | Rev. 3; contrato L5003 ("Mientras tanto, el ERP puede reintentar") | Archivo sin confirmar creado hace menos de 24 h, con su objeto en S3 | Se ejecuta la limpieza y después se confirma | No se toca: registro y objeto se conservan y se puede confirmar | `200` recurso archivo |
 | 96 | Rev. 3 ("solo archivos sin confirmar") | Archivo **confirmado**, creado hace más de 24 h, incluso todavía en `PROCESSING` | Se ejecuta la limpieza | No se toca: registro y objeto se conservan; sigue en `documents` y en `documentCounts` | (efecto de fondo); `GET` detalle y listado `200` |
 | 97 | Rev. 3; Dec. 12-2; R3-6 | Solicitud con un archivo confirmado antiguo, uno sin confirmar de más de 24 h y uno sin confirmar reciente | Se ejecuta la limpieza | Solo se elimina el sin confirmar de más de 24 h (registro y objeto); la solicitud permanece registrada, sin cambio de estado | (efecto de fondo); `GET` detalle `200` |
@@ -207,7 +207,7 @@ Solicitud (`POST` 201, `GET /{id}` 200). Claves, ordenadas alfabéticamente: `[a
 ## Datos fijos
 
 - Reloj: la fecha "del día" es la de Córdoba (contrato L3364). Fijar un instante cercano a medianoche UTC para el límite del escenario 10.
-- Reloj de la limpieza: la antigüedad se cuenta desde la **creación** del registro (contrato L5003). Se elimina con más de 24 h; con 24 h exactas o menos, no (Rev. 3; escenarios 46, 93-95). No vence la confirmación (P3-3; 115).
+- Reloj de la limpieza: la antigüedad se cuenta desde la **creación** del registro (contrato L5003). Se elimina con 24 h o más; con menos, no (Rev. 3; decisión del desarrollador 2026-12-09; escenarios 46, 93-95). No vence la confirmación (P3-3; 115).
 - Las 24 h son una **constante configurable** (Apr. 3); 24 h es el valor que usan los escenarios.
 - Reloj de la URL de subida: dura 30 minutos (`upload.expiresAt`, contrato L5157). A los 30 minutos exactos **sigue vigente**; vence al superarlos (RP1; escenarios 78, 105, 113).
 - Reemplazo del `REQUEST_PDF` pendiente con URL vencida, según lo que hay en S3: nada → se reemplaza (105); con el tamaño esperado → `400` en `type` y se conserva (106); con otro tamaño o más de 50 MB → se descarta y se reemplaza (108); S3 falla → `500` sin cambios (109, 110).
