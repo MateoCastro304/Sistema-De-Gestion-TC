@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { Manager } from '../../../core/domain/entities/manager';
-import { ManagerRepository, ManagerListParams, ManagerListResult } from '../../../core/domain/ports/manager.repository';
+import {
+  ManagerKey,
+  ManagerListParams,
+  ManagerListResult,
+  ManagerRepository,
+} from '../../../core/domain/ports/manager.repository';
 import { FactoryRepository } from '../../../core/domain/ports/factory.repository';
 import { TextKey } from '../../../../../shared/domain/text-key';
 
@@ -77,6 +82,19 @@ export class ManagerInMemoryRepository implements ManagerRepository {
         manager.getMail() === mail &&
         manager.getId() !== excludeId,
     );
+  }
+
+  async findKeysByName(search: string): Promise<ManagerKey[]> {
+    const needle = TextKey.create(search).getValue();
+    const keys: ManagerKey[] = [];
+    for (const manager of this.managers.values()) {
+      const factory = await this.factoryRepository.findById(manager.getFactoryId());
+      const haystacks = [`${manager.getName()} ${manager.getLastName() ?? ''}`, factory?.getName() ?? ''];
+      if (haystacks.some((text) => TextKey.create(text).getValue().includes(needle))) {
+        keys.push({ factoryId: manager.getFactoryId(), managerId: manager.getId()! });
+      }
+    }
+    return keys;
   }
 
   async list(params: ManagerListParams): Promise<ManagerListResult> {

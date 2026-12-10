@@ -39,6 +39,8 @@ import { GetFactoryById } from '../core/application/use-cases/get-factory-by-id.
 import { ListFactories } from '../core/application/use-cases/list-factories.use-case';
 import { UpdateFactory } from '../core/application/use-cases/update-factory.use-case';
 import { DeactivateFactory } from '../core/application/use-cases/deactivate-factory.use-case';
+import { FindRequester } from '../core/application/use-cases/find-requester.use-case';
+import { FindMatchingManagers } from '../core/application/use-cases/find-matching-managers.use-case';
 
 import { DeletePart } from '../core/application/use-cases/delete-part.use-case';
 import { FindPartIdsByText } from '../core/application/use-cases/find-part-ids-by-text.use-case';
@@ -71,6 +73,8 @@ import { RegisterPart } from '../core/application/use-cases/register-part.use-ca
     ListFactories,
     UpdateFactory,
     DeactivateFactory,
+    FindRequester,
+    FindMatchingManagers,
     DeletePart,
     FindPartIdsByText,
     FindPartsByDrawing,
@@ -89,7 +93,8 @@ import { RegisterPart } from '../core/application/use-cases/register-part.use-ca
       inject: [ConfigService],
     },
   ],
-  // Los casos de uso de la pieza los consume `quoting` por su adaptador ACL.
+  // Los consume `quoting` por sus adaptadores ACL: los casos de uso de la pieza y de la fábrica,
+  // y los del solicitante de una solicitud de cotización.
   exports: [
     DeletePart,
     FindPartIdsByText,
@@ -99,6 +104,8 @@ import { RegisterPart } from '../core/application/use-cases/register-part.use-ca
     GetPartsByIds,
     ListPartsWithoutDrawing,
     RegisterPart,
+    FindRequester,
+    FindMatchingManagers,
   ],
 })
 export class CustomersModule {}

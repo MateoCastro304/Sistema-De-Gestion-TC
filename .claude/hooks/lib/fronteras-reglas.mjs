@@ -111,6 +111,12 @@ function parametrosDeConstructores(codigo) {
   return resultado;
 }
 
+/** `<subsistema>/infrastructure/<nombre>.module`, sin subcarpetas. */
+const esModulo = (ruta, nombre) => new RegExp(`^backend/src/subsystems/${nombre}/infrastructure/[^/]+\\.module$`).test(ruta);
+
+/** `{ AModule }` o `{ AModule, BModule }`: sin alias, `*`, default ni `import()`. */
+const soloNombraModulos = (nombres) => /^\{\s*\w+Module(?:\s*,\s*\w+Module)*\s*,?\s*\}$/.test(nombres.trim());
+
 /**
  * Analiza un archivo. `rel` es la ruta relativa a la raíz del repo (con `/`).
  * Devuelve [{ chequeo, linea, detalle }].
@@ -136,9 +142,9 @@ export function analizar(rel, contenido) {
       if (ajeno && ajeno !== propio) {
         const desdeAcl = rel.startsWith(`backend/src/subsystems/${propio}/infrastructure/acl/`);
         const aCasoDeUso = destino.startsWith(`backend/src/subsystems/${ajeno}/core/application/use-cases/`);
+        // Componer subsistemas: un módulo de NestJS importa la clase del módulo del otro.
         const entreModulos =
-          new RegExp(`^backend/src/subsystems/${propio}/(?:infrastructure/)?[^/]+\\.module\\.ts$`).test(rel) &&
-          new RegExp(`^backend/src/subsystems/${ajeno}/(?:infrastructure/)?[^/]+\\.module$`).test(destino);
+          rel.endsWith('.ts') && esModulo(rel.slice(0, -3), propio) && esModulo(destino, ajeno) && soloNombraModulos(imp.nombres);
         if (!((desdeAcl && aCasoDeUso) || entreModulos)) {
           agregar('F1', imp.linea, `importa ${imp.especificador} (subsistema ${ajeno})`);
         }

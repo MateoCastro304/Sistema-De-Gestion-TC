@@ -16,7 +16,7 @@ describe('LinkFilesToPart', () => {
     });
 
     expect(world.files.saveCalls).toHaveLength(1);
-    expect([drawing.getPartId(), model.getPartId()]).toEqual([7, 7]);
+    expect([await world.savedPartId(drawing.getId()), await world.savedPartId(model.getId())]).toEqual([7, 7]);
   });
 
   it('guarda una sola vez el archivo repetido en el pedido', async () => {
@@ -45,7 +45,7 @@ describe('LinkFilesToPart', () => {
     ).rejects.toThrow(FileNotFound);
 
     expect(world.files.saveCalls).toEqual([]);
-    expect(drawing.getPartId()).toBeNull();
+    expect(await world.savedPartId(drawing.getId())).toBeNull();
   });
 
   it('rechaza el pedido entero si un archivo es de otra pieza y no guarda nada', async () => {

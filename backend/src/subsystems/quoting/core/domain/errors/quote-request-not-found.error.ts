@@ -1,10 +1,10 @@
-import { DomainError } from '../../../../../shared/domain/errors/domain.error';
+import { NotFoundError } from '../../../../../shared/domain/errors/not-found.error';
 
-/** La solicitud no existe. Las cotizaciones siempre tienen una por clave foránea, así que no debería darse. */
-export class QuoteRequestNotFound extends DomainError {
+/** La solicitud de cotización no existe. `requestId` dice cuál, cuando se conoce. */
+export class QuoteRequestNotFound extends NotFoundError {
   readonly code = 'QUOTATION_REQUEST_NOT_FOUND';
 
-  constructor(readonly requestId: number) {
-    super(`La solicitud ${requestId} no existe`);
+  constructor(readonly requestId?: number) {
+    super('No existe una solicitud de cotización con ese identificador.');
   }
 }

@@ -1,23 +1,97 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../../../generated/prisma/client';
+import { TextKey } from '../../../../../shared/domain/text-key';
 import { PrismaClientProvider } from '../../../../../shared/infrastructure/prisma/prisma-client.provider';
 import { QuoteRequest } from '../../../core/domain/entities/quote-request.entity';
 import { QuoteRequestNotFound } from '../../../core/domain/errors/quote-request-not-found.error';
-import { QuoteRequestRepository } from '../../../core/domain/ports/quote-request.repository';
-import { QUOTE_REQUEST_INCLUDE, QuoteRequestPrismaMapper } from './quote-request-prisma.mapper';
+import {
+  ListQuoteRequestsQuery,
+  QuoteRequestPage,
+  QuoteRequestRepository,
+} from '../../../core/domain/ports/quote-request.repository';
+import type { RequesterKey } from '../../../core/domain/ports/requester-directory.port';
+import { QuoteRequestPrismaMapper } from './quote-request-prisma.mapper';
 
-/** Solicitud de cotización en PostgreSQL, en lo que necesita CU-14: su estado y el número de sus cotizaciones. */
+/** Solo lee y escribe `quote_request` (ADR-014). */
 @Injectable()
-export class PrismaQuoteRequestRepository implements QuoteRequestRepository {
-  constructor(private readonly clients: PrismaClientProvider) {}
+export class PrismaQuoteRequestRepository extends QuoteRequestRepository {
+  private static readonly NUMBER_INDEX = 'quote_request_number_key';
+
+  /** Cada intento fallido implica que otra alta confirmó: alcanza para esa cantidad de altas simultáneas. */
+  private static readonly MAX_NUMBER_ATTEMPTS = 20;
+
+  /** El mayor valor de una columna entera de PostgreSQL. */
+  private static readonly MAX_ID = 2_147_483_647;
+
+  constructor(private readonly clients: PrismaClientProvider) {
+    super();
+  }
+
+  /**
+   * El número es `MAX + 1` y la garantía es el índice único: si otra alta lo
+   * tomó, se reintenta (RN04). No se llama dentro de una transacción, que el
+   * conflicto abortaría.
+   */
+  async add(request: QuoteRequest): Promise<QuoteRequest> {
+    for (let attempt = 1; ; attempt++) {
+      const client = this.clients.current();
+      const { _max } = await client.quoteRequest.aggregate({ _max: { number: true } });
+      try {
+        const row = await client.quoteRequest.create({
+          data: QuoteRequestPrismaMapper.toCreateData(request, (_max.number ?? 0) + 1),
+          include: { status: true },
+        });
+        return QuoteRequestPrismaMapper.toDomain(row);
+      } catch (error) {
+        if (!PrismaQuoteRequestRepository.isNumberTaken(error)) throw error;
+        if (attempt >= PrismaQuoteRequestRepository.MAX_NUMBER_ATTEMPTS) throw error;
+      }
+    }
+  }
 
   async findById(id: number): Promise<QuoteRequest | null> {
-    const row = await this.clients.current().quoteRequest.findUnique({ where: { id }, include: QUOTE_REQUEST_INCLUDE });
+    // Un id que no entra en la columna no existe; consultarlo haría fallar la base.
+    if (Math.abs(id) > PrismaQuoteRequestRepository.MAX_ID) return null;
+
+    const row = await this.clients.current().quoteRequest.findUnique({ where: { id }, include: { status: true } });
     return row ? QuoteRequestPrismaMapper.toDomain(row) : null;
+  }
+
+  /**
+   * `search` mira el código, el N.º de pedido y la descripción, sin distinguir
+   * mayúsculas ni acentos. El nombre del encargado y el de la fábrica son de
+   * `customers` y no se leen desde acá: llegan resueltos en `matchingRequesters`.
+   */
+  async list({ page, limit, search, matchingRequesters = [] }: ListQuoteRequestsQuery): Promise<QuoteRequestPage> {
+    const where = PrismaQuoteRequestRepository.matching(search, matchingRequesters);
+    const client = this.clients.current();
+
+    const [keys, counts] = await Promise.all([
+      client.$queryRaw<{ id: number }[]>`
+        SELECT r."id" FROM "quote_request" r ${where}
+        ORDER BY r."number" DESC
+        LIMIT ${limit} OFFSET ${(page - 1) * limit}`,
+      client.$queryRaw<{ total: bigint }[]>`SELECT count(*) AS total FROM "quote_request" r ${where}`,
+    ]);
+
+    const rows = keys.length
+      ? await client.quoteRequest.findMany({
+          where: { id: { in: keys.map((key) => key.id) } },
+          include: { status: true },
+          orderBy: { number: 'desc' },
+        })
+      : [];
+
+    return {
+      items: rows.map((row) => QuoteRequestPrismaMapper.toDomain(row)),
+      total: Number(counts[0]?.total ?? 0),
+    };
   }
 
   // `SELECT … FOR UPDATE` toma el bloqueo de la fila; el resto de la transacción la lee ya bloqueada.
   async findByIdForUpdate(id: number): Promise<QuoteRequest | null> {
+    if (Math.abs(id) > PrismaQuoteRequestRepository.MAX_ID) return null;
+
     await this.clients.current().$queryRaw`SELECT id FROM quote_request WHERE id = ${id} FOR UPDATE`;
     return await this.findById(id);
   }
@@ -45,5 +119,32 @@ export class PrismaQuoteRequestRepository implements QuoteRequestRepository {
       where: { id: request.getId() },
       data: { status: QuoteRequestPrismaMapper.statusConnect(request.getStatus()) },
     });
+  }
+
+  private static matching(search: string | undefined, requesters: RequesterKey[]): Prisma.Sql {
+    const text = TextKey.create(search ?? '').getValue();
+    if (!text) return Prisma.empty;
+
+    // `%`, `_` y `\` se buscan como texto, no como comodines.
+    const pattern = `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+    return Prisma.sql`WHERE (
+      'cot-' || r."number" LIKE ${pattern}
+      OR lower(immutable_unaccent(coalesce(r."customer_reference", ''))) LIKE ${pattern}
+      OR r."description_key" LIKE ${pattern}
+      OR (r."manager_factory_id", r."manager_customer_id") IN (
+        SELECT * FROM unnest(
+          ${requesters.map((key) => key.factoryId)}::int[],
+          ${requesters.map((key) => key.managerId)}::int[]
+        )
+      )
+    )`;
+  }
+
+  private static isNumberTaken(error: unknown): boolean {
+    return (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002' &&
+      JSON.stringify(error.meta ?? {}).includes(PrismaQuoteRequestRepository.NUMBER_INDEX)
+    );
   }
 }

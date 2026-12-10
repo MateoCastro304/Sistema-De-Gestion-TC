@@ -2,33 +2,109 @@ import { FileBelongsToOtherPart } from '../errors/file-belongs-to-other-part.err
 import { FileNotFound } from '../errors/file-not-found.error';
 import { FileNotInRequest } from '../errors/file-not-in-request.error';
 
-export type DocumentKind = 'REQUEST_PDF' | 'DRAWING' | 'PATTERN_PHOTO' | 'MODEL_3D';
-export type FileCategory = 'TWO_D' | 'THREE_D' | 'IMAGE';
-export type PreviewStatus = 'PROCESSING' | 'READY' | 'NO_PREVIEW';
+/** Entidad del sistema a la que pertenece un archivo (referencia polimórfica de `file`). */
+export type FileOwner = {
+  entityType: 'QUOTE_REQUEST' | 'PART' | 'QUOTE' | 'WORK_ORDER';
+  entityId: number;
+};
 
-export type StoredFileProps = {
+export type FileDocumentType = 'REQUEST_PDF' | 'DRAWING' | 'PATTERN_PHOTO' | 'MODEL_3D';
+
+export type FilePreviewStatus = 'PROCESSING' | 'READY' | 'NO_PREVIEW';
+
+/** Familia del archivo según su extensión (contrato, FileCategory). */
+export type FileCategory = 'TWO_D' | 'THREE_D' | 'IMAGE';
+
+export type NewStoredFile = {
   id: string;
-  quoteRequestId: number;
-  partId: number | null;
-  documentType: DocumentKind;
+  bucket: string;
+  owner: FileOwner;
+  documentType: FileDocumentType;
   originalName: string;
   extension: string;
+  mimeType: string;
   sizeBytes: number;
-  confirmed: boolean;
-  previewStatus: PreviewStatus;
+  uploadedByUserId: number;
+  createdAt: Date;
+};
+
+export type StoredFileSnapshot = NewStoredFile & {
+  key: string;
+  uploadConfirmedAt: Date | null;
+  previewStatus: FilePreviewStatus;
+  /** Pieza a la que se asoció al vincularlo a un ítem; como máximo una (D-94). */
+  partId: number | null;
+  /** Claves de los derivados de la vista previa; las escribe el procesamiento, no la subida. */
   thumbnailKey: string | null;
   printableKey: string | null;
 };
 
-const THREE_D_EXTENSIONS = ['step', 'stp', 'iges', 'igs', 'sldprt', 'stl', 'obj'];
-const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png'];
-
-/** Archivo guardado de una solicitud de cotización. Se asocia como máximo a una pieza (D-94). */
+/**
+ * Un archivo guardado en el almacenamiento de objetos. Nace sin confirmar: el
+ * cliente lo sube con una URL firmada y después confirma la subida. Un archivo
+ * confirmado de una solicitud se puede asociar a una pieza al cotizarla.
+ */
 export class StoredFile {
-  private constructor(private props: StoredFileProps) {}
+  /** Cuánto vale la URL firmada de subida. */
+  static readonly UPLOAD_URL_SECONDS = 30 * 60;
 
-  static reconstruct(props: StoredFileProps): StoredFile {
-    return new StoredFile({ ...props });
+  /** Cuánto se conserva un registro sin confirmar (D-87). */
+  static readonly UNCONFIRMED_RETENTION_HOURS = 24;
+
+  private static readonly IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png'];
+  private static readonly TWO_D_EXTENSIONS = ['pdf', 'dwg', 'dxf'];
+
+  private constructor(private fields: StoredFileSnapshot) {}
+
+  static create(input: NewStoredFile): StoredFile {
+    return new StoredFile({
+      ...input,
+      // La columna exige el nombre sin espacios en los extremos.
+      originalName: input.originalName.trim(),
+      key: `files/${input.id}/original`,
+      uploadConfirmedAt: null,
+      previewStatus: 'PROCESSING',
+      partId: null,
+      thumbnailKey: null,
+      printableKey: null,
+    });
+  }
+
+  static reconstruct(snapshot: StoredFileSnapshot): StoredFile {
+    return new StoredFile({ ...snapshot });
+  }
+
+  /** Un registro sin confirmar creado en este instante o antes ya cumplió su plazo. */
+  static abandonedUpTo(now: Date): Date {
+    return new Date(now.getTime() - StoredFile.UNCONFIRMED_RETENTION_HOURS * 3600 * 1000);
+  }
+
+  belongsTo(owner: FileOwner): boolean {
+    return this.fields.owner.entityType === owner.entityType && this.fields.owner.entityId === owner.entityId;
+  }
+
+  isConfirmed(): boolean {
+    return this.fields.uploadConfirmedAt !== null;
+  }
+
+  /** La URL de subida vale hasta los 30 minutos inclusive; vence al superarlos. */
+  isUploadUrlExpired(now: Date): boolean {
+    return now.getTime() - this.fields.createdAt.getTime() > StoredFile.UPLOAD_URL_SECONDS * 1000;
+  }
+
+  /** `true` si lo subido tiene el tamaño declarado (que nunca supera los 50 MB). */
+  matchesUpload(uploadedSizeBytes: number): boolean {
+    return uploadedSizeBytes === this.fields.sizeBytes;
+  }
+
+  /** La clave definitiva de un intento de confirmación: cada uno escribe la suya. */
+  keptKeyFor(attemptId: string): string {
+    return `files/${this.fields.id}/${attemptId}/original`;
+  }
+
+  /** Al confirmarse, el archivo pasa a ser la copia definitiva: otro contenedor y otra clave. */
+  confirmUpload(now: Date, bucket: string, key: string): void {
+    this.fields = { ...this.fields, uploadConfirmedAt: now, bucket, key };
   }
 
   /**
@@ -36,66 +112,70 @@ export class StoredFile {
    * ya sea de otra pieza. Si ya es de esa misma pieza no cambia nada.
    */
   linkToPart(quoteRequestId: number, partId: number): void {
-    if (!this.props.confirmed) {
-      throw new FileNotFound(this.props.id);
+    if (!this.isConfirmed()) {
+      throw new FileNotFound(this.fields.id);
     }
-    if (this.props.quoteRequestId !== quoteRequestId) {
-      throw new FileNotInRequest(this.props.id);
+    if (!this.belongsTo({ entityType: 'QUOTE_REQUEST', entityId: quoteRequestId })) {
+      throw new FileNotInRequest(this.fields.id);
     }
-    if (this.props.partId !== null && this.props.partId !== partId) {
-      throw new FileBelongsToOtherPart(this.props.id);
+    if (this.fields.partId !== null && this.fields.partId !== partId) {
+      throw new FileBelongsToOtherPart(this.fields.id);
     }
-    this.props.partId = partId;
+    this.fields = { ...this.fields, partId };
   }
 
-  /** Clase de vista previa; sale de la extensión (contrato, `FileCategory`). */
-  category(): FileCategory {
-    if (THREE_D_EXTENSIONS.includes(this.props.extension)) {
-      return 'THREE_D';
-    }
-    return IMAGE_EXTENSIONS.includes(this.props.extension) ? 'IMAGE' : 'TWO_D';
+  getCategory(): FileCategory {
+    if (StoredFile.IMAGE_EXTENSIONS.includes(this.fields.extension)) return 'IMAGE';
+    return StoredFile.TWO_D_EXTENSIONS.includes(this.fields.extension) ? 'TWO_D' : 'THREE_D';
   }
 
   /** Clave de la miniatura, solo si la vista previa está lista. */
   readyThumbnailKey(): string | null {
-    return this.props.previewStatus === 'READY' ? this.props.thumbnailKey : null;
+    return this.fields.previewStatus === 'READY' ? this.fields.thumbnailKey : null;
   }
 
   hasPrintable(): boolean {
-    return this.props.printableKey !== null;
+    return this.fields.printableKey !== null;
+  }
+
+  /** Copia de los datos, para persistirlos. */
+  toSnapshot(): StoredFileSnapshot {
+    return { ...this.fields };
   }
 
   getId(): string {
-    return this.props.id;
+    return this.fields.id;
   }
-  getQuoteRequestId(): number {
-    return this.props.quoteRequestId;
+
+  getKey(): string {
+    return this.fields.key;
   }
-  getPartId(): number | null {
-    return this.props.partId;
+
+  getMimeType(): string {
+    return this.fields.mimeType;
   }
-  getDocumentType(): DocumentKind {
-    return this.props.documentType;
+
+  getDocumentType(): FileDocumentType {
+    return this.fields.documentType;
   }
+
   getOriginalName(): string {
-    return this.props.originalName;
+    return this.fields.originalName;
   }
+
   getExtension(): string {
-    return this.props.extension;
+    return this.fields.extension;
   }
+
   getSizeBytes(): number {
-    return this.props.sizeBytes;
+    return this.fields.sizeBytes;
   }
-  getPreviewStatus(): PreviewStatus {
-    return this.props.previewStatus;
+
+  getPreviewStatus(): FilePreviewStatus {
+    return this.fields.previewStatus;
   }
-  isConfirmed(): boolean {
-    return this.props.confirmed;
-  }
-  getThumbnailKey(): string | null {
-    return this.props.thumbnailKey;
-  }
-  getPrintableKey(): string | null {
-    return this.props.printableKey;
+
+  getPartId(): number | null {
+    return this.fields.partId;
   }
 }

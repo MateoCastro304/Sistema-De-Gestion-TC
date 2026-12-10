@@ -77,10 +77,11 @@ backend. Los desvíos que ya existían están en `.claude/hooks/desvios-conocido
 
 ## Errores
 
-- **Errores de dominio sin HTTP.** Extienden `DomainError` o `DomainValidationError`
-  (`shared/domain/errors/`) y llevan el `code` del catálogo del contrato y un `message` **en español**
-  (se muestra en el frontend). Su traducción a HTTP se agrega en el filtro del módulo. No se suman filtros
-  `@Catch()` que capturan todo.
+- **Errores de dominio sin HTTP.** Extienden una familia de `shared/domain/errors/` (`ValidationError`,
+  `NotFoundError`, `ConflictError`, `BusinessRuleError`) y llevan el `code` del catálogo del contrato y un
+  `message` **en español** (se muestra en el frontend). Las familias las traduce a HTTP el filtro global
+  (`shared/http/filters/`): un módulo nuevo no agrega filtro propio ni `@Catch()` que capture todo. Los
+  filtros por módulo que ya existen siguen como están.
 - **Orden de los chequeos:** 401 → 400 de forma (pipe) → 403 → 404 → 409/422 → 400 de contenido.
   **Un pedido rechazado no escribe nada.**
 - **Si el permiso no depende del recurso**, se chequea antes de leerlo: 403 antes que 404.

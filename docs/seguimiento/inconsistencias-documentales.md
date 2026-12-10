@@ -36,6 +36,10 @@ Diferencias entre documentos, o entre un documento y el código, que todavía no
 | DOC-33 | Links rotos en `docs/dominio/` | Abierta |
 | DOC-34 | Comandos, rutas y referencias viejos en ADR-010, ADR-012, `CONTRIBUTING.MD`, la plantilla de PR y la suite de integración | Abierta |
 | DOC-35 | Stack del `CLAUDE.md` frente a lo implementado | Abierta |
+| DOC-36 | `factory.code` en las solicitudes de cotización: contrato frente a la base sin la columna | Resuelta (07/12/2026) con el fix de fábricas |
+| DOC-37 | Alta de solicitudes y su documentación: tipos de `factoryId` y `managerId` y mensajes de error sin definir en el contrato | Abierta: contradicción del contrato con D-79, pendiente de corregir |
+| DOC-38 | Confirmación de una subida: el contrato encola los derivados y la implementación no | Abierta: pendiente en DTC-245 y del ADR de P-09; fuera de HU-13 |
+| DOC-39 | Otras diferencias de HU-13 con el contrato y las reglas | Abierta: a–d decididas, pendientes en la documentación normativa; e–f sin decisión |
 
 > Las «decididas en el contrato» tienen una decisión del [contrato vigente](../api-contract/), pero los documentos de origen (historias, reglas, prototipo) todavía dicen otra cosa. Se borran cuando esos documentos se alinean.
 
@@ -138,6 +142,62 @@ La [matriz de permisos](../dominio/Matriz%20de%20permisos.md) da al JT el alta d
 ### DOC-23 · Foto de la pieza sin plano
 
 [HU-14.1](../dominio/historias-de-usuario/sprint3/hu-14.1-registrar-item-de-cotizacion.md) (escenario 11) y [CU-14.1](../dominio/04-actores-y-casos-de-uso.md) (A3) muestran la foto de las piezas sin plano para elegirlas. El prototipo V3.2 la muestra solo si la pieza tiene una. El contrato no le da foto a la pieza y deja el origen como punto abierto (P-02, D-63): la pantalla muestra la tarjeta sin imagen hasta que se defina.
+
+## Solicitudes de cotización (HU-13)
+
+Registradas como DOC-23 a DOC-26 en la rama de HU-13 y renumeradas al integrarla con `develop`, que ya usaba esos números.
+
+### DOC-36 · Código de fábrica en las solicitudes de cotización
+
+El [contrato del Sprint 3](../api-contract/API_CONTRACT_SPRINT_3.md) (§3.11) devuelve `factory.code` y `factory.paymentTerms` en las solicitudes, y la base no tenía la columna `code`.
+
+> **Resuelta el 07/12/2026.** El [fix de fábricas](../dominio/historias-de-usuario/sprint3/fix-fabricas-codigo-condicion-de-pago-y-baja.md) agregó `code`, obligatorio y único, y `paymentTerms` (que sigue en la columna `pay_method`, limitado a 200 caracteres por el dominio). `FindRequester` devuelve los dos. El CUIT pasó a ser opcional: en la solicitud, `factory.cuit` puede ser `null`.
+
+### DOC-37 · Tipos y mensajes de error del alta de solicitudes
+
+**Tipos.** El [contrato del Sprint 3](../api-contract/API_CONTRACT_SPRINT_3.md) declara `factoryId` y `managerId` como `Integer` en el cuerpo de `POST /quotation-requests` (tabla y ejemplo), mientras que las respuestas y D-79 los definen como texto. La implementación sigue a D-79: acepta solo texto, y un cuerpo con números, como el del ejemplo, responde `400 VALIDATION_ERROR` en `managerId`. **Contradicción del contrato con D-79, pendiente de corregir:** la tabla y el ejemplo de la entrada deben declarar texto.
+
+**Mensajes.** El contrato no define el mensaje de `details` para estos casos, y la implementación usa los siguientes:
+
+| Caso | `field` | Mensaje implementado |
+| --- | --- | --- |
+| `factoryId` ausente o mal formado, o `managerId` mal formado. Los dos se validan juntos y ningún `details` lleva `field` `factoryId`; el contrato solo define este texto para «Falta el encargado» | `managerId` | «Elegí el encargado cliente solicitante» |
+| Alta: `requestDate`, `customerReference`, `description` o `assigneeId` con un tipo que no corresponde | el del dato | «Valor inválido» |
+| Alta: `requestDate` que no es una fecha `AAAA-MM-DD` válida, `customerReference` de más de 60 o `description` de más de 1000 caracteres | el del dato | «Valor inválido» |
+| Pedido de subida: falta `type`, `fileName`, `mimeType` o `sizeBytes` (ausente o `null`; en `type`, `mimeType` y `sizeBytes`, también vacío) | el del dato | «Ingresá el dato» |
+| Pedido de subida: `type`, `fileName`, `mimeType` o `sizeBytes` presente pero inválido (otro tipo, grupo desconocido, `mimeType` de más de 100 caracteres o tamaño no entero) | el del dato | «Valor inválido» |
+| Pedido de subida: `fileName` vacío o de más de 255 caracteres; `sizeBytes` igual o menor que 0 | el del dato | «Valor inválido» |
+| `page` o `limit` fuera de rango en el listado | el del parámetro | «Debe ser un número entero…», con el rango |
+| `search` de más de 120 caracteres | `search` | «Valor inválido» |
+| Formato no permitido en `REQUEST_PDF`, `PATTERN_PHOTO` o `MODEL_3D` (el contrato solo da el ejemplo de un plano) | `fileName` | «El archivo «{fileName}» no tiene un formato permitido.», seguido de los formatos del grupo. Provisorio hasta su aprobación |
+
+**Propuesta:** corregir los tipos en el contrato y decidir si esos mensajes se incorporan.
+
+### DOC-38 · Encolado de los derivados al confirmar una subida
+
+El [contrato del Sprint 3](../api-contract/API_CONTRACT_SPRINT_3.md) (§3.15) dice que `POST …/documents/{fileId}/confirm` encola la generación de los derivados y que confirmar dos veces no encola dos tareas. **Confirmar un archivo no encola la generación de derivados**: no hay cola ni worker, y un archivo confirmado queda en `PROCESSING`, sin miniatura ni vista previa. La confirmación en sí está implementada.
+
+La cola, el worker y los conversores son infraestructura nueva y requieren un ADR antes de implementarse (P-09). **Esta funcionalidad no se implementa en HU-13.**
+
+La [tarea de archivos y previsualizaciones](../dominio/historias-de-usuario/sprint3/task-archivos-y-previsualizaciones.md) (DTC-245) incluye «Confirmar la subida y encolar el procesamiento»: el encolado queda pendiente ahí, condicionado al ADR de P-09.
+
+### DOC-39 · Otras diferencias de HU-13 con el contrato y las reglas
+
+**Decididas por el desarrollador, pendientes de reflejar en la documentación normativa:**
+
+| | Diferencia |
+| --- | --- |
+| a | El alta responde `404 FACTORY_NOT_FOUND`; el [contrato del Sprint 3](../api-contract/API_CONTRACT_SPRINT_3.md) no lo lista para ese endpoint |
+| b | En el alta y en el pedido de subida, el contenido se valida antes del 404, y antes del 422 en el alta o del 409 en la subida; el 403 sale antes que el 400 de forma. Difiere de la regla general de la [arquitectura](../arquitectura/backend.md#modelo-de-errores); el contrato no fija este orden |
+| c | Un `REQUEST_PDF` pendiente con la URL vencida y sin contenido válido se reemplaza; el contrato solo menciona el rechazo del segundo PDF |
+| d | Las 24 horas son el criterio de limpieza, no un vencimiento: mientras el registro y el original existan, se puede confirmar. El contrato no lo aclara |
+
+**Pendientes, sin decisión:**
+
+| | Asunto |
+| --- | --- |
+| e | El error 500 dice «Unexpected error.» y el contrato muestra «Ocurrió un error inesperado.». Es del filtro global, anterior a HU-13 |
+| f | Al reemplazar un `REQUEST_PDF` pendiente, el anterior se borra antes de dar de alta el nuevo: si el alta falla, o si otro pedido gana el lugar, el borrado ya ocurrió |
 
 ## Auditoría DevOps (08/12/2026)
 

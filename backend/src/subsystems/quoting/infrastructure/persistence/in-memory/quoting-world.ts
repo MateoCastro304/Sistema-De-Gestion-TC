@@ -5,7 +5,8 @@ import { Quotation, QuotationStatus } from '../../../core/domain/entities/quotat
 import { NewItemProps, QuoteItem } from '../../../core/domain/entities/quote-item.entity';
 import { QuoteRequest, QuoteRequestStatus } from '../../../core/domain/entities/quote-request.entity';
 import { QuotationInMemoryRepository } from './quotation.repository';
-import { QuoteRequestInMemoryRepository } from './quote-request.repository';
+import { InMemoryQuoteRequestRepository } from './in-memory-quote-request.repository';
+import { QuoteRequestDetails } from '../../../core/domain/value-objects/quote-request-details.vo';
 import {
   FakeCatalogDirectory,
   FakeClock,
@@ -27,7 +28,7 @@ export const USER_ID = 5;
 export class QuotingWorld {
   readonly transactions = new InMemoryTransactionManager();
   readonly quotations = new QuotationInMemoryRepository();
-  readonly requests = new QuoteRequestInMemoryRepository();
+  readonly requests = new InMemoryQuoteRequestRepository();
   readonly parts = new FakePartDirectory();
   readonly catalog = new FakeCatalogDirectory();
   readonly documents = new FakeItemDocuments();
@@ -50,15 +51,23 @@ export class QuotingWorld {
 
   /** La solicitud COT-123 guardada, con el último número de orden que entregó. */
   request(overrides: { status?: QuoteRequestStatus; lastSequence?: number } = {}): QuoteRequest {
-    return this.requests.seed(
-      QuoteRequest.reconstruct({
-        id: REQUEST_ID,
-        number: REQUEST_NUMBER,
-        status: overrides.status ?? 'PENDING',
-        managerFactoryId: FACTORY_ID,
+    const snapshot = {
+      id: REQUEST_ID,
+      number: REQUEST_NUMBER,
+      status: overrides.status ?? 'PENDING',
+      details: QuoteRequestDetails.reconstruct({
+        requestDate: '2026-11-19',
+        customerReference: null,
+        description: 'Eje',
       }),
-      overrides.lastSequence ?? 0,
-    );
+      factoryId: FACTORY_ID,
+      managerId: 1,
+      assigneeId: USER_ID,
+      createdByUserId: USER_ID,
+      createdAt: new Date('2026-11-19T12:00:00.000Z'),
+    };
+    this.requests.seed(snapshot, overrides.lastSequence ?? 0);
+    return QuoteRequest.reconstruct(snapshot);
   }
 
   /** Una cotización guardada, con ítems de una pieza nueva cada uno. */

@@ -35,6 +35,8 @@ export abstract class QuotationListReader {
     filter: QuotationListFilter,
     page: { page: number; limit: number },
   ): Promise<{ records: QuotationListRecord[]; total: number }>;
+  /** Las cotizaciones de una solicitud, por número de orden (el resumen del detalle de la solicitud). */
+  abstract ofRequest(requestId: number): Promise<QuotationListRecord[]>;
   /** Los ids de los usuarios que crearon al menos una cotización, sin repetir. */
   abstract responsibleIds(): Promise<number[]>;
 }

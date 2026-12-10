@@ -65,10 +65,10 @@ El backend es un **monolito modular**. El código de negocio vive en `backend/sr
 | `technical-catalog` | Materiales, tipos de proceso, tipo de cambio y parámetros del negocio | Implementado |
 | `supplier` | Proveedores | Implementado |
 | `identity` | Usuarios, roles, sesiones y empleados | Contratado en el Sprint 2 |
-| `quoting` | Solicitudes, cotizaciones e ítems | En implementación: alta, consulta (lista con filtros y responsables), modificación, baja y emisión de la cotización, sus ítems, sus condiciones comerciales, la búsqueda de piezas de la fábrica y, de la solicitud, solo su estado y el número de orden de sus cotizaciones |
+| `quoting` | Solicitudes, cotizaciones e ítems | En implementación: de la solicitud, el alta, el listado, el detalle, los usuarios asignables y la subida de documentación; de la cotización, el alta, la consulta (lista con filtros y responsables), la modificación, la baja y la emisión, sus ítems, sus condiciones comerciales y la búsqueda de piezas de la fábrica |
 | `work-orders` | Órdenes de trabajo, ejecución, remitos y facturas | Propuesto |
 | `reporting` | Reportes y consultas gerenciales, solo lectura | Propuesto |
-| `files` | Archivos y su almacenamiento en S3 | En implementación, mínimo: asociar archivos a una pieza y describirlos |
+| `files` | Archivos y su almacenamiento en S3 | En implementación: el registro, la confirmación y la limpieza de subidas, y asociar archivos a una pieza y describirlos con su miniatura firmada; derivados, vistas previas, impresión y descarga, sin implementar |
 
 ### Anatomía de un subsistema
 
@@ -185,7 +185,7 @@ Es el único lugar que dice qué implementación va en cada puerto, con `{ provi
 
 | Elemento | Ubicación | Estado |
 | --- | --- | --- |
-| `DomainError`, `DomainValidationError` y las familias del [modelo de errores](#modelo-de-errores) | `shared/domain/errors/` | Base existente; las familias, pendientes |
+| `DomainError`, `DomainValidationError` y las familias del [modelo de errores](#modelo-de-errores) | `shared/domain/errors/` | Existen la base y las familias de validación, no encontrado, conflicto y regla de negocio; `ForbiddenActionError` y `LockedError`, pendientes |
 | `Cuit`, `Mail`, `Phone` | `shared/domain/` | Existen |
 | Paginación | `shared/domain/pagination.ts` | Existe, como función suelta (deuda) |
 | Reloj (`ClockPort` y su implementación) | `shared/clock/` | Existe (`now`, `today`, `endOfDay`) |
@@ -267,12 +267,12 @@ No se usan eventos de dominio. Si en el futuro un mismo hecho tiene varios efect
 
 | Consumidor | Proveedor | Necesidad | Referencia |
 | --- | --- | --- | --- |
-| `quoting` | `customers` | Validar que el encargado y su fábrica existan y estén activos; registrar, buscar y eliminar las piezas de la fábrica | CU-13, CU-14, CU-14.1 |
+| `quoting` | `customers` | Validar que el encargado y su fábrica existan y estén activos; buscar encargados y fábricas por nombre; registrar, buscar y eliminar las piezas de la fábrica | CU-13, CU-14, CU-14.1 |
 | `quoting` | `technical-catalog` | Material, tipo de proceso con su precio hora vigente, tipo de cambio, validez de la oferta y % de seña | RN13–RN22, RNF15 |
 | `quoting` | `supplier` | Proveedor de cada componente: que exista, esté activo y sea del tipo que corresponde | RN19, RN20, RN22 |
-| `quoting` | `identity` | Nombre del responsable de la cotización y del usuario asignado a la solicitud | CU-14.1 |
+| `quoting` | `identity` | Listar los Encargados de Cotización asignables; nombre del asignado a la solicitud y del responsable de la cotización | CU-13, CU-14.1 |
 | `quoting` | `work-orders` | Crear la OT de cada ítem adjudicado | RN33, C8 ([DA-02](#decisiones-pendientes)) |
-| `quoting`, `work-orders` | `files` | Registrar los archivos de solicitudes, piezas, cotizaciones y órdenes; `quoting` solo asocia archivos a la pieza del ítem y los describe | [ADR-014](../decisiones/014-subsistemas.md#subsistema-files) |
+| `quoting`, `work-orders` | `files` | Registrar los archivos de solicitudes, piezas, cotizaciones y órdenes; hoy `quoting` registra, confirma y lista la documentación de las solicitudes, y asocia archivos a la pieza del ítem y los describe | [ADR-014](../decisiones/014-subsistemas.md#subsistema-files) |
 | `work-orders` | `identity` | Validar el empleado responsable de una ejecución propia | Modelo §2.5 |
 | `work-orders` | `technical-catalog`, `supplier` | Proveedor y tipo de proceso reales | RN40 |
 
@@ -301,17 +301,21 @@ graph TD
 
 ### Archivos
 
-`files` no tiene un alta genérica. El subsistema dueño de la entidad a la que pertenece el archivo hace tres pasos, en este orden:
+`files` no tiene un alta genérica. El subsistema dueño de la entidad a la que pertenece el archivo la valida e invoca, por su ACL, los casos de uso de `files`:
 
-1. Valida su entidad: que exista, que esté activa y que el usuario tenga permiso.
-2. Sube el contenido a S3 por medio de `files`, **fuera** de la transacción.
-3. Registra el archivo invocando, por su ACL, el caso de uso de `files`.
+1. **Pedir la subida:** el dueño valida el archivo y su entidad; `files` crea el registro sin confirmar y devuelve una URL firmada.
+2. **Subir:** el navegador envía el contenido directo a S3, al contenedor de subidas.
+3. **Confirmar:** el dueño valida su entidad; `files` comprueba que el original esté y que su tamaño coincida, lo copia al contenedor definitivo y marca el registro como confirmado.
+
+Las llamadas a S3 van **fuera** de la transacción. El control de permisos lo hacen los guards.
 
 De esta forma, el `entity_id` polimórfico de la tabla `file` se valida en la aplicación, como exige la convención del esquema, y `files` no depende de nadie ([ADR-014](../decisiones/014-subsistemas.md#subsistema-files)).
 
 ### Tareas programadas
 
-El vencimiento de cotizaciones (CU-22) y la detección de órdenes demoradas (CU-29) se disparan por tiempo, con `@nestjs/schedule` ([ADR-001](../decisiones/001-backend-framework.md)).
+El vencimiento de cotizaciones (CU-22) y la detección de órdenes demoradas (CU-29) se disparan por tiempo, con `@nestjs/schedule` ([ADR-001](../decisiones/001-backend-framework.md)). Ninguna de las dos está implementada.
+
+La tarea implementada es la limpieza de subidas sin confirmar de `files` (`PurgeUnconfirmedFiles`): corre cada hora y elimina el original subido y el registro de las que tienen 24 horas o más.
 
 - El disparador vive en `infrastructure/scheduler/` y es un **adaptador de entrada**, igual que un controller: solo invoca casos de uso.
 - Los casos de uso son **idempotentes**: ejecutarlos dos veces el mismo día no duplica efectos.
@@ -334,7 +338,7 @@ Consecuencia: `reporting` queda acoplado al esquema. Sus tests corren contra una
 
 ### Modelo de errores
 
-> **Propuesta, todavía sin implementar.** El código actual tiene varios modelos de error en paralelo (ver [desvíos](#desvíos-conocidos-del-código-actual)). Este modelo se diseñó para sumarse sin romper lo que existe.
+> **Implementado en parte.** Existen `ValidationError`, `NotFoundError`, `ConflictError` y `BusinessRuleError`, el filtro global las traduce y las usan `quoting` y `files`. `ForbiddenActionError` y `LockedError` todavía no existen. El resto del código conserva varios modelos de error en paralelo (ver [desvíos](#desvíos-conocidos-del-código-actual)). Este modelo se diseñó para sumarse sin romper lo que existe.
 
 **El dominio no conoce HTTP.** Un error de dominio no sabe que existe el código 404. Así, el mismo caso de uso se puede invocar desde un controller o desde una tarea programada sin arrastrar vocabulario HTTP.
 
@@ -395,7 +399,10 @@ El dominio **nunca** llama a `new Date()`. Usa un `ClockPort` de `shared/clock/`
 
 - Hay un único `backend/prisma/schema.prisma`.
 - Las tablas y columnas van en `snake_case`, con `@@map` y `@map`; los modelos, en `PascalCase`.
-- **Baja lógica:** las entidades principales tienen `isActive`, y ningún repositorio hace borrado físico. **La API expone la baja con `DELETE`**, aunque sea lógica.
+- **Baja lógica:** las entidades principales tienen `isActive`, y su baja no las borra físicamente. **La API expone la baja con `DELETE`**, aunque sea lógica.
+- **Borrados físicos:** los repositorios solo borran filas en estos casos:
+  - `files`: el registro de una subida **nunca confirmada**, en la limpieza a las 24 horas, cuando al confirmar el tamaño no coincide con el declarado y al reemplazar un `REQUEST_PDF` pendiente. El registro de un archivo confirmado no se borra.
+  - `identity`: los intentos de ingreso fallidos (`login_attempt`), cuando el ingreso tiene éxito; y las asignaciones de rol (`user_role`) al guardar un usuario existente, que se borran y se vuelven a crear en la misma transacción. Ningún caso de uso guarda todavía un usuario existente.
 - **Cambios de esquema:** se modifica `schema.prisma` y después se genera la migración con `make migrate-create name=<nombre>`, que la crea sin aplicarla. El SQL a mano se agrega a esa migración solo para lo que Prisma no puede expresar: índices únicos parciales, CHECK, secuencias, triggers, funciones y `ALTER TYPE … ADD VALUE`. Nunca se edita una migración ya aplicada ([migraciones](../database/Prisma/Migrations.md)).
 - **La IA nunca ejecuta migraciones** (`make migrate-*`, `prisma migrate`, `prisma db push`): edita `schema.prisma` y el SQL, y las migraciones las genera y aplica una persona. Además de estar escrito acá, lo bloquean las reglas `deny` de `.claude/settings.json` y el hook `.claude/hooks/guardia.mjs`.
 - `$queryRaw` se usa solo para reportes o para SQL específico de PostgreSQL ([ADR-003](../decisiones/003-orm.md)).
@@ -470,7 +477,7 @@ El estado de cada decisión está en el encabezado de su ADR, y no se repite ac�
 | DA-02 | Creación de la OT al adjudicar (RN33, C8) | Puerto síncrono o evento en el mismo proceso. La recomendación es síncrono, porque C8 es atómica |
 | DA-03 | Convenciones transversales de la API | Nombres de filtros (`name`, `nameContains`, `search`), activos por defecto, límite de página (100 en el contrato, 1000 en `openapi.yaml`), versionado y `restore`. La baja con `DELETE` ya está decidida |
 | DA-04 | Autenticación y RBAC | Dónde viven los guards, cómo se verifica la sesión en cada pedido y en qué capa se ocultan los campos que JT no ve |
-| DA-05 | Configuración tipada | Los `registerAs` de `config/jwt.config.ts`, `storage.config.ts` y `database.config.ts` no se cargan. La alternativa es que cada adaptador lea y valide sus propias variables |
+| DA-05 | Configuración tipada | Los `registerAs` de `config/jwt.config.ts` y `database.config.ts` no se cargan; `storage.config.ts` lo carga `files`. La alternativa es que cada adaptador lea y valide sus propias variables |
 | DA-06 | PDF, correo, WhatsApp y registro de envíos | Si son puertos de salida de `quoting` o un subsistema `notifications`. Falta además la entidad que registra los envíos (RNF21, [modelo §4](../dominio/05-modelo-de-dominio.md#4-observaciones-para-el-diseño)) |
 | DA-07 | Reforzar ESLint | Hoy no hay regla contra imports entre subsistemas, `application` puede importar excepciones HTTP de `@nestjs/common` y los imports relativos (`../../persistence/...`) evaden la regla de `http` |
 | DA-08 | Objetos de valor de identificador | `CategoryId`, `FactoryId` y `ManagerId` existen, se usan a medias y lanzan `Error` genérico. Falta decidir si se adoptan o se eliminan |

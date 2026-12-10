@@ -9,6 +9,14 @@ import {
 
 const date = (value: Date): string => value.toISOString().slice(0, 10);
 
+const INCLUDE = {
+  status: true,
+  quoteRequest: true,
+  _count: { select: { items: true } },
+} satisfies Prisma.QuoteInclude;
+
+type QuoteRow = Prisma.QuoteGetPayload<{ include: typeof INCLUDE }>;
+
 /** Lee de solo lectura la lista de cotizaciones y sus solicitudes, que son de `quoting`. */
 @Injectable()
 export class PrismaQuotationListReader implements QuotationListReader {
@@ -24,7 +32,7 @@ export class PrismaQuotationListReader implements QuotationListReader {
       client.quote.count({ where }),
       client.quote.findMany({
         where,
-        include: { status: true, quoteRequest: true, _count: { select: { items: true } } },
+        include: INCLUDE,
         orderBy: [
           { quoteRequest: { requestDate: 'desc' } },
           { quoteRequest: { number: 'desc' } },
@@ -35,28 +43,16 @@ export class PrismaQuotationListReader implements QuotationListReader {
       }),
     ]);
 
-    const records = rows.map((quote): QuotationListRecord => {
-      const itemCount = quote._count.items;
-      return {
-        id: quote.id,
-        code: `COT-${quote.quoteRequest.number}-${quote.sequence}`,
-        status: quote.status.name,
-        request: {
-          id: quote.quoteRequest.id,
-          code: `COT-${quote.quoteRequest.number}`,
-          requestDate: date(quote.quoteRequest.requestDate),
-          description: quote.quoteRequest.description,
-        },
-        managerFactoryId: quote.quoteRequest.managerFactoryId,
-        managerId: quote.quoteRequest.managerCustomerId,
-        responsibleUserId: quote.responsibleUserId,
-        currency: quote.currency,
-        itemCount,
-        finalPrice: itemCount === 0 ? null : quote.finalPrice.toNumber(),
-        expiresAt: quote.expiresAt ? date(quote.expiresAt) : null,
-      };
+    return { records: rows.map((quote) => PrismaQuotationListReader.toRecord(quote)), total };
+  }
+
+  async ofRequest(requestId: number): Promise<QuotationListRecord[]> {
+    const rows = await this.clients.current().quote.findMany({
+      where: { quoteRequestId: requestId },
+      include: INCLUDE,
+      orderBy: { sequence: 'asc' },
     });
-    return { records, total };
+    return rows.map((quote) => PrismaQuotationListReader.toRecord(quote));
   }
 
   async responsibleIds(): Promise<number[]> {
@@ -64,6 +60,28 @@ export class PrismaQuotationListReader implements QuotationListReader {
       .current()
       .quote.findMany({ distinct: ['responsibleUserId'], select: { responsibleUserId: true } });
     return rows.map((row) => row.responsibleUserId);
+  }
+
+  private static toRecord(quote: QuoteRow): QuotationListRecord {
+    const itemCount = quote._count.items;
+    return {
+      id: quote.id,
+      code: `COT-${quote.quoteRequest.number}-${quote.sequence}`,
+      status: quote.status.name,
+      request: {
+        id: quote.quoteRequest.id,
+        code: `COT-${quote.quoteRequest.number}`,
+        requestDate: date(quote.quoteRequest.requestDate),
+        description: quote.quoteRequest.description,
+      },
+      managerFactoryId: quote.quoteRequest.managerFactoryId,
+      managerId: quote.quoteRequest.managerCustomerId,
+      responsibleUserId: quote.responsibleUserId,
+      currency: quote.currency,
+      itemCount,
+      finalPrice: itemCount === 0 ? null : quote.finalPrice.toNumber(),
+      expiresAt: quote.expiresAt ? date(quote.expiresAt) : null,
+    };
   }
 
   private static where(filter: QuotationListFilter): Prisma.QuoteWhereInput {

@@ -41,7 +41,7 @@ export class CreateQuotation {
       const sequence = await this.requests.reserveQuotationSequence(request.getId());
       const draft = Quotation.draft({
         quoteRequestId: request.getId(),
-        factoryId: request.getManagerFactoryId(),
+        factoryId: request.getFactoryId(),
         sequence,
         responsibleUserId: input.userId,
         currency: input.currency,

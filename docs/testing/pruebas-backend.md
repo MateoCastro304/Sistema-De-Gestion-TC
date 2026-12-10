@@ -94,7 +94,7 @@ La configuración está en `backend/test/jest-integration.config.ts`. La suite c
   - por recurso: `test/modules/<subsistema>/<recurso>.int.spec.ts`, por ejemplo `categories.int.spec.ts`;
   - por caso de uso: `test/modules/<subsistema>/<caso-de-uso>.int.spec.ts`, por ejemplo `register-supplier.int.spec.ts`. Conviene cuando un caso de uso tiene escenarios suficientes como para ocupar su propio archivo.
 
-  Hoy todos los archivos son por recurso. Las dos formas son válidas.
+  Hay archivos de las dos formas, por ejemplo `categories.int.spec.ts` y `register-quotation-request.int.spec.ts`; las dos son válidas.
 - **Como mucho 5 `describe` por archivo, cada uno con hasta 5 `it`.** Si no alcanza, el archivo se divide por caso de uso. Las variantes del mismo caso van con `it.each`.
 - **Un `describe` por recurso y uno anidado por endpoint**, por ejemplo `describe('POST /categories')`. En un archivo por caso de uso, un `describe` por situación. El `it` describe el comportamiento esperado.
 - **Cada test sigue cuatro pasos:** Preparar → Ejecutar → Contrato → Base.

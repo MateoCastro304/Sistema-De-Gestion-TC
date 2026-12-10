@@ -1,6 +1,6 @@
 import { CreateQuotation, CreateQuotationInput } from './create-quotation.use-case';
 import { QuotingWorld, REQUEST_ID, USER_ID } from '../../../infrastructure/persistence/in-memory/quoting-world';
-import { QuotationRequestClosed } from '../../domain/errors/quotation-request-closed.error';
+import { QuoteRequestClosed } from '../../domain/errors/quote-request-closed.error';
 
 describe('CreateQuotation', () => {
   let world: QuotingWorld;
@@ -71,7 +71,7 @@ describe('CreateQuotation', () => {
   it('con la solicitud cerrada no crea nada ni consume un número', async () => {
     world.request({ status: 'CONCLUDED', lastSequence: 3 });
 
-    await expect(useCase.execute(input())).rejects.toThrow(QuotationRequestClosed);
+    await expect(useCase.execute(input())).rejects.toThrow(QuoteRequestClosed);
 
     expect(await world.quotations.countByRequest(REQUEST_ID)).toBe(0);
     expect(world.requests.lastSequenceOf(REQUEST_ID)).toBe(3);

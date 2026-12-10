@@ -19,7 +19,13 @@ import {
   QuotationListRecord,
 } from '../../../core/domain/ports/quotation-list-reader.port';
 import { QuotationHeaderReader, QuotationRecord } from '../../../core/domain/ports/quotation-header-reader.port';
-import { FactoryRef, ManagerRef, RequesterDirectory } from '../../../core/domain/ports/requester-directory.port';
+import {
+  FactoryRef,
+  ManagerRef,
+  RequesterDirectory,
+  RequesterKey,
+  RequesterProfile,
+} from '../../../core/domain/ports/requester-directory.port';
 import { StaffDirectory, StaffRef } from '../../../core/domain/ports/staff-directory.port';
 
 /** Piezas en memoria. Registra lo que se pidió, para que los specs lo comprueben. */
@@ -203,6 +209,10 @@ export class FakeQuotationListReader extends QuotationListReader {
     return { records: this.records, total: this.total };
   }
 
+  async ofRequest(requestId: number): Promise<QuotationListRecord[]> {
+    return this.records.filter((record) => record.request.id === requestId);
+  }
+
   async responsibleIds(): Promise<number[]> {
     return this.responsibles;
   }
@@ -210,6 +220,14 @@ export class FakeQuotationListReader extends QuotationListReader {
 
 /** Encargado y fábrica fijos del solicitante. */
 export class FakeRequesterDirectory extends RequesterDirectory {
+  async find(): Promise<RequesterProfile | null> {
+    return null;
+  }
+
+  async findMatching(): Promise<RequesterKey[]> {
+    return [];
+  }
+
   async manager(factoryId: number, managerId: number): Promise<ManagerRef> {
     return { factoryId, id: managerId, firstName: 'Martín', lastName: 'Pérez' };
   }

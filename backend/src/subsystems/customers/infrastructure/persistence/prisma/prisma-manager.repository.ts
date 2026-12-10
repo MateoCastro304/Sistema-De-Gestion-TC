@@ -6,7 +6,12 @@ import { TextKey } from '../../../../../shared/domain/text-key';
 import { Manager } from '../../../core/domain/entities/manager';
 import { ManagerAlreadyExists } from '../../../core/domain/errors/manager-already-exists.error';
 import { ManagerNotFound } from '../../../core/domain/errors/manager-not-found.error';
-import { ManagerRepository, ManagerListParams, ManagerListResult } from '../../../core/domain/ports/manager.repository';
+import {
+  ManagerKey,
+  ManagerListParams,
+  ManagerListResult,
+  ManagerRepository,
+} from '../../../core/domain/ports/manager.repository';
 import { ManagerPrismaMapper } from './manager-prisma.mapper';
 
 const MAX_ID_ATTEMPTS = 3;
@@ -109,15 +114,31 @@ export class PrismaManagerRepository implements ManagerRepository {
     return count > 0;
   }
 
+  async findKeysByName(search: string): Promise<ManagerKey[]> {
+    const text = PrismaManagerRepository.containing(search);
+    const fullName = UNACCENT_LOWER('m."name" || \' \' || coalesce(m."last_name", \'\')');
+    const rows = await this.clients.current().$queryRaw<{ factory_id: number; id: number }[]>`
+      SELECT m."factory_id", m."id"
+      FROM "manager_customer" m JOIN "factory_customer" f ON f."id" = m."factory_id"
+      WHERE ${fullName} LIKE ${text} OR ${UNACCENT_LOWER('f."name"')} LIKE ${text}
+      ORDER BY m."factory_id", m."id"`;
+    return rows.map((row) => ({ factoryId: row.factory_id, managerId: row.id }));
+  }
+
+  /** Patrón de `LIKE` para "contiene": `%`, `_` y `\` se buscan como texto. */
+  private static containing(search: string): string {
+    return `%${TextKey.create(search)
+      .getValue()
+      .replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  }
+
   async list(params: ManagerListParams): Promise<ManagerListResult> {
     const { page, limit, factoryId, search, includeInactive } = params;
     const conditions: Prisma.Sql[] = [];
     if (!includeInactive) conditions.push(Prisma.sql`m."is_active" = true`);
     if (factoryId !== undefined) conditions.push(Prisma.sql`m."factory_id" = ${factoryId}`);
     if (search) {
-      const text = `%${TextKey.create(search)
-        .getValue()
-        .replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+      const text = PrismaManagerRepository.containing(search);
       const columns = ['m."name"', 'coalesce(m."last_name", \'\')', 'coalesce(m."mail", \'\')', 'f."name"'];
       conditions.push(
         Prisma.sql`(${Prisma.join(
