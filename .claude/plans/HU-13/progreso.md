@@ -1,6 +1,6 @@
 # Progreso — HU-13 Registrar solicitud de cotización
 
-Estado: esperando-aprobacion (paso 8)
+Estado: esperando-usuario: instalar @nestjs/schedule en el contenedor del backend y revisar el paso 9
 Plan aprobado: sí (2026-12-07)
 Rama: feat/hu-13-registrar-solicitud-cotizacion
 HU: `docs/dominio/historias-de-usuario/sprint3/hu-13-registrar-solicitud-de-cotizacion.md`
@@ -27,8 +27,8 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 5 | Casos de uso que `quoting` consume en `customers` e `identity` (`FindRequester`, `ListActiveUsersByRole`) + método de repositorio + specs | `subsystems/customers/**`, `subsystems/identity/**` (ver detalle en el plan) | `verificar.mjs --rapido` | ✅ | |
 | 6 | Persistencia: repositorios Prisma de `quoting` y `files` + mappers (sin cambio de esquema) | `subsystems/quoting/infrastructure/persistence/prisma/**`, `subsystems/files/infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ✅ | sí |
 | 7 | Almacenamiento: adaptador de `FileStoragePort` (S3) y configuración. SDK de AWS aprobado | `subsystems/files/infrastructure/external/**`, `config/**`, `package.json` | `verificar.mjs --rapido` | ✅ | sí |
-| 8 | HTTP y módulos: DTO, controllers, mappers de respuesta, ACL, `QuotingModule`, `FilesModule`, `AppModule` | `subsystems/quoting/infrastructure/{http,acl}/**`, `*.module.ts`, `app.module.ts` | `verificar.mjs --rapido` | ✅ | |
-| 9 | Limpieza a las 24 h: `PurgeUnconfirmedFiles`, tarea programada, métodos de repositorio (puerto, memoria y Prisma), `@nestjs/schedule` + specs | `subsystems/files/**`, `app.module.ts`, `package.json` | `verificar.mjs --rapido` | ⏳ | |
+| 8 | HTTP y módulos: DTO, controllers, mappers de respuesta, ACL, `QuotingModule`, `FilesModule`, `AppModule` | `subsystems/quoting/infrastructure/{http,acl}/**`, `*.module.ts`, `app.module.ts` | `verificar.mjs --rapido` | ✅ | sí |
+| 9 | Limpieza a las 24 h: `PurgeUnconfirmedFiles`, tarea programada, métodos de repositorio (puerto, memoria y Prisma), `@nestjs/schedule` + specs | `subsystems/files/**`, `app.module.ts`, `package.json` | `verificar.mjs --rapido` | ✅ | |
 | 10 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ⏳ | |
 | 11 | Verificación completa | — | `verificar.mjs` | ⏳ | |
 | 12 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md`, `docs/seguimiento/inconsistencias-documentales.md` | relectura contra el código | ⏳ | |
@@ -125,8 +125,15 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 - 2026-12-07 — Aprobado completar la búsqueda por encargado y fábrica antes del 6c (en `customers` y `quoting`, sin adaptador, sin migraciones y sin operaciones sobre la base local). El respaldo se documenta aparte.
 
+- 2026-12-09 — Aprobado el paso 8d y autorizado el 9 con `@nestjs/schedule`. Las dos fallas de `guardia.mjs` quedan documentadas: no se modifican en esta HU sin consultar. Condiciones del paso 9:
+  1. Se eliminan solo los pendientes con antigüedad **igual o superior** a 24 h (reemplaza el "más de 24 h" anterior).
+  2. Nunca los confirmados. 3. Solo por los puertos de `files`. 4. Idempotente, con errores tratados por archivo.
+  Sin `npm install` en el contenedor en marcha, sin reconstruir ni reiniciar sin consultar.
+
 ## Pendientes
 
+- Antes del paso 10: el analista-spec ajusta el escenario 94 y "Datos fijos" (a las 24 h exactas se elimina).
+- Sin resolver (paso 3): el reemplazo del `REQUEST_PDF` borra el contenido sin reservar el registro; una confirmación simultánea podría perderlo. Propuesto usar `claimForPurge`.
 - Antes del paso 10: corregir la primera línea de `tests.md` (filas pegadas antes del título).
 - El backend de desarrollo no recarga solo los cambios: reiniciarlo para ver las rutas nuevas.
 - Fuera de la HU: dos casos de `hooks/pruebas` (G10 "sin HU activa") fallan mientras haya una HU en curso.
@@ -170,3 +177,4 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-09 — Paso 8b hecho: adaptadores de `quoting` hacia `customers`, `identity` y `files` y sus specs. `--rapido` 965/965, lint y formato en verde. Sin conectar módulos (8d).
 - 2026-12-09 — Paso 8c hecho: DTO, respuestas y controllers de `quoting`, `ParseUuidPathPipe`, `code` en los 500 e ids fuera de rango. `--rapido` 1013/1013, fronteras, lint y formato en verde; integración sin correr. A la espera de revisión; falta 8d.
 - 2026-12-09 — Paso 8d hecho: `QuotingModule`, `AppModule` y excepción F1 movida a `infrastructure/` (solo clases `*Module`). `--rapido` 1014/1014, fronteras, lint y formato en verde; `AppModule` arranca sin base y las 6 rutas responden 401. Integración sin correr.
+- 2026-12-09 — Paso 9 escrito: `PurgeUnconfirmedFiles` (cada hora, con reserva previa del registro), planificador, repositorios y `@nestjs/schedule` 6.1.3 en `package.json` y lockfile. Verificado en un contenedor descartable: tsc, 1028/1028, lint y formato; fronteras en verde. En el contenedor de desarrollo `tsc` falla porque falta instalar el paquete, así que no hay marca de `verificar.mjs`.
