@@ -10,8 +10,11 @@ Abreviaturas de archivos (rutas desde `backend/`):
 - `DP.spec` = `src/subsystems/quoting/core/domain/document-policy.spec.ts`
 - `REG.spec` = `src/subsystems/quoting/core/application/use-cases/register-quote-request.use-case.spec.ts`
 - `UPL.spec` = `src/subsystems/quoting/core/application/use-cases/request-document-upload.use-case.spec.ts`
-- `INT-REQ` = `test/modules/quoting/quotation-requests.int.spec.ts`
-- `INT-DOC` = `test/modules/quoting/quotation-request-documents.int.spec.ts`
+- `INT-REG` = `test/modules/quoting/register-quotation-request.int.spec.ts`
+- `INT-LST` = `test/modules/quoting/list-quotation-requests.int.spec.ts` (listado y detalle)
+- `INT-UPL` = `test/modules/quoting/request-document-upload.int.spec.ts`
+- `INT-CONF` = `test/modules/quoting/confirm-document-upload.int.spec.ts`
+- `INT-REP` = `test/modules/quoting/replace-request-pdf.int.spec.ts`
 - `INT-ASG` = `test/modules/quoting/quotation-assignees.int.spec.ts`
 - `INT-PRG` = `test/modules/files/purge-unconfirmed-files.int.spec.ts`
 - `PRG.spec` = `src/subsystems/files/core/application/use-cases/purge-unconfirmed-files.use-case.spec.ts`
@@ -25,97 +28,97 @@ Cada escenario va **una sola vez**, en el nivel más bajo que lo puede demostrar
 
 | # | Nivel | Archivo › describe › it | Estado |
 | --- | --- | --- | --- |
-| 1 | I | `INT-REQ` › `POST /quotation-requests` › registra la solicitud en PENDING, con número, asignada y sin cotizaciones | ⏳ |
+| 1 | I | `INT-REG` › `POST /quotation-requests` › registra la solicitud en PENDING, con número, asignada y sin cotizaciones | ⏳ |
 | 2 | → | ya cubierto por escenario 1 (el mismo `it` verifica `manager`, `factory`, `assignee` y ids String) | — |
 | 3 | → | ya cubierto por escenario 1 (`assignee.id` = `assigneeId`) | — |
-| 4 | I | `INT-REQ` › `POST /quotation-requests` › dos altas simultáneas reciben números distintos | ⏳ |
-| 5 | I | `INT-REQ` › `POST /quotation-requests` › la primera alta recibe el número 1 y `COT-1` | ⏳ |
-| 6 | I | `INT-REQ` › `POST /quotation-requests` › la alta siguiente recibe N+1 | ⏳ |
-| 7 | I | `INT-REQ` › `POST /quotation-requests` › sin N.º de pedido guarda `null` (ausente, `null` y vacío) | ⏳ |
+| 4 | I | `INT-REG` › `POST /quotation-requests` › dos altas simultáneas reciben números distintos | ⏳ |
+| 5 | I | `INT-REG` › `POST /quotation-requests` › la primera alta recibe el número 1 y `COT-1` | ⏳ |
+| 6 | I | `INT-REG` › `POST /quotation-requests` › la alta siguiente recibe N+1 | ⏳ |
+| 7 | I | `INT-REG` › `POST /quotation-requests` › sin N.º de pedido guarda `null` (ausente, `null` y vacío) | ⏳ |
 | 8 | → | ya cubierto por escenario 1 (`documents: []`) | — |
 | 9 | U | `QRD.spec` › `create` › acepta una fecha pasada | ✅ |
 | 10 | U | `REG.spec` › toma como hoy la fecha del negocio, no la de UTC | ✅ |
 | 11 | U | `QRD.spec` › `create` › rechaza una fecha futura | ✅ |
-| 12 | I | `INT-REQ` › `POST /quotation-requests` › 400 por cada dato obligatorio ausente (`it.each` `managerId`, `requestDate`, `description`, `assigneeId`) | ⏳ |
+| 12 | I | `INT-REG` › `POST /quotation-requests` › 400 por cada dato obligatorio ausente (`it.each` `managerId`, `requestDate`, `description`, `assigneeId`) | ⏳ |
 | 13 | → | ya cubierto por escenario 12 (fila `requestDate` del `it.each`) | — |
 | 14 | → | ya cubierto por escenario 12 (fila `description`) | — |
 | 15 | → | ya cubierto por escenario 12 (fila `assigneeId`) | — |
-| 16 | I | `INT-REQ` › `POST /quotation-requests` › 400 con un `details` por campo faltante | ⏳ |
-| 17 | I | `INT-REQ` › `POST /quotation-requests` › `factoryId` ausente se señala en `managerId` | ⏳ |
-| 18 | I | `INT-REQ` › `POST /quotation-requests` › encargado que no es de esa fábrica: 400 `managerId` | ⏳ |
-| 19 | I | `INT-REQ` › `POST /quotation-requests` › 422 `REQUESTER_INACTIVE` con encargado dado de baja | ⏳ |
-| 20 | I | `INT-REQ` › `POST /quotation-requests` › 422 `REQUESTER_INACTIVE` con fábrica dada de baja | ⏳ |
+| 16 | I | `INT-REG` › `POST /quotation-requests` › 400 con un `details` por campo faltante | ⏳ |
+| 17 | I | `INT-REG` › `POST /quotation-requests` › `factoryId` ausente se señala en `managerId` | ⏳ |
+| 18 | I | `INT-REG` › `POST /quotation-requests` › encargado que no es de esa fábrica: 400 `managerId` | ⏳ |
+| 19 | I | `INT-REG` › `POST /quotation-requests` › 422 `REQUESTER_INACTIVE` con encargado dado de baja | ⏳ |
+| 20 | I | `INT-REG` › `POST /quotation-requests` › 422 `REQUESTER_INACTIVE` con fábrica dada de baja | ⏳ |
 | 21 | U | `REG.spec` › rechaza a un EC dado de baja | ✅ |
 | 22 | U | `REG.spec` › rechaza a un usuario activo sin rol EC | ✅ |
-| 23 | I | `INT-REQ` › `POST /quotation-requests` › 422 `ASSIGNEE_NOT_AVAILABLE` con un `assigneeId` inexistente | ⏳ |
+| 23 | I | `INT-REG` › `POST /quotation-requests` › 422 `ASSIGNEE_NOT_AVAILABLE` con un `assigneeId` inexistente | ⏳ |
 | 24 | U | `REG.spec` › rechaza cuando no hay ningún EC activo | ✅ |
-| 25 | I | `INT-REQ` › `POST /quotation-requests` › límites de `customerReference` (`it.each` 60 acepta, 61 rechaza) | ⏳ |
+| 25 | I | `INT-REG` › `POST /quotation-requests` › límites de `customerReference` (`it.each` 60 acepta, 61 rechaza) | ⏳ |
 | 26 | → | ya cubierto por escenario 25 (fila de 61 caracteres) | — |
-| 27 | I | `INT-REQ` › `POST /quotation-requests` › límites de `description` (`it.each` 1000 acepta, 1001 rechaza) | ⏳ |
+| 27 | I | `INT-REG` › `POST /quotation-requests` › límites de `description` (`it.each` 1000 acepta, 1001 rechaza) | ⏳ |
 | 28 | → | ya cubierto por escenario 27 (fila de 1001 caracteres) | — |
 | 29 | I | `INT-ASG` › `GET /quotation-assignees` › lista solo EC activos, ordenados, con `id`, `firstName`, `lastName` | ⏳ |
 | 30 | I | `INT-ASG` › `GET /quotation-assignees` › incluye al EC bloqueado temporalmente | ⏳ |
 | 31 | I | `INT-ASG` › `GET /quotation-assignees` › sin EC activos devuelve `items: []` | ⏳ |
-| 32 | I | `INT-DOC` › `POST …/documents` › 400 `fileName` por extensión fuera del `type`, sin registro de archivo | ⏳ |
+| 32 | I | `INT-UPL` › `POST …/documents` › 400 `fileName` por extensión fuera del `type`, sin registro de archivo | ⏳ |
 | 33 | U | `DP.spec` › extensiones › `MODEL_3D` rechaza `.jpg` | ⏳ |
 | 34 | U | `DP.spec` › tamaño › rechaza más de 52.428.800 bytes | ⏳ |
 | 35 | U | `DP.spec` › tamaño › acepta exactamente 52.428.800 bytes | ⏳ |
-| 36 | I | `INT-DOC` › `POST …/documents` › 400 `sizeBytes` con 0 o negativo | ⏳ |
-| 37 | I | `INT-DOC` › `POST …/documents` › 400 `fileName` vacío o de más de 255 caracteres | ⏳ |
-| 38 | I | `INT-DOC` › `POST …/documents` › 400 por cada campo faltante (`it.each`) | ⏳ |
+| 36 | I | `INT-UPL` › `POST …/documents` › 400 `sizeBytes` con 0 o negativo | ⏳ |
+| 37 | I | `INT-UPL` › `POST …/documents` › 400 `fileName` vacío o de más de 255 caracteres | ⏳ |
+| 38 | I | `INT-UPL` › `POST …/documents` › 400 por cada campo faltante (`it.each`) | ⏳ |
 | 39 | U | `UPL.spec` › rechaza un segundo PDF de la solicitud en `type`; `RFU.spec` › no admite otro si hay uno confirmado, aunque sea viejo | ✅ |
 | 40 | U | `DP.spec` › extensiones › compara sin distinguir mayúsculas y devuelve minúsculas | ⏳ |
-| 41 | I | `INT-DOC` › `POST …/documents` › 201 con `file` en PROCESSING y `upload` (PUT, 30 min) | ⏳ |
+| 41 | I | `INT-UPL` › `POST …/documents` › 201 con `file` en PROCESSING y `upload` (PUT, 30 min) | ⏳ |
 | 42 | U | `DP.spec` › extensiones › acepta cada extensión del contrato en su `type` | ⏳ |
-| 43 | I | `INT-DOC` › `POST …/documents/{fileId}/confirm` › varios archivos quedan en `documents` del detalle | ⏳ |
-| 44 | I | `INT-DOC` › `POST …/documents` › el archivo sin confirmar no aparece en el detalle | ⏳ |
+| 43 | I | `INT-CONF` › `POST …/documents/{fileId}/confirm` › varios archivos quedan en `documents` del detalle | ⏳ |
+| 44 | I | `INT-UPL` › `POST …/documents` › el archivo sin confirmar no aparece en el detalle | ⏳ |
 | 45 | — | sin test: cancelar antes de confirmar no llama a la API (lo resuelve el cliente) | — |
-| 46 | I | `INT-PRG` › limpieza › elimina el registro y el objeto de un sin confirmar de más de 24 h | ⏳ |
+| 46 | I | `INT-PRG` › limpieza › elimina el registro y el objeto de un sin confirmar de 24 h o más | ⏳ |
 | 47 | U | `UPL.spec` › admite una solicitud en PENDING e IN_QUOTATION | ✅ |
 | 48 | U | `UPL.spec` › rechaza una solicitud CONCLUDED o DISMISSED. Integración diferida (Dec. 8) | ✅ |
-| 49 | I | `INT-DOC` › `POST …/documents` › 404 con `requestId` inexistente | ⏳ |
-| 50 | I | `INT-DOC` › rutas de documentos › 400 `INVALID_PATH_PARAMETER` (`requestId` no entero, `fileId` no UUID) | ⏳ |
-| 51 | I | `INT-DOC` › `POST …/documents/{fileId}/confirm` › 200 y el archivo pasa a `documents` | ⏳ |
-| 52 | I | `INT-DOC` › `POST …/documents/{fileId}/confirm` › confirmar dos veces devuelve 200 sin duplicar | ⏳ |
-| 53 | I | `INT-DOC` › `POST …/documents/{fileId}/confirm` › 409 `FILE_NOT_UPLOADED` | ⏳ |
-| 54 | I | `INT-DOC` › `POST …/documents/{fileId}/confirm` › 422 `FILE_SIZE_MISMATCH` y el archivo se descarta | ⏳ |
-| 55 | I | `INT-DOC` › `POST …/documents/{fileId}/confirm` › 404 `FILE_NOT_FOUND` con archivo de otra solicitud | ⏳ |
-| 56 | I | `INT-DOC` › `POST …/documents/{fileId}/confirm` › 404 `QUOTATION_REQUEST_NOT_FOUND` | ⏳ |
+| 49 | I | `INT-UPL` › `POST …/documents` › 404 con `requestId` inexistente | ⏳ |
+| 50 | I | `INT-UPL` › rutas de documentos › 400 `INVALID_PATH_PARAMETER` (`requestId` no entero, `fileId` no UUID) | ⏳ |
+| 51 | I | `INT-CONF` › `POST …/documents/{fileId}/confirm` › 200 y el archivo pasa a `documents` | ⏳ |
+| 52 | I | `INT-CONF` › `POST …/documents/{fileId}/confirm` › confirmar dos veces devuelve 200 sin duplicar | ⏳ |
+| 53 | I | `INT-CONF` › `POST …/documents/{fileId}/confirm` › 409 `FILE_NOT_UPLOADED` | ⏳ |
+| 54 | I | `INT-CONF` › `POST …/documents/{fileId}/confirm` › 422 `FILE_SIZE_MISMATCH` y el archivo se descarta | ⏳ |
+| 55 | I | `INT-CONF` › `POST …/documents/{fileId}/confirm` › 404 `FILE_NOT_FOUND` con archivo de otra solicitud | ⏳ |
+| 56 | I | `INT-CONF` › `POST …/documents/{fileId}/confirm` › 404 `QUOTATION_REQUEST_NOT_FOUND` | ⏳ |
 | 57 | → | ya cubierto por escenario 50 (misma regla de ruta) | — |
-| 58 | I | `INT-REQ` › `GET /quotation-requests` › orden descendente y `documentCounts` | ⏳ |
-| 59 | I | `INT-REQ` › `GET /quotation-requests` › `search` por código, encargado, fábrica, pedido y descripción | ⏳ |
+| 58 | I | `INT-LST` › `GET /quotation-requests` › orden descendente y `documentCounts` | ⏳ |
+| 59 | I | `INT-LST` › `GET /quotation-requests` › `search` por código, encargado, fábrica, pedido y descripción | ⏳ |
 | 59 | U | `find-matching-managers.use-case.spec.ts` (nombre, apellido, fábrica, acentos y dados de baja) y `list-quote-requests.use-case.spec.ts` (suma las coincidencias) | ✅ |
 | 60 | → | ya cubierto por escenario 59 (fila sin coincidencias) | — |
-| 61 | I | `INT-REQ` › `GET /quotation-requests` › 400 por `page`, `limit` o `search` inválidos | ⏳ |
-| 62 | I | `INT-REQ` › `GET /quotation-requests/{id}` › devuelve el recurso completo | ⏳ |
-| 63 | I | `INT-REQ` › `GET /quotation-requests/{id}` › 404 inexistente y 400 `INVALID_PATH_PARAMETER` (`it.each`) | ⏳ |
+| 61 | I | `INT-LST` › `GET /quotation-requests` › 400 por `page`, `limit` o `search` inválidos | ⏳ |
+| 62 | I | `INT-LST` › `GET /quotation-requests/{id}` › devuelve el recurso completo | ⏳ |
+| 63 | I | `INT-LST` › `GET /quotation-requests/{id}` › 404 inexistente y 400 `INVALID_PATH_PARAMETER` (`it.each`) | ⏳ |
 | 64 | → | ya cubierto por escenario 63 (fila de id no entero) | — |
 | 65 | — | sin test: lo resuelven los endpoints de fábricas y encargados de otras HU | — |
 | 66 | — | sin test: mensajes y conservación de datos son del cliente | — |
 | 67 | → | ya cubierto por escenario 1 (`quotations: []`) | — |
-| 68 | I | `INT-REQ` › `POST /quotation-requests` › 403 para EC, AT, JT, ER y AS (`it.each`) | ⏳ |
-| 69 | I | `INT-DOC` › permisos › 403 en `POST …/documents` y `…/confirm` para roles distintos de ERP | ⏳ |
-| 70 | I | `INT-REQ` › permisos de lectura › 403 en `GET /quotation-requests` y `GET …/{id}` para AT, JT, ER y AS | ⏳ |
+| 68 | I | `INT-REG` › `POST /quotation-requests` › 403 para EC, AT, JT, ER y AS (`it.each`) | ⏳ |
+| 69 | I | `INT-UPL` › permisos › 403 en `POST …/documents` y `…/confirm` para roles distintos de ERP | ⏳ |
+| 70 | I | `INT-LST` › permisos de lectura › 403 en `GET /quotation-requests` y `GET …/{id}` para AT, JT, ER y AS | ⏳ |
 | 71 | I | `INT-ASG` › `GET /quotation-assignees` › 403 para AT, JT, ER y AS | ⏳ |
 | 72 | I | `INT-ASG` › `GET /quotation-assignees` › EC accede; incluye `GET /quotation-requests` y `GET …/{id}` con sesión EC | ⏳ |
 | 73 | → | ya cubierto por los `it` felices de los escenarios 1, 29, 41, 51, 58 y 62 (todos con sesión ERP) | — |
-| 74 | I | `INT-REQ` › autenticación › 401 sin token en los 6 endpoints (`it.each`) | ⏳ |
-| 75 | I | `INT-REQ` › orden de validación › falta un campo y el EC no está disponible: 400, no 422 | ⏳ |
+| 74 | I | `INT-LST` › autenticación › 401 sin token en los 6 endpoints (`it.each`) | ⏳ |
+| 75 | I | `INT-REG` › orden de validación › falta un campo y el EC no está disponible: 400, no 422 | ⏳ |
 | 76 | U | `REG.spec` › con encargado dado de baja y EC no disponible gana RequesterInactive | ✅ |
-| 77 | I | `INT-REQ` › `POST /quotation-requests` › 404 `FACTORY_NOT_FOUND` con `factoryId` numérico inexistente | ⏳ |
+| 77 | I | `INT-REG` › `POST /quotation-requests` › 404 `FACTORY_NOT_FOUND` con `factoryId` numérico inexistente | ⏳ |
 | 78 | U | `UPL.spec` › rechaza un segundo PDF de la solicitud en `type`; `RFU.spec` › no admite otro mientras la URL del pendiente esté vigente | ✅ |
 | 79 | U | `REG.spec` › con encargado inexistente en la fábrica y EC no disponible gana ManagerNotInFactory | ✅ |
-| 80 | I | `INT-REQ` › `GET /quotation-requests` › `documentCounts` cuenta solo confirmados | ⏳ |
+| 80 | I | `INT-LST` › `GET /quotation-requests` › `documentCounts` cuenta solo confirmados | ⏳ |
 | 81 | U | `DP.spec` › extensiones › `REQUEST_PDF` rechaza `.dwg` | ⏳ |
 | 82 | U | `DP.spec` › extensiones › `PATTERN_PHOTO` rechaza `.pdf` | ⏳ |
-| 83 | I | `INT-REQ` › orden de evaluación › 401 antes que 400 | ⏳ |
-| 84 | I | `INT-REQ` › orden de evaluación › 403 antes que 400 en el alta y en `…/documents` | ⏳ |
-| 85 | I | `INT-DOC` › orden de evaluación › 400 antes que 404 en `POST …/documents` | ⏳ |
-| 86 | I | `INT-DOC` › reintento › la solicitud sigue PENDING y sin el archivo tras un 400 de documento | ⏳ |
-| 87 | I | `INT-DOC` › reintento › un nuevo `POST …/documents` válido se admite tras el rechazo | ⏳ |
-| 88 | I | `INT-DOC` › reintento › 409 `FILE_NOT_UPLOADED`, la solicitud sigue PENDING y se reintenta | ⏳ |
-| 89 | I | `INT-DOC` › reintento › 422 `FILE_SIZE_MISMATCH`, la solicitud sigue PENDING y se reintenta | ⏳ |
-| 90 | I | `INT-REQ` › `POST /quotation-requests` › `managerId` no numérico: 400 `managerId` | ⏳ |
+| 83 | I | `INT-REG` › orden de evaluación › 401 antes que 400 | ⏳ |
+| 84 | I | `INT-REG` › orden de evaluación › 403 antes que 400 en el alta y en `…/documents` | ⏳ |
+| 85 | I | `INT-UPL` › orden de evaluación › 400 antes que 404 en `POST …/documents` | ⏳ |
+| 86 | I | `INT-UPL` › reintento › la solicitud sigue PENDING y sin el archivo tras un 400 de documento | ⏳ |
+| 87 | I | `INT-UPL` › reintento › un nuevo `POST …/documents` válido se admite tras el rechazo | ⏳ |
+| 88 | I | `INT-CONF` › reintento › 409 `FILE_NOT_UPLOADED`, la solicitud sigue PENDING y se reintenta | ⏳ |
+| 89 | I | `INT-CONF` › reintento › 422 `FILE_SIZE_MISMATCH`, la solicitud sigue PENDING y se reintenta | ⏳ |
+| 90 | I | `INT-REG` › `POST /quotation-requests` › `managerId` no numérico: 400 `managerId` | ⏳ |
 | 91 | → | ya cubierto por escenario 90 (fila `factoryId` no numérico del `it.each`) | — |
 | 92 | U | `UPL.spec` › informa el archivo inválido antes que la solicitud cerrada o inexistente. Integración diferida (Dec. 8) | ✅ |
 | 93 | U | `PRG.spec` › elimina el registro aunque el contenido nunca haya llegado | ✅ |
@@ -125,15 +128,15 @@ Cada escenario va **una sola vez**, en el nivel más bajo que lo puede demostrar
 | 97 | I | `INT-PRG` › limpieza › con archivos mezclados elimina solo el vencido sin confirmar y la solicitud no cambia | ⏳ |
 | 98 | U | `SCH.spec` › corre la limpieza e informa lo que hizo; `files.module.spec.ts` › deja programada cada hora la limpieza de subidas sin confirmar (además, 👀 revisión manual, pendiente) | ✅ |
 | 99 | I | `INT-PRG` › limpieza › confirmar un registro eliminado responde 404 `FILE_NOT_FOUND` | ⏳ |
-| 100 | I | `INT-DOC` › reintento › tras 409 `FILE_NOT_UPLOADED` se sube y se confirma el mismo registro | ⏳ |
+| 100 | I | `INT-CONF` › reintento › tras 409 `FILE_NOT_UPLOADED` se sube y se confirma el mismo registro | ⏳ |
 | 101 | → | ya cubierto por escenario 99 (el mismo `it` pide una subida nueva y recibe 201) | — |
 | 102 | I | `INT-PRG` › limpieza › eliminado el `REQUEST_PDF` pendiente, se admite otro | ⏳ |
 | 103 | U | `CONF.spec` › descarta registro y objeto si el tamaño no coincide, y libera el grupo | ✅ |
 | 104 | U | `PRG.spec` › no toca un archivo confirmado, por antiguo que sea, y su grupo sigue ocupado; `UPL.spec` › rechaza un segundo PDF de la solicitud en `type` | ✅ |
-| 105 | I | `INT-DOC` › reemplazo del PDF › con la URL vencida y sin objeto en S3, el pedido nuevo responde 201 con otro `file.id` | ⏳ |
-| 106 | I | `INT-DOC` › reemplazo del PDF › con la URL vencida y el objeto bien subido, no se descarta y su confirmación responde 200 | ⏳ |
-| 107 | I | `INT-DOC` › reemplazo del PDF › con la URL vigente se mantiene el límite (400 `type`) | ⏳ |
-| 108 | I | `INT-DOC` › reemplazo del PDF › con la URL vencida y un objeto de tamaño incorrecto, se descarta, responde 201 y el id anterior da 404 `FILE_NOT_FOUND` | ⏳ |
+| 105 | I | `INT-REP` › reemplazo del PDF › con la URL vencida y sin objeto en S3, el pedido nuevo responde 201 con otro `file.id` | ⏳ |
+| 106 | I | `INT-REP` › reemplazo del PDF › con la URL vencida y el objeto bien subido, no se descarta y su confirmación responde 200 | ⏳ |
+| 107 | I | `INT-REP` › reemplazo del PDF › con la URL vigente se mantiene el límite (400 `type`) | ⏳ |
+| 108 | I | `INT-REP` › reemplazo del PDF › con la URL vencida y un objeto de tamaño incorrecto, se descarta, responde 201 y el id anterior da 404 `FILE_NOT_FOUND` | ⏳ |
 | 109 | U | `RFU.spec` › con un pendiente de URL vencida › si falla statObject, falla sin cambiar los registros | ✅ |
 | 110 | U | `RFU.spec` › con un pendiente de URL vencida › si falla deleteUpload, falla sin cambiar los registros | ✅ |
 | 111 | U | `PRG.spec` › si falla el borrado, conserva el registro como estaba y lo reintenta | ✅ |
@@ -142,7 +145,8 @@ Cada escenario va **una sola vez**, en el nivel más bajo que lo puede demostrar
 | 114 | U | `CONF.spec` › si falla statObject, falla sin cambiar nada | ✅ |
 | 115 | U | `CONF.spec` › confirma después de 24 horas si el archivo sigue disponible | ✅ |
 | 116 | U | `UPL.spec` › en una solicitud cerrada con el PDF ocupado gana el 409. Integración diferida (Dec. 8) | ✅ |
-| 117 | I | `INT-DOC` › reemplazo del PDF › dos pedidos simultáneos de `REQUEST_PDF`: un 201 y un 400 en `type` | ⏳ |
+| 117 | I | `INT-REP` › reemplazo del PDF › dos pedidos simultáneos de `REQUEST_PDF`: un 201 y un 400 en `type` | ⏳ |
+| 118 | I | `INT-CONF` › confirmaciones simultáneas › las dos responden 200, queda una sola confirmación y solo la copia que referencia el registro | ⏳ |
 
 Niveles: **U** unitario · **I** integración (lo escribe el autor-tests) · **—** sin test, con motivo · **→** ya
 cubierto, con la cita.
@@ -167,9 +171,19 @@ tamaño, extensión) lo toma `DP`/DTO antes de leer la solicitud, salvo el segun
   La clave de subida de un archivo es `file.s3Key` mientras no está confirmado; al confirmar, `s3Key` pasa a ser
   la de la copia definitiva (`files/{id}/{intento}/original`): no se asume su valor, se lee de la base.
 - **Confirmaciones y reemplazos simultáneos.** El cruce se prueba como unitario en
-  `confirm-file-upload.concurrency.spec.ts`. Que las escrituras condicionadas de `file` sean atómicas contra
-  PostgreSQL todavía no tiene prueba de integración.
+  `confirm-file-upload.concurrency.spec.ts`. La atomicidad contra PostgreSQL la cubre el escenario 118.
 - Cómo se reemplaza: `startTestApp([{ provide: FileStoragePort, useValue: fake }])`.
+- **El fake** va en `test/shared/fakes/file-storage.fake.ts`. `bucketName()` devuelve el contenedor de subidas y
+  `keepObject` devuelve otro (el definitivo). Guarda qué copias definitivas existen, por clave: `keepObject` la
+  crea (falla si no hay nada subido) y `deleteKept` la quita.
+- **118: que las dos compitan en PostgreSQL.** El test bloquea la fila del archivo con `SELECT … FOR UPDATE`
+  dentro de `getPrisma().$transaction(…, { timeout: 20000 })`, lanza ahí las dos confirmaciones sin esperarlas
+  (`Promise.all`, que las inicia) y, consultando por fuera de la transacción, espera (con un máximo) a que
+  `pg_stat_activity` muestre 2 sesiones de `current_database()` con `wait_event_type = 'Lock'`. Recién entonces
+  cierra la transacción y espera las respuestas. Verifica: los dos `200` iguales; la fila con
+  `uploadConfirmedAt`, el contenedor definitivo en `s3Bucket` y en `s3Key` una clave
+  `files/{id}/{intento}/original`; en el fake, dos copias creadas con claves distintas y como única copia
+  existente la de `s3Key`; y el archivo una sola vez en `documents`.
 - **Limpieza (46, 97, 99, 102).** No tiene endpoint: se invoca el caso de uso,
   `app.get(PurgeUnconfirmedFiles).execute()`, de
   `backend/src/subsystems/files/core/application/use-cases/purge-unconfirmed-files.use-case.ts`
@@ -184,7 +198,7 @@ tamaño, extensión) lo toma `DP`/DTO antes de leer la solicitud, salvo el segun
 | | Previsto | Real |
 | --- | --- | --- |
 | Unitarias | 34 escenarios (más los `it` propios de entidades y repositorios en memoria) | |
-| Integración | 64 escenarios | |
+| Integración | 65 escenarios | |
 
 ## Revisión manual
 

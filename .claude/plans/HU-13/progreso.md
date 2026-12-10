@@ -1,6 +1,6 @@
 # Progreso — HU-13 Registrar solicitud de cotización
 
-Estado: esperando-aprobacion (paso 9)
+Estado: esperando-aprobacion (paso 10)
 Plan aprobado: sí (2026-12-07)
 Rama: feat/hu-13-registrar-solicitud-cotizacion
 HU: `docs/dominio/historias-de-usuario/sprint3/hu-13-registrar-solicitud-de-cotizacion.md`
@@ -28,8 +28,8 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 6 | Persistencia: repositorios Prisma de `quoting` y `files` + mappers (sin cambio de esquema) | `subsystems/quoting/infrastructure/persistence/prisma/**`, `subsystems/files/infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ✅ | sí |
 | 7 | Almacenamiento: adaptador de `FileStoragePort` (S3) y configuración. SDK de AWS aprobado | `subsystems/files/infrastructure/external/**`, `config/**`, `package.json` | `verificar.mjs --rapido` | ✅ | sí |
 | 8 | HTTP y módulos: DTO, controllers, mappers de respuesta, ACL, `QuotingModule`, `FilesModule`, `AppModule` | `subsystems/quoting/infrastructure/{http,acl}/**`, `*.module.ts`, `app.module.ts` | `verificar.mjs --rapido` | ✅ | sí |
-| 9 | Limpieza a las 24 h: `PurgeUnconfirmedFiles`, tarea programada, métodos de repositorio (puerto, memoria y Prisma), `@nestjs/schedule` + specs | `subsystems/files/**`, `app.module.ts`, `package.json` | `verificar.mjs --rapido` | ✅ | |
-| 10 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ⏳ | |
+| 9 | Limpieza a las 24 h: `PurgeUnconfirmedFiles`, tarea programada, métodos de repositorio (puerto, memoria y Prisma), `@nestjs/schedule` + specs | `subsystems/files/**`, `app.module.ts`, `package.json` | `verificar.mjs --rapido` | ✅ | sí |
+| 10 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ✅ | |
 | 11 | Verificación completa | — | `verificar.mjs` | ⏳ | |
 | 12 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md`, `docs/seguimiento/inconsistencias-documentales.md` | relectura contra el código | ⏳ | |
 | 13 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ⏳ | |
@@ -130,8 +130,17 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
   2. Nunca los confirmados. 3. Solo por los puertos de `files`. 4. Idempotente, con errores tratados por archivo.
   Sin `npm install` en el contenedor en marcha, sin reconstruir ni reiniciar sin consultar.
 
+- 2026-12-09 — Cerrado el paso 9 y aprobado el paso 10: archivos de integración divididos por caso de uso (máximo 5 `describe`), fake de `FileStoragePort`, factories, escenario 118 (confirmaciones simultáneas contra PostgreSQL) y regla de 24 h o más en la fila 46. Sin ejecutar la integración ni `verificar.mjs` completo; sin migraciones, seeds, commits ni cambios en Prisma o `.env`.
+
 ## Pendientes
 
+- Cierre general, observaciones documentales del paso 9 (no bloquean):
+  1. `escenarios.md` dice "más de 24 h" en los escenarios 46, 93, 97, 98, 99, 102, 111 y 115.
+  2. El escenario 94 y "Datos fijos" citan la línea 5003 del contrato (la frase está en la 5081), y el encabezado no menciona la decisión del 2026-12-09.
+  3. La fila 95 de `tests.md` sigue pendiente: falta probar que después de la limpieza se puede confirmar.
+  4. El escenario 59 figura en dos filas de `tests.md`.
+  5. Falta auditar los estados de las demás filas unitarias.
+  6. Decidir si las 24 h como constante de código cumplen "constante configurable".
 - El backend de desarrollo no recarga solo los cambios: reiniciarlo para ver las rutas nuevas.
 - Fuera de la HU: dos casos de `hooks/pruebas` (G10 "sin HU activa") fallan mientras haya una HU en curso.
 - Incidencia independiente: los respaldos no restauran completos (A-08 en `docs/seguimiento/pendientes-actuales.md`). No resolverla en esta HU.
@@ -193,3 +202,4 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-09 — Paso 8d hecho: `QuotingModule`, `AppModule` y excepción F1 movida a `infrastructure/` (solo clases `*Module`). `--rapido` 1014/1014, fronteras, lint y formato en verde; `AppModule` arranca sin base y las 6 rutas responden 401. Integración sin correr.
 - 2026-12-09 — Paso 9 escrito: `PurgeUnconfirmedFiles` (cada hora, con reserva previa del registro), planificador, repositorios y `@nestjs/schedule` 6.1.3 en `package.json` y lockfile. Verificado en un contenedor descartable: tsc, 1028/1028, lint y formato; fronteras en verde. En el contenedor de desarrollo `tsc` falla porque falta instalar el paquete, así que no hay marca de `verificar.mjs`.
 - 2026-12-09 — Autorizado y hecho: reconstruir y recrear solo el backend (`build backend` y `up -d -V --no-deps backend`), sin servicio de migraciones ni seed. `--rapido` 1028/1028 y fronteras en verde, con marca. Base sin cambios. R-1 y R-1b siguen pendientes de revisión.
+- 2026-12-09 — Paso 10 escrito por autor-tests: 7 archivos de integración (65 escenarios, incluido el 118), fake de `FileStoragePort` y 2 factories. `--rapido` 1042/1042 con los tests compilando, fronteras, lint y formato en verde. **La integración no se ejecutó** (paso 11, requiere autorización: Testcontainers, `migrate deploy` y seed en base descartable).
