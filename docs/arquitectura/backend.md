@@ -268,6 +268,7 @@ No se usan eventos de dominio. Si en el futuro un mismo hecho tiene varios efect
 | --- | --- | --- | --- |
 | `quoting` | `customers` | Validar que el encargado y su fábrica existan y estén activos | CU-13, CU-14 |
 | `quoting` | `technical-catalog` | Material, tipo de proceso con su precio hora vigente, proveedor, tipo de cambio, validez de la oferta y % de seña | RN13–RN22, RNF15 |
+| `quoting` | `identity` | Listar los Encargados de Cotización asignables y obtener el nombre del asignado | CU-13 |
 | `quoting` | `work-orders` | Crear la OT de cada ítem adjudicado | RN33, C8 ([DA-02](#decisiones-pendientes)) |
 | `quoting`, `work-orders` | `files` | Registrar los archivos de solicitudes, piezas, cotizaciones y órdenes | [ADR-014](../decisiones/014-subsistemas.md#subsistema-files) |
 | `work-orders` | `identity` | Validar el empleado responsable de una ejecución propia | Modelo §2.5 |
@@ -281,6 +282,7 @@ graph TD
     quoting --> catalog[technical-catalog]
     quoting --> workorders[work-orders]
     quoting --> files
+    quoting --> identity
     workorders --> identity
     workorders --> catalog
     workorders --> files
@@ -296,11 +298,13 @@ graph TD
 
 ### Archivos
 
-`files` no tiene un alta genérica. El subsistema dueño de la entidad a la que pertenece el archivo hace tres pasos, en este orden:
+`files` no tiene un alta genérica. El subsistema dueño de la entidad a la que pertenece el archivo la valida e invoca, por su ACL, los casos de uso de `files`:
 
-1. Valida su entidad: que exista, que esté activa y que el usuario tenga permiso.
-2. Sube el contenido a S3 por medio de `files`, **fuera** de la transacción.
-3. Registra el archivo invocando, por su ACL, el caso de uso de `files`.
+1. **Pedir la subida:** el dueño valida el archivo y su entidad; `files` crea el registro sin confirmar y devuelve una URL firmada.
+2. **Subir:** el navegador envía el contenido directo a S3, al contenedor de subidas.
+3. **Confirmar:** el dueño valida su entidad; `files` comprueba que el original esté y que su tamaño coincida, lo copia al contenedor definitivo y marca el registro como confirmado.
+
+Las llamadas a S3 van **fuera** de la transacción. El control de permisos lo hacen los guards.
 
 De esta forma, el `entity_id` polimórfico de la tabla `file` se valida en la aplicación, como exige la convención del esquema, y `files` no depende de nadie ([ADR-014](../decisiones/014-subsistemas.md#subsistema-files)).
 
@@ -468,7 +472,7 @@ Falta definir dónde viven los guards y en qué capa se ocultan los campos ([DA-
 | DA-02 | Creación de la OT al adjudicar (RN33, C8) | Puerto síncrono o evento en el mismo proceso. La recomendación es síncrono, porque C8 es atómica |
 | DA-03 | Convenciones transversales de la API | Nombres de filtros (`name`, `nameContains`, `search`), activos por defecto, límite de página (100 en el contrato, 1000 en `openapi.yaml`), versionado y `restore`. La baja con `DELETE` ya está decidida |
 | DA-04 | Autenticación y RBAC | Dónde viven los guards, cómo se verifica la sesión en cada pedido y en qué capa se ocultan los campos que JT no ve |
-| DA-05 | Configuración tipada | Los `registerAs` de `config/jwt.config.ts`, `storage.config.ts` y `database.config.ts` no se cargan. La alternativa es que cada adaptador lea y valide sus propias variables |
+| DA-05 | Configuración tipada | Los `registerAs` de `config/jwt.config.ts` y `database.config.ts` no se cargan; `storage.config.ts` lo carga `files`. La alternativa es que cada adaptador lea y valide sus propias variables |
 | DA-06 | PDF, correo, WhatsApp y registro de envíos | Si son puertos de salida de `quoting` o un subsistema `notifications`. Falta además la entidad que registra los envíos (RNF21, [modelo §4](../dominio/05-modelo-de-dominio.md#4-observaciones-para-el-diseño)) |
 | DA-07 | Reforzar ESLint | Hoy no hay regla contra imports entre subsistemas, `application` puede importar excepciones HTTP de `@nestjs/common` y los imports relativos (`../../persistence/...`) evaden la regla de `http` |
 | DA-08 | Objetos de valor de identificador | `CategoryId`, `FactoryId` y `ManagerId` existen, se usan a medias y lanzan `Error` genérico. Falta decidir si se adoptan o se eliminan |

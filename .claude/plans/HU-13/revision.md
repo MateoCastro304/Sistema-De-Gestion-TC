@@ -18,17 +18,17 @@ en el backend levantado; el contenido de `docs/testing/pruebas-backend.md`; si `
 | --- | --- | --- | --- |
 | 1 | Fronteras y propiedad del dato (ADR-014) | ✅ | `fronteras.mjs --todo`: "sin violaciones nuevas en 339 archivos". `quoting` escribe solo `quote_request` (`prisma-quote-request.repository.ts:39`) y `files` solo `file` (`prisma-file.repository.ts:40,63,72,90`), según ADR-014 L53-55. `customers` e `identity` se consumen por puerto + ACL sobre casos de uso exportados (`customers.module.ts` `exports: [FindRequester, FindMatchingManagers]`; `identity.module.ts` `exports: [ListActiveUsersByRole, FindUserFullName]`; `files.module.ts:42`). La relajación de F1 (`fronteras-reglas.mjs:115-147`, solo imports de clases `*Module` entre `infrastructure/*.module.ts`) fue aprobada en el paso 8d. Informativo, ajeno a la HU: el hook lista 12 entradas de `customers` en la línea base que ya no hacen falta |
 | 2 | `rules/backend.md` (agregado, transiciones, `create`/`reconstruct`, errores, DTO, controller) | ✅ | Entidades y VO con constructor privado, `create`/`reconstruct` y sin setters (`quote-request.entity.ts:44-75`, `stored-file.entity.ts:48-64`, `quote-request-details.vo.ts:26-57`). Errores de las familias de `shared/` con `code` del catálogo y `message` en español (`quoting/core/domain/errors/*`, `files/core/domain/errors/*`). `P2002` resuelto en el repositorio (`prisma-file.repository.ts:47-55,122-128`; `prisma-quote-request.repository.ts:34-49,109-115`). Reloj por `ClockPort`; S3 fuera de transacción (no se abre ninguna). Mappers y respuestas como clases. Controllers delgados. Observaciones Baja: H6, H7, H8 |
-| 3 | Contrato: status, `code`, `details`, forma, orden de los chequeos, rechazo sin escritura | ❌ | El efecto "Encola la generación de los derivados" de `POST …/confirm` (`API_CONTRACT_SPRINT_3.md:5301-5304`) no está implementado ni registrado como limitación o desvío: `confirm-file-upload.use-case.ts:71-77` confirma y responde sin encolar nada; no hay ninguna mención en `progreso.md` ni en `escenarios.md` salvo el escenario 51 (`escenarios.md:95`). Ver H1. El resto cumple: status, `code` y forma verificados en las suites (`register-quotation-request.int.spec.ts:108-141`, `list-quotation-requests.int.spec.ts:181-225`, `request-document-upload.int.spec.ts:63-93`); rechazos sin escritura (validación antes de leer y escribir en `register-quote-request.use-case.ts:38-65`, `request-document-upload.use-case.ts:35-53`). El orden 403 → 400 de forma y 400 de contenido → 404/422 sigue las decisiones Dec. 1-2, R3-4 y Apr. 3 (`progreso.md:43,63,70,82`), no el orden general de `rules/backend.md:85` (H9) |
+| 3 | Contrato: status, `code`, `details`, forma, orden de los chequeos, rechazo sin escritura | ❌ parcialmente resuelto (2026-12-10) | **Resuelto:** el encolado faltante quedó registrado como limitación y como inconsistencia, separado de D-79 (`progreso.md:180`; DOC-25 en `inconsistencias-documentales.md:33,191-197`; `tests.md:81-82`). **Pendiente, registrado pero no resuelto:** el código sigue sin encolar (`confirm-file-upload.use-case.ts:71-77` frente a `API_CONTRACT_SPRINT_3.md:5290,5301-5304`); el alta acepta `factoryId` y `managerId` solo como texto (`requester-ids.constraint.ts:12-23`) y el contrato los declara `Integer` (`:3404-3405,3415-3416`; DOC-24); el `404 FACTORY_NOT_FOUND` del alta no está en el contrato (`register-quote-request.use-case.ts:40-42` frente a `:3514-3557,5857`; DOC-26 a); el orden de los chequeos (DOC-26 b, H9); el 500 en inglés (`all-exceptions.filter.ts:37` frente a `:5809`; DOC-26 e); un pedido rechazado puede haber borrado el PDF anterior (`register-file-upload.use-case.ts:60-69`; DOC-26 f, sin decisión). Detalle en "Segunda revisión" |
 | 4 | Máquina de estados: transiciones ilegales rechazadas por la entidad | ✅ | La HU toca solo T1 (alta → `PENDING`, `06-maquinas-de-estado.md` §2), en `QuoteRequest.create` (`quote-request.entity.ts:50-71`). La regla de solicitud cerrada vive en la entidad (`ensureAcceptsDocuments`, `quote-request.entity.ts:78-82`) |
 | 5 | Tests (`rules/backend-tests.md`): falsos positivos, redundancia, límites, 70/30 | ✅ | Forma exacta con `Object.keys().sort()` y `toEqual` completos; `details` comparados por `field` (criterio R3-3, `progreso.md:69`); base sin cambios con `snapshotQuotingDb()` antes y después de cada error. Integración: todos los archivos ≤ 5 `describe` × ≤ 5 `it`. Sin etiquetas de CU. Conteo real de declaraciones `it` (sin expandir `it.each`): **U 169** (quoting 80, files 67, customers 9, identity 6, shared 7) · **I 61** (≈ 73/27). Observaciones: H8 (ubicación de fakes) y pendientes conocidos K5 |
 | 6 | Cada escenario de `escenarios.md` está en `tests.md`, ninguno borrado ni reescrito | ✅ | Los 118 escenarios tienen fila en `tests.md:31-149` (el 59 en dos, conocido). Citas "ya cubierto" verificadas: 2, 3, 8 y 67 → escenario 1 (`register-quotation-request.int.spec.ts:110-157`); 57 → 50 (`request-document-upload.int.spec.ts:165-166`); 60 → 59 (`list-quotation-requests.int.spec.ts:131`); 96 → 97 y 101 → 99 (`purge-unconfirmed-files.int.spec.ts:69-114`). Salvedad: la fila 51 no puede probar "se encola" (H1); la 95 sigue sin probar la confirmación posterior (K5) |
 | 7 | Ningún desvío nuevo ni entrada nueva en la línea base | ✅ | `git diff ffcc658..HEAD -- .claude/hooks/desvios-conocidos.json` vacío. El borrado físico (`prisma-file.repository.ts:70-74`) contradice `backend.md:393`, pero es la excepción autorizada por el desarrollador (`progreso.md:80,88`) y respaldada por ADR-015 L46 y el contrato (`FILE_SIZE_MISMATCH`, "se descarta"); lo que falta es documentarla (punto 9) |
 | 8 | Esquema: migración nueva, sin editar las versionadas | ✅ | Una migración nueva, `20261208024144_sprint3_request_pdf_unique/migration.sql`, con solo el índice único parcial `file_request_pdf_key` (SQL que Prisma no expresa); un único commit (`a994605`). `schema.prisma` solo cambia comentarios; la baja de `factory_customer_cuit_active_key` de la lista es correcta (la renombra y borra `20261207154122_fix_factories/migration.sql:30,38`). `cambios-bdd-sprint3.md` actualizado |
-| 9 | Documentación descriptiva al día (`rules/docs.md`); la normativa sin editar | ❌ | Normativa sin tocar (`git diff ffcc658..HEAD -- docs/` solo cambia `docs/database/` y `docs/seguimiento/`). Pero `docs/arquitectura/backend.md` quedó vieja con esta HU: `quoting` y `files` figuran "Propuesto" (`backend.md:67,70`); el modelo de errores dice "Propuesta, todavía sin implementar" y las familias "pendientes" (`backend.md:187,332`), y ya existen y las traduce el filtro global; la excepción de borrado físico autorizada no figura (`backend.md:393`); "Tareas programadas" no menciona la limpieza de `files` (`backend.md:309`). `rules/docs.md` pide actualizarlo en la misma HU. Está registrado como pendiente en `progreso.md:138-141` (K4) |
+| 9 | Documentación descriptiva al día (`rules/docs.md`); la normativa sin editar | ❌ parcialmente resuelto (2026-12-10) | **Resuelto, verificado contra el código:** estado de `identity`, `quoting` y `files` (`backend.md:66-67,70`); familias de errores (`:187,338`); flujo de archivos (`:299-307`); dependencia `quoting → identity` (`:271,285`); tarea programada (`:313-315`); borrados físicos (`:399-402`); DA-05 (`:475`); forma de los archivos de integración (`pruebas-backend.md:95`, `backend/test/README.md:70`). Normativa sin editar. **Pendiente:** en `pruebas-backend.md`, "Estado actual" sin `quoting`, `files` ni lo nuevo de `identity`, y "Sin autenticación" falso desde esta HU (`:167-182`), más las referencias al OpenAPI y al contrato del Sprint 2 (`:84,190`); en `backend/test/README.md`, `:12` y `:82`; redacción de DOC-26 b para la subida (409, no 422). Los dos primeros quedan fuera del alcance acordado. Detalle en "Segunda revisión" |
 
 ✅ cumple · ❌ no cumple (con evidencia) · ➖ no aplica
 
-**Veredicto:** requiere cambios: 2 puntos (3, 9)
+**Veredicto:** requiere cambios: 2 puntos (3, 9). En la segunda revisión (2026-12-10) los dos quedan parcialmente resueltos.
 
 ---
 
@@ -183,3 +183,127 @@ Defectos y observaciones nuevos (no registrados en `progreso.md`).
 - **Pendiente de auditoría pre-merge:** "Posible duplicación del subsistema `quoting` por trabajo paralelo de otro agente."
   No se investigó en esta revisión: no se miraron otras ramas, worktrees, stashes ni implementaciones fuera de
   `feat/hu-13-registrar-solicitud-cotizacion`, y no se afirma nada sobre ellas.
+
+---
+
+## Segunda revisión (2026-12-10): puntos 3 y 9
+
+Escrito por: revisor-hu · 2026-12-10. Alcance acotado a los puntos 3 y 9. Base: `ffcc658..HEAD`, con el commit `9be55c8`,
+más los cambios sin commitear de `git diff HEAD` (`docs/arquitectura/backend.md`, `backend/test/README.md`,
+`docs/testing/pruebas-backend.md`, `docs/seguimiento/inconsistencias-documentales.md` y `progreso.md`). Cada afirmación de
+los documentos la contrasté con el código actual y con el contrato vigente; no tomé nada de la primera revisión como
+cierto. Los números de línea de `progreso.md` y de `backend.md` citados abajo son los del árbol de trabajo actual (los
+del primer informe corresponden a la versión anterior).
+
+`progreso.md:233` ya dice "Segunda revisión independiente de los puntos 3 y 9: los dos, parcialmente resueltos", y esa
+entrada se escribió antes de esta revisión. La conclusión de abajo sale de la verificación propia y coincide con ella.
+
+### Punto 3 · Contrato: parcialmente resuelto (sigue ❌)
+
+**Resuelto**
+
+- **H1 quedó registrado**, como pedía su recomendación: limitación 4 en `progreso.md:180`, DOC-25
+  (`inconsistencias-documentales.md:33,191-197`) y filas 51 y 52 de `tests.md:81-82`, que ya no dan por probado el
+  encolado.
+- **D-79 y H1 están tratados por separado.** DOC-24 (`inconsistencias-documentales.md:32,171-173`) trata solo los tipos,
+  como contradicción interna del contrato: D-79 (`API_CONTRACT_SPRINT_3.md:6192`; también `:2873,5617`) frente al cuerpo
+  del alta (`:3404-3405,3415-3416`, `Integer`). DOC-25 trata solo el encolado, condicionado al ADR de P-09 (`:5118-5120,6223`)
+  y a DTC-245 (`task-archivos-y-previsualizaciones.md:112,301-305`). Ninguna de las dos remite a la otra.
+- **DOC-24 describe bien el código:** `requester-ids.constraint.ts:12-23` acepta solo cadenas de dígitos y señala los dos
+  campos en `managerId`, así que el cuerpo de ejemplo del contrato (números) responde 400. Las filas de "Ingresá el dato"
+  coinciden con `required-field-message.ts:11-13` y `request-document-upload.request.dto.ts:15-27` (vacío en `type`,
+  `mimeType` y `sizeBytes`; `fileName` vacío pasa el DTO y lo rechaza la política).
+- **DOC-26** presenta a–d como "Decididas por el desarrollador, pendientes de reflejar en la documentación normativa"
+  (`inconsistencias-documentales.md:201-208`) y e–f como "Pendientes, sin decisión" (`:210-215`). H5 (f) no aparece como
+  aprobado ni ahí ni en `progreso.md:143` ("sin decisión"). Las atribuciones coinciden con `progreso.md`:
+  a ↔ `:60`; b ↔ `:45,65,72`; c ↔ `:83,90-92`; d ↔ `:102`; e ↔ `:142,156` (fuera de la HU, sin decisión); f ↔ `:143`.
+
+**Pendiente (registrado, no resuelto)**
+
+| Pendiente | Evidencia | Qué cambio requiere |
+| --- | --- | --- |
+| Encolado de los derivados al confirmar | `confirm-file-upload.use-case.ts:71-77` responde sin encolar; en `files/core/domain/ports/` solo hay `file-storage.port.ts` y `file.repository.ts`. Contrato `:5290,5301-5304` | ADR de P-09 (infraestructura nueva) y después código y pruebas, fuera de HU-13 |
+| Tipos de `factoryId` y `managerId` en el alta (DOC-24) | Contrato `:3404-3405,3415-3416` frente a D-79 `:6192` y al código | Edición de la normativa (contrato), con autorización del usuario. El código no cambia. `progreso.md:61` cita "L3362-3363", que hoy son las líneas 3404-3405 y 3415-3416 |
+| `404 FACTORY_NOT_FOUND` en el alta (DOC-26 a) | `register-quote-request.use-case.ts:40-42`; el contrato no lo lista en `:3514-3557` ni en el catálogo `:5857` | Edición de la normativa (contrato) |
+| Orden de los chequeos (DOC-26 b, H9) | `register-quote-request.use-case.ts:38-49` y `request-document-upload.use-case.ts:35-42` frente a `rules/backend.md` ("Orden de los chequeos") y `backend.md:370` | Normativa: formalizar el orden en el contrato (`progreso.md:72`). Para la regla general, decisión del desarrollador: excepción de `quoting` o cambio de la regla (ADR o cambio aprobado en `rules/backend.md` y `backend.md`) |
+| Reemplazo del `REQUEST_PDF` pendiente y las 24 h como criterio de limpieza (DOC-26 c y d) | `register-file-upload.use-case.ts:76-89`; `confirm-file-upload.use-case.ts:16-21`; contrato `:5079-5081,5276` | Edición de la normativa (contrato) |
+| 500 en inglés (DOC-26 e, K11) | `all-exceptions.filter.ts:37` (`'Unexpected error.'`) frente a `:5809` (`"Ocurrió un error inesperado."`) | Decisión y código en el filtro global, que afecta a todos los módulos; fuera de HU-13 |
+| Un pedido rechazado puede haber escrito (DOC-26 f, H5 ampliado) | `register-file-upload.use-case.ts:60-64` borra el registro anterior y su subida; después, si `addIfSlotFree` devuelve `false`, responde `SLOT_OCCUPIED` (`:68-69`, que llega como 400 en `type` por `request-document-upload.use-case.ts:50-52`); si la base falla, 500. Contra "Un pedido rechazado no escribe nada" (`rules/backend.md`, `backend.md:370`) | Decisión del desarrollador (aceptarlo y documentarlo como excepción) o código (borrar después del alta, o reordenar). Hoy está sin decisión |
+
+**Corrección al primer informe:** la fila 3 original daba por cumplido el "rechazo sin escritura". El caso de carrera
+(otro pedido ocupa el lugar entre el borrado y el alta) no estaba en H5 y contradice esa afirmación. DOC-26 f lo recoge. No
+edito H5: queda ampliado por esta sección.
+
+**Imprecisión en DOC-26 b** (`inconsistencias-documentales.md:206`): dice que en el pedido de subida el contenido se valida
+"antes del 404 y del 422". En la subida, el rechazo por estado es `409 QUOTATION_REQUEST_CLOSED`
+(`request-document-upload.use-case.ts:42`, contrato `:5283-5284`), y el 400 de lugar ocupado sale después del 404 y el 409
+(`:50-52`). Requiere una corrección de redacción en `docs/seguimiento/`.
+
+**Observación sobre DOC-25:** "pendiente en DTC-245" se apoya en la tarea (`task-archivos-y-previsualizaciones.md:112`),
+no en una decisión registrada. La decisión de `progreso.md:68` asignó `…/confirm` a HU-13 sin separar el encolado, y
+`progreso.md:180` dice solo que no se implementa en HU-13 (aprobado con el paso 13b, `progreso.md:36`). Conviene que el
+desarrollador lo registre como decisión en "Decisiones del desarrollador".
+
+### Punto 9 · Documentación: parcialmente resuelto (sigue ❌)
+
+**Resuelto (cada afirmación, comparada con el código)**
+
+- Estado de los subsistemas (`backend.md:66-67,70`): coincide con los casos de uso de `identity` (12, sin cambio de
+  contraseña, modificación ni baja), de `quoting` (alta, listado, detalle, asignables, pedir y confirmar subida) y de
+  `files` (registro, confirmación, listado de confirmados y limpieza).
+- Familias de errores (`backend.md:187,338`): en `shared/domain/errors/` existen `validation`, `not-found`, `conflict` y
+  `business-rule`, y no existen `ForbiddenActionError` ni `LockedError`. `files` las usa (`file-not-found.error.ts:4`,
+  `file-not-uploaded.error.ts:3`, `file-size-mismatch.error.ts:3`).
+- Flujo de archivos en tres pasos (`backend.md:299-307`): coincide con `request-document-upload.use-case.ts`,
+  `register-file-upload.use-case.ts`, `confirm-document-upload.use-case.ts:19-24` y `confirm-file-upload.use-case.ts:37-77`.
+  No promete el encolado.
+- Dependencia `quoting → identity` (`backend.md:271,285`): coincide con los casos de uso exportados por `identity`.
+- Tarea programada (`backend.md:313-315`): `purge-unconfirmed-files.scheduler.ts:16` (cada hora) y
+  `prisma-file.repository.ts:78` (`lte`, 24 h o más).
+- Borrados físicos (`backend.md:399-402`): `prisma-file.repository.ts:70-74` (solo sin confirmar),
+  `prisma-login-throttle.ts:55` y `prisma-user.repository.ts:64-69`. Respaldados por decisiones registradas
+  (`progreso.md:82,90,232`).
+- DA-05 (`backend.md:475`): `files.module.ts:22` carga `storage.config`; `jwt.config` y `database.config` no se cargan con
+  `forFeature`.
+- Forma de los archivos de integración: `pruebas-backend.md:95` y `backend/test/README.md:70`; existe
+  `register-quotation-request.int.spec.ts`.
+- La normativa no se editó: `git diff --name-only ffcc658 -- docs/` (con el árbol de trabajo) solo lista
+  `docs/arquitectura/`, `docs/database/`, `docs/seguimiento/` y `docs/testing/`. Sin bitácora en los cambios y sin filas
+  nuevas en "Desvíos conocidos".
+
+**Pendiente**
+
+| Pendiente | Evidencia | Qué cambio requiere |
+| --- | --- | --- |
+| "Estado actual" de las pruebas sin `quoting`, `files` ni lo nuevo de `identity`, con la proporción U/I vieja | `pruebas-backend.md:167-177` | Descriptiva, en esta HU según `rules/docs.md`. **Fuera del alcance acordado por el desarrollador** (solo la descripción de los archivos de integración; la revisión general queda para después, `progreso.md:141`) |
+| "Sin autenticación… cuando exista, cada endpoint suma un 401 y un 403" | `pruebas-backend.md:182`; HU-13 ya prueba 401 (`list-quotation-requests.int.spec.ts:262`) | Descriptiva. Fuera del alcance acordado |
+| Referencias al OpenAPI y a un contrato fijo | `pruebas-backend.md:84,190` (`API_CONTRACT_SPRINT_2.md`), contra `CLAUDE.md` (el OpenAPI no se consulta) y `rules/docs.md` ("nunca … un contrato fijo") | Descriptiva. Anterior a HU-13; fuera del alcance acordado |
+| Frases viejas del README de integración | `backend/test/README.md:12` (`docs/openapi/`) y `:82` ("Sin 401 ni 403 por ahora"); registradas en `progreso.md:145` como anteriores a HU-13, aunque HU-13 las vuelve más inexactas al sumar pruebas de 401 y 403 | Descriptiva |
+| Redacción de DOC-26 b (409, no 422, en la subida) | `inconsistencias-documentales.md:206` | Seguimiento |
+
+**Observación, sin ❌:** `backend.md:399-402` redefine un principio de "Persistencia" ("ningún repositorio hace borrado
+físico") y suma excepciones de `files` e `identity`. Está respaldado por decisiones registradas (`progreso.md:82,90,232`),
+así que no lo marco. `rules/docs.md` ("Lo que no se actualiza de paso") sugiere formalizarlo con un ADR si el equipo lo
+considera una regla. La regla general del orden de los chequeos (`backend.md:370`) no se tocó, que es lo correcto: la
+diferencia queda como decisión pendiente (DOC-26 b, H9).
+
+### Qué no comprobé
+
+- No ejecuté pruebas, `verificar.mjs` ni nada contra la base o S3: el comportamiento HTTP (por ejemplo, el 400 con
+  identificadores numéricos) lo deduzco leyendo el código.
+- De la tabla de mensajes de DOC-24 verifiqué los identificadores y las filas de "Ingresá el dato"; las demás (listado,
+  `search`, formatos), no.
+- "Ningún caso de uso guarda todavía un usuario existente" (`backend.md:402`): lo apoyo en el comentario de
+  `prisma-user.repository.ts:64` y en que `identity` no tiene casos de uso de modificación, no en una búsqueda de llamadas.
+- Las otras filas del informe (1, 2 y 4 a 8), `tests.md` fuera de las filas 51 y 52, y las partes de `backend.md` y
+  `pruebas-backend.md` que no cambiaron. Tampoco la posible duplicación del subsistema `quoting`.
+
+### Partes del informe anterior que quedaron superadas
+
+- Fila 3: "no está implementado ni registrado" pasa a "registrado, no implementado"; "rechazos sin escritura" queda
+  corregido por DOC-26 f.
+- H1: la recomendación documental está cumplida; la implementación sigue pendiente.
+- H5: ampliado al caso de carrera (DOC-26 f). H9: registrado como DOC-26 b. K11: registrado como DOC-26 e.
+- K4: superado en `backend.md` y DOC-24; `pruebas-backend.md` sigue pendiente, fuera del alcance acordado.
+- Fila 7: "lo que falta es documentarla" queda cumplido (`backend.md:400-401`).
+- "Qué no comprobé leyendo": el contenido de `pruebas-backend.md` ahora sí lo leí (líneas 75 a 191).

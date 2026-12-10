@@ -1,6 +1,6 @@
 # Progreso — HU-13 Registrar solicitud de cotización
 
-Estado: esperando-usuario: revisar las correcciones documentales (paso 13b); falta el paso 14
+Estado: esperando-usuario: revisar el paso 13c y la segunda revisión; falta el paso 14
 Plan aprobado: sí (2026-12-07)
 Rama: feat/hu-13-registrar-solicitud-cotizacion
 HU: `docs/dominio/historias-de-usuario/sprint3/hu-13-registrar-solicitud-de-cotizacion.md`
@@ -33,7 +33,8 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 11 | Verificación completa | — | `verificar.mjs`, corrida por el desarrollador: 1042/1042 unitarias y 535/535 de integración | ✅ | sí |
 | 12 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md`, `docs/seguimiento/inconsistencias-documentales.md` | Alcance autorizado: solo los fakes en `backend/test/README.md` (`e273080`). El resto de lo previsto está en "Pendientes" | ✅ | sí |
 | 13 | Revisión independiente | `revision.md` | Auditoría realizada por revisor-hu: «requiere cambios» (puntos 3 y 9) | ✅ | sí (el informe, no el cierre de la HU) |
-| 13b | Correcciones documentales de la revisión | `docs/arquitectura/backend.md`, `docs/seguimiento/inconsistencias-documentales.md`, `tests.md`, `progreso.md` | relectura contra el código y el contrato | ✅ | |
+| 13b | Correcciones documentales de la revisión | `docs/arquitectura/backend.md`, `docs/seguimiento/inconsistencias-documentales.md`, `tests.md`, `progreso.md` | relectura contra el código y el contrato | ✅ | sí |
+| 13c | Segunda revisión (puntos 3 y 9) y correcciones documentales | `docs/arquitectura/backend.md`, `backend/test/README.md`, `docs/testing/pruebas-backend.md`, `docs/seguimiento/inconsistencias-documentales.md`, `progreso.md`, `revision.md` | relectura contra el código; revisor-hu | ✅ | |
 | 14 | Cierre: `tests.md` y `progreso.md` finales, resumen | `.claude/plans/HU-13/**` | — | ⏳ | |
 
 Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
@@ -137,7 +138,9 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 - Paso 14 (cierre). La HU no está cerrada y el veredicto de `revision.md` sigue en «requiere cambios».
 - Observaciones H2 a H11 de `revision.md`: pendientes, sin corrección autorizada.
-- `docs/testing/pruebas-backend.md`: queda para una revisión posterior.
+- `docs/testing/pruebas-backend.md`: corregida solo la descripción de los archivos de integración; la revisión general queda para más adelante.
+- El error 500 del filtro global está en inglés y el contrato lo muestra en español (DOC-26 e).
+- H5, **sin decisión**: al reemplazar un `REQUEST_PDF` pendiente, el anterior se borra antes del alta del nuevo (DOC-26 f).
 - Las filas de integración de `tests.md` siguen en ⏳ aunque las pruebas ya se ejecutaron (paso 14).
 - Frases viejas en `backend/test/README.md`, anteriores a HU-13: el contrato se verifica contra `docs/openapi/` y "sin 401 ni 403 por ahora".
 - Cierre general, observaciones documentales del paso 9 (no bloquean):
@@ -174,7 +177,7 @@ El **escenario 118** (dos confirmaciones simultáneas del mismo archivo) quedó 
 1. **Objetos huérfanos en S3:** pueden quedar copias en el contenedor definitivo (caída entre la copia y el guardado, guardado con error que no escribió, o falla al borrar la copia propia). La limpieza actual no las elimina.
 2. **Sin prueba contra un S3 real:** la integración usa un fake de `FileStoragePort`. La comprobación en un SeaweedFS descartable (paso 7c) es anterior a las operaciones de almacenamiento de la opción B.
 3. **Concurrencia entre la limpieza y la confirmación:** probada solo con unitarias, no contra PostgreSQL.
-4. **Sin encolado de derivados (H1):** confirmar un archivo no encola su generación y el archivo queda en `PROCESSING`. Depende del ADR de P-09 y no se implementa en HU-13 (DOC-25).
+4. **Sin encolado de derivados (H1):** confirmar un archivo no encola su generación y el archivo queda en `PROCESSING`. No se implementa en HU-13: el encolado está contemplado en DTC-245 y condicionado al ADR de P-09 (DOC-25).
 
 ## Riesgos R-1 y R-1b (paso 3)
 
@@ -226,3 +229,6 @@ El **escenario 118** (dos confirmaciones simultáneas del mismo archivo) quedó 
 - 2026-12-09 — Cierre documental de los pasos 1-12, a la espera de revisión. Faltan los pasos 13 y 14.
 - 2026-12-09 — Paso 13: auditoría independiente realizada (`revision.md`). El desarrollador aprobó el informe, no el cierre de HU-13.
 - 2026-12-09 — Paso 13b hecho: arquitectura del backend al día, DOC-24 y DOC-25, filas 51 y 52 de `tests.md`. Sin tocar código, tests, contrato ni `revision.md`; sin ejecutar pruebas.
+- 2026-12-10 — Decisión del desarrollador (al aprobar 13b): `docs/arquitectura/backend.md` documenta los borrados físicos de `identity` (`login_attempt` y `user_role`) además de los de `files`.
+- 2026-12-10 — Segunda revisión independiente de los puntos 3 y 9: los dos, parcialmente resueltos.
+- 2026-12-10 — Paso 13c: correcciones documentales aprobadas (flujo de subida, dependencia `quoting → identity`, DA-05, archivos de integración, DOC-24 a DOC-26). Sin tocar código, pruebas ni contrato.

@@ -29,8 +29,9 @@ Diferencias entre documentos detectadas durante la reorganización de la documen
 | DOC-21 | Formatos de la documentación: HU-13, CU-13 y RNF17 frente al flujo de vistas previas | Decidida en el contrato (D-59) |
 | DOC-22 | Documentación de una solicitud cancelada: HU-13 frente a la subida previa | Resuelta (05/12/2026): la documentación se sube después del alta (D-57, D-87) |
 | DOC-23 | `factory.code` en las solicitudes de cotización: contrato frente a la base sin la columna | Resuelta (07/12/2026) con el fix de fábricas |
-| DOC-24 | Alta de solicitudes y su documentación: tipos de `factoryId` y `managerId` y mensajes de error sin definir en el contrato | Abierta |
-| DOC-25 | Confirmación de una subida: el contrato encola los derivados y la implementación no | Abierta: depende del ADR de P-09; fuera de HU-13 |
+| DOC-24 | Alta de solicitudes y su documentación: tipos de `factoryId` y `managerId` y mensajes de error sin definir en el contrato | Abierta: contradicción del contrato con D-79, pendiente de corregir |
+| DOC-25 | Confirmación de una subida: el contrato encola los derivados y la implementación no | Abierta: pendiente en DTC-245 y del ADR de P-09; fuera de HU-13 |
+| DOC-26 | Otras diferencias de HU-13 con el contrato y las reglas | Abierta: a–d decididas, pendientes en la documentación normativa; e–f sin decisión |
 
 ---
 
@@ -169,7 +170,7 @@ El [contrato del Sprint 3](../api-contract/API_CONTRACT_SPRINT_3.md) (§3.11) de
 
 ### DOC-24 · Tipos y mensajes de error del alta de solicitudes
 
-**Tipos.** El [contrato del Sprint 3](../api-contract/API_CONTRACT_SPRINT_3.md) declara `factoryId` y `managerId` como `Integer` en el cuerpo de `POST /quotation-requests` (tabla y ejemplo), mientras que las respuestas y D-79 los definen como texto. La implementación sigue a D-79: acepta solo texto, y un cuerpo con números, como el del ejemplo, responde `400 VALIDATION_ERROR` en `managerId`.
+**Tipos.** El [contrato del Sprint 3](../api-contract/API_CONTRACT_SPRINT_3.md) declara `factoryId` y `managerId` como `Integer` en el cuerpo de `POST /quotation-requests` (tabla y ejemplo), mientras que las respuestas y D-79 los definen como texto. La implementación sigue a D-79: acepta solo texto, y un cuerpo con números, como el del ejemplo, responde `400 VALIDATION_ERROR` en `managerId`. **Contradicción del contrato con D-79, pendiente de corregir:** la tabla y el ejemplo de la entrada deben declarar texto.
 
 **Mensajes.** El contrato no define el mensaje de `details` para estos casos, y la implementación usa los siguientes:
 
@@ -178,7 +179,7 @@ El [contrato del Sprint 3](../api-contract/API_CONTRACT_SPRINT_3.md) (§3.11) de
 | `factoryId` ausente o mal formado, o `managerId` mal formado. Los dos se validan juntos y ningún `details` lleva `field` `factoryId`; el contrato solo define este texto para «Falta el encargado» | `managerId` | «Elegí el encargado cliente solicitante» |
 | Alta: `requestDate`, `customerReference`, `description` o `assigneeId` con un tipo que no corresponde | el del dato | «Valor inválido» |
 | Alta: `requestDate` que no es una fecha `AAAA-MM-DD` válida, `customerReference` de más de 60 o `description` de más de 1000 caracteres | el del dato | «Valor inválido» |
-| Pedido de subida: falta `type`, `fileName`, `mimeType` o `sizeBytes` (ausente o `null`; en `type` y `mimeType`, también vacío) | el del dato | «Ingresá el dato» |
+| Pedido de subida: falta `type`, `fileName`, `mimeType` o `sizeBytes` (ausente o `null`; en `type`, `mimeType` y `sizeBytes`, también vacío) | el del dato | «Ingresá el dato» |
 | Pedido de subida: `type`, `fileName`, `mimeType` o `sizeBytes` presente pero inválido (otro tipo, grupo desconocido, `mimeType` de más de 100 caracteres o tamaño no entero) | el del dato | «Valor inválido» |
 | Pedido de subida: `fileName` vacío o de más de 255 caracteres; `sizeBytes` igual o menor que 0 | el del dato | «Valor inválido» |
 | `page` o `limit` fuera de rango en el listado | el del parámetro | «Debe ser un número entero…», con el rango |
@@ -192,3 +193,23 @@ El [contrato del Sprint 3](../api-contract/API_CONTRACT_SPRINT_3.md) (§3.11) de
 El [contrato del Sprint 3](../api-contract/API_CONTRACT_SPRINT_3.md) (§3.15) dice que `POST …/documents/{fileId}/confirm` encola la generación de los derivados y que confirmar dos veces no encola dos tareas. **Confirmar un archivo no encola la generación de derivados**: no hay cola ni worker, y un archivo confirmado queda en `PROCESSING`, sin miniatura ni vista previa. La confirmación en sí está implementada.
 
 La cola, el worker y los conversores son infraestructura nueva y requieren un ADR antes de implementarse (P-09). **Esta funcionalidad no se implementa en HU-13.**
+
+La [tarea de archivos y previsualizaciones](../dominio/historias-de-usuario/sprint3/task-archivos-y-previsualizaciones.md) (DTC-245) incluye «Confirmar la subida y encolar el procesamiento»: el encolado queda pendiente ahí, condicionado al ADR de P-09.
+
+### DOC-26 · Otras diferencias de HU-13 con el contrato y las reglas
+
+**Decididas por el desarrollador, pendientes de reflejar en la documentación normativa:**
+
+| | Diferencia |
+| --- | --- |
+| a | El alta responde `404 FACTORY_NOT_FOUND`; el [contrato del Sprint 3](../api-contract/API_CONTRACT_SPRINT_3.md) no lo lista para ese endpoint |
+| b | En el alta y en el pedido de subida, el contenido se valida antes del 404, y antes del 422 en el alta o del 409 en la subida; el 403 sale antes que el 400 de forma. Difiere de la regla general de la [arquitectura](../arquitectura/backend.md#modelo-de-errores); el contrato no fija este orden |
+| c | Un `REQUEST_PDF` pendiente con la URL vencida y sin contenido válido se reemplaza; el contrato solo menciona el rechazo del segundo PDF |
+| d | Las 24 horas son el criterio de limpieza, no un vencimiento: mientras el registro y el original existan, se puede confirmar. El contrato no lo aclara |
+
+**Pendientes, sin decisión:**
+
+| | Asunto |
+| --- | --- |
+| e | El error 500 dice «Unexpected error.» y el contrato muestra «Ocurrió un error inesperado.». Es del filtro global, anterior a HU-13 |
+| f | Al reemplazar un `REQUEST_PDF` pendiente, el anterior se borra antes de dar de alta el nuevo: si el alta falla, o si otro pedido gana el lugar, el borrado ya ocurrió |

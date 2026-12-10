@@ -67,7 +67,7 @@ El fake guarda claves y tamaños, no contenido: no comprueba las URL firmadas ni
 ## Convenciones
 
 - **Organización:**
-  - Un archivo por recurso (`categories.int.spec.ts`) o por caso de uso específico (`register-supplier.int.spec.ts`). Hoy todos son por recurso; las dos formas son válidas.
+  - Un archivo por recurso (`categories.int.spec.ts`) o por caso de uso específico (`register-quotation-request.int.spec.ts`). Hay archivos de las dos formas, y las dos son válidas.
   - **Como mucho 5 `describe` por archivo, cada uno con hasta 5 `it`.** Si no alcanza, el archivo se divide por caso de uso. Las variantes del mismo caso van con `it.each`.
   - Un `describe` por recurso y uno anidado por endpoint, por ejemplo `describe('POST /categories')`.
   - El `it` describe el comportamiento esperado, sin etiquetas de caso de uso.
