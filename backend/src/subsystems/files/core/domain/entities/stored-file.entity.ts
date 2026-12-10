@@ -39,6 +39,9 @@ export class StoredFile {
   /** Cuánto vale la URL firmada de subida. */
   static readonly UPLOAD_URL_SECONDS = 30 * 60;
 
+  /** Cuánto se conserva un registro sin confirmar (D-87). */
+  static readonly UNCONFIRMED_RETENTION_HOURS = 24;
+
   private static readonly IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png'];
   private static readonly TWO_D_EXTENSIONS = ['pdf', 'dwg', 'dxf'];
 
@@ -58,6 +61,11 @@ export class StoredFile {
 
   static reconstruct(snapshot: StoredFileSnapshot): StoredFile {
     return new StoredFile({ ...snapshot });
+  }
+
+  /** Un registro sin confirmar creado en este instante o antes ya cumplió su plazo. */
+  static abandonedUpTo(now: Date): Date {
+    return new Date(now.getTime() - StoredFile.UNCONFIRMED_RETENTION_HOURS * 3600 * 1000);
   }
 
   belongsTo(owner: FileOwner): boolean {

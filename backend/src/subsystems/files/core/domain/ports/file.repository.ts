@@ -24,4 +24,19 @@ export abstract class FileRepository {
 
   /** Borrado físico, solo de un registro sin confirmar. */
   abstract deleteUnconfirmed(id: string): Promise<void>;
+
+  /**
+   * Los sin confirmar creados en `cutoff` o antes, incluidos los que quedaron
+   * reservados por una limpieza que no terminó.
+   */
+  abstract findUnconfirmedCreatedUpTo(cutoff: Date): Promise<StoredFile[]>;
+
+  /**
+   * Reserva un registro sin confirmar para borrarlo: desde ahí no se puede
+   * confirmar ni ocupa lugar. Devuelve `false` si ya se confirmó o no existe.
+   */
+  abstract claimForPurge(id: string): Promise<boolean>;
+
+  /** Deshace la reserva. Si otro archivo ya ocupó su lugar, queda reservado. */
+  abstract releaseFromPurge(id: string): Promise<void>;
 }

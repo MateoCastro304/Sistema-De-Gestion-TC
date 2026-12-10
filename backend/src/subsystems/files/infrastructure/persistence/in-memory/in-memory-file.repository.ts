@@ -10,13 +10,15 @@ import { FileRepository } from '../../../core/domain/ports/file.repository';
 /** Fake para los tests unitarios. Guarda copias, como lo haría una base. */
 export class InMemoryFileRepository extends FileRepository {
   private readonly rows = new Map<string, StoredFileSnapshot>();
+  /** Los reservados por la limpieza: no se leen ni ocupan lugar. */
+  private readonly claimed = new Set<string>();
 
   nextId(): string {
     return randomUUID();
   }
 
   findById(id: string): Promise<StoredFile | null> {
-    const row = this.rows.get(id);
+    const row = this.claimed.has(id) ? undefined : this.rows.get(id);
     return Promise.resolve(row ? StoredFile.reconstruct(row) : null);
   }
 
@@ -46,7 +48,7 @@ export class InMemoryFileRepository extends FileRepository {
   }
 
   saveConfirmation(file: StoredFile): Promise<boolean> {
-    if (!this.rows.has(file.getId())) {
+    if (!this.rows.has(file.getId()) || this.claimed.has(file.getId())) {
       return Promise.resolve(false);
     }
     this.rows.set(file.getId(), file.toSnapshot());
@@ -60,8 +62,32 @@ export class InMemoryFileRepository extends FileRepository {
     return Promise.resolve();
   }
 
+  findUnconfirmedCreatedUpTo(cutoff: Date): Promise<StoredFile[]> {
+    const found = [...this.rows.values()].filter((row) => row.uploadConfirmedAt === null && row.createdAt <= cutoff);
+    return Promise.resolve(found.map((row) => StoredFile.reconstruct(row)));
+  }
+
+  claimForPurge(id: string): Promise<boolean> {
+    if (this.rows.get(id)?.uploadConfirmedAt !== null) {
+      return Promise.resolve(false);
+    }
+    this.claimed.add(id);
+    return Promise.resolve(true);
+  }
+
+  releaseFromPurge(id: string): Promise<void> {
+    const row = this.rows.get(id);
+    const slotTaken =
+      row?.documentType === 'REQUEST_PDF' &&
+      this.all().some((other) => this.isInSlot(other, row.owner, row.documentType));
+    if (!slotTaken) {
+      this.claimed.delete(id);
+    }
+    return Promise.resolve();
+  }
+
   private all(): StoredFile[] {
-    return [...this.rows.values()].map((row) => StoredFile.reconstruct(row));
+    return [...this.rows.values()].filter((row) => !this.claimed.has(row.id)).map((row) => StoredFile.reconstruct(row));
   }
 
   private isInSlot(file: StoredFile, owner: FileOwner, documentType: FileDocumentType): boolean {

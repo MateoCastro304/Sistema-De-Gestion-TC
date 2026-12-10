@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { PrismaModule } from './shared/infrastructure/prisma/prisma.module';
 import { HealthModule } from './health/health.module';
 import { IdentityModule } from './subsystems/identity/infrastructure/identity.module';
@@ -17,6 +18,8 @@ import { validate } from './config/env.validation';
       isGlobal: true,
       validate,
     }),
+    // Enciende las tareas programadas (la limpieza de subidas sin confirmar de `files`).
+    ScheduleModule.forRoot(),
     PrismaModule,
     HealthModule,
     IdentityModule,

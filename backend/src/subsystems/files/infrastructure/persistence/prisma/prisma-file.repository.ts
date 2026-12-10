@@ -68,6 +68,38 @@ export class PrismaFileRepository extends FileRepository {
     await this.clients.current().file.deleteMany({ where: { id, uploadConfirmedAt: null } });
   }
 
+  async findUnconfirmedCreatedUpTo(cutoff: Date): Promise<StoredFile[]> {
+    const rows = await this.clients.current().file.findMany({
+      where: { uploadConfirmedAt: null, createdAt: { lte: cutoff } },
+      include: { previewStatus: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map((row) => StoredFilePrismaMapper.toDomain(row));
+  }
+
+  /**
+   * Una sola escritura condicionada: compite con `saveConfirmation`, que exige el
+   * registro activo, y solo una de las dos gana.
+   */
+  async claimForPurge(id: string): Promise<boolean> {
+    const { count } = await this.clients.current().file.updateMany({
+      where: { id, uploadConfirmedAt: null },
+      data: { isActive: false },
+    });
+    return count > 0;
+  }
+
+  async releaseFromPurge(id: string): Promise<void> {
+    try {
+      await this.clients.current().file.updateMany({
+        where: { id, uploadConfirmedAt: null },
+        data: { isActive: true },
+      });
+    } catch (error) {
+      if (!PrismaFileRepository.isSlotConflict(error)) throw error;
+    }
+  }
+
   private async findActive(where: Prisma.FileWhereInput): Promise<StoredFile[]> {
     const rows = await this.clients.current().file.findMany({
       where: { ...where, isActive: true },

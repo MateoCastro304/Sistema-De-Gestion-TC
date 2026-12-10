@@ -1,5 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { CronExpression, ScheduleModule, SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
 import { PrismaClientProvider } from '../../../shared/infrastructure/prisma/prisma-client.provider';
 import { ConfirmFileUpload } from '../core/application/use-cases/confirm-file-upload.use-case';
@@ -31,6 +32,23 @@ describe('FilesModule', () => {
     expect(module.get(RegisterFileUpload)).toBeDefined();
     expect(module.get(ConfirmFileUpload)).toBeDefined();
     expect(module.get(ListConfirmedFiles)).toBeDefined();
+    await module.close();
+  });
+
+  it('deja programada cada hora la limpieza de subidas sin confirmar', async () => {
+    const module = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
+        ScheduleModule.forRoot(),
+        NoDatabaseModule,
+        FilesModule,
+      ],
+    }).compile();
+    await module.init();
+
+    const job = module.get(SchedulerRegistry).getCronJob('purge-unconfirmed-files');
+
+    expect(job.cronTime.source).toBe(CronExpression.EVERY_HOUR);
     await module.close();
   });
 });
