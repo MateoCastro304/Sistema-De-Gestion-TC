@@ -158,11 +158,17 @@ tamaño, extensión) lo toma `DP`/DTO antes de leer la solicitud, salvo el segun
   - `bucketName(): string`
   - `createUploadUrl(key: string, contentType: string, expiresInSeconds: number): Promise<{ url: string; headers: Record<string, string>; expiresAt: Date }>`
   - `statObject(key: string): Promise<{ sizeBytes: number } | null>` (`null` si el original no está subido)
-  - `keepObject(key: string): Promise<{ bucket: string; sizeBytes: number }>` (al confirmar copia lo subido al
-    contenedor definitivo; `bucketName()` es el de subidas)
-  - `deleteObject(key: string): Promise<void>` (lo subido y su copia; borrar un objeto que no existe no es error)
+  - `keepObject(uploadKey: string, keptKey: string): Promise<{ bucket: string; sizeBytes: number }>` (al confirmar
+    copia lo subido a una clave propia del contenedor definitivo; `bucketName()` es el de subidas)
+  - `deleteUpload(key: string): Promise<void>` (solo lo subido; borrar un objeto que no existe no es error)
+  - `deleteKept(key: string): Promise<void>` (la copia de un intento de confirmación que no se guardó)
   El fake debe permitir, por archivo, simular "subido con tamaño X" y "no subido" (escenarios 53, 54, 88, 89,
-  100) y registrar qué claves se borraron (46, 97).
+  100) y registrar qué claves se borraron con `deleteUpload` (46, 97).
+  La clave de subida de un archivo es `file.s3Key` mientras no está confirmado; al confirmar, `s3Key` pasa a ser
+  la de la copia definitiva (`files/{id}/{intento}/original`): no se asume su valor, se lee de la base.
+- **Confirmaciones y reemplazos simultáneos.** El cruce se prueba como unitario en
+  `confirm-file-upload.concurrency.spec.ts`. Que las escrituras condicionadas de `file` sean atómicas contra
+  PostgreSQL todavía no tiene prueba de integración.
 - Cómo se reemplaza: `startTestApp([{ provide: FileStoragePort, useValue: fake }])`.
 - **Limpieza (46, 97, 99, 102).** No tiene endpoint: se invoca el caso de uso,
   `app.get(PurgeUnconfirmedFiles).execute()`, de
