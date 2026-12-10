@@ -148,12 +148,22 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - Paso 6: `search` sin acentos sobre nombre de encargado y de fábrica (escenario 59) con `immutable_unaccent`, sin migración nueva (aprobado).
 - Paso 6: los repositorios usan la tabla `status` (ADR-016), buscando por `(scope, name)`.
 
-## Riesgos a revisar (sin autorización para modificar)
+## Riesgos R-1 y R-1b (paso 3)
 
-El desarrollador lo revisa antes de autorizar cualquier cambio.
+- **R-1:** al reemplazar un `REQUEST_PDF` vencido, una confirmación simultánea del anterior podía quedar sin contenido.
+- **R-1b:** dos confirmaciones simultáneas del mismo archivo, con el contenido reemplazado entre ambas, podían borrar o sobrescribir la copia ya confirmada.
 
-- **R-1 (paso 3): confirmación simultánea al reemplazar un `REQUEST_PDF` vencido.** `RegisterFileUpload` comprueba que el anterior no llegó (o llegó mal) y después borra su contenido y su registro. Si entre las dos cosas termina una subida iniciada antes de vencer la URL y se confirma, `deleteObject` borra también la copia definitiva: queda un registro confirmado sin contenido (`deleteUnconfirmed` no lo borra). Ventana muy corta. Propuesta: reservar con `claimForPurge` antes de borrar; si falla, responder grupo ocupado; si falla el borrado, `releaseFromPurge`. Toca `register-file-upload.use-case.ts` y su spec.
-- **R-1b (paso 3), misma familia:** en `ConfirmFileUpload.discard`, dos confirmaciones simultáneas del mismo archivo, con el contenido reemplazado entre ambas, podrían borrar la copia que la otra acaba de confirmar.
+**Corrección implementada** (2026-12-09, opción B, aprobada por el desarrollador): cada intento de confirmación copia a su propia clave (`files/{id}/{intento}/original`), el guardado es condicional (registro activo y sin confirmar) y el reemplazo y la limpieza borran solo del contenedor de subidas. Las pruebas unitarias de concurrencia (`confirm-file-upload.concurrency.spec.ts`) pasan, 11/11; `--rapido` 1042/1042, fronteras, lint y formato en verde.
+
+**Atomicidad:** respaldada por el SQL que genera Prisma (una sola sentencia con la condición en el `WHERE`, sin `SELECT` previo), capturado sin base de datos. **Todavía no está verificada contra un PostgreSQL real.**
+
+**Limitación conocida, pendiente de resolver:** pueden quedar copias huérfanas en el contenedor definitivo de S3 (caída entre la copia y el guardado, guardado con error que no escribió, o falla al borrar la copia propia). La limpieza actual no las elimina.
+
+**Verificaciones pendientes de esta corrección:**
+- Atomicidad contra PostgreSQL real, con integración (requiere autorización del desarrollador).
+- Verificación completa (`verificar.mjs`).
+- Confirmación, reemplazo y limpieza contra un S3 real o descartable.
+- Reiniciar el backend de desarrollo para que tome el código nuevo (no se reinició).
 
 ## Bitácora
 
