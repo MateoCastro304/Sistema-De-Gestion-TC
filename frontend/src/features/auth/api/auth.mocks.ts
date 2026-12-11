@@ -1,12 +1,21 @@
 import { http, HttpResponse } from 'msw'
 import { apiError, validationError, type FieldError } from '@/shared/mocks/errors'
-import { closeSession, currentSession, issueAccessToken, openSession, saveSession, type MockSession } from '@/shared/mocks/session'
+import { ROLE_ORDER } from '@/domain/roles'
+import {
+  authorize,
+  closeSession,
+  currentSession,
+  issueAccessToken,
+  openSession,
+  saveSession,
+  type MockSession,
+} from '@/shared/mocks/session'
 import { findUser, toUserResponse, usersDb, type UserRow } from '@/features/catalogs/users/api/users.db'
 import type { LoginRequest, SessionResponse } from '../types/session'
 
 /**
- * MSW handlers de la sesión (CU-53 Iniciar sesión, CU-52 Cerrar sesión), según
- * el contrato del Sprint 2 (§3.1). La "cookie" del refresh token es la sesión
+ * MSW handlers de la sesión (CU-53 Iniciar sesión, CU-52 Cerrar sesión, CU-54
+ * Cambiar contraseña), según el contrato del Sprint 3 (§3.1). La "cookie" del refresh token es la sesión
  * guardada en localStorage por `shared/mocks/session.ts`: así recargar la
  * página no cierra la sesión, como con la cookie real.
  *
@@ -42,6 +51,28 @@ function sessionResponse(session: MockSession, user: UserRow): SessionResponse {
 
 function invalidCredentials(request: Request) {
   return apiError(request, 401, 'Usuario o contraseña incorrectos', { code: 'INVALID_CREDENTIALS' })
+}
+
+/** Política de la contraseña nueva, solo de este endpoint (RNF08, D-56). */
+const NEW_PASSWORD_MIN_LENGTH = 8
+const NEW_PASSWORD_MAX_LENGTH = 72
+
+/**
+ * Lo que le falta a la contraseña nueva para cumplir la política, o `null` si
+ * la cumple. Los textos son los del contrato (§3.1, `POST /auth/change-password`).
+ */
+function newPasswordError(password: string): string | null {
+  if (password.length > NEW_PASSWORD_MAX_LENGTH) return 'La contraseña admite como máximo 72 caracteres'
+  const missing: string[] = []
+  if (password.length < NEW_PASSWORD_MIN_LENGTH) missing.push('mínimo 8 caracteres')
+  if (!/\d/.test(password)) missing.push('al menos un número')
+  if (missing.length === 0) return null
+  return `La contraseña no cumple con los requisitos establecidos. Falta: ${missing.join(' y ')}.`
+}
+
+interface ChangePasswordBody {
+  currentPassword?: string
+  newPassword?: string
 }
 
 export const authHandlers = [
@@ -110,6 +141,52 @@ export const authHandlers = [
   // Siempre 204, aunque la sesión ya no exista (CU-52, escenario 5).
   http.post('/api/auth/logout', () => {
     closeSession()
+    return new HttpResponse(null, { status: 204 })
+  }),
+
+  // Cualquier usuario con sesión, tenga el rol que tenga (actor US).
+  http.post('/api/auth/change-password', async ({ request }) => {
+    const caller = authorize(request, ROLE_ORDER)
+    if (caller instanceof Response) return caller
+
+    const body = (await request.json()) as ChangePasswordBody
+    // Las dos se comparan tal cual: no se recortan.
+    const currentPassword = body.currentPassword ?? ''
+    const newPassword = body.newPassword ?? ''
+
+    // 1. Campos vacíos y política de la nueva.
+    const details: FieldError[] = []
+    if (!currentPassword) details.push({ field: 'currentPassword', message: 'Ingresá tu contraseña actual' })
+    if (!newPassword) {
+      details.push({ field: 'newPassword', message: 'Ingresá la nueva contraseña' })
+    } else {
+      const policy = newPasswordError(newPassword)
+      if (policy) details.push({ field: 'newPassword', message: policy })
+    }
+    if (details.length > 0) return validationError(request, details)
+
+    const user = findUser(caller.userId)
+    if (!user) return apiError(request, 401, 'La autenticación es requerida.', { code: 'UNAUTHENTICATED' })
+
+    // 2. Actual incorrecta: no cuenta como intento fallido del ingreso (D-55).
+    if (user.password !== currentPassword) {
+      const message = 'La contraseña actual es incorrecta'
+      return apiError(request, 400, message, {
+        code: 'INVALID_CURRENT_PASSWORD',
+        details: [{ field: 'currentPassword', message }],
+      })
+    }
+
+    // 3. Nueva igual a la actual.
+    if (newPassword === currentPassword) {
+      const message = 'La nueva contraseña tiene que ser distinta de la actual. Elegí otra.'
+      return apiError(request, 400, message, { code: 'PASSWORD_REUSED', details: [{ field: 'newPassword', message }] })
+    }
+
+    // La anterior deja de servir para ingresar. Esta sesión sigue abierta con
+    // el mismo token (D-55); las demás sesiones del usuario no existen en el
+    // mock, que guarda una sola.
+    user.password = newPassword
     return new HttpResponse(null, { status: 204 })
   }),
 ]

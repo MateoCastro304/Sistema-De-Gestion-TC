@@ -48,6 +48,8 @@ interface SessionChanges {
   maxDurationReached?: boolean
   /** Pasaron los 30 minutos sin actividad: la próxima petición responde `SESSION_EXPIRED`. */
   expiredByInactivity?: boolean
+  /** La cerraron desde otro lado (por ejemplo, otro equipo cambió la contraseña): la próxima petición responde `UNAUTHENTICATED`. */
+  closedElsewhere?: boolean
 }
 
 /**
@@ -60,6 +62,10 @@ export async function changeSession(page: Page, changes: SessionChanges) {
     ({ key, changes }) => {
       const raw = localStorage.getItem(key)
       if (!raw) throw new Error('No hay una sesión abierta para cambiar')
+      if (changes.closedElsewhere) {
+        localStorage.removeItem(key)
+        return
+      }
       const session = JSON.parse(raw) as Record<string, unknown>
       if (changes.accessTokenExpired) session.accessTokenExpired = true
       if (changes.refreshRevoked) session.refreshRevoked = true

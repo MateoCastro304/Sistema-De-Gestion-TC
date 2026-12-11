@@ -2,16 +2,21 @@ import { useState } from 'react'
 import { useSession } from '@/app/providers/SessionContext'
 import { useToast } from '@/app/providers/ToastContext'
 import { ROL_LABEL } from '@/domain/roles'
+import { ChangePasswordModal } from '@/features/auth'
 import { isApiError } from '@/shared/api/ApiError'
 import { Avatar, Badge, Button, Modal } from '@/shared/components/ui'
 
-/** Menú de usuario de la topbar (CU-52). `dirty`: la pantalla tiene datos sin guardar. */
+/**
+ * Menú de usuario de la topbar: "Cambiar contraseña" (CU-54) y "Cerrar sesión"
+ * (CU-52). `dirty`: la pantalla tiene datos sin guardar.
+ */
 export function UserMenu({ dirty }: { dirty: boolean }) {
   const { user, logout } = useSession()
   const showToast = useToast()
   const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [closing, setClosing] = useState(false)
+  const [changingPassword, setChangingPassword] = useState(false)
 
   if (!user) return null
   const fullName = `${user.employee.firstName} ${user.employee.lastName}`
@@ -21,6 +26,8 @@ export function UserMenu({ dirty }: { dirty: boolean }) {
     try {
       await logout()
     } catch (error) {
+      // Ya la habían cerrado desde otro lado: http llevó al ingreso.
+      if (isApiError(error) && error.isSessionEnd) return
       // La sesión sigue abierta (por ejemplo, sin red): se avisa.
       setClosing(false)
       setConfirming(false)
@@ -33,6 +40,12 @@ export function UserMenu({ dirty }: { dirty: boolean }) {
     setOpen(false)
     if (dirty) setConfirming(true)
     else void closeSession()
+  }
+
+  // Cambiar la contraseña no saca de la pantalla: no hace falta confirmar los datos sin guardar.
+  const openChangePassword = () => {
+    setOpen(false)
+    setChangingPassword(true)
   }
 
   return (
@@ -69,9 +82,14 @@ export function UserMenu({ dirty }: { dirty: boolean }) {
                 <Badge key={rol}>{ROL_LABEL[rol]}</Badge>
               ))}
             </div>
-            <button type="button" className="user-menu__action" onClick={requestClose}>
-              Cerrar sesión
-            </button>
+            <div className="user-menu__actions">
+              <button type="button" className="user-menu__action" onClick={openChangePassword}>
+                Cambiar contraseña
+              </button>
+              <button type="button" className="user-menu__action user-menu__action--danger" onClick={requestClose}>
+                Cerrar sesión
+              </button>
+            </div>
           </div>
         </>
       )}
@@ -94,6 +112,8 @@ export function UserMenu({ dirty }: { dirty: boolean }) {
       >
         <p>Se van a perder los datos que no guardaste.</p>
       </Modal>
+
+      <ChangePasswordModal open={changingPassword} onClose={() => setChangingPassword(false)} />
     </div>
   )
 }

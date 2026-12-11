@@ -71,6 +71,12 @@ Ajustes de la configuración que hacen a la velocidad y a la estabilidad:
   corre sin caché, porque las reglas con tipos pueden no notar que un archivo
   cambió por un cambio en otro; la rápida, con caché.
 
+Si en alguna máquina los E2E igual se cortan por tiempo (fallan tests de
+cualquier feature, no de una sola), se corren con menos workers:
+`npx playwright test --workers=1` (o `--workers=2`), y para la verificación,
+`node scripts/verificar.mjs --front --workers 1`, que también vale con
+`--rapido --e2e <ruta>`.
+
 ## Estructura
 
 Los tests siguen la misma estructura de `src/features/`: un archivo por feature.
@@ -85,7 +91,8 @@ frontend/
     │   ├── session.ts             # usuarios de ejemplo y sesión precargada
     │   └── routes.ts              # todas las URLs que usan los tests
     ├── auth/
-    │   └── session.e2e.spec.ts            # Sprint 2: ingreso, cierre de sesión, acceso por rol
+    │   ├── session.e2e.spec.ts            # Sprint 2: ingreso, cierre de sesión, acceso por rol
+    │   └── change-password/change-password.e2e.spec.ts # Sprint 3: cambiar contraseña
     └── catalogs/
         ├── categories/categories.e2e.spec.ts      # Sprint 1: rubros
         ├── customers/customers.e2e.spec.ts        # Sprint 1 y 3: encargados
@@ -191,6 +198,7 @@ y cada feature se dio por terminada al llevar su archivo a verde.
 | ------------ | --------------------------------------------- | ------------ | --------- |
 | Solicitudes | `requests/quotation-requests/quotation-requests.e2e.spec.ts` | CU-13 (DTC-2) | 16 tests. Alta con PDF y planos (aviso con el número COT-n, vuelve al listado y la ve Pendiente), sin N.º de pedido, sin documentación, con fecha anterior y rechazo de fecha futura, obligatorios vacíos, encargado cliente dado de baja fuera del buscador, solo Encargados de Cotización activos, sin Encargados de Cotización activos, cancelar con datos cargados, varios archivos de varios grupos (subida en 3 pasos), formato no permitido y más de 50 MB en su grupo, listado y búsqueda. Permisos: el EC ve el listado sin "Registrar" y no abre el alta; el AT ve acceso denegado |
 | Cotizaciones | `quotations/quotations/quotations.e2e.spec.ts` | CU-14 (DTC-1) | 29 tests. Datos generales: alta desde una solicitud Pendiente, asignada a otro EC, segunda cotización, número no reutilizado, solicitud cerrada, campos vacíos e inválidos, valor del dólar propuesto o caído (502), cancelar, datos y documentación de la solicitud, acceso denegado (ERP y JT, un test por usuario). Carga del borrador: retomar, salir, editar datos generales (con y sin cambios, inválidos), emitida sin acciones, eliminar (única o no, cancelar), emitir (vencimiento en días hábiles con el reloj fijo en el viernes 20/11/2026, sin ítems, sin condición de pago, cancelar). Escenarios sin test, en `.claude/plans/HU-14/tests-front.md` |
+| Cambiar contraseña | `auth/change-password/change-password.e2e.spec.ts` | CU-54 (DTC-214) | 17 tests. Cambio exitoso con aviso, la anterior deja de servir y la nueva sí (cierra sesión y reingresa sin recargar), la sesión sigue abierta, actual incorrecta, confirmación distinta y campos vacíos sin llamar a la API, cada mensaje de la política (8 caracteres, número, los dos, máximo 72), nueva igual a la actual y un rol sin módulos (JT). También el uso de la ventana: soltar el mouse afuera al seleccionar texto no la cierra, un ojo por campo y Tab de campo en campo; y con la sesión cerrada desde otro lado, cambiar la contraseña o cerrar sesión llevan al ingreso. Escenarios sin test, en `.claude/plans/HU-54/tests-front.md` |
 | Condiciones comerciales | `quotations/commercial-conditions/commercial-conditions.e2e.spec.ts` | CU-14.3 (DTC-229) | 24 tests. Condición sugerida de la fábrica o a mano, carga completa con vista previa y resumen (escenario 1), sin descuentos ni seña con redondeo, validaciones (obligatoria, solo espacios, motivo y porcentaje juntos, rango, 0,01 y 99,99, tres decimales, tope de 200), recálculo de la seña, modificar y quitar descuentos, cancelar con y sin cambios, sin ítems (botón deshabilitado), emitida, inexistente y acceso denegado (ERP, JT, ER, AT y AS, un test por usuario). Escenarios sin test, en `.claude/plans/HU-14.3/tests-front.md` |
 | Ítems | `quotations/items/items.e2e.spec.ts` | CU-14.1 (DTC-228) | 41 tests. Búsqueda de la pieza por número de plano (sin distinguir mayúsculas ni guiones, existente, revisión nueva, variante, plano inexistente) y sin plano (lista y código propuesto); alta con pieza nueva o existente, con y sin archivos, misma pieza en dos ítems; archivo de otra pieza y costo total en cero rechazados; validaciones de cada paso e importes inválidos; costo hora propuesto del catálogo en pesos y en dólares; costos de lote y por unidad, y redondeo del unitario; la pregunta por tercerizaciones antes de confirmar; material, proveedor y tipo de proceso nuevos sin salir de la carga; cancelar; editar (bloqueados, cantidad, solo descripción, procesos, quitar pintura, cancelar); eliminar (la pieza se conserva o también se elimina, renumeración); emitida sin acciones y acceso denegado (ERP). Escenarios sin test, en `.claude/plans/HU-14.1/tests-front.md` |
 | Archivos | `files/previews/previews.e2e.spec.ts` | DTC-245 (task de CU-13 y CU-14.1) | 12 tests. Archivo procesando (indicador, no abre, se habilita solo), PDF, DWG (cambio de hoja), STEP (visor 3D con "Restablecer vista") e imagen (acercar) listos, sin vista previa (solo "Descargar original"), la descarga del DWG baja el original, imprimir un 3D con y sin PDF imprimible y un plano 2D (con `window.print` reemplazado por el test), la URL firmada no se reutiliza, y "Ver en grande" desde "Plano del ítem". Escenarios sin test, en `.claude/plans/DTC-245/tests-front.md` |

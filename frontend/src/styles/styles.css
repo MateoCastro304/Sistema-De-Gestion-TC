@@ -1879,12 +1879,18 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .user-menu__text b { font-size: 16px; font-weight: 800; color: var(--rp-navy); }
 .user-menu__text span { font-size: 13px; color: var(--rp-texto-sec); }
 .user-menu__roles { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Las acciones van juntas debajo de los roles, separadas por una línea. */
+.user-menu__actions {
+  display: flex; flex-direction: column; gap: 4px;
+  padding-top: 12px; border-top: 1px solid #eef0f3;
+}
 .user-menu__action {
   padding: 11px 8px; border-radius: 6px; text-align: left;
   font-size: 14px; font-weight: 700; color: var(--rp-navy);
-  border-top: 1px solid #eef0f3;
 }
-.user-menu__action:hover { background: #fbe9e7; color: #b3261e; }
+.user-menu__action:hover { background: #f6f8fc; }
+/* "Cerrar sesión" se marca en rojo. */
+.user-menu__action--danger:hover { background: #fbe9e7; color: #b3261e; }
 
 @media (max-width: 900px) {
   /* En celular el menú se pega al botón del cajón. */

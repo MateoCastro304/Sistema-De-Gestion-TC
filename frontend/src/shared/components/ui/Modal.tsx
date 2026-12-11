@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
-import type { ReactNode } from 'react'
+import { useEffect, useRef } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '@/shared/lib/cn'
 import { IconTrash } from './IconTrash'
@@ -27,6 +27,8 @@ interface ModalProps {
 /**
  * Floating dialog rendered through a portal on `document.body`.
  * Closes on Escape and on scrim click, and locks body scroll while open.
+ * El click en el fondo cuenta solo si empezó y terminó ahí: seleccionar texto
+ * adentro y soltar el botón afuera no la cierra.
  */
 export function Modal({
   open,
@@ -38,6 +40,19 @@ export function Modal({
   footer,
   closeButton = true,
 }: ModalProps) {
+  // Si el botón del mouse se apretó sobre el fondo y no dentro de la ventana.
+  const pressedOnScrim = useRef(false)
+
+  const onScrimMouseDown = (event: MouseEvent<HTMLDivElement>) => {
+    pressedOnScrim.current = event.target === event.currentTarget
+  }
+
+  const onScrimClick = (event: MouseEvent<HTMLDivElement>) => {
+    const closes = pressedOnScrim.current && event.target === event.currentTarget
+    pressedOnScrim.current = false
+    if (closes) onClose()
+  }
+
   useEffect(() => {
     if (!open) return
 
@@ -57,7 +72,7 @@ export function Modal({
   if (!open) return null
 
   return createPortal(
-    <div className="modal-scrim" onClick={onClose}>
+    <div className="modal-scrim" onMouseDown={onScrimMouseDown} onClick={onScrimClick}>
       <div
         className={cn(
           'modal',

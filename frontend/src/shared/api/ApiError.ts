@@ -63,6 +63,11 @@ export class ApiError extends Error {
         return this.status === 401 || this.status === 403;
     }
 
+    /** La sesión terminó (`SESSION_EXPIRED` o `UNAUTHENTICATED`): `http` ya llevó al ingreso, no hace falta avisar. */
+    get isSessionEnd(): boolean {
+        return this.code === 'SESSION_EXPIRED' || this.code === 'UNAUTHENTICATED';
+    }
+
     /** Reventó el backend */
     get isServer(): boolean {
         return this.status >= 500;

@@ -8,6 +8,8 @@
 //   node scripts/verificar.mjs --front            completa: lint sin caché + build + todos los E2E
 //   node scripts/verificar.mjs --front --rapido [--e2e e2e/<area>/<feature>]
 //                                                 cada corte de paso: lint con caché + build (+ los E2E de esa ruta)
+//   Con --workers <n> (solo --front), los E2E corren con n workers de Playwright en vez de los que elige
+//   por defecto (por ejemplo --workers 1, en las máquinas donde los E2E se cortan por tiempo).
 //
 // Si todo da verde, deja una marca por área en .claude/state/ con el hash de los cambios; el hook de
 // cierre la compara para saber si lo que se cambió está verificado.
@@ -30,6 +32,24 @@ const front = process.argv.includes("--front");
 const e2eArg = (() => {
 	const i = process.argv.indexOf("--e2e");
 	return i >= 0 ? process.argv[i + 1] : null;
+})();
+const workersArg = (() => {
+	const i = process.argv.indexOf("--workers");
+	if (i < 0) return null;
+	const valor = process.argv[i + 1];
+	if (!/^[1-9]\d*$/.test(valor ?? "")) {
+		console.log(
+			`❌ --workers necesita un entero mayor a 0 (por ejemplo --workers 1); llegó "${valor ?? ""}".`,
+		);
+		process.exit(1);
+	}
+	if (!front) {
+		console.log(
+			"❌ --workers solo aplica a la verificación del frontend (--front).",
+		);
+		process.exit(1);
+	}
+	return Number(valor);
 })();
 
 const PASOS = [
@@ -226,8 +246,11 @@ function borrarReportes(dir) {
 function verificarFront() {
 	const DIR = path.join(RAIZ, "frontend");
 	const tipo = rapido ? "rápida" : "completa";
+	const conWorkers = workersArg
+		? `, E2E con ${workersArg} worker${workersArg === 1 ? "" : "s"}`
+		: "";
 	console.log(
-		`Verificación ${tipo} del frontend (en esta máquina, contra los mocks)\n`,
+		`Verificación ${tipo} del frontend (en esta máquina, contra los mocks${conWorkers})\n`,
 	);
 
 	if (!existsSync(path.join(DIR, "node_modules"))) {
@@ -243,11 +266,12 @@ function verificarFront() {
 		process.exit(1);
 	}
 
+	const workers = workersArg ? ` --workers=${workersArg}` : "";
 	const e2e = rapido
 		? e2eArg
-			? `npx playwright test ${e2eArg}`
+			? `npx playwright test ${e2eArg}${workers}`
 			: null
-		: "npx playwright test";
+		: `npx playwright test${workers}`;
 	const pasos = [
 		// La rápida usa el caché de ESLint (frontend/package.json). La completa corre sin caché: las reglas
 		// con tipos pueden no notar que un archivo cambió por un cambio en otro.

@@ -12,7 +12,7 @@ Rutas: `/administracion/usuarios` (listado), `/administracion/usuarios/nuevo` (a
 | Empleado | Buscador "Empleado": al hacer clic muestra los primeros 8 empleados activos (`GET /employees?limit=8`) y al tipear, los que coinciden. Los que ya tienen usuario llevan "Ya tiene usuario"; si se elige uno así, aviso con enlace a su usuario | `components/EmployeePicker.tsx` |
 | Empleado nuevo | "¿No aparece? + Registrar empleado" (un botón `.link-inline`) abre `EmployeeFormModal` (de Empleados). Al registrarlo queda elegido, con el aviso "Empleado registrado y elegido para el usuario.", sin perder lo ya cargado | `components/UserForm.tsx` |
 | Nombre de usuario | Se propone inicial + apellido (`mcastro`), con un número si ya existe (`mcastro2`), sin pisar lo escrito a mano (D-23) | `utils/username.ts`, `UserForm.tsx` |
-| Contraseña | 8 a 72 caracteres, "Repetir contraseña" y "Generar" son del formulario: a la API llega una sola (D-24) | `components/PasswordField.tsx`, `schemas/user.schema.ts` |
+| Contraseña | 8 a 72 caracteres, "Repetir contraseña" y "Generar" son del formulario: a la API llega una sola (D-24) | `shared/components/forms/PasswordField.tsx` (compartido), `schemas/user.schema.ts` |
 | Permisos | Desplegable de selección múltiple; al menos un rol. Viajan en el orden del catálogo | `components/RolesSelect.tsx` |
 | Alta | `POST /users` → `201`, aviso "Usuario registrado correctamente" y detalle del usuario ("Nunca ingresó") | `api/users.api.ts`, `NewUserPage.tsx` |
 | Errores | `VALIDATION_ERROR`, `USERNAME_TAKEN` y `EMPLOYEE_ALREADY_HAS_USER` van en su campo según `details`; `EMPLOYEE_INACTIVE` (sin `details`) sobre "Empleado" | `NewUserPage.tsx` |
@@ -52,7 +52,7 @@ Estado en pantalla: Activo con la etiqueta común, Bloqueado en rojo suave (`pel
 | `api/users.mocks.ts`, `users.db.ts` | Mocks de MSW y la semilla (7 activos, `hfunes` bloqueado, `ogimenez` dado de baja) |
 | `schemas/user.schema.ts` | Validación del alta con zod |
 | `utils/` | Nombre propuesto, contraseña generada, fechas en hora de Córdoba y rutas |
-| `components/` | `UserForm`, `EmployeePicker`, `PasswordField`, `RolesSelect` |
+| `components/` | `UserForm`, `EmployeePicker`, `RolesSelect` (el campo de contraseña es `PasswordField`, de `shared/components/forms/`) |
 | `pages/` | `UsersPage`, `NewUserPage`, `UserDetailPage` |
 | `index.ts` | Las tres páginas, lo único que se usa desde afuera |
 

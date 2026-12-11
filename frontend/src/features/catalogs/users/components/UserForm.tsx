@@ -9,7 +9,7 @@ import type { EmployeeOption } from '../types/employee-option'
 import { generatePassword } from '../utils/password'
 import { proposeUsername, usernameBase } from '../utils/username'
 import { EmployeePicker } from './EmployeePicker'
-import { PasswordField } from './PasswordField'
+import { PasswordField } from '@/shared/components/forms/PasswordField'
 import { RolesSelect } from './RolesSelect'
 
 /** Los campos en el orden de la pantalla: al enviar con errores se enfoca el primero. */

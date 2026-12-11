@@ -10,7 +10,7 @@ shared/
 ├── components/
 │   ├── ui/             # Button, Input, FieldLabel, Select, Table, Modal, PageHero... (todo por index.ts)
 │   ├── feedback/       # EmptyState
-│   └── forms/          # (vacía por ahora)
+│   └── forms/          # PasswordField
 ├── hooks/              # usePagedList
 ├── lib/                # cn, cuit, dates, formatPhone, heroPhoto, money, normalizeText, rowTone
 ├── mocks/              # Helpers de los mocks de MSW (solo desarrollo y tests)
@@ -38,6 +38,7 @@ shared/
 | Un botón de eliminar                                         | `<TrashButton />`                     | `@/shared/components/ui`                |
 | El ícono del tacho de basura                                 | `<IconTrash />`                       | `@/shared/components/ui`                |
 | Un campo de texto con label, error y ayuda                   | `<Input />`                           | `@/shared/components/ui`                |
+| Un campo de contraseña con el ojo para mostrarla (y, si hace falta, "Generar") | `<PasswordField />` | `@/shared/components/forms/PasswordField` |
 | El rótulo de un campo que no es `Input` (un `Select`, un textarea, un grupo) | `<FieldLabel />` | `@/shared/components/ui` |
 | Un desplegable                                               | `<Select />` (no `<select>` nativo)   | `@/shared/components/ui`                |
 | Un casillero de selección                                    | `<CheckBox />`                        | `@/shared/components/ui`                |
@@ -85,7 +86,7 @@ Tiene dos interceptores:
 - **De response:** convierte **cualquier** error en un `ApiError`. Ninguna pantalla recibe errores de axios. Además maneja la sesión (contrato §4):
   - `401 ACCESS_TOKEN_EXPIRED`: hace **un solo** `POST /auth/refresh`, aunque venzan varias peticiones a la vez, y las repite con el token nuevo. El usuario no se entera.
   - `401 SESSION_EXPIRED` o `UNAUTHENTICATED`: avisa que la sesión terminó, y la app va al ingreso.
-  - Los errores de `/auth/*` no pasan por esta lógica: los maneja quien llama (el ingreso, el arranque).
+  - Los errores de `/auth/login` y `/auth/refresh` no pasan por esta lógica: los maneja quien llama (el ingreso, el arranque). `/auth/change-password` y `/auth/logout` sí: si la sesión ya estaba cerrada (por ejemplo, otro equipo cambió la contraseña), su `401` lleva al ingreso como cualquier otra petición.
 
 `shared/` no conoce `features/`, así que `http` no sabe cómo renovar el token ni qué es el ingreso: se lo enseña `app/providers/SessionProvider.tsx` con `configureSession({ refresh, onSessionEnd })`. Ninguna feature llama a `setAccessToken` ni a `configureSession`.
 
@@ -169,6 +170,7 @@ Y estos atajos para no comparar códigos a mano:
 | `isNetworkError` | `status === 0`                            |
 | `isValidation`   | 400 o 422                                 |
 | `isAuth`         | 401 o 403                                 |
+| `isSessionEnd`   | `code` `SESSION_EXPIRED` o `UNAUTHENTICATED` (`http` ya llevó al ingreso: no se avisa) |
 | `isNotFound`     | 404                                       |
 | `isConflict`     | 409 (choque con una regla de negocio)     |
 | `isServer`       | 500 o más                                 |
@@ -341,7 +343,7 @@ Muestra el dato o, si falta (vacío, solo espacios, `null` o `undefined`), un gu
 
 ### `Modal`
 
-Diálogo que se dibuja sobre toda la página (`role="dialog"`, nombrado con su `title`). Se cierra con Escape o con un click afuera, y bloquea el scroll del fondo mientras está abierto.
+Diálogo que se dibuja sobre toda la página (`role="dialog"`, nombrado con su `title`). Se cierra con Escape o con un click afuera (que empiece y termine en el fondo: seleccionar texto adentro y soltar afuera no la cierra), y bloquea el scroll del fondo mientras está abierto.
 
 - `open`, `onClose` y `title` son obligatorios.
 - `size`: `sm`, `md` (por defecto), `lg` o `xl` (1100 px, la ventana de un visor de archivos).
@@ -459,9 +461,15 @@ No lo uses en un listado que pagina el backend (Encargados, Proveedores): ahí l
 
 El backend guarda los teléfonos sin separadores y el CUIT de las fábricas en 11 dígitos: por eso los formateadores existen. Nunca guardes el valor formateado.
 
+### Componentes de formulario (`shared/components/forms/`)
+
+Campos que usa más de una feature y que no son de `ui/`. Se importan por su archivo, no hay `index.ts`.
+
+- **`PasswordField`**: campo de contraseña con su rótulo, el error debajo y el botón del ojo ("Mostrar contraseña" / "Ocultar contraseña"). `visible` y `onToggleVisible` vienen de afuera: en el alta de usuario los dos campos comparten el ojo; en "Cambiar contraseña" cada campo tiene el suyo. El ojo queda fuera del orden de Tab (`tabIndex={-1}`), así Tab pasa de un campo al siguiente. `onGenerate`, si llega, suma el botón "Generar". `required` pone el "*" y `aria-required`. Recibe `ref`, así que funciona con `register()` de react-hook-form. Lo usan el alta de usuario y "Cambiar contraseña".
+
 ### Carpetas reservadas
 
-`shared/components/forms/` y `shared/types/` existen pero todavía están vacías. Son para componentes de formulario y tipos técnicos que use más de una feature.
+`shared/types/` existe pero todavía está vacía. Es para tipos técnicos que use más de una feature.
 
 ---
 
