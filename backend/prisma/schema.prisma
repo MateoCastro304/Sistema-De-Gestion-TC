@@ -5,10 +5,10 @@
 // Lo que Prisma no expresa vive en migraciones escritas a mano. Prisma no lo ve
 // al calcular el diff: no lo propone para borrar, pero tampoco lo recrea solo.
 //  - Indices unicos parciales o por expresion:
-//      factory_customer_cuit_active_key, factory_customer_name_active_key,
-//      manager_customer_mail_active_key, supplier_cuit_active_key,
-//      supplier_legal_name_active_key, category_name_lower_key,
-//      refresh_token_session_active_key
+//      factory_customer_name_active_key, manager_customer_mail_active_key,
+//      supplier_cuit_active_key, supplier_legal_name_active_key,
+//      category_name_lower_key, refresh_token_session_active_key,
+//      file_request_pdf_key
 //  - Todos los CHECK (ck_*).
 //  - Si una migracion generada trae un DROP INDEX de alguno, quitarlo a mano.
 //
@@ -157,6 +157,8 @@ enum PreviewFormat {
 /// vincularlo a un item (D-94). No se modifica: si cambia, es otro archivo.
 /// Mientras `upload_confirmed_at` es NULL la subida no se confirmo: no se muestra
 /// y se limpia a las 24 horas.
+/// Una solicitud tiene un solo REQUEST_PDF activo: lo garantiza el indice unico
+/// parcial `file_request_pdf_key` (SQL a mano).
 model File {
   id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   s3Bucket          String         @map("s3_bucket") @db.VarChar(255)

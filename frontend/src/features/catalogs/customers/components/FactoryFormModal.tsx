@@ -1,9 +1,10 @@
 import { Modal } from '@/shared/components/ui'
 import { useToast } from '@/app/providers/ToastContext'
-import type { Factory, FactoryInput } from '../types/factory'
+import type { Factory } from '../types/factory'
 import { useCreateFactory } from '../api/customers.queries'
-import { FactoryForm } from './FactoryForm'
-import { factoryErrorMessage } from '../utils/errorMessages'
+import { toFactoryInput, type FactoryFormValues } from '../schemas/factory.schema'
+import { FactoryForm, type FactoryFormControls } from './FactoryForm'
+import { factoryErrorMessage, factoryFieldErrors, reactivatedMessage } from '../utils/errorMessages'
 
 interface FactoryFormModalProps {
   open: boolean
@@ -24,18 +25,24 @@ export function FactoryFormModal({
   const showToast = useToast()
   const create = useCreateFactory()
 
-  const handleSubmit = (input: FactoryInput) => {
-    create.mutate(input, {
-      onSuccess: (factory) => {
-        showToast('success', `Fábrica "${factory.name}" registrada.`)
+  const handleSubmit = (values: FactoryFormValues, controls: FactoryFormControls) => {
+    create.mutate(toFactoryInput(values), {
+      onSuccess: ({ factory, reactivated }) => {
+        showToast(
+          'success',
+          reactivated ? reactivatedMessage(factory.activeManagerCount) : `Fábrica "${factory.name}" registrada.`,
+        )
         onCreated(factory)
         onClose()
       },
       onError: (error) => {
-        showToast(
-          'error',
-          factoryErrorMessage(error, 'No se pudo registrar la fábrica.'),
-        )
+        // Formato o unicidad del código, el CUIT o el nombre: se marcan en su campo.
+        const fieldErrors = factoryFieldErrors(error)
+        if (fieldErrors.length > 0) {
+          controls.setFieldErrors(fieldErrors)
+          return
+        }
+        showToast('error', factoryErrorMessage(error, 'No se pudo registrar la fábrica.'))
       },
     })
   }
@@ -49,7 +56,7 @@ export function FactoryFormModal({
           onSubmit={handleSubmit}
           onCancel={onClose}
           submitting={create.isPending}
-          submitLabel="Registrar fábrica"
+          submitLabel="Crear fábrica"
         />
       )}
     </Modal>

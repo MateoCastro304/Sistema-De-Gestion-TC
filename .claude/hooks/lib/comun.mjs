@@ -73,16 +73,24 @@ export function permitir() {
 }
 
 /**
- * HU con el plan aprobado y sin cerrar, según `.claude/plans/HU-<nn>/<archivo>`.
- * `archivo` es `progreso.md` (HU de backend) o `progreso-front.md` (HU de frontend).
- * Una HU está activa si su progreso tiene `Plan aprobado: sí` y su `Estado:` no es `cerrada`.
+ * Carpeta de un plan en `.claude/plans/`: una HU (`HU-14`, `HU-14.3`) o una task técnica que no es una
+ * HU y se nombra con su id de Jira (`DTC-245`). `CARPETA_PLAN` es para el nombre suelto;
+ * `CARPETA_PLAN_EN_RUTA`, el mismo patrón para armar la expresión de una ruta.
+ */
+export const CARPETA_PLAN_EN_RUTA = String.raw`(?:HU-\d+(?:\.\d+)?|DTC-\d+)`;
+export const CARPETA_PLAN = new RegExp(`^${CARPETA_PLAN_EN_RUTA}$`, 'i');
+
+/**
+ * HU o task con el plan aprobado y sin cerrar, según `.claude/plans/<carpeta>/<archivo>` (ver
+ * `CARPETA_PLAN`). `archivo` es `progreso.md` (backend) o `progreso-front.md` (frontend).
+ * Está activa si su progreso tiene `Plan aprobado: sí` y su `Estado:` no es `cerrada`.
  */
 export function huActivas(base = raiz(), archivo = 'progreso.md') {
   const dir = path.join(base, '.claude', 'plans');
   if (!existsSync(dir)) return [];
   const activas = [];
   for (const nombre of readdirSync(dir)) {
-    if (!/^HU-\d+(?:\.\d+)?$/i.test(nombre)) continue;
+    if (!CARPETA_PLAN.test(nombre)) continue;
     const progreso = path.join(dir, nombre, archivo);
     if (!existsSync(progreso)) continue;
     const texto = readFileSync(progreso, 'utf8');

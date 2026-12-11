@@ -5,6 +5,7 @@
  * mutations always matches what the queries registered.
  */
 import type { CustomerListParams } from '../types/customer'
+import type { FactoryListParams } from '../types/factory'
 
 export const customerKeys = {
   all: ['customers'] as const,
@@ -22,4 +23,9 @@ export const customerKeys = {
 export const factoryKeys = {
   all: ['factories'] as const,
   lists: () => [...factoryKeys.all, 'list'] as const,
+  // Cada combinación de filtros y página es una respuesta distinta del servidor.
+  list: (params?: FactoryListParams) => [...factoryKeys.lists(), params ?? {}] as const,
+  // Todas las activas, para los selectores (paginadas internamente).
+  allActive: () => [...factoryKeys.lists(), 'all-active'] as const,
+  detail: (id: string) => [...factoryKeys.all, 'detail', id] as const,
 }

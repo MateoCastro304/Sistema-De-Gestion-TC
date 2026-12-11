@@ -31,7 +31,7 @@ No asumir que un subsistema, módulo, puerto o modelo existe: verificarlo en `ba
 | Verificación rápida del back (en cada corte de paso) | `node scripts/verificar.mjs --rapido` |
 | Verificación completa del back (antes de revisar y de cerrar) | `node scripts/verificar.mjs` |
 | Verificación rápida del front (en cada corte de paso) | `node scripts/verificar.mjs --front --rapido [--e2e e2e/<area>/<feature>] [--workers <n>]` |
-| Verificación completa del front (antes de revisar y de cerrar) | `node scripts/verificar.mjs --front [--workers <n>]` (con `--workers 1` si los E2E se cortan por tiempo en `page.goto`) |
+| Verificación completa del front (una vez por HU, en su paso de verificación) | `node scripts/verificar.mjs --front [--workers <n>]` (con `--workers 1` si los E2E se cortan por tiempo) |
 | Contrato vigente / ruta de una HU | `node scripts/lib/fuentes.mjs contrato` · `node scripts/lib/fuentes.mjs hu <nn>` |
 | Prototipo vigente / buscar en él | `node scripts/lib/fuentes.mjs prototipo` · `node scripts/lib/fuentes.mjs prototipo buscar <texto> [--contexto <n>] [--max <n>]` |
 | Fronteras de todo el backend | `node .claude/hooks/fronteras.mjs --todo` |

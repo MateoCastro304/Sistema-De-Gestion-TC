@@ -10,9 +10,11 @@ Relevamiento del 15 de octubre de 2026 sobre `develop`. Reemplaza en la práctic
 | A-02 | Tests de integración y API sin verificar | P1 | Pendiente |
 | A-03 | Borrar ramas remotas ya mergeadas u obsoletas | P2 | Pendiente |
 | A-04 | Baja con `DELETE` en fábricas y encargados | P2 | Pendiente |
-| A-05 | Mover `supplier` a `technical-catalog` | P2 | Pendiente |
+| A-05 | Mover `supplier` a `technical-catalog` | P2 | Cancelado |
 | A-06 | Unificar los tests de proveedores y quitar el nivel de API | P2 | Pendiente |
 | A-07 | CI de `develop` en rojo: formato del backend | P1 | Pendiente |
+| A-08 | Los respaldos de la base no se restauran completos | P1 | Pendiente de análisis |
+| A-09 | Tareas antes del merge de HU-13 | P1 | Pendiente |
 | H-01 | Contrato y documentación desactualizados | P1 | Pendiente |
 | H-02 | Backend: detalles menores | P2 | Pendiente |
 | H-03 | Frontend: deuda técnica | P2 | Pendiente |
@@ -119,6 +121,8 @@ Hay que pasarlos a `DELETE /factories/{id}` y `DELETE /factories/{factoryId}/man
 
 ## A-05 · P2 · Mover `supplier` a `technical-catalog`
 
+**Cancelado (2026-12-07).** El equipo decidió que `supplier` es un subsistema propio, porque muchos subsistemas dependen de los proveedores ([ADR-014](../decisiones/014-subsistemas.md)). Lo que sigue es el planteo original.
+
 El [ADR-014](../decisiones/014-subsistemas.md) ubica a los proveedores dentro del subsistema `technical-catalog`, junto con materiales, tipos de proceso y tipo de cambio. Hoy viven en `backend/src/subsystems/supplier` (en singular), con su propio `SuppliersModule`.
 
 Es un refactor **sin cambio funcional**. Conviene hacerlo cuando se cree `technical-catalog` con las historias del Sprint 2, para no mover el código dos veces:
@@ -158,6 +162,24 @@ Relevado el 3 de noviembre de 2026. Desde el push del 2/11 a las 21:34 (hora de 
 - **No es la primera vez:** hay commits anteriores que sólo aplican Prettier (`141d272`, `5dd31c0`).
 
 **Cómo se arregla:** en `backend/`, `npm run format` y commitear el resultado solo, sin otros cambios (`style(backend): apply prettier formatting`). Antes de pushear, `npm run format:check` tiene que pasar, como pide CONTRIBUTING ("Running checks locally"). Para que no se repita, conviene formatear al guardar con el Prettier del proyecto (CONTRIBUTING, "Formatting").
+
+## A-08 · P1 · Los respaldos de la base no se restauran completos
+
+Detectado el 7 de diciembre de 2026, al cargar en un PostgreSQL 16 vacío un `pg_dump` de una base de desarrollo ya migrada.
+
+- **Síntoma:** la carga falla con `function unaccent(unknown, text) does not exist`, dentro de `immutable_unaccent`, al crear `factory_customer_name_active_key`. Con `ON_ERROR_STOP` se detiene ahí y lo que seguía (otros índices, incluidos únicos) queda sin crear.
+- **Causa:** `immutable_unaccent` (migración `20261207162058_factories_unaccent_indexes`) llama a `unaccent('unaccent', $1)` sin indicar el esquema, y la restauración corre con `search_path` vacío.
+- **Alcance:** cualquier base que tenga esa migración. Probado con `pg_dump` en formato de texto; no se probaron `make backup` ni producción.
+- **Cómo se arreglaría (a analizar):** una migración nueva que redefina la función calificando el esquema (`public.unaccent('public.unaccent', $1)`). La migración ya versionada no se edita. Después, probar una restauración completa.
+
+## A-09 · P1 · Tareas antes del merge de HU-13
+
+Registrado el 10 de diciembre de 2026. HU-13 (registrar solicitud de cotización, rama `feat/hu-13-registrar-solicitud-cotizacion`) se cerró administrativamente el 10 de diciembre de 2026, con la auditoría sin resolver; ese cierre no autoriza el merge. El detalle de sus pendientes está en `.claude/plans/HU-13/progreso.md`.
+
+- **Posible duplicación del subsistema `quoting`** por trabajo en paralelo: no se investigó. Hay que auditarlo antes de mergear.
+- **Preparar AWS:** dos contenedores (subidas y definitivo), CORS, expiración en el de subidas y permisos de lectura, escritura, borrado y listado en los dos.
+- **Verificar `STORAGE_DRIVER=s3` en producción:** sin él la aplicación arranca con una advertencia y las subidas responden `500`.
+- **Probar contra S3:** subida, confirmación, reemplazo del PDF y limpieza. Las pruebas automáticas usan un reemplazo del almacenamiento.
 
 ---
 

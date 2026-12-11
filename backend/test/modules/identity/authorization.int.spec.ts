@@ -110,15 +110,15 @@ describe('Authorization (all the endpoints require a session and a permission)',
         ({ method, path }) => !PUBLIC_ROUTES.includes(`${method} ${path}`),
       );
 
-      const results = await Promise.all(
-        protectedRoutes.map(async ({ method, path }) => {
-          const url = path.replace(/:[A-Za-z]+/g, '1');
-          const res = await (request(server()) as unknown as Record<string, (u: string) => request.Test>)[
-            method.toLowerCase()
-          ](url);
-          return { route: `${method} ${path}`, status: res.status, code: res.body?.code as string | undefined };
-        }),
-      );
+      // En serie: supertest cierra el servidor compartido al terminar un pedido y cortaría los que siguen en vuelo.
+      const results: { route: string; status: number; code: string | undefined }[] = [];
+      for (const { method, path } of protectedRoutes) {
+        const url = path.replace(/:[A-Za-z]+/g, '1');
+        const res = await (request(server()) as unknown as Record<string, (u: string) => request.Test>)[
+          method.toLowerCase()
+        ](url);
+        results.push({ route: `${method} ${path}`, status: res.status, code: res.body?.code as string | undefined });
+      }
 
       // Se compara contra la lista completa: si falla, el mensaje dice qué ruta quedó abierta.
       expect(results.filter(({ status, code }) => status !== 401 || code !== 'UNAUTHENTICATED')).toEqual([]);

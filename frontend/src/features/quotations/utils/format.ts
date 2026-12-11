@@ -1,7 +1,7 @@
 import { formatMoney } from '@/shared/lib/money'
 import type { BadgeVariant } from '@/shared/components/ui'
 import type { PersonName, QuotationRequestStatus } from '@/features/requests'
-import type { Currency, QuotationItem, QuotationStatus } from '../types/quotation'
+import type { Currency, Part, QuotationItem, QuotationStatus } from '../types/quotation'
 
 /**
  * Textos de la cotización, como los muestra el prototipo: monedas, estados,
@@ -74,9 +74,14 @@ export function formatPercentage(value: number): string {
   return `${value.toLocaleString('es-AR', { maximumFractionDigits: 2 })} %`
 }
 
-/** "P-450 rev. B", o el código interno si no tiene plano (prototipo, `pzLabel`). */
-export function partReference(item: QuotationItem): string {
-  const { drawingNumber, revision, variant, internalCode } = item.part
+/** "P-450 rev. B", "P-450 rev. B · variante", o el código interno si no tiene plano (prototipo, `pzLabel`). */
+export function partLabel(part: Part): string {
+  const { drawingNumber, revision, variant, internalCode } = part
   if (!drawingNumber) return internalCode ?? ''
   return `${drawingNumber}${revision ? ` rev. ${revision}` : ''}${variant ? ' · variante' : ''}`
+}
+
+/** La pieza de un ítem, como `partLabel`. */
+export function partReference(item: QuotationItem): string {
+  return partLabel(item.part)
 }

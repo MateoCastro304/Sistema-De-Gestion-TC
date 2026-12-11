@@ -30,6 +30,8 @@ function armarEscenario(nombre) {
   if (nombre === 'hu-cerrada') archivo('.claude/plans/HU-99/progreso.md', 'Estado: cerrada\nPlan aprobado: sí (21/11/2026)\n');
   if (nombre === 'hu-front-activa') archivo('.claude/plans/HU-99/progreso-front.md', 'Estado: paso 2 en curso\nPlan aprobado: sí (21/11/2026)\n');
   if (nombre === 'hu-front-cerrada') archivo('.claude/plans/HU-99/progreso-front.md', 'Estado: cerrada\nPlan aprobado: sí (21/11/2026)\n');
+  if (nombre === 'task-front-activa') archivo('.claude/plans/DTC-999/progreso-front.md', 'Estado: paso 2 en curso\nPlan aprobado: sí (08/12/2026)\n');
+  if (nombre === 'carpeta-invalida-activa') archivo('.claude/plans/borrador/progreso-front.md', 'Estado: paso 2 en curso\nPlan aprobado: sí (08/12/2026)\n');
   if (nombre === 'linea-base') archivo('.claude/hooks/desvios-conocidos.json', JSON.stringify([{ archivo: 'a.ts', chequeo: 'F3' }]));
   if (nombre === 'fronteras') {
     const S = 'backend/src/subsystems';
@@ -78,6 +80,14 @@ function armarEscenario(nombre) {
       if (nombre === 'cierre-front-archivo-nuevo') {
         escribirMarca('completa', { hash: hashArea('frontend', dir) }, dir, 'frontend');
         archivo('frontend/src/Nuevo.tsx', 'export const Nuevo = () => null;\n');
+      }
+      if (nombre === 'cierre-front-commit-despues') {
+        escribirMarca('completa', { hash: hashArea('frontend', dir) }, dir, 'frontend');
+        git('commit', '-q', '-am', 'lo verificado');
+      }
+      if (nombre === 'cierre-front-archivo-borrado') {
+        escribirMarca('completa', { hash: hashArea('frontend', dir) }, dir, 'frontend');
+        rmSync(path.join(dir, 'frontend/src/b.ts'));
       }
       return dir;
     }

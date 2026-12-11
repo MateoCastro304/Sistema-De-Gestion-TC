@@ -148,7 +148,9 @@ Para cada paso de la tabla, en orden:
   ⏸ preguntale al desarrollador. Nunca debilitás un test para que pase. Actualizá los estados de
   `tests-front.md`.
 - **Verificación completa (paso 6).** `node scripts/verificar.mjs --front`: lint, build y **todos** los E2E
-  (los sprints cerrados siguen en verde). Si se rompe un test de otra feature, es una novedad: se informa y se
+  (los sprints cerrados siguen en verde). Es la **única** corrida de la suite completa de la HU (tarda ~5 min):
+  en los demás cortes va la rápida con los E2E de la feature, y no se corren `tsc`, `eslint` ni `playwright`
+  sueltos para repetir lo que `verificar.mjs` ya hizo (si algo falla, se lee su salida). Si se rompe un test de otra feature, es una novedad: se informa y se
   corrige dentro del paso si es por esta HU.
 - **Documentación (paso 7).** Según `rules/docs.md`, actualizás los documentos **descriptivos** que la HU dejó
   viejos: `frontend-estructura.md` (estado de la feature, rutas, paneles), `frontend-shared.md` (un componente
@@ -156,15 +158,22 @@ Para cada paso de la tabla, en orden:
   README de la feature. Los **normativos** (`docs/dominio/`, `docs/decisiones/`, `docs/api-contract/`) no se
   editan: si encontrás una inconsistencia, se reporta en el corte y se propone el cambio. En el corte listá
   qué documento cambió y por qué, o "ninguno: la HU no cambió nada de lo que describen".
-- **Revisión (paso 8).** Delegá en **revisor-front**, en primer plano, con `verificar.mjs --front` en verde:
+- **Revisión (paso 8).** Delegá en **revisor-front**, en primer plano, con `verificar.mjs --front` en verde (en
+  una vuelta después de una corrección, con la verificación que pidió esa corrección):
 
   > HU-<nn>. Plan en `.claude/plans/HU-<nn>/`. Contrato vigente: `<ruta del contrato>`. Archivos tocados:
   > <salida de `git diff --name-only HEAD` + no versionados de frontend/ y docs/>. Escribí
   > `revision-front.md` según tu checklist y devolvé solo el veredicto.
 
   En el corte mostrá el veredicto y los ❌ con su evidencia. Si *requiere cambios*, proponé cada corrección
-  como un paso nuevo agregado al plan (con aprobación) y repetí 6, 7 y 8. A la tercera vuelta, ⏸ el
-  desarrollador decide.
+  como un paso nuevo agregado al plan (con aprobación). Al terminar la corrección:
+  - verificación rápida con los E2E de la feature (`--front --rapido --e2e e2e/<area>/<feature>`);
+  - la completa (paso 6) se repite **solo** si la corrección tocó algo fuera de la feature: `shared/`, `app/`,
+    `domain/`, `styles/`, otra feature, `e2e/support/` o la configuración;
+  - la documentación (paso 7), solo si la corrección cambió algo de lo que describe;
+  - la revisión (paso 8), siempre.
+
+  A la tercera vuelta, ⏸ el desarrollador decide.
 - **Cierre (paso 9).** `tests-front.md` con estado final y conteo real; `Estado: cerrada`. Resumen final,
   **criterio por criterio** de la HU: cómo se cumple y con qué test; lo que falta en los mocks o queda para el
   backend; lo NO verificado (sale de `verificar.mjs --front`). No commiteás ni pusheás.

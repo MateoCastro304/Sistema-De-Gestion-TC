@@ -10,7 +10,7 @@ import type { Customer } from '../types/customer'
 import {
   useCustomers,
   useDeactivateCustomer,
-  useFactories,
+  useActiveFactories,
   useCategories,
 } from '../api/customers.queries'
 import { CustomersTable } from '../components/CustomersTable'
@@ -22,15 +22,16 @@ const PAGE_SIZE = 20
 /** CU-03 Consultar Cliente + CU-04 Registrar/Deshacer Baja de Cliente. */
 export function CustomersPage() {
   const showToast = useToast()
-  const { data: factories = [] } = useFactories()
+  // Fábricas activas: el rubro de cada encargado sale de ahí.
+  const { data: factories = [] } = useActiveFactories()
   const { data: categories = [] } = useCategories()
   const deactivate = useDeactivateCustomer()
 
   // Customer pending confirmation for baja lógica; null when the modal is closed.
   const [toDeactivate, setToDeactivate] = useState<Customer | null>(null)
 
-  // Buscador global de encargados por nombre o apellido (HU escenario 2). El
-  // backend hace la búsqueda; se debouncea para no pegarle en cada tecla.
+  // Buscador global de encargados por nombre, apellido, mail o fábrica
+  // (contrato §3.10, `search`). El backend hace la búsqueda; se debouncea para no pegarle en cada tecla.
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -53,10 +54,10 @@ export function CustomersPage() {
     setDebouncedSearch('')
   }
 
-  // El backend filtra y pagina; los eliminados nunca se listan.
+  // El backend filtra y pagina. Sin `includeInactive` trae solo los activos,
+  // que siempre son de fábricas activas.
   const customersQuery = useCustomers({
-    nameContains: debouncedSearch || undefined,
-    active: true,
+    search: debouncedSearch || undefined,
     page,
     limit: PAGE_SIZE,
   })
@@ -126,7 +127,7 @@ export function CustomersPage() {
           <SearchField
             value={search}
             onChange={handleSearchChange}
-            placeholder="Buscar por nombre o apellido"
+            placeholder="Buscar por nombre, apellido, mail o fábrica"
           />
         )}
         <Link to="/catalogos/encargados/nuevo" className="btn btn--primary toolbar__cta">
@@ -180,7 +181,7 @@ export function CustomersPage() {
                   </Button>
                 }
               >
-                Revisá cómo está escrito o probá con el apellido.
+                Revisá cómo está escrito o buscá por fábrica.
               </EmptyState>
             ) : (
               <EmptyState

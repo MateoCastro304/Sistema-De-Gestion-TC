@@ -26,4 +26,6 @@ export abstract class UserRepository {
   // CU-05 Escenario 4: cada empleado tiene como máximo un usuario.
   abstract findByEmployeeId(employeeId: number): Promise<User | null>;
   abstract list(params: UserListParams): Promise<UserListResult>;
+  // Sin paginar: ni el usuario ni su empleado dados de baja. Incluye bloqueados.
+  abstract findActiveByRole(role: Role): Promise<User[]>;
 }

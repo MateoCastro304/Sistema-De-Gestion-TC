@@ -32,6 +32,7 @@ frontend/src/
 │   ├── requests/           # Solicitudes de cotización
 │   ├── quotations/         # Cotizaciones (incluye pages/wizard/)
 │   ├── parts/              # Piezas e historial por número de plano
+│   ├── files/              # Miniaturas, visores, descarga e impresión de archivos
 │   ├── work-orders/        # Órdenes de trabajo
 │   └── reports/            # Reportes y estadísticas
 │
@@ -66,8 +67,10 @@ frontend/
 Las carpetas vacías se mantienen con un `.gitkeep` para que la estructura exista desde el principio. Estado actual:
 
 - **Con pantallas, mocks y tests:** `auth` y todos los de `catalogs/` (`panels`, `categories`, `customers`, `suppliers`, `employees`, `users`, `process-types` y `materials`).
-- **Con las primeras pantallas:** `quotations` (CU-14 Registrar cotización: "Cotizar" y la carga del borrador; CU-14.3 Aplicar condiciones comerciales; ver [su README](../../frontend/src/features/quotations/README.md)) y `requests` (por ahora solo la consulta de una solicitud, `GET /quotation-requests/{id}`, que usa la cotización; las pantallas son de HU-13).
-- **Solo el esqueleto:** `parts`, `work-orders` y `reports`.
+- **Con las primeras pantallas:** `quotations` (CU-14 Registrar cotización: "Cotizar" y la carga del borrador; CU-14.1 Registrar ítem de cotización: el alta, la modificación y la baja de ítems; CU-14.3 Aplicar condiciones comerciales; ver [su README](../../frontend/src/features/quotations/README.md)) y `requests` (por ahora solo la consulta de una solicitud, `GET /quotation-requests/{id}`, que usa la cotización; las pantallas son de HU-13).
+- **Sin pantallas propias:** `parts`, con las búsquedas de piezas (por número de plano y sin plano) que usa la carga del ítem de cotización (CU-14.1). El historial de una pieza (CU-16) es de otra historia. Y `files` (DTC-245): la miniatura de un archivo, la ventana "Ver en grande" con los visores de PDF (pdf.js), 3D (three.js) e imagen, "Descargar original" e "Imprimir"; la usan "Plano del ítem" y la documentación de la solicitud en la cotización ([su README](../../frontend/src/features/files/README.md)).
+- **Solicitudes (`requests`):** el listado y el alta con su documentación (CU-13), y la consulta de una solicitud que usa la cotización.
+- **Solo el esqueleto:** `work-orders` y `reports`.
 
 ### 1.1 Roles y permisos (`domain/roles.ts`)
 
@@ -86,6 +89,7 @@ Un usuario puede tener varios roles (`Rol[]`, nunca un `Rol` solo) y sus permiso
 
 - `ROLES`, `Rol`, `ROLE_ORDER` (el orden del contrato, que es el de los desplegables y el de las listas que devuelve la API), `ROL_LABEL` y `ROL_DESCRIPTION`.
 - `MODULE_ROLES`: la matriz de permisos del contrato ("Matriz por recurso", §4): qué roles operan cada módulo. Es la única fuente de esa matriz; la usan los mocks, el menú y los guards de las rutas.
+- `API_READ_ROLES`: las lecturas que el contrato abre a más roles que los del módulo y que no tienen pantalla propia para ellos. Por ejemplo, `GET /factories`, `GET /factories/{id}` y `GET /managers` también los puede leer el `EC`, que elige fábrica y encargado al cotizar (§3.9 y §3.10). La usan solo los mocks (`rolesFor` en `app/mocks/handlers.ts`); el menú y los guards siguen con `MODULE_ROLES`.
 - `hasAnyRole(userRoles, roles)` y `canAccess(userRoles, módulo)`.
 
 Si cambia la matriz de permisos, se cambia en el contrato y en `MODULE_ROLES`, nunca en una pantalla.
@@ -145,7 +149,7 @@ Para sumar un catálogo nuevo a un panel, alcanza con agregar una entrada en `it
 | `/catalogos/proveedores`               | `SuppliersPage`, `nuevo`, `:id` |
 | `/catalogos/materiales`                | `MaterialsPage` (el alta es una ventana del listado, sin ruta propia) |
 | `/catalogos/tipos-de-proceso`          | `ProcessTypesPage`, `nuevo`, `:id` |
-| `/cotizar`                             | `:requestId` → `NewQuotationPage` (datos generales de una cotización nueva), `borrador/:id` → `QuotationDraftPage` (carga del borrador), `borrador/:id/condiciones` → `CommercialConditionsPage` (condiciones comerciales; se entra con "Cargar/Editar condiciones" del borrador). Solo `EC`. Sin entrada en el menú: se llega desde la solicitud (HU-13) y desde el detalle de la cotización (HU-15) |
+| `/cotizar`                             | `:requestId` → `NewQuotationPage` (datos generales de una cotización nueva), `borrador/:id` → `QuotationDraftPage` (carga del borrador), `borrador/:id/condiciones` → `CommercialConditionsPage` (condiciones comerciales; se entra con "Cargar/Editar condiciones" del borrador), `borrador/:id/items/nuevo` y `borrador/:id/items/:itemId` → `ItemPage` (alta y modificación de un ítem; se entra con "+ Agregar ítem" y con el lápiz de la fila). Solo `EC`. Sin entrada en el menú: se llega desde la solicitud (HU-13) y desde el detalle de la cotización (HU-15) |
 | `*`                                    | `NotFoundPage` (sin foto, el texto centrado) |
 
 Salvo `/ingresar`, todas cuelgan de un único `AppLayout`, así el menú no se vuelve a crear al cambiar de sección. Los guards de `app/router/guards.tsx` las protegen: sin sesión llevan al ingreso (`RequireSession`) y una pantalla que no permiten los roles muestra "Acceso denegado" (`RequireAccess`, con `canOpen()` de `catalogs/panels`). Cómo funciona la sesión está en [`src/features/auth/README.md`](../../frontend/src/features/auth/README.md).

@@ -9,6 +9,8 @@ import { FactoryRepository } from '../core/domain/ports/factory.repository';
 import { ManagerRepository } from '../core/domain/ports/manager.repository';
 import { CategoriesRepository } from '../core/domain/ports/categories.repository';
 import { FactoryActiveQuotationsPort } from '../core/domain/ports/factory-active-quotations.port';
+import { PartRepository } from '../core/domain/ports/part.repository';
+import { PartInMemoryRepository } from './persistence/in-memory/part.repository';
 import { FactoryInMemoryRepository } from './persistence/in-memory/factory.repository';
 import { ManagerInMemoryRepository } from './persistence/in-memory/managers.repository';
 import { CategoriesInMemoryRepository } from './persistence/in-memory/categories-in-memory.repository';
@@ -34,6 +36,8 @@ const buildModule = () =>
     .useClass(ManagerInMemoryRepository)
     .overrideProvider(CategoriesRepository)
     .useClass(CategoriesInMemoryRepository)
+    .overrideProvider(PartRepository)
+    .useClass(PartInMemoryRepository)
     .overrideProvider(FactoryActiveQuotationsPort)
     .useClass(FactoryActiveQuotationsFake)
     .overrideProvider(ClockPort)

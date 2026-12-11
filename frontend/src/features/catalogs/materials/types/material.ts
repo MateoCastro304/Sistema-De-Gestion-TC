@@ -26,4 +26,6 @@ export interface MaterialListParams {
   name?: string
   /** "Contiene", sin distinguir mayúsculas ni acentos. */
   quality?: string
+  /** "Contiene" sobre material y calidad juntos ("acero 10"), hasta 120 caracteres (Sprint 3, §3.6). */
+  search?: string
 }

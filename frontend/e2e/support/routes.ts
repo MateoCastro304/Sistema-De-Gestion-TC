@@ -29,6 +29,10 @@ export const ROUTES = {
   processTypes: '/catalogos/tipos-de-proceso',
   newProcessType: '/catalogos/tipos-de-proceso/nuevo',
   materials: '/catalogos/materiales',
+
+  // Sprint 3 (propuestas)
+  requests: '/solicitudes',
+  newRequest: '/solicitudes/nueva',
 } as const
 
 export const detail = {
@@ -46,4 +50,7 @@ export const detail = {
   request: (requestId: number) => `/solicitudes/${requestId}`,
   // Condiciones comerciales de un borrador (HU-14.3).
   commercialConditions: (quotationId: number) => `/cotizar/borrador/${quotationId}/condiciones`,
+  // Carga de un ítem del borrador: alta y edición (HU-14.1).
+  newItem: (quotationId: number) => `/cotizar/borrador/${quotationId}/items/nuevo`,
+  item: (quotationId: number, itemId: number) => `/cotizar/borrador/${quotationId}/items/${itemId}`,
 }

@@ -2,8 +2,9 @@ import { chooseOption, expect, row, rows, test, toast } from '../../support/fixt
 import { ROUTES, detail } from '../../support/routes'
 
 /**
- * Proveedores (Sprint 1). Datos de la semilla de `suppliers.db.ts`: cinco
- * proveedores activos y uno dado de baja (Aluminios Pampa), que no se lista.
+ * Proveedores (Sprint 1). Datos de la semilla de `suppliers.db.ts`: once
+ * proveedores activos (los seis de siempre y los siete a doce de los ítems de
+ * cotización) y uno dado de baja (Aluminios Pampa), que no se lista.
  */
 test.describe('[CU-33][CU-34][CU-35][CU-36] Proveedores', { tag: '@sprint1' }, () => {
   test.use({ sessionUser: 'lbenitez' })
@@ -11,7 +12,7 @@ test.describe('[CU-33][CU-34][CU-35][CU-36] Proveedores', { tag: '@sprint1' }, (
   test('lista los proveedores vigentes, busca por CUIT y filtra por tipo', async ({ page }) => {
     await page.goto(ROUTES.suppliers)
     await expect(row(page, 'Aceros del Sur S.A.')).toBeVisible()
-    await expect(rows(page)).toHaveCount(5)
+    await expect(rows(page)).toHaveCount(11)
     await expect(row(page, 'Aluminios Pampa')).toHaveCount(0)
 
     const search = page.getByRole('searchbox', { name: 'Buscar proveedores' })
@@ -73,7 +74,7 @@ test.describe('[CU-33][CU-34][CU-35][CU-36] Proveedores', { tag: '@sprint1' }, (
     await dialog.getByRole('button', { name: 'Eliminar' }).click()
 
     await expect(toast(page, '2 proveedores eliminados.')).toBeVisible()
-    await expect(rows(page)).toHaveCount(3)
+    await expect(rows(page)).toHaveCount(9)
     await expect(row(page, 'Aceros del Sur S.A.')).toHaveCount(0)
   })
 })

@@ -9,7 +9,7 @@ import {
   toCustomerInput,
 } from '../schemas/customer.schema'
 import type { CustomerFormValues } from '../schemas/customer.schema'
-import { useFactories } from '../api/customers.queries'
+import { useActiveFactories } from '../api/customers.queries'
 import { FactoryFormModal } from './FactoryFormModal'
 
 interface CustomerFormProps {
@@ -74,7 +74,8 @@ export function CustomerForm({
         : emptyCustomerForm),
   })
 
-  const { data: factories = [], isLoading: loadingFactories } = useFactories()
+  // Solo las activas: a una fábrica dada de baja no se le agregan encargados.
+  const { data: factories = [], isLoading: loadingFactories } = useActiveFactories()
   // "Nueva fábrica" inline: se abre cuando el usuario no encuentra la fábrica
   // que buscaba en el selector.
   const [factoryModalOpen, setFactoryModalOpen] = useState(false)

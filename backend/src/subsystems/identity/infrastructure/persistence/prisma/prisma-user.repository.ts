@@ -106,6 +106,15 @@ export class PrismaUserRepository implements UserRepository {
     return row ? (await this.toDomain([row]))[0] : null;
   }
 
+  async findActiveByRole(role: Role): Promise<User[]> {
+    const rows = await this.clients.current().user.findMany({
+      where: { isActive: true, employee: { isActive: true }, roles: { some: { role: { code: role } } } },
+      include: USER_INCLUDE,
+      orderBy: { id: 'asc' },
+    });
+    return this.toDomain(rows);
+  }
+
   async list(params: UserListParams): Promise<UserListResult> {
     const where: Prisma.UserWhereInput = {
       // "Inactivos" son los usuarios dados de baja y también los de un empleado dado de baja.

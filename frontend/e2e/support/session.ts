@@ -28,8 +28,8 @@ export const USERS = {
   dcastro: { id: 7, firstName: 'Daniel', roles: ['ERP', 'EC'] },
   /** Bloqueado por 5 intentos fallidos. */
   hfunes: { id: 8, firstName: 'Hugo', roles: ['AT'] },
-  /** Dado de baja. */
-  ogimenez: { id: 9, firstName: 'Omar', roles: ['ERP'] },
+  /** Encargado de Cotización dado de baja. */
+  ogimenez: { id: 9, firstName: 'Omar', roles: ['EC'] },
   /** El superadmin del backend (`dev-users.seed.ts`): los seis roles. Contraseña `superadmin123`. */
   superadmin: { id: 10, firstName: 'Super', roles: ['JT', 'ERP', 'EC', 'ER', 'AT', 'AS'] },
 } as const

@@ -342,7 +342,14 @@ material y la pintura no necesitan contador: hay uno solo por ítem y su clave e
 | `quoted_*` (0..*) | `PRIMARY KEY (quote_item_id, id)` | `schema.prisma` | D-95 |
 | `quoted_item_file` | `PRIMARY KEY (quote_item_id, file_id)` | `schema.prisma` | RN47 |
 
-No hay índices únicos parciales nuevos.
+Un índice único parcial, escrito a mano porque Prisma no lo expresa:
+
+```sql
+-- Un solo PDF de la solicitud activo, confirmado o no (D-59)
+CREATE UNIQUE INDEX "file_request_pdf_key"
+  ON "file" ("entity_type", "entity_id")
+  WHERE "document_type" = 'REQUEST_PDF' AND "is_active";
+```
 
 ### 6.2 CHECK (SQL a mano, migración A)
 
@@ -486,7 +493,6 @@ JOIN "permission" p ON p."code" = m."permission_code";
 | El proveedor de cada componente es del tipo correcto (material, tercerizado, pintura, repuesto) | Caso de uso del ítem | Haría falta copiar el tipo del proveedor en cada fila y una FK compuesta |
 | Un archivo vinculado a un ítem es de su solicitud y, si ya tiene pieza, de la misma pieza (`FILE_BELONGS_TO_OTHER_PART`) | Caso de uso del ítem, antes de pedir la asociación a `files` | Cruza tres tablas |
 | Transiciones de estado de la solicitud y de la cotización | Métodos de las entidades (`06-maquinas-de-estado.md`) | Son reglas con efectos |
-| Un solo PDF de la solicitud | Caso de uso de la subida | Sería un índice parcial por `document_type` sobre la entidad polimórfica |
 | Recalcular costos, precios y totales | Dominio (RN23 a RN27), en la misma transacción | Son cálculos |
 | Eliminar la pieza sin ítems al borrar un ítem o un borrador (RN47) | Caso de uso, en la misma transacción | Regla con efectos |
 | Limpieza de subidas sin confirmar a las 24 horas | Tarea programada de `files` | Depende del tiempo |
@@ -513,6 +519,7 @@ porque cambia columnas que usa el subsistema `customers` (BD3-09).
 | 1b | (misma migración) | SQL a mano agregado antes de aplicarla | `CHECK` de §6.2 y permisos de §6.4 |
 | 2 | Reinicio y aplicación | El desarrollador (`make migrate-dev`, con la base reiniciada) | |
 | 3 | `sprint3_factories` | Con la implementación del fix de fábricas | §8 |
+| 4 | `sprint3_request_pdf_unique` | Creada vacía (`make migrate-create`, la corre el desarrollador), con HU-13 | Índice parcial `file_request_pdf_key` de §6.1, a mano |
 
 **La IA no ejecuta migraciones** (CLAUDE.md): modifica `schema.prisma` y agrega el
 SQL a mano a la migración que crea el desarrollador.

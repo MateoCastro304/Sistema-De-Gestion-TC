@@ -4,7 +4,8 @@ import { createPortal } from 'react-dom'
 import { cn } from '@/shared/lib/cn'
 import { IconTrash } from './IconTrash'
 
-type ModalSize = 'sm' | 'md' | 'lg'
+/** `xl` (1100 px) es la ventana de un visor de archivos (DTC-245). */
+type ModalSize = 'sm' | 'md' | 'lg' | 'xl'
 
 interface ModalProps {
   open: boolean
@@ -16,6 +17,11 @@ interface ModalProps {
   children: ReactNode
   /** Optional footer, typically the action buttons. */
   footer?: ReactNode
+  /**
+   * Sin la × de la cabecera, para cuando el pie ya trae su propio "Cerrar"
+   * (el visor de archivos del prototipo). Escape y el click afuera siguen cerrando.
+   */
+  closeButton?: boolean
 }
 
 /**
@@ -32,6 +38,7 @@ export function Modal({
   tone = 'default',
   children,
   footer,
+  closeButton = true,
 }: ModalProps) {
   // Si el botón del mouse se apretó sobre el fondo y no dentro de la ventana.
   const pressedOnScrim = useRef(false)
@@ -71,6 +78,7 @@ export function Modal({
           'modal',
           size === 'sm' && 'modal--sm',
           size === 'lg' && 'modal--lg',
+          size === 'xl' && 'modal--xl',
           tone === 'danger' && 'modal--danger',
         )}
         role="dialog"
@@ -85,14 +93,16 @@ export function Modal({
         )}
         <header className="modal__header">
           <h2 className="modal__title">{title}</h2>
-          <button
-            type="button"
-            className="modal__close"
-            onClick={onClose}
-            aria-label="Cerrar"
-          >
-            &times;
-          </button>
+          {closeButton && (
+            <button
+              type="button"
+              className="modal__close"
+              onClick={onClose}
+              aria-label="Cerrar"
+            >
+              &times;
+            </button>
+          )}
         </header>
 
         <div className="modal__body">{children}</div>

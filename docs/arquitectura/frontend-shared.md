@@ -78,11 +78,11 @@ shared/
 | `baseURL`      | `VITE_API_URL`, o `/api` si no está definida            |
 | `timeout`      | 15 segundos                                              |
 | Headers        | `Content-Type: application/json`                         |
-| Autenticación  | Agrega `Authorization: Bearer <token>` cuando hay token |
+| Autenticación  | Agrega `Authorization: Bearer <token>` cuando hay token, salvo a una URL absoluta |
 
 Tiene dos interceptores:
 
-- **De request:** agrega el `accessToken` si hay sesión. El token vive **sólo en memoria** y lo guarda la sesión con `setAccessToken()`; nunca va a `localStorage`.
+- **De request:** agrega el `accessToken` si hay sesión. El token vive **sólo en memoria** y lo guarda la sesión con `setAccessToken()`; nunca va a `localStorage`. A una URL absoluta (`http://…`, `https://…`) no se lo agrega: no es de la API, es por ejemplo la URL firmada del almacenamiento donde se sube un archivo (contrato vigente, documentación de la solicitud). Esa llamada pasa también `withCredentials: false` y los `headers` que dio la API.
 - **De response:** convierte **cualquier** error en un `ApiError`. Ninguna pantalla recibe errores de axios. Además maneja la sesión (contrato §4):
   - `401 ACCESS_TOKEN_EXPIRED`: hace **un solo** `POST /auth/refresh`, aunque venzan varias peticiones a la vez, y las repite con el token nuevo. El usuario no se entera.
   - `401 SESSION_EXPIRED` o `UNAUTHENTICATED`: avisa que la sesión terminó, y la app va al ingreso.
@@ -250,6 +250,7 @@ Botón de eliminar: gris en reposo y rojo al pasar el mouse.
 
 - `label` es obligatorio y dice **qué** se borra: "Eliminar proveedor", no "Eliminar".
 - Sin `children` es un botón redondo solo con ícono (para filas de tabla). Con `children` es una pastilla con texto (para barras de acciones).
+- El lector de pantalla lo anuncia con `label`, salvo que `children` diga lo mismo: ahí lo anuncia el texto. Así un texto corto como "Quitar" se anuncia "Quitar pintura".
 - `disabled` lo deshabilita.
 
 ### `IconTrash`
@@ -345,7 +346,8 @@ Muestra el dato o, si falta (vacío, solo espacios, `null` o `undefined`), un gu
 Diálogo que se dibuja sobre toda la página (`role="dialog"`, nombrado con su `title`). Se cierra con Escape o con un click afuera (que empiece y termine en el fondo: seleccionar texto adentro y soltar afuera no la cierra), y bloquea el scroll del fondo mientras está abierto.
 
 - `open`, `onClose` y `title` son obligatorios.
-- `size`: `sm`, `md` (por defecto) o `lg`.
+- `size`: `sm`, `md` (por defecto), `lg` o `xl` (1100 px, la ventana de un visor de archivos).
+- `closeButton={false}` quita la × de la cabecera, para cuando el pie ya trae su propio "Cerrar" (el visor de archivos): sin ella habría dos botones "Cerrar". Escape y el click afuera siguen cerrando.
 - `tone="danger"` es la confirmación de un borrado: agrega el tacho y el rojo.
 - Los botones de acción van en `footer`. Para enviar un formulario del cuerpo desde el pie, el botón lleva `type="submit"` y `form={idDelForm}`.
 

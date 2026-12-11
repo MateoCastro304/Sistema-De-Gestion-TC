@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { useParams, useLocation, useNavigate, Link } from 'react-router'
+import { useState } from 'react'
+import { useParams, Link } from 'react-router'
 import { heroPhoto } from '@/shared/lib/heroPhoto'
 import { formatPhone } from '@/shared/lib/formatPhone'
 import fotoTaller from '@/assets/foto-prensa.webp'
@@ -7,6 +7,7 @@ import {
   Avatar,
   Badge,
   Button,
+  CheckBox,
   EntityIcon,
   IconTrash,
   Modal,
@@ -20,72 +21,67 @@ import type { Column } from '@/shared/components/ui'
 import { EmptyState } from '@/shared/components/feedback/EmptyState'
 import { useToast } from '@/app/providers/ToastContext'
 import { useCrumbTitle } from '@/app/providers/BreadcrumbContext'
+import { isApiError } from '@/shared/api/ApiError'
 import type { Customer } from '../types/customer'
-import type { Factory, FactoryInput } from '../types/factory'
-import { formatCuit, toFactoryFormValues } from '../schemas/factory.schema'
+import type { Factory } from '../types/factory'
+import {
+  formatCuit,
+  toFactoryFormValues,
+  toFactoryUpdateInput,
+  type FactoryFormValues,
+} from '../schemas/factory.schema'
 import {
   useAllCustomers,
   useDeactivateCustomer,
-  useDeactivateFactory,
-  useFactories,
+  useFactory,
   useCategories,
   useUpdateFactory,
 } from '../api/customers.queries'
-import { FactoryForm } from '../components/FactoryForm'
+import { FactoryForm, type FactoryFormControls } from '../components/FactoryForm'
 import { CustomerFormModal } from '../components/CustomerFormModal'
-import { customerErrorMessage, customerFullName, factoryErrorMessage } from '../utils/errorMessages'
+import { DeactivateFactoryModal } from '../components/DeactivateFactoryModal'
+import {
+  customerErrorMessage,
+  customerFullName,
+  factoryErrorMessage,
+  factoryFieldErrors,
+} from '../utils/errorMessages'
 
 /** id del formulario de edición: lo usa el botón Guardar del panel. */
 const EDIT_FORM_ID = 'factory-edit-form'
 
 /**
  * CU-60 Consultar Fábrica (read-only) with an "Editar" toggle for CU-59
- * Modificar Fábrica, plus the list of its encargados: from here you can add,
- * edit or deactivate the contacts that belong to this factory.
+ * Modificar Fábrica and "Dar de baja" (CU-61), plus the list of its
+ * encargados: from here you can add, edit or deactivate them. Una fábrica dada
+ * de baja se ve en lectura, sin acciones (prototipo).
  */
 export function FactoryDetailPage() {
   const { id = '' } = useParams<{ id: string }>()
-  const location = useLocation()
   const showToast = useToast()
 
-  const factoriesQuery = useFactories()
+  const factoryQuery = useFactory(id)
   const { data: categories = [] } = useCategories()
-  // Encargados activos de esta fábrica (GET /customers?factoryId=...).
-  const customersQuery = useAllCustomers({ factoryId: id, active: true })
+  // Todos sus encargados, activos y dados de baja: la casilla decide cuáles se
+  // ven, y la baja de la fábrica lista los activos.
+  const customersQuery = useAllCustomers({ factoryId: id, includeInactive: true })
   const update = useUpdateFactory(id)
   const deactivate = useDeactivateCustomer()
-  const navigate = useNavigate()
-  const deactivateFactory = useDeactivateFactory()
-  const [confirmFactoryOpen, setConfirmFactoryOpen] = useState(false)
+  const [deactivateFactoryOpen, setDeactivateFactoryOpen] = useState(false)
+  const [includeInactive, setIncludeInactive] = useState(false)
 
   const [editing, setEditing] = useState(false)
   // Encargado modal: null closed; { customer } edits; { customer: undefined } adds.
-  // Escenario 1 (HU-E1): al llegar recién creada la fábrica se ofrece cargar su
-  // primer encargado, así que el modal arranca abierto. Se resuelve en el
-  // valor inicial y no en un efecto: un setState dentro de un efecto dispara
-  // un render en cascada.
   const [contactModal, setContactModal] = useState<{
     customer?: Customer
-  } | null>(() =>
-    (location.state as { addContact?: boolean } | null)?.addContact
-      ? { customer: undefined }
-      : null,
-  )
+  } | null>(null)
   // Encargado pending confirmation for baja lógica.
   const [toDeactivate, setToDeactivate] = useState<Customer | null>(null)
 
-  // Se limpia el state de la navegación para que el modal no se reabra al
-  // refrescar o al volver.
-  useEffect(() => {
-    if ((location.state as { addContact?: boolean } | null)?.addContact) {
-      window.history.replaceState({}, '')
-    }
-  }, [location.state])
-
   // Nombre de la fábrica en la miga de pan de la topbar.
-  useCrumbTitle(factoriesQuery.data?.find((f) => f.id === id)?.name)
+  useCrumbTitle(factoryQuery.data?.name)
 
-  if (factoriesQuery.isLoading) {
+  if (factoryQuery.isLoading) {
     return (
       <div className="empty-state">
         <p className="empty-state__text">Cargando fábrica…</p>
@@ -93,63 +89,47 @@ export function FactoryDetailPage() {
     )
   }
 
-  const factory = factoriesQuery.data?.find((f) => f.id === id)
-
-  if (factoriesQuery.isError || !factory) {
+  if (factoryQuery.isError || !factoryQuery.data) {
+    const notFound = isApiError(factoryQuery.error) && factoryQuery.error.isNotFound
     return (
       <EmptyState
         card
-        kind={factoriesQuery.isError ? 'error' : 'no-results'}
-        title={
-          factoriesQuery.isError
-            ? 'No se pudo cargar la fábrica.'
-            : 'No encontramos la fábrica que buscabas.'
-        }
+        kind={notFound ? 'no-results' : 'error'}
+        title={notFound ? 'No encontramos la fábrica que buscabas.' : 'No se pudo cargar la fábrica.'}
         action={
           <Link className="btn btn--secondary" to="/catalogos/fabricas">
             Volver al listado
           </Link>
         }
       >
-        {factoriesQuery.isError
-          ? 'Revisá la conexión e intentá de nuevo.'
-          : 'Puede que la hayan eliminado.'}
+        {notFound ? 'Puede que el enlace esté mal escrito.' : 'Revisá la conexión e intentá de nuevo.'}
       </EmptyState>
     )
   }
 
+  const factory = factoryQuery.data
   const categoryName =
     categories.find((c) => c.id === factory.categoryId)?.name ?? '—'
-  // El backend ya acotó a esta fábrica vía `factoryId` y solo trae activos.
-  const contacts = customersQuery.data ?? []
+  // El backend ya acotó a esta fábrica vía `factoryId`.
+  const allContacts = customersQuery.data ?? []
+  const activeContacts = allContacts.filter((c) => c.isActive)
+  const contacts = includeInactive ? allContacts : activeContacts
   const fullName = (c: Customer) => customerFullName(c)
 
-  const handleUpdate = (input: FactoryInput) => {
-    update.mutate(input, {
+  const handleUpdate = (values: FactoryFormValues, controls: FactoryFormControls) => {
+    update.mutate(toFactoryUpdateInput(values), {
       onSuccess: () => {
         showToast('success', 'Fábrica actualizada.')
         setEditing(false)
       },
-      onError: (error) =>
-        showToast(
-          'error',
-          factoryErrorMessage(error, 'No se pudo actualizar la fábrica.'),
-        ),
-    })
-  }
-
-  const confirmDeactivateFactory = () => {
-    deactivateFactory.mutate(id, {
-      onSuccess: () => {
-        showToast('info', `Fábrica "${factory.name}" eliminada.`)
-        void navigate('/catalogos/fabricas')
-      },
       onError: (error) => {
-        showToast(
-          'error',
-          factoryErrorMessage(error, 'No se pudo eliminar la fábrica.'),
-        )
-        setConfirmFactoryOpen(false)
+        // Formato o unicidad del CUIT o el nombre: se marcan en su campo.
+        const fieldErrors = factoryFieldErrors(error)
+        if (fieldErrors.length > 0) {
+          controls.setFieldErrors(fieldErrors)
+          return
+        }
+        showToast('error', factoryErrorMessage(error, 'No se pudo actualizar la fábrica.'))
       },
     })
   }
@@ -186,6 +166,7 @@ export function FactoryDetailPage() {
         <span className="table__cell--nombre">
           <Avatar name={fullName(c)} icon="encargado" tone={toneByStatus(c.isActive)} shape="round" />
           <b>{fullName(c)}</b>
+          {!c.isActive && <Badge variant="neutral">Inactivo</Badge>}
         </span>
       ),
     },
@@ -207,7 +188,9 @@ export function FactoryDetailPage() {
       cellClassName: 'table__cell--acciones',
       // Editar con texto, como "Ver" en los listados, y eliminar como
       // ícono: borrar no puede pesar lo mismo que la acción principal.
-      render: (c) => (
+      // Un encargado dado de baja no se edita ni se reactiva (contrato, D-69).
+      render: (c) =>
+        c.isActive && (
         <>
           <button
             type="button"
@@ -222,7 +205,7 @@ export function FactoryDetailPage() {
             onClick={() => setToDeactivate(c)}
           />
         </>
-      ),
+        ),
     },
   ]
 
@@ -240,13 +223,15 @@ export function FactoryDetailPage() {
               Fábricas
             </Link>
 
-            <Avatar name={factory.name} icon="fabrica" tone={toneByStatus(factory.isActive)} size="lg" />
+            <Avatar name={factory.name} icon="fabrica" tone={toneByStatus(factory.active)} size="lg" />
 
             <div>
               <div className="detail-header__title-row">
                 <h1 className="page-header__title">{factory.name}</h1>
+                {!factory.active && <Badge variant="neutral">Dada de baja</Badge>}
               </div>
               <p className="page-header__subtitle detail-header__meta">
+                {`Código ${factory.code} · `}
                 {factory.cuit ? `CUIT ${formatCuit(factory.cuit)}` : 'Sin CUIT'}
                 <Badge variant="suave" icon="rubro">{categoryName}</Badge>
               </p>
@@ -273,26 +258,35 @@ export function FactoryDetailPage() {
                 </Button>
               </>
             ) : (
-              <>
-                <Button variant="secondary" onClick={() => setConfirmFactoryOpen(true)}>
-                  Eliminar
-                </Button>
-                {/* key: sin ella React reusa este mismo <button> para "Guardar
-                    cambios" (type="submit") en medio del click, y el navegador
-                    envía el formulario apenas se entra a editar. */}
-                <Button key="edit" onClick={() => setEditing(true)}>Editar</Button>
-              </>
+              // Dada de baja: sin acciones (prototipo).
+              factory.active && (
+                <>
+                  <Button variant="secondary" onClick={() => setDeactivateFactoryOpen(true)}>
+                    Dar de baja
+                  </Button>
+                  {/* key: sin ella React reusa este mismo <button> para "Guardar
+                      cambios" (type="submit") en medio del click, y el navegador
+                      envía el formulario apenas se entra a editar. */}
+                  <Button key="edit" onClick={() => setEditing(true)}>Editar</Button>
+                </>
+              )
             )}
           </div>
         </div>
       </div>
 
       <div className="detail-main">
+        {!factory.active && (
+          <p className="field-alert" role="status">
+            {`Esta fábrica está dada de baja, igual que sus encargados. Su código ${factory.code} no se puede volver a usar.`}
+          </p>
+        )}
+
         {editing ? (
           <>
             <FactoryForm
               title="Datos de la fábrica"
-              lockCuit
+              lockCode
               defaultValues={toFactoryFormValues(factory)}
               onSubmit={handleUpdate}
               submitting={update.isPending}
@@ -323,9 +317,16 @@ export function FactoryDetailPage() {
               <p className="card__subtitle">Personas de contacto de esta fábrica.</p>
             </div>
             <div className="detail-header__actions">
-              <Button onClick={() => setContactModal({ customer: undefined })}>
-                + Agregar encargado
-              </Button>
+              <label className="check-label">
+                <CheckBox checked={includeInactive} onChange={() => setIncludeInactive(!includeInactive)} />
+                Incluir eliminados
+              </label>
+              {/* A una fábrica dada de baja no se le agregan encargados. */}
+              {factory.active && (
+                <Button onClick={() => setContactModal({ customer: undefined })}>
+                  + Agregar encargado
+                </Button>
+              )}
             </div>
           </div>
 
@@ -351,37 +352,12 @@ export function FactoryDetailPage() {
         </section>
       </div>
 
-      <Modal
-        open={confirmFactoryOpen}
-        onClose={() => setConfirmFactoryOpen(false)}
-        title="Eliminar fábrica"
-        tone="danger"
-        size="sm"
-        footer={
-          <>
-            <Button
-              variant="outline"
-              onClick={() => setConfirmFactoryOpen(false)}
-              disabled={deactivateFactory.isPending}
-            >
-              Cancelar
-            </Button>
-            <Button
-              variant="danger"
-              onClick={confirmDeactivateFactory}
-              disabled={deactivateFactory.isPending}
-            >
-              <IconTrash />
-              {deactivateFactory.isPending ? 'Eliminando…' : 'Eliminar'}
-            </Button>
-          </>
-        }
-      >
-        <p>
-          ¿Seguro que querés eliminar la fábrica <strong>{factory.name}</strong>?
-          Sólo se puede si no tiene encargados activos. Se conserva su historial.
-        </p>
-      </Modal>
+      <DeactivateFactoryModal
+        open={deactivateFactoryOpen}
+        onClose={() => setDeactivateFactoryOpen(false)}
+        factory={factory}
+        activeManagers={activeContacts}
+      />
 
       <CustomerFormModal
         open={contactModal !== null}
@@ -437,6 +413,10 @@ function FactoryDetails({
       <h2 className="card__title">Datos de la fábrica</h2>
       <div className="card__grid card__grid--3">
         <div className="field">
+          <span className="field__label">Código</span>
+          <span className="field__value">{factory.code}</span>
+        </div>
+        <div className="field">
           <span className="field__label">Rubro</span>
           <span className="field__value">{categoryName}</span>
         </div>
@@ -453,9 +433,9 @@ function FactoryDetails({
           </span>
         </div>
         <div className="field card__full">
-          <span className="field__label">Formas de pago</span>
-          <p className={cn('field__value field__value--text', !factory.payMethod && 'field__value--muted')}>
-            {factory.payMethod || 'Sin datos.'}
+          <span className="field__label">Condición de pago</span>
+          <p className={cn('field__value field__value--text', !factory.paymentTerms && 'field__value--muted')}>
+            {factory.paymentTerms || 'Sin condición de pago registrada.'}
           </p>
         </div>
       </div>

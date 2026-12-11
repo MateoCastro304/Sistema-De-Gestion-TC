@@ -380,7 +380,7 @@ Todo en Node (`.mjs`) sin dependencias: funciona igual en Windows, Linux y macOS
 
 | Id | Chequeo |
 | --- | --- |
-| F1 | Un subsistema importa de otro. Solo se permite desde `infrastructure/acl/` hacia un caso de uso del otro, y entre `*.module.ts` |
+| F1 | Un subsistema importa de otro. Solo se permite desde `infrastructure/acl/` hacia un caso de uso del otro, y de `infrastructure/<x>.module.ts` al `infrastructure/<y>.module` del otro, nombrando solo clases `…Module` (sin alias, `*`, `default` ni `import()`) |
 | F2 | `core/domain` importa `application`, `infrastructure`, NestJS, Prisma, class-validator… |
 | F3 | `core/application` importa infraestructura, Prisma o excepciones HTTP de NestJS |
 | F4 | Prisma fuera de `infrastructure/persistence/` |

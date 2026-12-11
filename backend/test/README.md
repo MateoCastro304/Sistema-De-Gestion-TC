@@ -9,7 +9,7 @@ Cada prueba de integración:
 1. **Levanta la aplicación NestJS completa:** `AppModule` con `configureApp()`, la misma configuración HTTP que `main.ts`.
 2. **Hace una petición HTTP real con Supertest**, que recorre controller → caso de uso → dominio → repositorio Prisma → **PostgreSQL real**.
 3. **Verifica en la misma prueba el contrato y la base:**
-   - el contrato: status y forma de la respuesta según `docs/openapi/`;
+   - el contrato: status y forma de la respuesta según el contrato vigente (el `API_CONTRACT_SPRINT_<n>.md` de número más alto en `docs/api-contract/`);
    - la base: qué quedó guardado y qué no.
 
 ## Estructura
@@ -25,22 +25,49 @@ backend/test/
 │   (technical-catalog/process-type/ usa <verbo>-<recurso>: post-process-type, get-process-type, get-exchange-rate)
 └── shared/
     ├── harness/    global-setup, global-teardown, container-registry, test-app
-    ├── contract/   envelopes.ts → expectData / expectError / expectNoContent
-    └── factories/  <entidad>.factory.ts → a<Entidad>Body() y create<Entidad>()
+    ├── contract/   envelopes.ts → expectData / expectError / expectNoContent · errors.ts → expectErrorCode (status, `error`, `code` y `details` exactos) · <recurso>.ts → la forma exacta de un recurso (por ejemplo `quotation.ts`)
+    ├── factories/  <entidad>.factory.ts → a<Entidad>Body() y create<Entidad>()
+    └── fakes/      file-storage.fake.ts → FakeFileStorage, en lugar del almacenamiento de archivos
 ```
 
 - **Base de datos:** `global-setup` levanta un PostgreSQL efímero con Testcontainers, aplica las migraciones y corre el seed mínimo (`prisma db seed`: los estados de la tabla `status`, sin datos de demostración). Hay **un contenedor por corrida**.
-- **Aplicación:** `startTestApp()`, `stopTestApp()` y `getPrisma()` están en `shared/harness/test-app.ts`.
+- **Aplicación:** `startTestApp()`, `stopTestApp()` y `getPrisma()` están en `shared/harness/test-app.ts`. `startTestApp([overrides])` reemplaza el proveedor de un puerto que sale del proceso: por ejemplo, `FILE_STORAGE_OVERRIDE` (`factories/file.factory.ts`) cambia el almacenamiento S3 por un `FakeFileStorage`, que firma las lecturas como `https://files.test/<key>`, y `CLOCK_OVERRIDE` (`factories/clock.factory.ts`) fija `ClockPort.today()` en `2026-11-20` para lo que depende de la fecha.
 - **Datos:**
   - `a<Entidad>Body()` arma el **cuerpo de la petición** con los nombres del contrato y no toca la base.
   - `create<Entidad>()` **guarda** con Prisma el estado previo que necesita la prueba.
 
 > **Excepción heredada.** `modules/supplier/` tiene sus pruebas repartidas en `int/` y `api/`, con una configuración aparte (`jest-api.config.ts`, script `test:api`) y escenarios duplicados. No es el modelo a seguir: está pendiente unificarlas en `modules/supplier/*.int.spec.ts` ([A-06](../../docs/seguimiento/pendientes-actuales.md#a-06--p2--unificar-los-tests-de-proveedores-y-quitar-el-nivel-de-api)).
 
+## Fakes
+
+`shared/fakes/` guarda implementaciones en memoria que reemplazan en las pruebas a un puerto hacia un servicio externo. Hoy hay una: `file-storage.fake.ts`, con la clase `FakeFileStorage`, que implementa `FileStoragePort` (subsistema `files`). Así las pruebas no usan S3 ni la red.
+
+Cada suite crea su instancia y la pasa al arrancar la aplicación:
+
+```ts
+const storage = new FakeFileStorage();
+app = await startTestApp([{ provide: FileStoragePort, useValue: storage }]);
+```
+
+La usan las suites de `modules/quoting/` y `modules/files/`. Si la prueba depende de lo que haya en el almacenamiento, se vacía con `storage.reset()` en `beforeEach`.
+
+| Para | Se usa |
+| --- | --- |
+| Simular que el cliente subió el original, con un tamaño dado | `upload(key, sizeBytes)` |
+| Saber si lo subido sigue ahí | `hasUpload(key)` |
+| Ver qué subidas se borraron | `deletedUploads` |
+| Ver las copias definitivas que existen | `keptKeys()` |
+| Ver todas las copias que se crearon, incluidas las ya borradas | `createdCopies` |
+| Comparar la URL de subida que devuelve la API | `uploadUrl(key)` |
+
+El archivo exporta además los nombres de los dos contenedores, `UPLOADS_BUCKET` (subidas) y `KEPT_BUCKET` (copias definitivas), que también usa `factories/file.factory.ts`. Esa factoría arma dos clases de archivo: `createFile()`, uno confirmado y con la vista previa lista, como el que usa un ítem, y `createRequestFile()`, el de una solicitud recién subido, con la vista previa en `PROCESSING`.
+
+El fake guarda claves y tamaños, no contenido: no comprueba las URL firmadas ni su vencimiento, ni reproduce fallas de S3. El adaptador real tiene sus pruebas unitarias en `src/subsystems/files/infrastructure/external/`.
+
 ## Convenciones
 
 - **Organización:**
-  - Un archivo por recurso (`categories.int.spec.ts`) o por caso de uso específico (`register-supplier.int.spec.ts`). Hoy todos son por recurso; las dos formas son válidas.
+  - Un archivo por recurso (`categories.int.spec.ts`) o por caso de uso específico (`register-supplier.int.spec.ts`). Las dos formas son válidas y conviven (por ejemplo, `quoting/` tiene un archivo por caso de uso).
   - **Como mucho 5 `describe` por archivo, cada uno con hasta 5 `it`.** Si no alcanza, el archivo se divide por caso de uso. Las variantes del mismo caso van con `it.each`.
   - Un `describe` por recurso y uno anidado por endpoint, por ejemplo `describe('POST /categories')`.
   - El `it` describe el comportamiento esperado, sin etiquetas de caso de uso.
@@ -48,15 +75,15 @@ backend/test/
   - Un `2xx` no alcanza: hay que confirmar que se guardó.
   - Un `4xx` tampoco: hay que confirmar que **no** se guardó nada.
 - **Qué se prueba:** solo lo que necesita HTTP y una base real. Las reglas del dominio ya están probadas en las unitarias, así que acá alcanza con un caso representativo por regla, sin recorrer todas las combinaciones de validación.
-- **Limpieza:** en `beforeEach`, `deleteMany()` de las tablas del spec, empezando por las hijas (`customer` → `factory` → `category`; en fábricas y encargados, `clearCustomersTables()` suma antes las cotizaciones y solicitudes). Se borran datos, no el contenedor. La suite corre en serie (`maxWorkers: 1`).
+- **Limpieza:** en `beforeEach`, `deleteMany()` de las tablas del spec (en cotizaciones, `clearQuotingTables()` borra `quote`, `file` y `part` enteras), empezando por las hijas (`customer` → `factory` → `category`; en fábricas y encargados, `clearCustomersTables()` suma antes las cotizaciones y solicitudes). Se borran datos, no el contenedor. La suite corre en serie (`maxWorkers: 1`).
 - **Rutas sin prefijo:** nginx quita `/api` antes de llegar al backend.
 - **Errores:** se distinguen por `statusCode`, `error` y `details`, nunca por el texto de `message`. La forma esperada es `{ statusCode, error, message, path, timestamp, details? }`.
 - **La base es real:** no se mockean repositorios ni `PrismaService`.
-- **Sin 401 ni 403 por ahora:** todavía no existe el módulo de sesión.
+- **Autenticación:** las pruebas inician sesión con `signInAs` (`shared/harness/auth.ts`). Cada endpoint suma un 401 y, si exige un permiso, un 403 representativos.
 
 ## Las pruebas obedecen al contrato
 
-Donde el backend se desvía del OpenAPI, la prueba queda **en rojo a propósito**. Es una brecha a corregir en el código, no una prueba rota. Nunca se ajusta la prueba al comportamiento actual.
+Donde el backend se desvía del contrato vigente, la prueba queda **en rojo a propósito**. Es una brecha a corregir en el código, no una prueba rota. Nunca se ajusta la prueba al comportamiento actual.
 
 ## Cómo correr
 

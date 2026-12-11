@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CreateSupplier } from '../core/application/use-cases/create-supplier.use-case';
 import { DeactivateSupplier } from '../core/application/use-cases/deactivate-supplier.use-case';
+import { FindSuppliersByIds } from '../core/application/use-cases/find-suppliers-by-ids.use-case';
 import { GetSupplierById } from '../core/application/use-cases/get-supplier-by-id.use-case';
 import { ListSuppliers } from '../core/application/use-cases/list-suppliers.use-case';
 import { UpdateSupplier } from '../core/application/use-cases/update-supplier.use-case';
@@ -13,6 +14,7 @@ import { SupplierPrismaRepository } from './persistence/prisma/supplier-prisma.r
   providers: [
     CreateSupplier,
     DeactivateSupplier,
+    FindSuppliersByIds,
     GetSupplierById,
     ListSuppliers,
     UpdateSupplier,
@@ -23,5 +25,7 @@ import { SupplierPrismaRepository } from './persistence/prisma/supplier-prisma.r
       useClass: SupplierPrismaRepository,
     },
   ],
+  // Lo consume `quoting` por su adaptador ACL.
+  exports: [FindSuppliersByIds],
 })
 export class SuppliersModule {}

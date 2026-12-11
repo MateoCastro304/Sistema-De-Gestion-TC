@@ -11,6 +11,7 @@ import { CreateEmployee } from '../core/application/use-cases/create-employee.us
 import { GetEmployeeById } from '../core/application/use-cases/get-employee-by-id.use-case';
 import { ListEmployees } from '../core/application/use-cases/list-employees.use-case';
 import { AuthenticateUser } from '../core/application/use-cases/authenticate-user.use-case';
+import { ChangePassword } from '../core/application/use-cases/change-password.use-case';
 import { Logout } from '../core/application/use-cases/logout.use-case';
 import { RefreshSession } from '../core/application/use-cases/refresh-session.use-case';
 import { EmployeeRepository } from '../core/domain/ports/employee.repository';
@@ -23,12 +24,15 @@ import { UserAuthRepository } from '../core/domain/ports/user-auth.repository';
 import { CreateUser } from '../core/application/use-cases/create-user.use-case';
 import { GetUserById } from '../core/application/use-cases/get-user-by-id.use-case';
 import { ListUsers } from '../core/application/use-cases/list-users.use-case';
+import { ListActiveUsersByRole } from '../core/application/use-cases/list-active-users-by-role.use-case';
+import { FindUserFullName } from '../core/application/use-cases/find-user-full-name.use-case';
 import { UserRepository } from '../core/domain/ports/user.repository';
 import { ConfigSessionPolicy } from './config/config-session-policy';
 import { loginLockTiers } from './config/login-lock-tiers';
 import { BcryptPasswordHasher, DEFAULT_BCRYPT_COST } from './external/bcrypt-password-hasher';
 import { JwtTokenIssuer } from './external/jwt-token-issuer';
 import { AuthController } from './http/controllers/auth.controller';
+import { ChangePasswordController } from './http/controllers/change-password.controller';
 import { EmployeesController } from './http/controllers/employees.controller';
 import { UsersController } from './http/controllers/users.controller';
 import { PermissionsGuard } from './http/guards/permissions.guard';
@@ -57,18 +61,21 @@ const readerOf = (config: ConfigService) => (key: string) => {
       useFactory: (config: ConfigService) => ({ secret: config.getOrThrow<string>('JWT_SECRET') }),
     }),
   ],
-  controllers: [AuthController, EmployeesController, UsersController],
+  controllers: [AuthController, ChangePasswordController, EmployeesController, UsersController],
   providers: [
     AuthenticateUser,
     AuthenticateRequest,
     RefreshSession,
     Logout,
+    ChangePassword,
     CreateEmployee,
     GetEmployeeById,
     ListEmployees,
     CreateUser,
     GetUserById,
     ListUsers,
+    ListActiveUsersByRole,
+    FindUserFullName,
     // Guards globales (D-40): primero la sesión, después los permisos. El orden de
     // registro es el orden de ejecución.
     { provide: APP_GUARD, useClass: SessionAuthGuard },
@@ -111,5 +118,8 @@ const readerOf = (config: ConfigService) => (key: string) => {
       inject: [ConfigService],
     },
   ],
+  // Los consume `quoting` por sus adaptadores ACL (nombre del responsable, del asignado y lista de
+  // asignables).
+  exports: [GetEmployeeById, GetUserById, ListActiveUsersByRole, FindUserFullName],
 })
 export class IdentityModule {}

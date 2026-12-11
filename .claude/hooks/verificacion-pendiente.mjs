@@ -49,10 +49,16 @@ const pendientes = areas.filter((area) => !verificada(area));
 if (pendientes.length === 0) process.exit(0);
 
 const COMANDO = {
-  backend: { rapida: 'node scripts/verificar.mjs --rapido', completa: 'node scripts/verificar.mjs' },
+  backend: {
+    rapida: 'node scripts/verificar.mjs --rapido',
+    completa: 'node scripts/verificar.mjs',
+    cuandoCompleta: 'en el paso de verificación o al cerrar',
+  },
   frontend: {
     rapida: 'node scripts/verificar.mjs --front --rapido --e2e e2e/<area>/<feature>',
     completa: 'node scripts/verificar.mjs --front',
+    // Una sola vez por HU (implementar-hu-frontend): no se repite al cerrar.
+    cuandoCompleta: 'en el paso de verificación de la HU (una vez)',
   },
 };
 
@@ -60,7 +66,7 @@ process.stderr.write(
   [
     `[verificación pendiente] Hay cambios en ${pendientes.map((a) => `${a}/`).join(' y ')} que no pasaron la verificación.`,
     ...pendientes.map(
-      (a) => `- ${a}: antes de un corte de paso, \`${COMANDO[a].rapida}\`; en el paso de verificación o al cerrar, \`${COMANDO[a].completa}\`.`,
+      (a) => `- ${a}: antes de un corte de paso, \`${COMANDO[a].rapida}\`; ${COMANDO[a].cuandoCompleta}, \`${COMANDO[a].completa}\`.`,
     ),
     '- Mostrá el resultado en el corte (si hay una HU en curso, dejá su `progreso.md` o `progreso-front.md` en `Estado: esperando-aprobacion (paso N)`).',
     '- Si te frenás por otro motivo (una migración, una duda), decilo explícitamente en tu respuesta.',

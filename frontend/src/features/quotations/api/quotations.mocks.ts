@@ -3,24 +3,40 @@ import { MODULE_ROLES } from '@/domain/roles'
 import { apiError, validationError, type FieldError } from '@/shared/mocks/errors'
 import { readPathId } from '@/shared/mocks/paging'
 import { authorize, type Caller } from '@/shared/mocks/session'
+import { findMaterial } from '@/features/catalogs/materials/api/materials.db'
+import { findProcessTypeRow } from '@/features/catalogs/process-types/api/process-types.db'
+import { findSupplierRow } from '@/features/catalogs/suppliers/api/suppliers.db'
+import {
+  findPartRow,
+  nextInternalCode,
+  partsDb,
+  samePlanText,
+  toPart,
+  type PartRow,
+} from '@/features/parts/api/parts.db'
 import { findRequestRow } from '@/features/requests/api/requests.db'
-import type { CommercialConditionsInput, Discount, QuotationCreate, QuotationUpdate } from '../types/quotation'
+import type { CommercialConditionsInput, Discount, Part, QuotationCreate, QuotationUpdate } from '../types/quotation'
 import {
   addBusinessDays,
   findQuotationRow,
+  itemTotalCost,
+  linkDocuments,
+  partInUse,
   quotationCode,
   quotationsDb,
   requestStatus,
   todayInCordoba,
   toQuotation,
+  type ItemRow,
   type QuotationRow,
 } from './quotations.db'
 
 /**
  * MSW handlers de cotizaciones (CU-14 Registrar), según el contrato del
  * Sprint 3 (§3.12): crear, ver, modificar los datos generales, eliminar un
- * borrador y emitirlo. Y las condiciones comerciales (CU-14.3, §3.14). El listado (`GET /quotations`) y los responsables son
- * de HU-15.
+ * borrador y emitirlo. Las condiciones comerciales (CU-14.3, §3.14) y el alta,
+ * la modificación y la baja de ítems (CU-14.1, §3.13). El listado
+ * (`GET /quotations`) y los responsables son de HU-15.
  *
  * Lectura: `ERP` o `EC`. Escritura: `EC`, sobre cualquier borrador, sea o no
  * su responsable (D-73).
@@ -183,7 +199,678 @@ function findForWrite(request: Request, rawId: unknown): QuotationRow | Response
   return findQuotationRow(id) ?? notFound(request)
 }
 
+// ── Ítems (CU-14.1, §3.13) ─────────────────────────────────────────────
+//
+// El orden de las validaciones es el del contrato ("Orden de las
+// validaciones" del alta, el PATCH y la baja). Los mensajes marcados "(mock)"
+// no están en el contrato; los demás son los del contrato o, para los campos
+// de los componentes que el contrato resume con "…", los del prototipo 3.2.
+
+type Body = Record<string, unknown>
+
+const ITEM_MESSAGES = {
+  type: 'En este sprint solo se cotizan piezas individuales.',
+  descriptionMissing: 'Ingresá la descripción del ítem',
+  quantityMissing: 'Ingresá la cantidad',
+  quantityInvalid: 'La cantidad tiene que ser un número entero mayor a 0',
+  quantityTooBig: 'La cantidad puede ser de hasta 1.000.000', // (mock)
+  deliveryMissing: 'Ingresá el plazo de entrega',
+  deliveryInvalid: 'El plazo de entrega tiene que ser un número entero de días hábiles mayor a 0',
+  deliveryTooLong: 'El plazo de entrega puede ser de hasta 365 días hábiles', // (mock)
+  partMissing: 'Indicá la pieza del ítem', // (mock)
+  partMode: 'El modo de la pieza no es válido', // (mock)
+  partName: 'Ingresá el nombre de la pieza',
+  partDrawing: 'Ingresá el número de plano o indicá que la pieza no tiene plano',
+  partVariant: 'Describí en qué se diferencia la variante: sin esa descripción no se puede registrar',
+  partIdMissing: 'Elegí la pieza', // (mock)
+  variantWithoutBase: 'No hay una pieza con ese plano y revisión en la fábrica: no corresponde una variante.',
+  partOtherFactory: 'La pieza no es de la fábrica de la solicitud.',
+  partNotFound: 'La pieza no existe.',
+  materialMissing: 'El material es obligatorio: elegilo de la lista o registrá uno nuevo',
+  materialList: 'El ítem lleva un solo material',
+  materialNotFound: 'El material no existe.',
+  processTypeNotFound: 'El tipo de proceso no existe.',
+  supplierNotFound: 'El proveedor no existe.',
+  positive: 'Tiene que ser un número mayor a 0 (hasta dos decimales)',
+  unit: 'Elegí la unidad de medida',
+  documents: 'Alguno de los archivos no es de la solicitud de esta cotización.',
+  locked: 'El tipo de ítem y la pieza no se modifican',
+  unknownField: 'Campo no admitido', // (mock)
+  emptyPatch: 'Enviá al menos un campo para modificar.', // (mock)
+  partExists: 'Esa pieza ya existe en la fábrica: confirmá que el ítem corresponde a ella o registrá una variante nueva.',
+  drawingExists: 'Ese plano ya existe con otra revisión: indicá si es una revisión nueva.',
+  withoutCost: 'El ítem tiene que tener al menos un costo: el costo total da $ 0,00.',
+  itemNotFound: 'No se encontró el ítem solicitado.', // (mock)
+}
+
+const SUPPLIER_LABELS = { MATERIAL: 'Material', PROCESS: 'Tercerizado', PAINT: 'Pintura', REPLACEMENT: 'Repuesto' } as const
+type SupplierKind = keyof typeof SUPPLIER_LABELS
+
+const COMPONENT_ID_MESSAGES = {
+  ownProcesses: 'El ítem no tiene un proceso propio con ese número.',
+  outsourcedProcesses: 'El ítem no tiene un proceso tercerizado con ese número.', // (mock)
+  spareParts: 'El ítem no tiene un repuesto con ese número.', // (mock)
+}
+
+const MAX_QUANTITY = 1_000_000
+const MAX_DELIVERY_DAYS = 365
+const PART_LIMITS = { drawingNumber: 60, revision: 20, variant: 500, name: 120 }
+const PART_MODES = ['EXISTING', 'NEW', 'NEW_REVISION', 'NEW_VARIANT', 'NEW_WITHOUT_DRAWING'] as const
+
+/** Un campo de un componente: cómo se valida y qué dice si falta. */
+interface FieldSpec {
+  key: string
+  kind: 'ref' | 'text' | 'amount' | 'unit'
+  missing: string
+  max?: number
+  /** Para `ref`: a qué catálogo apunta. */
+  ref?: 'material' | 'processType' | 'supplier'
+}
+
+const text = (key: string, missing: string, max: number): FieldSpec => ({ key, kind: 'text', missing, max })
+const amount = (key: string, missing: string): FieldSpec => ({ key, kind: 'amount', missing })
+const supplier: FieldSpec = { key: 'supplierId', kind: 'ref', ref: 'supplier', missing: 'Elegí el proveedor' }
+
+const COMPONENTS = {
+  material: {
+    supplierType: 'MATERIAL',
+    fields: [
+      { key: 'materialId', kind: 'ref', ref: 'material', missing: ITEM_MESSAGES.materialMissing },
+      text('presentation', 'Ingresá la presentación', 100),
+      { key: 'unit', kind: 'unit', missing: ITEM_MESSAGES.unit },
+      supplier,
+      amount('quantity', 'Ingresá la cantidad'),
+      amount('unitPrice', 'Ingresá el precio'),
+    ] as FieldSpec[],
+  },
+  ownProcesses: {
+    supplierType: null,
+    fields: [
+      { key: 'processTypeId', kind: 'ref', ref: 'processType', missing: 'Elegí el tipo de proceso' },
+      text('description', 'Ingresá la descripción', 300),
+      amount('hoursPerUnit', 'Ingresá las horas por unidad'),
+      amount('hourlyRate', 'Ingresá el costo hora'),
+    ] as FieldSpec[],
+  },
+  outsourcedProcesses: {
+    supplierType: 'PROCESS',
+    fields: [
+      text('name', 'Ingresá el nombre', 100),
+      text('description', 'Ingresá la descripción', 300),
+      supplier,
+      amount('totalCost', 'Ingresá el costo total'),
+    ],
+  },
+  painting: {
+    supplierType: 'PAINT',
+    fields: [
+      text('paintType', 'Ingresá el tipo de pintura', 100),
+      supplier,
+      amount('liters', 'Ingresá los litros'),
+      amount('pricePerLiter', 'Ingresá el precio por litro'),
+      amount('hoursPerUnit', 'Ingresá las horas de pintado por unidad'),
+      amount('hourlyRate', 'Ingresá el precio hora'),
+    ],
+  },
+  spareParts: {
+    supplierType: 'REPLACEMENT',
+    fields: [
+      text('description', 'Ingresá la descripción', 200),
+      supplier,
+      amount('quantityPerUnit', 'Ingresá la cantidad por unidad'),
+      amount('unitPrice', 'Ingresá el precio unitario'),
+    ],
+  },
+} satisfies Record<string, { supplierType: SupplierKind | null; fields: FieldSpec[] }>
+
+type ComponentKey = keyof typeof COMPONENTS
+type ListKey = 'ownProcesses' | 'outsourcedProcesses' | 'spareParts'
+const LIST_KEYS: ListKey[] = ['ownProcesses', 'outsourcedProcesses', 'spareParts']
+
+const isObject = (value: unknown): value is Body => typeof value === 'object' && value !== null && !Array.isArray(value)
+const isPositiveInt = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value > 0
+const tooLong = (max: number) => `Admite hasta ${max} caracteres` // (mock)
+
+/**
+ * Paso 3 del orden: la forma de un componente, sin mirar la base. Con
+ * `partial`, solo los campos que llegan (material y pintura en el PATCH).
+ */
+function checkComponentShape(key: ComponentKey, value: Body, prefix: string, partial: boolean, errors: FieldError[]) {
+  const { fields } = COMPONENTS[key]
+  const allowed = new Set([...fields.map((f) => f.key), ...(LIST_KEYS.includes(key as ListKey) ? ['id'] : [])])
+  for (const extra of Object.keys(value).filter((k) => !allowed.has(k))) {
+    errors.push({ field: `${prefix}.${extra}`, message: ITEM_MESSAGES.unknownField })
+  }
+  for (const spec of fields) {
+    const raw = value[spec.key]
+    const field = `${prefix}.${spec.key}`
+    if (raw === undefined && partial) continue
+    if (raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === '')) {
+      errors.push({ field, message: spec.missing })
+    } else if (spec.kind === 'text') {
+      if (typeof raw !== 'string') errors.push({ field, message: spec.missing })
+      else if (raw.trim().length > spec.max!) errors.push({ field, message: tooLong(spec.max!) })
+    } else if (spec.kind === 'amount') {
+      if (!isValidRate(raw)) errors.push({ field, message: ITEM_MESSAGES.positive })
+    } else if (spec.kind === 'unit') {
+      if (raw !== 'KG' && raw !== 'M') errors.push({ field, message: ITEM_MESSAGES.unit })
+    } else if (!isPositiveInt(raw)) {
+      errors.push({ field, message: spec.missing })
+    }
+  }
+  if ('id' in value && !isPositiveInt(value.id)) errors.push({ field: `${prefix}.id`, message: ITEM_MESSAGES.unknownField })
+}
+
+/** Paso 6 del orden: que lo que nombra el componente exista (y el proveedor sea activo y del tipo). */
+function checkComponentRefs(key: ComponentKey, value: Body, prefix: string, errors: FieldError[]) {
+  const { fields, supplierType } = COMPONENTS[key]
+  for (const spec of fields) {
+    const raw = value[spec.key]
+    if (spec.kind !== 'ref' || !isPositiveInt(raw)) continue
+    const field = `${prefix}.${spec.key}`
+    if (spec.ref === 'material' && !findMaterial(raw)) errors.push({ field, message: ITEM_MESSAGES.materialNotFound })
+    if (spec.ref === 'processType' && !findProcessTypeRow(raw)) {
+      errors.push({ field, message: ITEM_MESSAGES.processTypeNotFound })
+    }
+    if (spec.ref === 'supplier') {
+      const found = findSupplierRow(raw)
+      if (!found) errors.push({ field, message: ITEM_MESSAGES.supplierNotFound })
+      else if (!found.active || found.supplierType !== supplierType) {
+        errors.push({ field, message: `El proveedor no es de tipo ${SUPPLIER_LABELS[supplierType!]}.` })
+      }
+    }
+  }
+}
+
+/** La forma de `part` en el alta (paso 3). */
+function checkPartShape(part: unknown, errors: FieldError[]) {
+  if (!isObject(part)) {
+    errors.push({ field: 'part', message: ITEM_MESSAGES.partMissing })
+    return
+  }
+  const mode = part.mode as (typeof PART_MODES)[number]
+  if (!PART_MODES.includes(mode)) {
+    errors.push({ field: 'part.mode', message: ITEM_MESSAGES.partMode })
+    return
+  }
+  if (mode === 'EXISTING') {
+    if (!isPositiveInt(part.partId)) errors.push({ field: 'part.partId', message: ITEM_MESSAGES.partIdMissing })
+    return
+  }
+  const blankText = (value: unknown) => typeof value !== 'string' || value.trim() === ''
+  if (blankText(part.name)) errors.push({ field: 'part.name', message: ITEM_MESSAGES.partName })
+  if (mode !== 'NEW_WITHOUT_DRAWING' && blankText(part.drawingNumber)) {
+    errors.push({ field: 'part.drawingNumber', message: ITEM_MESSAGES.partDrawing })
+  }
+  if (mode === 'NEW_VARIANT' && blankText(part.variant)) {
+    errors.push({ field: 'part.variant', message: ITEM_MESSAGES.partVariant })
+  }
+  for (const [key, max] of Object.entries(PART_LIMITS)) {
+    const value = part[key]
+    if (typeof value === 'string' && value.trim().length > max) errors.push({ field: `part.${key}`, message: tooLong(max) })
+  }
+}
+
+/** `description`, `quantity` y `deliveryDays`. Con `partial`, solo los que llegan. */
+function checkItemData(body: Body, partial: boolean, errors: FieldError[]) {
+  if (!partial || body.description !== undefined) {
+    const description = body.description
+    if (typeof description !== 'string' || description.trim() === '') {
+      errors.push({ field: 'description', message: ITEM_MESSAGES.descriptionMissing })
+    } else if (description.trim().length > 300) errors.push({ field: 'description', message: tooLong(300) })
+  }
+  if (!partial || body.quantity !== undefined) {
+    if (isMissing(body.quantity)) errors.push({ field: 'quantity', message: ITEM_MESSAGES.quantityMissing })
+    else if (!isPositiveInt(body.quantity)) errors.push({ field: 'quantity', message: ITEM_MESSAGES.quantityInvalid })
+    else if (body.quantity > MAX_QUANTITY) errors.push({ field: 'quantity', message: ITEM_MESSAGES.quantityTooBig })
+  }
+  if (!partial || body.deliveryDays !== undefined) {
+    if (isMissing(body.deliveryDays)) errors.push({ field: 'deliveryDays', message: ITEM_MESSAGES.deliveryMissing })
+    else if (!isPositiveInt(body.deliveryDays)) errors.push({ field: 'deliveryDays', message: ITEM_MESSAGES.deliveryInvalid })
+    else if (body.deliveryDays > MAX_DELIVERY_DAYS) {
+      errors.push({ field: 'deliveryDays', message: ITEM_MESSAGES.deliveryTooLong })
+    }
+  }
+}
+
+/** Las listas de componentes y `documentIds` (forma). */
+function checkLists(body: Body, errors: FieldError[]) {
+  for (const key of LIST_KEYS) {
+    const list = body[key]
+    if (list === undefined) continue
+    if (!Array.isArray(list)) {
+      errors.push({ field: key, message: ITEM_MESSAGES.unknownField })
+      continue
+    }
+    list.forEach((element, index) => {
+      const prefix = `${key}[${index}]`
+      if (!isObject(element)) errors.push({ field: prefix, message: ITEM_MESSAGES.unknownField })
+      else checkComponentShape(key, element, prefix, false, errors)
+    })
+  }
+  const documentIds = body.documentIds
+  if (documentIds !== undefined && (!Array.isArray(documentIds) || documentIds.some((id) => typeof id !== 'string'))) {
+    errors.push({ field: 'documentIds', message: ITEM_MESSAGES.documents })
+  }
+}
+
+const ITEM_CREATE_KEYS = [
+  'type', 'part', 'description', 'quantity', 'deliveryDays', 'documentIds',
+  'material', 'ownProcesses', 'outsourcedProcesses', 'painting', 'spareParts',
+]
+
+/** Paso 3 del alta: todo lo que se valida sin mirar la base. */
+function checkCreateShape(body: Body): FieldError[] {
+  const errors: FieldError[] = []
+  for (const extra of Object.keys(body).filter((k) => !ITEM_CREATE_KEYS.includes(k))) {
+    errors.push({ field: extra, message: ITEM_MESSAGES.unknownField })
+  }
+  if (body.type !== 'SINGLE_PART') errors.push({ field: 'type', message: ITEM_MESSAGES.type })
+  checkPartShape(body.part, errors)
+  checkItemData(body, false, errors)
+  if (Array.isArray(body.material)) errors.push({ field: 'material', message: ITEM_MESSAGES.materialList })
+  else if (!isObject(body.material)) errors.push({ field: 'material', message: ITEM_MESSAGES.materialMissing })
+  else checkComponentShape('material', body.material, 'material', false, errors)
+  if (body.painting !== undefined && body.painting !== null) {
+    if (!isObject(body.painting)) errors.push({ field: 'painting', message: ITEM_MESSAGES.unknownField })
+    else checkComponentShape('painting', body.painting, 'painting', false, errors)
+  }
+  checkLists(body, errors)
+  return errors
+}
+
+const PATCH_KEYS = [
+  'description', 'quantity', 'deliveryDays', 'documentIds',
+  'material', 'ownProcesses', 'outsourcedProcesses', 'painting', 'spareParts',
+]
+
+/** Paso 3 del PATCH: además de lo del alta, el cuerpo vacío, `type`, `part` y `material: null`. */
+function checkPatchShape(body: Body): FieldError[] {
+  const errors: FieldError[] = []
+  if (body.type !== undefined) errors.push({ field: 'type', message: ITEM_MESSAGES.locked })
+  if (body.part !== undefined) errors.push({ field: 'part', message: ITEM_MESSAGES.locked })
+  for (const extra of Object.keys(body).filter((k) => !PATCH_KEYS.includes(k) && k !== 'type' && k !== 'part')) {
+    errors.push({ field: extra, message: ITEM_MESSAGES.unknownField })
+  }
+  checkItemData(body, true, errors)
+  if (body.material === null) errors.push({ field: 'material', message: ITEM_MESSAGES.materialMissing })
+  else if (Array.isArray(body.material)) errors.push({ field: 'material', message: ITEM_MESSAGES.materialList })
+  else if (body.material !== undefined) {
+    if (!isObject(body.material)) errors.push({ field: 'material', message: ITEM_MESSAGES.materialMissing })
+    else checkComponentShape('material', body.material, 'material', true, errors)
+  }
+  if (body.painting !== undefined && body.painting !== null) {
+    if (!isObject(body.painting)) errors.push({ field: 'painting', message: ITEM_MESSAGES.unknownField })
+    else checkComponentShape('painting', body.painting, 'painting', true, errors)
+  }
+  checkLists(body, errors)
+  return errors
+}
+
+/** Paso 6: referencias de los componentes y archivos de la solicitud. */
+function checkRefs(body: Body, row: QuotationRow, errors: FieldError[]) {
+  if (isObject(body.material)) checkComponentRefs('material', body.material, 'material', errors)
+  if (isObject(body.painting)) checkComponentRefs('painting', body.painting, 'painting', errors)
+  for (const key of LIST_KEYS) {
+    ;((body[key] as Body[] | undefined) ?? []).forEach((element, index) =>
+      checkComponentRefs(key, element, `${key}[${index}]`, errors),
+    )
+  }
+  // Un archivo que no existe, de otra solicitud o sin confirmar se rechaza igual (§3.13).
+  const requestDocuments = findRequestRow(row.requestId)?.documents ?? []
+  const documentIds = (body.documentIds as string[] | undefined) ?? []
+  if (documentIds.some((id) => !requestDocuments.some((doc) => doc.id === id))) {
+    errors.push({ field: 'documentIds', message: ITEM_MESSAGES.documents })
+  }
+}
+
+/** "P-450 rev. B", "P-450 rev. B (variante)" u "OXY-0001", como en los mensajes del contrato. */
+function partLabel(part: Part): string {
+  if (!part.drawingNumber) return part.internalCode ?? part.name
+  return part.drawingNumber + (part.revision ? ` rev. ${part.revision}` : '')
+}
+
+/** Paso 7: un archivo que ya es de otra pieza. */
+function fileConflict(request: Request, row: QuotationRow, documentIds: string[], partId: number | null) {
+  const documents = findRequestRow(row.requestId)?.documents ?? []
+  for (const id of documentIds) {
+    const owner = partsDb.fileParts.get(id)
+    if (owner === undefined || owner === partId) continue
+    const doc = documents.find((d) => d.id === id)!
+    const ownerPart = findPartRow(owner)
+    const message = `El archivo «${doc.fileName}» ya es de la pieza ${ownerPart ? partLabel(ownerPart) : ''}: no se puede vincular a otra.`
+    return apiError(request, 409, message, {
+      code: 'FILE_BELONGS_TO_OTHER_PART',
+      details: [{ field: 'documentIds', message }],
+    })
+  }
+  return null
+}
+
+const factoryOf = (row: QuotationRow) => findRequestRow(row.requestId)!.factory.id
+
+/** Paso 6 de la pieza: la pieza elegida existe y es de la fábrica; la variante tiene su pieza base. */
+function checkPartRefs(part: Body, row: QuotationRow, errors: FieldError[]): PartRow | undefined {
+  const factoryId = factoryOf(row)
+  if (part.mode === 'EXISTING') {
+    const found = findPartRow(part.partId as number)
+    if (!found) errors.push({ field: 'part.partId', message: ITEM_MESSAGES.partNotFound })
+    else if (found.factoryId !== factoryId) errors.push({ field: 'part.partId', message: ITEM_MESSAGES.partOtherFactory })
+    return found
+  }
+  if (part.mode === 'NEW_VARIANT') {
+    const base = partsDb.parts.some(
+      (p) =>
+        p.factoryId === factoryId &&
+        samePlanText(p.drawingNumber, part.drawingNumber as string) &&
+        samePlanText(p.revision, (part.revision as string | null | undefined) ?? null),
+    )
+    if (!base) errors.push({ field: 'part.mode', message: ITEM_MESSAGES.variantWithoutBase })
+  }
+  return undefined
+}
+
+/** Paso 7 de la pieza: `PART_ALREADY_EXISTS` o `PART_DRAWING_EXISTS`. */
+function partConflict(request: Request, part: Body, row: QuotationRow) {
+  if (part.mode === 'EXISTING' || part.mode === 'NEW_WITHOUT_DRAWING') return null
+  const factoryId = factoryOf(row)
+  const revision = (part.revision as string | null | undefined) ?? null
+  const samePlan = partsDb.parts.filter(
+    (p) => p.factoryId === factoryId && p.drawingNumber !== null && samePlanText(p.drawingNumber, part.drawingNumber as string),
+  )
+  const sameRevision = samePlan.filter((p) => samePlanText(p.revision, revision))
+  const variant = part.mode === 'NEW_VARIANT' ? (part.variant as string) : null
+  const exists =
+    part.mode === 'NEW_VARIANT'
+      ? sameRevision.some((p) => samePlanText(p.variant, variant))
+      : sameRevision.length > 0 && (part.mode === 'NEW_REVISION' || sameRevision.some((p) => p.variant === null))
+  if (exists) {
+    return apiError(request, 409, ITEM_MESSAGES.partExists, {
+      code: 'PART_ALREADY_EXISTS',
+      details: [{ field: 'part.drawingNumber', message: ITEM_MESSAGES.partExists }],
+    })
+  }
+  if (part.mode === 'NEW' && samePlan.length > 0) {
+    return apiError(request, 409, ITEM_MESSAGES.drawingExists, {
+      code: 'PART_DRAWING_EXISTS',
+      details: [{ field: 'part.mode', message: ITEM_MESSAGES.drawingExists }],
+    })
+  }
+  return null
+}
+
+const trimmed = (value: unknown) => (typeof value === 'string' ? value.trim() : value)
+const supplierRef = (id: number) => ({ id, legalName: findSupplierRow(id)!.legalName })
+
+function toMaterial(body: Body): ItemRow['material'] {
+  const material = findMaterial(body.materialId as number)!
+  return {
+    materialId: material.id,
+    name: material.name,
+    quality: material.quality,
+    presentation: trimmed(body.presentation) as string,
+    unit: body.unit as 'KG' | 'M',
+    supplier: supplierRef(body.supplierId as number),
+    quantity: body.quantity as number,
+    unitPrice: body.unitPrice as number,
+  }
+}
+
+function toOwnProcess(body: Body, id: number): ItemRow['ownProcesses'][number] {
+  const type = findProcessTypeRow(body.processTypeId as number)!.processType
+  return {
+    id,
+    processTypeId: type.id,
+    processTypeName: type.name,
+    description: trimmed(body.description) as string,
+    hoursPerUnit: body.hoursPerUnit as number,
+    hourlyRate: body.hourlyRate as number,
+  }
+}
+
+function toOutsourced(body: Body, id: number): ItemRow['outsourcedProcesses'][number] {
+  return {
+    id,
+    name: trimmed(body.name) as string,
+    description: trimmed(body.description) as string,
+    supplier: supplierRef(body.supplierId as number),
+    totalCost: body.totalCost as number,
+  }
+}
+
+function toPainting(body: Body): NonNullable<ItemRow['painting']> {
+  return {
+    paintType: trimmed(body.paintType) as string,
+    supplier: supplierRef(body.supplierId as number),
+    liters: body.liters as number,
+    pricePerLiter: body.pricePerLiter as number,
+    hoursPerUnit: body.hoursPerUnit as number,
+    hourlyRate: body.hourlyRate as number,
+  }
+}
+
+function toSparePart(body: Body, id: number): ItemRow['spareParts'][number] {
+  return {
+    id,
+    description: trimmed(body.description) as string,
+    supplier: supplierRef(body.supplierId as number),
+    quantityPerUnit: body.quantityPerUnit as number,
+    unitPrice: body.unitPrice as number,
+  }
+}
+
+const BUILDERS = { ownProcesses: toOwnProcess, outsourcedProcesses: toOutsourced, spareParts: toSparePart }
+
+/**
+ * La lista completa que tiene que quedar (D-95): con `id` modifica ese
+ * componente, sin `id` es nuevo y toma el número siguiente; los que no
+ * figuran se eliminan. Los números no se reutilizan.
+ */
+function mergeList<K extends ListKey>(key: K, list: Body[], it: ItemRow): ItemRow[K] {
+  let last = it.lastComponentIds[key]
+  const merged = list.map((element) => {
+    const id = isPositiveInt(element.id) ? element.id : ++last
+    return BUILDERS[key](element, id)
+  }) as ItemRow[K]
+  it.lastComponentIds[key] = last
+  return merged
+}
+
+const documentNames = (row: QuotationRow, ids: string[]) => {
+  const documents = findRequestRow(row.requestId)?.documents ?? []
+  return ids.map((id) => documents.find((d) => d.id === id)!.fileName)
+}
+
+function withoutCost(request: Request) {
+  return apiError(request, 422, ITEM_MESSAGES.withoutCost, { code: 'ITEM_WITHOUT_COST' })
+}
+
+function readItemId(request: Request, raw: unknown) {
+  return readPathId(request, raw, 'itemId', 'El identificador del ítem no es válido.')
+}
+
+function itemNotFound(request: Request) {
+  return apiError(request, 404, ITEM_MESSAGES.itemNotFound, { code: 'QUOTATION_ITEM_NOT_FOUND' })
+}
+
+/** La pieza nueva del alta, en la fábrica de la solicitud. */
+function createPart(part: Body, row: QuotationRow): PartRow {
+  const factoryId = factoryOf(row)
+  const withoutDrawing = part.mode === 'NEW_WITHOUT_DRAWING'
+  const created: PartRow = {
+    id: partsDb.nextId++,
+    factoryId,
+    drawingNumber: withoutDrawing ? null : ((trimmed(part.drawingNumber) as string) ?? null),
+    revision: withoutDrawing ? null : ((trimmed(part.revision) as string) || null),
+    variant: part.mode === 'NEW_VARIANT' ? (trimmed(part.variant) as string) : null,
+    internalCode: withoutDrawing ? nextInternalCode(factoryId) : null,
+    name: trimmed(part.name) as string,
+  }
+  partsDb.parts.push(created)
+  return created
+}
+
+const itemHandlers = [
+  http.post('/api/quotations/:quotationId/items', async ({ request, params }) => {
+    const caller = authorize(request, WRITE_ROLES)
+    if (caller instanceof Response) return caller
+    const id = readId(request, params.quotationId)
+    if (id instanceof Response) return id
+
+    const body = (await request.json()) as Body
+    const shapeErrors = checkCreateShape(body)
+    if (shapeErrors.length > 0) return validationError(request, shapeErrors)
+
+    const row = findQuotationRow(id)
+    if (!row) return notFound(request)
+    if (row.status !== 'DRAFT') return notDraft(request, 'La cotización ya fue emitida: solo se cargan ítems en un borrador.')
+
+    const part = body.part as Body
+    const refErrors: FieldError[] = []
+    const existing = checkPartRefs(part, row, refErrors)
+    checkRefs(body, row, refErrors)
+    if (refErrors.length > 0) return validationError(request, refErrors)
+
+    // Si coinciden, gana el conflicto de la pieza (§3.13, paso 7).
+    const conflict = partConflict(request, part, row)
+    if (conflict) return conflict
+    const documentIds = (body.documentIds as string[] | undefined) ?? []
+    const files = fileConflict(request, row, documentIds, existing?.id ?? null)
+    if (files) return files
+
+    const lists = {
+      ownProcesses: ((body.ownProcesses as Body[] | undefined) ?? []).map((p, i) => toOwnProcess(p, i + 1)),
+      outsourcedProcesses: ((body.outsourcedProcesses as Body[] | undefined) ?? []).map((p, i) => toOutsourced(p, i + 1)),
+      spareParts: ((body.spareParts as Body[] | undefined) ?? []).map((p, i) => toSparePart(p, i + 1)),
+    }
+    const candidate = {
+      quantity: body.quantity as number,
+      material: toMaterial(body.material as Body),
+      painting: isObject(body.painting) ? toPainting(body.painting) : null,
+      ...lists,
+    }
+    if (itemTotalCost(candidate) === 0) return withoutCost(request)
+
+    const partRow = existing ?? createPart(part, row)
+    const it: ItemRow = {
+      id: quotationsDb.nextItemId++,
+      part: toPart(partRow),
+      description: (body.description as string).trim(),
+      deliveryDays: body.deliveryDays as number,
+      documentNames: documentNames(row, documentIds),
+      ...candidate,
+      lastComponentIds: {
+        ownProcesses: lists.ownProcesses.length,
+        outsourcedProcesses: lists.outsourcedProcesses.length,
+        spareParts: lists.spareParts.length,
+      },
+      discount: null,
+    }
+    row.items.push(it)
+    linkDocuments(row, it)
+    return HttpResponse.json(toQuotation(row, true), { status: 201 })
+  }),
+
+  http.patch('/api/quotations/:quotationId/items/:itemId', async ({ request, params }) => {
+    const caller = authorize(request, WRITE_ROLES)
+    if (caller instanceof Response) return caller
+    const id = readId(request, params.quotationId)
+    if (id instanceof Response) return id
+    const itemId = readItemId(request, params.itemId)
+    if (itemId instanceof Response) return itemId
+
+    const body = (await request.json()) as Body
+    if (!isObject(body) || Object.values(body).every((value) => value === undefined)) {
+      return validationError(request, [], ITEM_MESSAGES.emptyPatch)
+    }
+    const shapeErrors = checkPatchShape(body)
+    if (shapeErrors.length > 0) return validationError(request, shapeErrors)
+
+    const row = findQuotationRow(id)
+    if (!row) return notFound(request)
+    const it = row.items.find((candidate) => candidate.id === itemId)
+    if (!it) return itemNotFound(request)
+    if (row.status !== 'DRAFT') return notDraft(request, 'La cotización ya fue emitida: solo se modifican ítems de un borrador.')
+
+    const refErrors: FieldError[] = []
+    checkRefs(body, row, refErrors)
+    for (const key of LIST_KEYS) {
+      ;((body[key] as Body[] | undefined) ?? []).forEach((element, index) => {
+        if (isPositiveInt(element.id) && !it[key].some((component) => component.id === element.id)) {
+          refErrors.push({ field: `${key}[${index}].id`, message: COMPONENT_ID_MESSAGES[key] })
+        }
+      })
+    }
+    // Pintura nueva: tiene que traer todos sus campos, como en el alta (paso 6).
+    if (isObject(body.painting) && !it.painting) checkComponentShape('painting', body.painting, 'painting', false, refErrors)
+    if (refErrors.length > 0) return validationError(request, refErrors)
+
+    const documentIds = body.documentIds as string[] | undefined
+    if (documentIds) {
+      const files = fileConflict(request, row, documentIds, it.part.id)
+      if (files) return files
+    }
+
+    // Se arma el ítem modificado aparte: todo el PATCH se aplica junto o nada.
+    const next: ItemRow = { ...it, lastComponentIds: { ...it.lastComponentIds } }
+    if (body.description !== undefined) next.description = (body.description as string).trim()
+    if (body.quantity !== undefined) next.quantity = body.quantity as number
+    if (body.deliveryDays !== undefined) next.deliveryDays = body.deliveryDays as number
+    if (isObject(body.material)) next.material = toMaterial({ ...materialBody(it), ...body.material })
+    if (body.painting === null) next.painting = null
+    else if (isObject(body.painting)) next.painting = toPainting({ ...paintingBody(it), ...body.painting })
+    for (const key of LIST_KEYS) {
+      const list = body[key] as Body[] | undefined
+      if (list) (next as unknown as Record<ListKey, unknown>)[key] = mergeList(key, list, next)
+    }
+    if (documentIds) next.documentNames = documentNames(row, documentIds)
+    if (itemTotalCost(next) === 0) return withoutCost(request)
+
+    row.items = row.items.map((candidate) => (candidate.id === it.id ? next : candidate))
+    linkDocuments(row, next)
+    return HttpResponse.json(toQuotation(row, true))
+  }),
+
+  http.delete('/api/quotations/:quotationId/items/:itemId', ({ request, params }) => {
+    const caller = authorize(request, WRITE_ROLES)
+    if (caller instanceof Response) return caller
+    const id = readId(request, params.quotationId)
+    if (id instanceof Response) return id
+    const itemId = readItemId(request, params.itemId)
+    if (itemId instanceof Response) return itemId
+
+    const row = findQuotationRow(id)
+    if (!row) return notFound(request)
+    const it = row.items.find((candidate) => candidate.id === itemId)
+    if (!it) return itemNotFound(request)
+    if (row.status !== 'DRAFT') return notDraft(request, 'La cotización ya fue emitida: solo se eliminan ítems de un borrador.')
+
+    // Los demás se renumeran solos (la posición es el orden en la lista).
+    row.items = row.items.filter((candidate) => candidate.id !== it.id)
+    // Si la pieza no figura en ningún otro ítem, se elimina y sus archivos quedan sin pieza (RN47).
+    if (!partInUse(it.part.id)) {
+      partsDb.parts = partsDb.parts.filter((p) => p.id !== it.part.id)
+      for (const [fileId, partId] of partsDb.fileParts) if (partId === it.part.id) partsDb.fileParts.delete(fileId)
+    }
+    return new HttpResponse(null, { status: 204 })
+  }),
+]
+
+/** El material guardado, con la forma del cuerpo, para completar un PATCH parcial. */
+function materialBody(it: ItemRow): Body {
+  const { materialId, presentation, unit, supplier: materialSupplier, quantity, unitPrice } = it.material
+  return { materialId, presentation, unit, supplierId: materialSupplier.id, quantity, unitPrice }
+}
+
+/** La pintura guardada, con la forma del cuerpo, para completar un PATCH parcial. */
+function paintingBody(it: ItemRow): Body {
+  if (!it.painting) return {}
+  const { paintType, supplier: paintSupplier, liters, pricePerLiter, hoursPerUnit, hourlyRate } = it.painting
+  return { paintType, supplierId: paintSupplier.id, liters, pricePerLiter, hoursPerUnit, hourlyRate }
+}
+
 export const quotationHandlers = [
+  ...itemHandlers,
   http.post('/api/quotations', async ({ request }) => {
     const caller = authorize(request, WRITE_ROLES)
     if (caller instanceof Response) return caller

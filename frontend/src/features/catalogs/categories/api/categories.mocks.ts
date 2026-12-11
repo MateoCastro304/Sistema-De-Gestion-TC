@@ -40,7 +40,7 @@ function invalidName(request: Request, name: string | undefined) {
 
 /** Fábricas activas que usan el rubro: con alguna, la baja responde 409. */
 function activeFactoriesOf(categoryId: number) {
-  return customersDb.factories.filter((f) => f.isActive && f.categoryId === String(categoryId))
+  return customersDb.factories.filter((f) => f.active && f.categoryId === String(categoryId))
 }
 
 export const categoryHandlers = [
@@ -130,7 +130,7 @@ export const categoryHandlers = [
         request,
         409,
         `No es posible dar de baja el rubro: existen ${inUse.length} fábricas activas asociadas. Reasignelas antes de continuar`,
-        { extra: { factories: inUse.map((f) => ({ id: Number(f.id), name: f.name })) } },
+        { extra: { factories: inUse.map((f) => ({ id: Number(f.id), name: f.legalName })) } },
       )
     }
     // Baja lógica: el rubro queda, con active: false, y deja de listarse.

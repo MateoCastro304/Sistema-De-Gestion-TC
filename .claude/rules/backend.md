@@ -36,7 +36,9 @@ el hook lo informa y se corrige en el momento. `node .claude/hooks/fronteras.mjs
 backend. Los desvíos que ya existían están en `.claude/hooks/desvios-conocidos.json`, que solo se achica.
 
 - **(hook F1) Ningún import del `core` de otro subsistema.** Entre subsistemas solo se pasa por puerto + ACL. Un
-  módulo exporta únicamente casos de uso, nunca repositorios ni entidades.
+  módulo exporta únicamente casos de uso, nunca repositorios ni entidades. La única otra importación permitida
+  es la de un módulo: `infrastructure/<x>.module.ts` importa la clase `…Module` del `infrastructure/` del otro
+  subsistema, sin alias, `*` ni `default`.
 - **(hook F2) `core/domain` no importa** NestJS, Prisma, class-validator ni nada de `application` o
   `infrastructure`.
 - **(hook F3) `core/application` no importa** `infrastructure`, `http` ni excepciones HTTP de NestJS
@@ -77,10 +79,14 @@ backend. Los desvíos que ya existían están en `.claude/hooks/desvios-conocido
 
 ## Errores
 
-- **Errores de dominio sin HTTP.** Extienden `DomainError` o `DomainValidationError`
-  (`shared/domain/errors/`) y llevan el `code` del catálogo del contrato y un `message` **en español**
-  (se muestra en el frontend). Su traducción a HTTP se agrega en el filtro del módulo. No se suman filtros
-  `@Catch()` que capturan todo.
+- **Errores de dominio sin HTTP.** Extienden una familia de `shared/domain/errors/` (`ValidationError`,
+  `NotFoundError`, `ConflictError`, `BusinessRuleError`) y llevan el `code` del catálogo del contrato y un
+  `message` **en español** (se muestra en el frontend). Las familias las traduce a HTTP el filtro global
+  (`shared/http/filters/`): un módulo nuevo no agrega filtro propio ni `@Catch()` que capture todo. Los
+  filtros por módulo que ya existen siguen como están, y sus errores no se migran de paso. Un filtro de
+  controller tiene prioridad sobre el global: si un error de familia sale por un controller con filtro propio
+  (como `QuotingDomainErrorFilter`), su `code` se agrega a ese filtro con el status de su familia
+  (`docs/arquitectura/backend.md`, "Convivencia con los filtros de módulo").
 - **Orden de los chequeos:** 401 → 400 de forma (pipe) → 403 → 404 → 409/422 → 400 de contenido.
   **Un pedido rechazado no escribe nada.**
 - **Si el permiso no depende del recurso**, se chequea antes de leerlo: 403 antes que 404.

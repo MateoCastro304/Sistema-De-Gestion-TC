@@ -83,11 +83,18 @@ const CATEGORY_BY_EXTENSION: Record<string, FileCategory> = {
 
 let fileSeq = 1
 
+/** Cómo quedó el procesamiento de un archivo de la semilla (§3.15, DTC-245). */
+interface SeedPreview {
+  status?: RequestDocument['status']
+  hasPrintable?: boolean
+}
+
 /**
- * Un archivo de la semilla. El mock no genera vistas previas: todos quedan
- * `NO_PREVIEW`, sin miniatura (las vistas son de §3.15, fuera de esta HU).
+ * Un archivo de la semilla. Por defecto ya está procesado (`READY`). La
+ * miniatura no se guarda: el mock de archivos (`files.db.ts`) arma una URL
+ * "firmada" nueva en cada respuesta (D-84).
  */
-const file = (type: DocumentType, fileName: string, kb: number): RequestDocument => {
+const file = (type: DocumentType, fileName: string, kb: number, preview: SeedPreview = {}): RequestDocument => {
   const extension = fileName.split('.').pop()!.toLowerCase()
   return {
     id: `00000000-0000-4000-8000-${String(fileSeq++).padStart(12, '0')}`,
@@ -96,17 +103,17 @@ const file = (type: DocumentType, fileName: string, kb: number): RequestDocument
     fileName,
     extension,
     sizeBytes: kb * 1024,
-    status: 'NO_PREVIEW',
+    status: preview.status ?? 'READY',
     thumbnailUrl: null,
-    hasPrintable: false,
+    hasPrintable: preview.hasPrintable ?? false,
     partId: null,
   }
 }
 
-const pdf = (name: string, kb: number) => file('REQUEST_PDF', name, kb)
-const drawing = (name: string, kb: number) => file('DRAWING', name, kb)
-const photo = (name: string, kb: number) => file('PATTERN_PHOTO', name, kb)
-const model3d = (name: string, kb: number) => file('MODEL_3D', name, kb)
+const pdf = (name: string, kb: number, preview?: SeedPreview) => file('REQUEST_PDF', name, kb, preview)
+const drawing = (name: string, kb: number, preview?: SeedPreview) => file('DRAWING', name, kb, preview)
+const photo = (name: string, kb: number, preview?: SeedPreview) => file('PATTERN_PHOTO', name, kb, preview)
+const model3d = (name: string, kb: number, preview?: SeedPreview) => file('MODEL_3D', name, kb, preview)
 
 /** Hora de Córdoba (UTC−3) pasada a UTC, como guarda las fechas el backend. */
 const cordobaToUtc = (date: string, time: string) => new Date(`${date}T${time}:00.000-03:00`).toISOString()
@@ -149,15 +156,23 @@ export const requestsDb = {
       [], '11:30', FPAZ),
     request(121, '2026-11-13', MANAGERS.martin, FACTORIES.oxycam, 'OC-2026-131',
       'Camisa para bomba de extracción. Envían el plano en AutoCAD y en PDF.',
-      [drawing('P-4501 Camisa bomba.dwg', 720), drawing('P-4501 Camisa bomba.pdf', 1250)],
+      // DTC-245: el PDF todavía se está procesando (pasa a READY a la segunda consulta de
+      // `GET /files/{id}`) y el STEP es el modelo del escenario 13 de la task, sin PDF imprimible.
+      [
+        drawing('P-4501 Camisa bomba.dwg', 720),
+        drawing('P-4501 Camisa bomba.pdf', 1250, { status: 'PROCESSING' }),
+        model3d('P-4501 Camisa bomba.step', 3900),
+      ],
       '09:15', FPAZ, 1),
     request(120, '2026-11-10', MANAGERS.martin, FACTORIES.oxycam, 'OC-2026-125',
       'Bridas ciegas de 4" para cabezal de pozo (plano P-450 rev. B) y tapas de inspección sin plano.',
-      [drawing('P-450 rev B Brida ciega.pdf', 950), photo('tapa-inspeccion.png', 2400), model3d('brida-p450.step', 4300)],
+      // DTC-245: el STEP tiene PDF imprimible.
+      [drawing('P-450 rev B Brida ciega.pdf', 950), photo('tapa-inspeccion.png', 2400), model3d('brida-p450.step', 4300, { hasPrintable: true })],
       '15:12', FPAZ, 2),
     request(119, '2026-10-20', MANAGERS.martin, FACTORIES.oxycam, 'OC-2026-102',
       'Bridas ciegas de 4" según plano P-450 rev. A.',
-      [drawing('P-450 rev A Brida ciega.pdf', 930)],
+      // DTC-245: la conversión falló.
+      [drawing('P-450 rev A Brida ciega.pdf', 930, { status: 'NO_PREVIEW' })],
       '10:05', FPAZ, 1),
     request(118, '2026-10-15', MANAGERS.martin, FACTORIES.oxycam, 'OC-2026-098',
       'Bujes de bronce a partir de pieza patrón y ejes porta buje según plano.',
@@ -169,7 +184,8 @@ export const requestsDb = {
       '14:20', FPAZ, 1),
     request(116, '2026-11-16', MANAGERS.valeria, FACTORIES.lacteos, 'LS-2290',
       'Rodillos de cinta para la línea de envasado de sachets.',
-      [pdf('Pedido LS-2290.pdf', 210)],
+      // DTC-245: la conversión falló (un borrador, COT-116-1, con un archivo sin vista previa).
+      [pdf('Pedido LS-2290.pdf', 210, { status: 'NO_PREVIEW' })],
       '16:48', DCASTRO, 1),
     request(115, '2026-09-30', MANAGERS.gustavo, FACTORIES.tecnovial, '',
       'Soporte de motor para cinta. El cliente lo resolvió internamente.',

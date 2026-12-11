@@ -25,4 +25,7 @@ export const casosCierre = [
   ['frontend: archivo nuevo después de verificar', stop(), 'bloquea', 'cierre-front-archivo-nuevo'],
   ['tocó las dos áreas y solo verificó backend', stop(), 'bloquea', 'cierre-ambas-solo-back'],
   ['tocó las dos áreas y verificó las dos', stop(), 'permite', 'cierre-ambas-verificadas'],
+  // Frontend: commitear lo verificado no invalida la marca; borrar un archivo, sí.
+  ['frontend: commiteó lo verificado', stop(), 'permite', 'cierre-front-commit-despues'],
+  ['frontend: borró un archivo después de verificar', stop(), 'bloquea', 'cierre-front-archivo-borrado'],
 ];
