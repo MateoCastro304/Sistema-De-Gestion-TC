@@ -2639,7 +2639,7 @@ propone, no se edita sola; las migraciones las corrés vos.
 | --- | --- | --- | --- | --- | --- | --- |
 | AUD-01 | | | | | | |
 | AUD-02 | | | | | | |
-| AUD-03 | | | | | | |
+| AUD-03 | Aceptado | Mateo Montovani | PR #2 (`4ddbc22`) | Sí (2026-12-10): el PR a `develop` disparó los 5 jobs, todos en verde; primera ejecución de `backend-integration` y `docker-build` | Pendiente (falta la pregunta de control) | Decisión del equipo: PRs livianos hacia `develop` con la CI obligatoria y sin aprobaciones. Falta la regla en GitHub (admin: `config-repo-pendiente.md`) y documentar el flujo en `CONTRIBUTING`. |
 | AUD-04 | | | | | | |
 | AUD-05 | | | | | | |
 | AUD-06 | | | | | | |
