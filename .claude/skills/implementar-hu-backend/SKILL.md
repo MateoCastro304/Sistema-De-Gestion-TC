@@ -20,7 +20,7 @@ y cada archivo tiene un solo dueño:
 | Archivo | Dueño |
 | --- | --- |
 | `escenarios.md` | analista-spec (los hooks impiden que lo edites) |
-| `tests.md`, `progreso.md` | vos |
+| `tests.md`, `progreso.md`, `cotejo-jira.md` | vos |
 | `revision.md` | revisor-hu |
 | `backend/test/**/*.int.spec.ts`, `backend/test/shared/**` | autor-tests, desde que se aprueba el plan |
 
@@ -40,7 +40,7 @@ mensaje. Nunca le contás al revisor por qué hiciste cada cosa: dejaría de ser
    `node scripts/lib/fuentes.mjs hu <nn>` y `node scripts/lib/fuentes.mjs contrato`.
 2. **Si la HU no existe**, ⏸ pedile al desarrollador que la cargue en
    `docs/dominio/historias-de-usuario/sprint<n>/hu-<nn>-<slug>.md` y terminá. No armes una HU desde el CU,
-   desde Jira ni desde otra fuente.
+   desde Jira ni desde otra fuente: Jira se usa para **cotejar** la HU (0.5), nunca para suplir una que falta.
 3. Si existe `.claude/plans/HU-<nn>/progreso.md`, leelo y retomá en el paso que indica. Si estaba
    `esperando-aprobacion`, repetí el último corte y esperá: no avances solo.
 4. Si no existe, creá `progreso.md` desde la plantilla (`Estado: especificacion`, `Plan aprobado: no`, rama,
@@ -52,6 +52,39 @@ mensaje. Nunca le contás al revisor por qué hiciste cada cosa: dejaría de ser
    `progreso.md`.
 6. Mirá el estado del entorno que informó el inicio de la sesión (o `node scripts/init.mjs --check`). Si el
    backend está apagado, pedile `make dev-up` al desarrollador antes del primer paso que verifica.
+
+## 0.5. Cotejo de la HU con Jira
+
+La HU de `docs/` y su tarea de Jira tienen que decir lo mismo. Se coteja **antes** de especificar: si
+difieren, los escenarios saldrían de una fuente vieja.
+
+1. Sacá el id de la línea 3 de la HU (`**Jira:** DTC-xx · **Sprint:** <n>`). Si dice `sin historia propia`,
+   no hay nada que cotejar: seguí con A.
+2. Traé la tarea con `getJiraIssue` (`summary`, `description` y el sprint, con
+   `responseContentFormat: "markdown"`). Los criterios de aceptación están en la **descripción**.
+   - Si el conector de Atlassian no está disponible o no está autorizado, ⏸ pedile al desarrollador que
+     conecte Jira y terminá el turno (`Estado: esperando-usuario: conexión con Jira`). No sigas con A.
+3. Compará, normalizando el formato (mayúsculas, tildes, espacios, viñetas, numeración: **no** son
+   diferencias): el título, la historia (Como / Quiero / Para), el sprint y **cada criterio de aceptación**
+   (que estén todos y que digan lo mismo).
+4. Si coinciden: anotá `Cotejo con Jira: ok (<fecha>)` en la bitácora de `progreso.md` y seguí con A.
+5. Si difieren, ⏸ **frená** y escribí `.claude/plans/HU-<nn>/cotejo-jira.md` con la plantilla
+   `.claude/skills/implementar-hu-backend/plantillas/cotejo-jira.md`: una fila por diferencia con el campo,
+   qué dice cada lado (citado), la causa probable y la resolución que proponés.
+
+   | Causa | Resolución que propone |
+   | --- | --- |
+   | Ya decidido en el contrato vigente o en una `D-xx` | Gana el contrato: se alinean los dos lados a él |
+   | Jira atrasado | Actualizar Jira, con el texto exacto redactado |
+   | `docs/` atrasado | Actualizar la HU; es normativa, la autoriza el desarrollador |
+   | Conflicto sustantivo (un límite, un rol, un estado, un mensaje, un alcance) | Lo decide el Product Owner: pregunta redactada y registro en `docs/seguimiento/inconsistencias-documentales.md` |
+
+   Decide el desarrollador. Recién con su decisión aplicás: en `docs/` con su confirmación; en Jira
+   (`editJiraIssue`) **pidiendo confirmación explícita campo por campo**, nunca en lote ni por iniciativa
+   propia. Después volvés a cotejar y seguís con A. `Estado: esperando-usuario: cotejo con Jira`.
+
+Si la HU de frontend ya dejó un `cotejo-jira.md` vigente (misma HU, sin cambios en la HU ni en Jira), no se
+repite: se cita y se sigue.
 
 ## A. Especificación
 

@@ -10,7 +10,8 @@ Se leen bajo demanda; no se asume su contenido ni se copian acá.
 
 | Qué | Dónde |
 | --- | --- |
-| Historias de usuario | `docs/dominio/historias-de-usuario/**/hu-<nn>-*.md` (HU-nn = CU-nn; el id de Jira, DTC-xx, está en la HU). Jira no se consulta |
+| Historias de usuario | `docs/dominio/historias-de-usuario/**/hu-<nn>-*.md` (HU-nn = CU-nn; el id de Jira, DTC-xx, está en la línea 3 de la HU) |
+| Espejo de la HU en Jira | La tarea `DTC-xx` del sprint: sus criterios de aceptación están en la **descripción**. Se **coteja** con la HU al arrancarla (fase 0.5 de los skills) y las dos tienen que decir lo mismo. No se arma una HU desde Jira |
 | Casos de uso, reglas, estados, permisos | `docs/dominio/` (`04-actores-y-casos-de-uso.md`, `02-reglas-de-negocio.md`, `06-maquinas-de-estado.md`, `07-matriz-rbac.md`, `Matriz de permisos.md`) |
 | Contrato de la API | **el vigente**: `docs/api-contract/API_CONTRACT_SPRINT_<n>.md` con el `<n>` más alto. El OpenAPI (`docs/api-contract/openapi/`) no se consulta |
 | Arquitectura del backend | `docs/arquitectura/backend.md` (anatomía del subsistema, errores, nombres, desvíos conocidos) |
@@ -81,6 +82,8 @@ desarrollador lo pide.
 ## Cuándo se frena y se pregunta
 
 - La HU, el CU y el contrato no coinciden, o falta un dato.
+- La HU de `docs/` y su tarea de Jira no coinciden: se frena, se propone una resolución por diferencia y
+  decide el desarrollador (lo que es del Product Owner se escala con la pregunta redactada).
 - Una decisión contradice un ADR, `docs/arquitectura/backend.md` o `docs/arquitectura/frontend.md`.
 - El contrato y el prototipo no coinciden en una pantalla y el contrato no lo resolvió (§8).
 - No está claro qué subsistema es el dueño de algo, o haría falta un subsistema o una tabla nueva.

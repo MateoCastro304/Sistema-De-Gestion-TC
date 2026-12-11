@@ -340,7 +340,9 @@ Todo en Node (`.mjs`) sin dependencias: funciona igual en Windows, Linux y macOS
 - **Contrato vigente:** el `docs/api-contract/API_CONTRACT_SPRINT_<n>.md` con el `<n>` más alto (comparado
   como número: 10 > 9). Cuando sale el contrato de un sprint nuevo, el harness lo toma solo.
 - **HU:** se buscan por `docs/dominio/historias-de-usuario/**/hu-<nn>-*.md`, en cualquier carpeta de sprint.
-  Jira no se consulta: el id (`DTC-xx`) está en la HU.
+  El id de Jira (`DTC-xx`) está en la línea 3 de la HU, y con él se **coteja** la HU contra su tarea de Jira
+  al arrancarla (fase 0.5 de los skills): las dos tienen que decir lo mismo. Si difieren, se frena y el
+  dictamen va a `.claude/plans/HU-<nn>/cotejo-jira.md`. Una HU que falta no se arma desde Jira.
 - **Qué subsistemas, features o mocks existen:** no se listan; la IA lo verifica en `backend/src/` y
   `frontend/src/`.
 - **OpenAPI** (`docs/api-contract/openapi/`): no es fuente de verdad; manda el contrato `.md` vigente. Los
