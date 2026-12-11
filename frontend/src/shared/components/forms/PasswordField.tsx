@@ -6,7 +6,7 @@ interface PasswordFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>,
   id: string
   label: string
   error?: string
-  /** Se ve en claro. Los campos de un mismo formulario lo comparten, como en el prototipo. */
+  /** Se ve en claro. Lo maneja el formulario: en el alta de usuario lo comparten los dos campos; en "Cambiar contraseña", cada campo tiene el suyo. */
   visible: boolean
   onToggleVisible: () => void
   /** Si llega, muestra el botón "Generar" (sólo en "Contraseña"). */
@@ -20,7 +20,8 @@ interface PasswordFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>,
  * Campo de contraseña con el ojo para mostrarla u ocultarla y, opcionalmente,
  * "Generar". Lo usan el alta de usuario y "Cambiar contraseña". El rótulo del
  * ojo es "Mostrar contraseña", así que no choca con buscar el campo por
- * "Contraseña".
+ * "Contraseña". El ojo queda fuera del orden de Tab, que pasa de un campo al
+ * siguiente; se usa con el mouse.
  */
 export function PasswordField({
   id,
@@ -54,6 +55,7 @@ export function PasswordField({
           <button
             type="button"
             className="password-field__toggle"
+            tabIndex={-1}
             aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
             aria-pressed={visible}
             onClick={onToggleVisible}

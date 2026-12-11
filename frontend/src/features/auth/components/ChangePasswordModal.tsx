@@ -23,6 +23,14 @@ const API_FIELDS = new Set<string>(['currentPassword', 'newPassword'])
 /** Los `code` del contrato que marcan un campo de esta ventana. */
 const FIELD_ERROR_CODES = new Set<string>(['VALIDATION_ERROR', 'INVALID_CURRENT_PASSWORD', 'PASSWORD_REUSED'])
 
+type PasswordInput = keyof ChangePasswordFormValues
+
+const ALL_HIDDEN: Record<PasswordInput, boolean> = {
+  currentPassword: false,
+  newPassword: false,
+  newPasswordConfirmation: false,
+}
+
 interface ChangePasswordModalProps {
   open: boolean
   onClose: () => void
@@ -35,8 +43,8 @@ interface ChangePasswordModalProps {
 export function ChangePasswordModal({ open, onClose }: ChangePasswordModalProps) {
   const showToast = useToast()
   const change = useChangePassword()
-  // El ojo es uno solo para los tres campos, como en el prototipo.
-  const [visible, setVisible] = useState(false)
+  // Cada campo tiene su ojo: muestra u oculta solo esa contraseña.
+  const [visible, setVisible] = useState<Record<PasswordInput, boolean>>(ALL_HIDDEN)
 
   const {
     register,
@@ -57,7 +65,7 @@ export function ChangePasswordModal({ open, onClose }: ChangePasswordModalProps)
 
   // Al cerrarse vuelve a ocultar las contraseñas para la próxima vez.
   const close = () => {
-    setVisible(false)
+    setVisible(ALL_HIDDEN)
     onClose()
   }
 
@@ -79,6 +87,9 @@ export function ChangePasswordModal({ open, onClose }: ChangePasswordModalProps)
           showToast('error', 'No se pudo cambiar la contraseña.')
           return
         }
+        // La sesión ya estaba cerrada (por ejemplo, cambiaron la contraseña
+        // desde otro equipo): http llevó al ingreso, no hay nada que avisar.
+        if (error.isSessionEnd) return
         // 400 VALIDATION_ERROR, INVALID_CURRENT_PASSWORD y PASSWORD_REUSED
         // dicen en `details` qué campo marcar, con el mensaje para el usuario.
         const fieldErrors = error.code && FIELD_ERROR_CODES.has(error.code)
@@ -100,7 +111,8 @@ export function ChangePasswordModal({ open, onClose }: ChangePasswordModalProps)
     })
   })
 
-  const toggleVisible = () => setVisible((value) => !value)
+  const toggleVisible = (field: PasswordInput) => () =>
+    setVisible((current) => ({ ...current, [field]: !current[field] }))
 
   return (
     <Modal
@@ -128,8 +140,8 @@ export function ChangePasswordModal({ open, onClose }: ChangePasswordModalProps)
           placeholder="Tu contraseña de hoy"
           autoComplete="current-password"
           autoFocus
-          visible={visible}
-          onToggleVisible={toggleVisible}
+          visible={visible.currentPassword}
+          onToggleVisible={toggleVisible('currentPassword')}
           error={errors.currentPassword?.message}
           {...register('currentPassword')}
         />
@@ -138,8 +150,8 @@ export function ChangePasswordModal({ open, onClose }: ChangePasswordModalProps)
           label="Nueva contraseña"
           required
           placeholder="Mínimo 8 caracteres y un número"
-          visible={visible}
-          onToggleVisible={toggleVisible}
+          visible={visible.newPassword}
+          onToggleVisible={toggleVisible('newPassword')}
           error={errors.newPassword?.message}
           {...register('newPassword')}
         />
@@ -148,8 +160,8 @@ export function ChangePasswordModal({ open, onClose }: ChangePasswordModalProps)
           label="Repetir nueva contraseña"
           required
           placeholder="Escribila de nuevo"
-          visible={visible}
-          onToggleVisible={toggleVisible}
+          visible={visible.newPasswordConfirmation}
+          onToggleVisible={toggleVisible('newPasswordConfirmation')}
           error={confirmationError}
           {...register('newPasswordConfirmation')}
         />

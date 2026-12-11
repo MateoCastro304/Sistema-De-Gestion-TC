@@ -104,9 +104,14 @@ interface RetriableConfig extends InternalAxiosRequestConfig {
     retried?: boolean
 }
 
-/** Los errores de /auth los maneja quien llama (el ingreso, el arranque). */
+/**
+ * Los errores del ingreso y del arranque (refresh) los maneja quien llama.
+ * Cambiar contraseña y cerrar sesión se hacen con la sesión abierta: si ya la
+ * cerraron desde otro lado (por ejemplo, otro equipo cambió la contraseña),
+ * su 401 lleva al ingreso como el de cualquier otra petición.
+ */
 function isSessionEndpoint(url: string | undefined): boolean {
-    return url?.startsWith('/auth/') ?? false
+    return url === '/auth/login' || url === '/auth/refresh'
 }
 
 // ── Cliente ──────────────────────────────────────────────────────────────
@@ -149,7 +154,7 @@ http.interceptors.response.use(
         }
 
         // Sesión terminada: al ingreso
-        if (apiError.code === 'SESSION_EXPIRED' || apiError.code === 'UNAUTHENTICATED') {
+        if (apiError.isSessionEnd) {
             sessionHandlers.onSessionEnd(apiError)
         }
         throw apiError

@@ -24,6 +24,10 @@ Mocks → tests → pantalla.
 | 9 | Revisión independiente | `revision-front.md` | veredicto del revisor-front | ✅ | 2026-12-08 |
 | 9a | Corrección de la revisión (punto 7): `frontend-mocks.md` (endpoint `/auth/change-password` y `authorize` con `ROLE_ORDER` para "cualquier rol"); fila 18 de `tests-front.md` con su describe; repetir 6-8 en lo que aplique (verificación rápida) y revisión | `docs/arquitectura/frontend-mocks.md`, `.claude/plans/HU-54/tests-front.md` | `verificar.mjs --front --rapido` y veredicto del revisor-front | ✅ | 2026-12-08 |
 | 10 | Cierre | `.claude/plans/HU-54/**` | — | ✅ | 2026-12-08 |
+| 11 | Observación 1: el modal no se cierra al seleccionar texto y soltar afuera | `shared/components/ui/Modal.tsx` | E2E de la observación | ✅ | 2026-12-11 |
+| 12 | Observaciones 1.1 y 1.2: un ojo por campo y Tab de campo en campo | `features/auth/components/ChangePasswordModal.tsx`, `shared/components/forms/PasswordField.tsx` | E2E de las observaciones | ✅ | 2026-12-11 |
+| 13 | Observación 1.3: con la sesión cerrada desde otro equipo, cambiar contraseña y cerrar sesión llevan al ingreso | `shared/api/http.ts`, `shared/api/ApiError.ts` (`isSessionEnd`), `ChangePasswordModal.tsx`, `app/layouts/UserMenu.tsx`, `e2e/support/session.ts` (`closedElsewhere`) | E2E de la observación | ✅ | 2026-12-11 |
+| 14 | Docs | `docs/arquitectura/frontend-shared.md`, `docs/testing/pruebas-frontend.md`, `features/auth/README.md`, `tests-front.md` | relectura | ✅ | 2026-12-11 |
 
 Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
@@ -34,9 +38,11 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-07 — Paso 6 ampliado: "Sí, sumar styles.css" (acciones del menú de usuario como en el prototipo: bloque con borde, hover gris y rojo solo en "Cerrar sesión").
 - 2026-12-08 — Paso 7: "Con 1 worker aparte" (se corre verificar.mjs --front y, si falla por timeouts, toda la suite con `npx playwright test --workers=1`; no se toca el harness).
 
+- 2026-12-11 — Observaciones de un compañero (1, 1.1, 1.2, 1.3): "lo que dice el comentario de mi compañero"; sobre el ojo pidió uno por campo. Plan aprobado: "Aprobado"; "arreglalas rápido" (pasos 11-15 sin corte entre ellos).
+
 ## Pendientes
 
-- Fuera de la HU: `verificar.mjs --front` (y `--e2e`) falla por timeouts en `page.goto` con los workers por defecto; con `npx playwright test --workers=1` pasa la suite entera (167/167). Decidir si `verificar.mjs` admite limitar workers (es harness).
+- Ninguno. `verificar.mjs` ya admite `--workers <n>` (commit 961d56f).
 
 ## Bitácora
 
@@ -53,3 +59,4 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-08 — Paso 9: revisor-front → requiere cambios: 1 punto (7, `frontend-mocks.md` desactualizado). Propuesto el paso 9a.
 - 2026-12-08 — Paso 9a: `frontend-mocks.md` (endpoint y `ROLE_ORDER`) y fila 18 de tests-front. verificar --front --rapido ✅. Segunda revisión del revisor-front: lista para cerrar.
 - 2026-12-08 — Paso 10: cierre. 12 E2E en verde, 5 escenarios sin test (backend), 4 ya cubiertos. Sin commit.
+- 2026-12-11 — Pasos 11-14: observaciones del equipo. El modal cierra solo si el click empieza y termina en el fondo; un ojo por campo en "Cambiar contraseña" (el alta de usuario sigue con uno compartido); el ojo queda fuera del orden de Tab; `http` solo deja afuera `/auth/login` y `/auth/refresh`, así cambiar contraseña y cerrar sesión con la sesión cerrada desde otro equipo llevan al ingreso sin toast (`ApiError.isSessionEnd`). 5 E2E nuevos (17 en total). `e2e/auth` con 1 worker: 39/40; falló "refresh token ya fue reemplazado" con la página en blanco al arrancar (carga en frío). Corrido solo, pasa en la base y en esta rama (2/2).

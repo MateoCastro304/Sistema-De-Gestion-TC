@@ -48,7 +48,7 @@ Nada (informe del autor-e2e, paso 2).
 
 | | Previsto | Real |
 | --- | --- | --- |
-| Tests E2E | 12 | 12 |
+| Tests E2E | 12 | 12 (+5 por las observaciones del equipo: 17) |
 | Escenarios sin test (—) | 5 | 5 |
 | Ya cubiertos (→) | 4 | 4 |
 
@@ -57,3 +57,14 @@ Nada (informe del autor-e2e, paso 2).
 - Hecha en el paso 6 (navegador, mocks): menú con "Cambiar contraseña" y la ventana como el prototipo.
 
 - Ojito de mostrar/ocultar en los tres campos y el aviso en vivo de "no coinciden" mientras se escribe.
+
+## Observaciones del equipo (2026-12-11)
+
+Describe `[DTC-214][CU-54] Cambiar contraseña: uso de la ventana y otras sesiones` y `… Cerrar sesión con la sesión cerrada desde otro lado`, en el mismo archivo:
+
+| Observación | Test |
+| --- | --- |
+| 1. Seleccionar texto y soltar afuera cerraba la ventana | "seleccionar texto adentro y soltar el mouse afuera no cierra la ventana; un click en el fondo sí" |
+| 1.1. Un ojo por campo | "cada ojo muestra solo su contraseña" |
+| 1.2. Tab al siguiente campo, no al ojo | "Tab pasa de un campo al siguiente sin detenerse en el ojo" |
+| 1.3. Otra sesión cambió la contraseña: la próxima petición lleva al ingreso | "si cambiaron la contraseña desde otra sesión, al enviar lleva al ingreso" y "cerrar sesión lleva al ingreso aunque la sesión ya no exista" (`changeSession(page, { closedElsewhere: true })`). En el mock, `POST /auth/logout` responde `204` aunque no haya sesión, así que el segundo test no ejercita el `401` del logout; el real lo cubre la regla de `http` |

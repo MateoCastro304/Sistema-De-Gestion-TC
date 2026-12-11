@@ -1,6 +1,6 @@
 import { expect, test, toast } from '../../support/fixtures'
 import { ROUTES } from '../../support/routes'
-import { DEMO_PASSWORD } from '../../support/session'
+import { changeSession, DEMO_PASSWORD } from '../../support/session'
 import type { Page } from '@playwright/test'
 
 /**
@@ -158,6 +158,81 @@ test.describe('[DTC-214][CU-54] Cambiar contraseña', { tag: '@sprint3' }, () =>
       dialog(page).getByText('La nueva contraseña tiene que ser distinta de la actual. Elegí otra.'),
     ).toBeVisible()
     await expect(dialog(page)).toBeVisible()
+  })
+})
+
+/** Observaciones del equipo sobre la ventana y sobre otra sesión abierta del mismo usuario. */
+test.describe('[DTC-214][CU-54] Cambiar contraseña: uso de la ventana y otras sesiones', { tag: '@sprint3' }, () => {
+  test.use({ sessionUser: 'fpaz' })
+
+  const loginHeading = (page: Page) => page.getByRole('heading', { name: 'Ingresar' })
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto(ROUTES.home)
+    await openChangePassword(page)
+  })
+
+  test('seleccionar texto adentro y soltar el mouse afuera no cierra la ventana; un click en el fondo sí', async ({
+    page,
+  }) => {
+    const field = dialog(page).getByLabel('Contraseña actual', { exact: true })
+    await field.fill(DEMO_PASSWORD)
+    const box = await field.boundingBox()
+    if (!box) throw new Error('El campo no está en pantalla')
+
+    await page.mouse.move(box.x + box.width - 10, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(5, 5, { steps: 5 })
+    await page.mouse.up()
+    await expect(dialog(page)).toBeVisible()
+
+    await page.mouse.click(5, 5)
+    await expect(dialog(page)).toHaveCount(0)
+  })
+
+  test('cada ojo muestra solo su contraseña', async ({ page }) => {
+    const form = dialog(page)
+    const current = form.getByLabel('Contraseña actual', { exact: true })
+    const next = form.getByLabel('Nueva contraseña', { exact: true })
+    const repeat = form.getByLabel('Repetir nueva contraseña', { exact: true })
+
+    // Los ojos van en el orden de los campos: actual, nueva y repetir.
+    await form.getByRole('button', { name: 'Mostrar contraseña' }).nth(1).click()
+    await expect(next).toHaveAttribute('type', 'text')
+    await expect(current).toHaveAttribute('type', 'password')
+    await expect(repeat).toHaveAttribute('type', 'password')
+
+    await form.getByRole('button', { name: 'Ocultar contraseña' }).click()
+    await expect(next).toHaveAttribute('type', 'password')
+  })
+
+  test('Tab pasa de un campo al siguiente sin detenerse en el ojo', async ({ page }) => {
+    const form = dialog(page)
+    await form.getByLabel('Contraseña actual', { exact: true }).focus()
+    await page.keyboard.press('Tab')
+    await expect(form.getByLabel('Nueva contraseña', { exact: true })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(form.getByLabel('Repetir nueva contraseña', { exact: true })).toBeFocused()
+  })
+
+  test('si cambiaron la contraseña desde otra sesión, al enviar lleva al ingreso', async ({ page }) => {
+    await changeSession(page, { closedElsewhere: true })
+    await submitChange(page, DEMO_PASSWORD, NEW_PASSWORD)
+    await expect(loginHeading(page)).toBeVisible()
+    await expect(toast(page, 'La autenticación es requerida.')).toHaveCount(0)
+  })
+})
+
+test.describe('[DTC-214][CU-54] Cerrar sesión con la sesión cerrada desde otro lado', { tag: '@sprint3' }, () => {
+  test.use({ sessionUser: 'fpaz' })
+
+  test('cerrar sesión lleva al ingreso aunque la sesión ya no exista', async ({ page }) => {
+    await page.goto(ROUTES.home)
+    await expect(page.getByRole('button', { name: 'Menú de usuario' })).toBeVisible()
+    await changeSession(page, { closedElsewhere: true })
+    await page.getByRole('button', { name: 'Menú de usuario' }).click()
+    await page.getByRole('button', { name: 'Cerrar sesión' }).click()
+    await expect(page.getByRole('heading', { name: 'Ingresar' })).toBeVisible()
   })
 })
 

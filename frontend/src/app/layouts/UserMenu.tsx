@@ -26,6 +26,8 @@ export function UserMenu({ dirty }: { dirty: boolean }) {
     try {
       await logout()
     } catch (error) {
+      // Ya la habían cerrado desde otro lado: http llevó al ingreso.
+      if (isApiError(error) && error.isSessionEnd) return
       // La sesión sigue abierta (por ejemplo, sin red): se avisa.
       setClosing(false)
       setConfirming(false)
