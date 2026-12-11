@@ -2333,11 +2333,11 @@ Cambios de menos de una hora cada uno, con buen impacto:
 
 | # | Cambio | Hallazgo | Archivo(s) |
 | --- | --- | --- | --- |
-| 1 | `pull_request: [develop, main]`, `workflow_dispatch`, `cancel-in-progress` solo en PR | AUD-03 | `ci.yaml` |
-| 2 | Arreglar el inicio rápido (`make dev-env`) y quitar el comentario de plantilla | AUD-09 | `README.md` |
+| 1 | ~~`pull_request: [develop, main]`~~, `workflow_dispatch`, ~~`cancel-in-progress` solo en PR~~ Hecho el 2026-12-10 (PR #2), salvo `workflow_dispatch` | AUD-03 | `ci.yaml` |
+| 2 | ~~Arreglar el inicio rápido (`make dev-env`) y quitar el comentario de plantilla~~ Hecho el 2026-12-08 (`ad1c0ae`) | AUD-09 | `README.md` |
 | 3 | Publicar puertos de dev en `127.0.0.1` | AUD-06 | `docker-compose.dev.yaml` |
 | 4 | `extra_hosts: host.docker.internal:host-gateway` | AUD-07 | `docker-compose.dev.yaml` |
-| 5 | Documentar `TRUST_PROXY` y demás variables | AUD-04 | `.env.example`, README de Docker |
+| 5 | ~~Documentar `TRUST_PROXY` y demás variables~~ Hecho el 2026-12-10 en `.env.example`; falta la tabla del README de Docker | AUD-04 | `.env.example`, README de Docker |
 | 6 | Proyecto propio para test (`-p torneria-test`) | AUD-10 | `Makefile` |
 | 7 | Actualizar G2 + caso de prueba que lea el Makefile (pide confirmación) | AUD-08 | `.claude/hooks/` |
 | 8 | Quitar `backend-test-module` de `.PHONY`, validar `name` en `migrate-create` | AUD-20 | `Makefile` |
@@ -2345,8 +2345,8 @@ Cambios de menos de una hora cada uno, con buen impacto:
 | 10 | Arreglar links rotos y la ruta de `docs/openapi/` en la plantilla de PR | AUD-19 | docs |
 | 11 | `.nvmrc` + `engines` | AUD-21 | raíz, `package.json` |
 | 12 | Declarar `dotenv` | AUD-23 | `backend/package.json` |
-| 13 | Migración que califica `public.unaccent` en `immutable_unaccent` + `REINDEX` (la generás y aplicás vos) | AUD-34 | migración nueva |
-| 14 | `git config core.autocrlf false` y reescribir los 36 archivos con CRLF | AUD-35 | tu clon |
+| 13 | ~~Migración que califica `public.unaccent` en `immutable_unaccent` + `REINDEX` (la generás y aplicás vos)~~ Hecho el 2026-12-10 (`b2a2113`) | AUD-34 | migración nueva |
+| 14 | ~~`git config core.autocrlf false` y reescribir los 36 archivos con CRLF~~ Hecho el 2026-12-08 en el clon del responsable de DevOps; cada clon de Windows lo aplica (`SETUP.md`) | AUD-35 | tu clon |
 | 15 | Arreglar los 50 links rotos (siete causas, Anexo F.4) | AUD-36 | docs |
 | 16 | Borrar las 5 ramas remotas ya mergeadas | AUD-33 | GitHub |
 | 17 | ~~Aplicar la actualización del backlog~~ Hecho el 2026-12-08 | AUD-28 | `backlog-devops.md` |
@@ -2639,8 +2639,8 @@ propone, no se edita sola; las migraciones las corrés vos.
 | --- | --- | --- | --- | --- | --- | --- |
 | AUD-01 | | | | | | |
 | AUD-02 | | | | | | |
-| AUD-03 | Aceptado | Mateo Montovani | PR #2 (`4ddbc22`) | Sí (2026-12-10): el PR a `develop` disparó los 5 jobs, todos en verde; primera ejecución de `backend-integration` y `docker-build` | Pendiente (falta la pregunta de control) | Decisión del equipo: PRs livianos hacia `develop` con la CI obligatoria y sin aprobaciones. Falta la regla en GitHub (admin: `config-repo-pendiente.md`) y documentar el flujo en `CONTRIBUTING`. |
-| AUD-04 | | | | | | |
+| AUD-03 | Aceptado | Mateo Montovani | PR #2 (`4ddbc22`) | Sí (2026-12-10): el PR a `develop` disparó los 5 jobs, todos en verde; primera ejecución de `backend-integration` y `docker-build` | Pendiente (falta la pregunta de control) | Decisión del equipo: PRs livianos hacia `develop` con la CI obligatoria y sin aprobaciones. Flujo documentado en `CONTRIBUTING` (PR #4): a `develop` mergea el autor con la CI en verde; a `main` solo el PO o el Scrum Master. Falta la regla en GitHub (admin: `config-repo-pendiente.md`) y `workflow_dispatch`. |
+| AUD-04 | Aceptado | Mateo Montovani | `fix/trust-proxy-env` | Sí (2026-12-10): login fallido por nginx registrado con la IP del host (`172.18.0.1`) en vez de la de nginx (`172.18.0.7`) | Sí (explicó el bloqueo de cuentas sin `TRUST_PROXY` y la falsificación de IP si se confía en todo el header) | Las 13 variables documentadas en `infrastructure/docker/.env.example`. Pendiente: test de paridad con `env.validation.ts` (con AUD-40) y tabla del README de Docker. |
 | AUD-05 | | | | | | |
 | AUD-06 | | | | | | |
 | AUD-07 | | | | | | |
@@ -2664,7 +2664,7 @@ propone, no se edita sola; las migraciones las corrés vos.
 | AUD-25 | | | | | | |
 | AUD-26 | | | | | | |
 | AUD-27 | | | | | | |
-| AUD-28 | | | | | | |
+| AUD-28 | Aceptado | Mateo Montovani | — | Sí (2026-12-08) | | Backlog revisado ítem por ítem contra el código, renombrado a `devops/backlog-devops.md`; ADR de despliegue renumerado a ADR-017. |
 | AUD-29 | | | | | | |
 | AUD-30 | | | | | | |
 | AUD-31 | | | | | | |
