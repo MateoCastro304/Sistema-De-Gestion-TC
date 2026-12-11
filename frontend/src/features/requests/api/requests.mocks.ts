@@ -6,14 +6,36 @@ import { authorize } from '@/shared/mocks/session'
 import { requestQuotationSummaries, requestStatus } from '@/features/quotations/api/quotations.db'
 import { presentFile } from '@/features/files/api/files.db'
 import type { QuotationRequest } from '../types/request'
-import { findRequestRow, personName } from './requests.db'
+import { findRequestRow, personName, type RequestRow } from './requests.db'
 
 /**
  * MSW handlers de solicitudes de cotización, según el contrato del Sprint 3
- * (§3.11). Por ahora solo `GET /quotation-requests/{id}`, que usa la
- * cotización (CU-14, escenarios 2 y 3). El alta, el listado y los
- * encargados de cotización son de HU-13.
+ * (§3.11): `GET /quotation-requests/{id}`, que usa la cotización (CU-14,
+ * escenarios 2 y 3). El alta, el listado, los encargados de cotización y la
+ * subida de la documentación (HU-13) están en `quotation-requests.mocks.ts`.
  */
+
+/** La solicitud como la devuelve la API (§3.11): estado, cotizaciones y archivos calculados. */
+export function toQuotationRequest(row: RequestRow): QuotationRequest {
+  return {
+    id: row.id,
+    number: row.id,
+    code: `COT-${row.id}`,
+    status: requestStatus(row.id),
+    requestDate: row.requestDate,
+    customerReference: row.customerReference,
+    description: row.description,
+    manager: row.manager,
+    factory: row.factory,
+    assignee: personName(row.assigneeUserId),
+    documents: row.documents.map(presentFile),
+    quotations: requestQuotationSummaries(row.id),
+    dismissal: row.dismissal
+      ? { date: row.dismissal.date, reason: row.dismissal.reason, by: personName(row.dismissal.byUserId) }
+      : null,
+    createdAt: row.createdAt,
+  }
+}
 
 export const requestHandlers = [
   http.get('/api/quotation-requests/:requestId', ({ request, params }) => {
@@ -27,24 +49,6 @@ export const requestHandlers = [
       return apiError(request, 404, 'No se encontró la solicitud de cotización.', { code: 'QUOTATION_REQUEST_NOT_FOUND' })
     }
 
-    const body: QuotationRequest = {
-      id: row.id,
-      number: row.id,
-      code: `COT-${row.id}`,
-      status: requestStatus(row.id),
-      requestDate: row.requestDate,
-      customerReference: row.customerReference,
-      description: row.description,
-      manager: row.manager,
-      factory: row.factory,
-      assignee: personName(row.assigneeUserId),
-      documents: row.documents.map(presentFile),
-      quotations: requestQuotationSummaries(row.id),
-      dismissal: row.dismissal
-        ? { date: row.dismissal.date, reason: row.dismissal.reason, by: personName(row.dismissal.byUserId) }
-        : null,
-      createdAt: row.createdAt,
-    }
-    return HttpResponse.json(body)
+    return HttpResponse.json(toQuotationRequest(row))
   }),
 ]

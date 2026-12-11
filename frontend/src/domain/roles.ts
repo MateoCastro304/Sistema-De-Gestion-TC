@@ -65,8 +65,10 @@ export const MODULE_ROLES = {
   users: ['AS'],
   processTypes: ['AT', 'EC'],
   materials: ['AT', 'EC'],
-  // Sprint 3
+  // Sprint 3: las solicitudes las leen el ERP y el EC (`quotationRequests`); las
+  // registra solo el ERP (`requestsCreate`, contrato vigente, §3.11 y "Matriz por recurso").
   quotationRequests: ['ERP', 'EC'],
+  requestsCreate: ['ERP'],
   quotations: ['ERP', 'EC'],
   /** Crear, modificar, eliminar y emitir cotizaciones (escritura de `/quotations`). */
   quoting: ['EC'],

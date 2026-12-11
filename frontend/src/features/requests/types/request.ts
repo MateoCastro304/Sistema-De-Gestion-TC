@@ -68,15 +68,15 @@ export interface QuotationRequest {
     id: string
     firstName: string
     lastName: string
-    mail: string
-    phone: string
+    mail: string | null
+    phone: string | null
     active: boolean
   }
   factory: {
     id: string
     legalName: string
     code: string
-    cuit: string
+    cuit: string | null
     categoryName: string
     paymentTerms: string | null
     active: boolean

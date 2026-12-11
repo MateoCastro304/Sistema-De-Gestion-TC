@@ -29,6 +29,10 @@ export const ROUTES = {
   processTypes: '/catalogos/tipos-de-proceso',
   newProcessType: '/catalogos/tipos-de-proceso/nuevo',
   materials: '/catalogos/materiales',
+
+  // Sprint 3 (propuestas)
+  requests: '/solicitudes',
+  newRequest: '/solicitudes/nueva',
 } as const
 
 export const detail = {

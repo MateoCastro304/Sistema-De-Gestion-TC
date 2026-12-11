@@ -10,6 +10,7 @@ import { userHandlers } from '@/features/catalogs/users/api/users.mocks'
 import { processTypeHandlers } from '@/features/catalogs/process-types/api/process-types.mocks'
 import { materialHandlers } from '@/features/catalogs/materials/api/materials.mocks'
 import { requestHandlers } from '@/features/requests/api/requests.mocks'
+import { quotationRequestHandlers } from '@/features/requests/api/quotation-requests.mocks'
 import { quotationHandlers } from '@/features/quotations/api/quotations.mocks'
 import { partHandlers } from '@/features/parts/api/parts.mocks'
 import { fileHandlers } from '@/features/files/api/files.mocks'
@@ -80,6 +81,7 @@ export const handlers = [
   ...materialHandlers,
   // Sprint 3
   ...requestHandlers,
+  ...quotationRequestHandlers,
   ...quotationHandlers,
   ...fileHandlers,
 ]

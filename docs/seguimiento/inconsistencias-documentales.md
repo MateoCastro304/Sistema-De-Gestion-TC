@@ -40,6 +40,7 @@ Diferencias entre documentos, o entre un documento y el código, que todavía no
 | DOC-37 | Alta de solicitudes y su documentación: tipos de `factoryId` y `managerId` y mensajes de error sin definir en el contrato | Abierta: contradicción del contrato con D-79, pendiente de corregir |
 | DOC-38 | Confirmación de una subida: el contrato encola los derivados y la implementación no | Abierta: pendiente en DTC-245 y del ADR de P-09; fuera de HU-13 |
 | DOC-39 | Otras diferencias de HU-13 con el contrato y las reglas | Abierta: a–d decididas, pendientes en la documentación normativa; e–f sin decisión |
+| DOC-40 | Número de la solicitud antes de registrarla: prototipo frente al contrato | Abierta |
 
 > Las «decididas en el contrato» tienen una decisión del [contrato vigente](../api-contract/), pero los documentos de origen (historias, reglas, prototipo) todavía dicen otra cosa. Se borran cuando esos documentos se alinean.
 
@@ -198,6 +199,10 @@ La [tarea de archivos y previsualizaciones](../dominio/historias-de-usuario/spri
 | --- | --- |
 | e | El error 500 dice «Unexpected error.» y el contrato muestra «Ocurrió un error inesperado.». Es del filtro global, anterior a HU-13 |
 | f | Al reemplazar un `REQUEST_PDF` pendiente, el anterior se borra antes de dar de alta el nuevo: si el alta falla, o si otro pedido gana el lugar, el borrado ya ocurrió |
+
+### DOC-40 · Número de la solicitud antes de registrarla
+
+El prototipo V3.2 muestra el número de la solicitud (COT-n) en el formulario y en la confirmación, antes de registrarla. En el contrato el número lo asigna el backend al crearla y llega en la respuesta de `POST /quotation-requests`. El frontend (HU-13) no lo muestra hasta registrar y lo informa en el aviso "Solicitud registrada correctamente. Número: COT-n.".
 
 ## Auditoría DevOps (08/12/2026)
 

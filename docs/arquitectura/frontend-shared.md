@@ -77,11 +77,11 @@ shared/
 | `baseURL`      | `VITE_API_URL`, o `/api` si no está definida            |
 | `timeout`      | 15 segundos                                              |
 | Headers        | `Content-Type: application/json`                         |
-| Autenticación  | Agrega `Authorization: Bearer <token>` cuando hay token |
+| Autenticación  | Agrega `Authorization: Bearer <token>` cuando hay token, salvo a una URL absoluta |
 
 Tiene dos interceptores:
 
-- **De request:** agrega el `accessToken` si hay sesión. El token vive **sólo en memoria** y lo guarda la sesión con `setAccessToken()`; nunca va a `localStorage`.
+- **De request:** agrega el `accessToken` si hay sesión. El token vive **sólo en memoria** y lo guarda la sesión con `setAccessToken()`; nunca va a `localStorage`. A una URL absoluta (`http://…`, `https://…`) no se lo agrega: no es de la API, es por ejemplo la URL firmada del almacenamiento donde se sube un archivo (contrato vigente, documentación de la solicitud). Esa llamada pasa también `withCredentials: false` y los `headers` que dio la API.
 - **De response:** convierte **cualquier** error en un `ApiError`. Ninguna pantalla recibe errores de axios. Además maneja la sesión (contrato §4):
   - `401 ACCESS_TOKEN_EXPIRED`: hace **un solo** `POST /auth/refresh`, aunque venzan varias peticiones a la vez, y las repite con el token nuevo. El usuario no se entera.
   - `401 SESSION_EXPIRED` o `UNAUTHENTICATED`: avisa que la sesión terminó, y la app va al ingreso.

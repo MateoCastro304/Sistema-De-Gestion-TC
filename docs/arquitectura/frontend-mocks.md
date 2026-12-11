@@ -52,6 +52,7 @@ los junta todos:
 | Usuarios           | `catalogs/users/api/users.{db,mocks}.ts`                       | `/users`                                      |
 | Tipos de proceso   | `catalogs/process-types/api/process-types.{db,mocks}.ts`       | `/process-types`, `/exchange-rate`            |
 | Materiales         | `catalogs/materials/api/materials.{db,mocks}.ts`               | `/materials`, `/materials/names`              |
+| Solicitudes        | `requests/api/requests.{db,mocks}.ts` y `requests/api/quotation-requests.mocks.ts` | `/quotation-requests` (listado, alta y detalle), `/quotation-requests/{id}/documents` (y `…/{fileId}/confirm`), `/quotation-assignees` |
 | Piezas             | `parts/api/parts.{db,mocks}.ts`                                | `/factories/{id}/parts`, `/factories/{id}/parts/without-drawing` |
 | Archivos           | `files/api/files.{db,mocks}.ts` y `files/api/mock-assets/`     | `/files/{id}`, `/files/{id}/preview`, `/files/{id}/printable`, `/files/{id}/download` |
 
@@ -188,7 +189,7 @@ En el backend la sesión vive en el servidor y el refresh token viaja en la cook
 | `gtorres`  | ER       | Sin módulos               |
 | `dcastro`  | ERP + EC | Dos roles                 |
 | `hfunes`   | AT       | Bloqueado                 |
-| `ogimenez` | ERP      | Dado de baja              |
+| `ogimenez` | EC       | Dado de baja (no aparece entre los Encargados de Cotización asignables) |
 | `superadmin` | Los seis | Contraseña `superadmin123`, como en la semilla del backend. Su empleado es "Super Administrador". Para recorrer todas las pantallas con un solo usuario |
 
 ### El Sprint 1 pide sesión
@@ -250,6 +251,21 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   nunca hubiera podido obtener la cotización (lo usan los tests E2E).
 
 ### Solicitudes y cotizaciones (Sprint 3)
+
+- **Una sola tabla de solicitudes:** `requests.db.ts`. La leen la cotización
+  (`requests.mocks.ts`, `GET /quotation-requests/{id}`) y el alta y el listado de
+  HU-13 (`quotation-requests.mocks.ts`). El alta toma el número siguiente al más
+  alto (la próxima es COT-124) y guarda el encargado y la fábrica copiados, como la
+  semilla. Lo que el contrato no define (los topes de 60 y 1000 caracteres, entre
+  otros) responde el `400 VALIDATION_ERROR` genérico en el campo.
+- **Subida de archivos (HU-13):** `POST …/documents` valida formato, tamaño y "un
+  solo PDF", y devuelve una URL firmada de un host ficticio,
+  `https://mock-storage.local`, que también responde MSW: el `PUT` guarda cuántos
+  bytes llegaron y `…/confirm` los compara con los declarados y agrega el archivo
+  a la solicitud.
+- **Sin Encargados de Cotización activos:** con la clave
+  `castro-mock-no-active-assignees` en `localStorage`, `GET /quotation-assignees`
+  responde la lista vacía (lo usan los tests E2E).
 
 - **Semilla del prototipo:** solicitudes COT-123 a COT-114 (`requests.db.ts`) y
   siete cotizaciones (`quotations.db.ts`; el id sale del orden de la semilla:

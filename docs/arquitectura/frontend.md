@@ -2,7 +2,7 @@
 
 Este documento describe cómo está organizado el frontend del sistema de gestión: sus partes, cómo se relacionan entre sí y con el backend, y los criterios que lo ordenan. Complementa la [visión general de arquitectura](overview.md). Cómo se programa una feature, paso a paso, está en las guías de desarrollo del frontend (ver [Documentación relacionada](#documentación-relacionada)).
 
-Estado: están hechas la sesión y todos los catálogos (Sprints 1 y 2). Cotizaciones (`quotations`) tiene "Cotizar" y la carga del borrador (CU-14), y solicitudes (`requests`) la consulta de una solicitud que usa la cotización. Piezas, órdenes de trabajo y reportes tienen solo la estructura de carpetas.
+Estado: están hechas la sesión y todos los catálogos (Sprints 1 y 2). Cotizaciones (`quotations`) tiene "Cotizar" y la carga del borrador (CU-14), y solicitudes (`requests`) el listado y el alta con su documentación (CU-13) y la consulta de una solicitud que usa la cotización. Piezas, órdenes de trabajo y reportes tienen solo la estructura de carpetas.
 
 ---
 
