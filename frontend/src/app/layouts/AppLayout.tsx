@@ -77,6 +77,15 @@ type Crumb = { label: string; to?: string }
 function breadcrumb(pathname: string, title: string | null, allowed: boolean): Crumb[] {
   if (pathname === '/') return [{ label: 'Sistema' }, { label: 'Inicio' }]
   if (!allowed) return [{ label: 'Sistema' }, { label: 'Acceso denegado' }]
+  // Cotizar (CU-14) no cuelga de un panel: como en el prototipo, va bajo el
+  // grupo Cotizaciones, en Solicitudes (datos generales) o en Cotizaciones
+  // (carga del borrador). El último tramo lo publica la pantalla.
+  if (pathname.startsWith('/cotizar/')) {
+    const section = pathname.startsWith('/cotizar/borrador/')
+      ? { label: 'Cotizaciones', to: '/cotizaciones' }
+      : { label: 'Solicitudes', to: '/solicitudes' }
+    return [{ label: 'Cotizaciones' }, section, ...(title ? [{ label: title }] : [])]
+  }
 
   // Un listado que cuelga del menú directo: COTIZACIONES / SOLICITUDES, y
   // su alta SOLICITUDES / REGISTRAR, como el prototipo.

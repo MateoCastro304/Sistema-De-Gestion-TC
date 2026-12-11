@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { ARGUMENTOS_COMPOSE } from './lib/docker.mjs';
 import { contratoVigente } from './lib/fuentes.mjs';
 import { AREAS, archivosCambiados, hashArea, leerMarca } from '../.claude/hooks/lib/estado.mjs';
+import { CARPETA_PLAN } from '../.claude/hooks/lib/comun.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -39,7 +40,7 @@ function husEnCurso() {
   const dir = path.join(RAIZ, '.claude', 'plans');
   if (!existsSync(dir)) return [];
   const lista = [];
-  for (const nombre of readdirSync(dir).filter((n) => /^HU-\d+$/i.test(n)).sort()) {
+  for (const nombre of readdirSync(dir).filter((n) => CARPETA_PLAN.test(n)).sort()) {
     for (const [archivo, lado] of [['progreso.md', 'back'], ['progreso-front.md', 'front']]) {
       const progreso = path.join(dir, nombre, archivo);
       if (!existsSync(progreso)) continue;

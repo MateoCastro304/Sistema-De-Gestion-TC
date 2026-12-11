@@ -3,8 +3,9 @@ import { ROUTES, detail } from '../../support/routes'
 
 /**
  * Empleados (Sprint 2), sólo para el Administrador del Sistema. Datos de
- * `employees.db.ts`: 11 activos (tres sin usuario: Matías Castro, Ezequiel
- * Moreno y Carla Videla) y Omar Giménez dado de baja.
+ * `employees.db.ts`: 12 activos (incluido Super Administrador, el del
+ * superadmin; tres sin usuario: Matías Castro, Ezequiel Moreno y Carla
+ * Videla) y Omar Giménez dado de baja.
  *
  * Pantallas esperadas (las del prototipo): listado con "Buscar por nombre,
  * apellido, DNI o puesto" e "Incluir dados de baja"; alta con "Nombre",
@@ -15,7 +16,7 @@ test.describe('[CU-45][CU-47] Empleados', { tag: '@sprint2' }, () => {
 
   test('lista los empleados activos, busca por puesto e incluye los dados de baja', async ({ page }) => {
     await page.goto(ROUTES.employees)
-    await expect(page.getByText('11 empleados activos')).toBeVisible()
+    await expect(page.getByText('12 empleados activos')).toBeVisible()
     await expect(row(page, 'Omar')).toHaveCount(0)
 
     const search = page.getByRole('searchbox', { name: 'Buscar por nombre, apellido, DNI o puesto' })
@@ -103,13 +104,14 @@ test.describe('[CU-45][CU-47] Empleados', { tag: '@sprint2' }, () => {
 
   test('[DTC-201] el listado muestra puesto, usuario y roles, ordenado por apellido y nombre', async ({ page }) => {
     await page.goto(ROUTES.employees)
-    await expect(page.getByText('11 empleados activos')).toBeVisible()
-    await expect(rows(page)).toHaveCount(11)
-    // Benítez abre la lista; entre los Castro, Daniel va antes que Matías y Walter.
-    await expect(rows(page).first()).toContainText('Benítez, Lucía')
-    await expect(rows(page).nth(1)).toContainText('Castro, Daniel')
-    await expect(rows(page).nth(2)).toContainText('Castro, Matías')
-    await expect(rows(page).nth(3)).toContainText('Castro, Walter')
+    await expect(page.getByText('12 empleados activos')).toBeVisible()
+    await expect(rows(page)).toHaveCount(12)
+    // Administrador (Super) abre la lista, después Benítez; entre los Castro, Daniel va antes que Matías y Walter.
+    await expect(rows(page).first()).toContainText('Administrador, Super')
+    await expect(rows(page).nth(1)).toContainText('Benítez, Lucía')
+    await expect(rows(page).nth(2)).toContainText('Castro, Daniel')
+    await expect(rows(page).nth(3)).toContainText('Castro, Matías')
+    await expect(rows(page).nth(4)).toContainText('Castro, Walter')
     await expect(row(page, 'Walter')).toContainText('wcastro')
     await expect(row(page, 'Walter')).toContainText('Administrador del Sistema')
   })

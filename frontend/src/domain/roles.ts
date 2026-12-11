@@ -65,13 +65,29 @@ export const MODULE_ROLES = {
   users: ['AS'],
   processTypes: ['AT', 'EC'],
   materials: ['AT', 'EC'],
-  // Sprint 3: las solicitudes las leen el ERP y el EC; las registra solo el ERP
-  // (contrato vigente, §3.11 y "Matriz por recurso").
+  // Sprint 3: las solicitudes las leen el ERP y el EC (`quotationRequests`); las
+  // registra solo el ERP (`requestsCreate`, contrato vigente, §3.11 y "Matriz por recurso").
+  quotationRequests: ['ERP', 'EC'],
   requestsCreate: ['ERP'],
-  requests: ['ERP', 'EC'],
+  quotations: ['ERP', 'EC'],
+  /** Crear, modificar, eliminar y emitir cotizaciones (escritura de `/quotations`). */
+  quoting: ['EC'],
 } as const satisfies Record<string, readonly Rol[]>;
 
 export type AppModule = keyof typeof MODULE_ROLES;
+
+/**
+ * Lecturas de la API que la matriz abre a más roles que el módulo (contrato,
+ * D-67; `07-matriz-rbac.md`, CU-60): el EC consulta fábricas y el listado de
+ * encargados para filtrar cotizaciones (HU-15). No son pantallas: el módulo
+ * de fábricas y el de encargados siguen siendo solo del ERP.
+ */
+export const API_READ_ROLES = {
+  /** `GET /factories` y `GET /factories/{id}`. */
+  factories: ['ERP', 'EC'],
+  /** `GET /managers` (el resto de `/managers` es solo del ERP). */
+  managersList: ['ERP', 'EC'],
+} as const satisfies Record<string, readonly Rol[]>;
 
 /** True if the user holds at least one of the given roles. Used by router guards. */
 export function hasAnyRole(userRoles: readonly Rol[], roles: readonly Rol[]): boolean {

@@ -62,11 +62,14 @@ Es una **referencia para orientarse, no un umbral** que haga fallar la CI. Sirve
 
 - **Ubicación y ejecución.** Van en `*.spec.ts` al lado del archivo que prueban y se corren con `npm test`. La configuración está en `backend/package.json`, con `rootDir: src`.
 - **Dependencias.** Los casos de uso se prueban con los **repositorios en memoria** de `infrastructure/persistence/in-memory/`, que implementan el mismo puerto que el repositorio de Prisma. No se mockea Prisma.
-- **Reloj.** Una prueba que depende de la fecha fija el reloj. Cuando exista el `ClockPort` de `shared/` ([arquitectura](../arquitectura/backend.md#reloj-y-zona-horaria)), se inyecta un reloj de prueba.
+- **Reloj.** Una prueba que depende de la fecha fija el reloj. Con el `ClockPort` de `shared/` ([arquitectura](../arquitectura/backend.md#reloj-y-zona-horaria)) se inyecta un reloj de prueba: en integración, `CLOCK_OVERRIDE` (`test/shared/factories/clock.factory.ts`) fija el día de hoy; en unitarios, el `FakeClock` de `QuotingWorld`, que acepta la fecha.
 - **Specs que hoy existen y sirven de molde:**
   - entidades: `supplier.spec.ts`, `category.spec.ts`, `factory.spec.ts`, `manager.spec.ts`;
   - objeto de valor: `shared/domain/cuit.spec.ts`;
-  - casos de uso: los de `supplier` y los de rubros en `customers`.
+  - objetos de valor de `customers`: `factory-code.vo.spec.ts`, `deactivation.vo.spec.ts`;
+  - DTO de entrada: `quote-item.request.dto.spec.ts` y `material.request.dto.spec.ts` pasan el cuerpo por el mismo `ValidationPipe` de `app.setup.ts` y comparan el `details` completo. La forma, los largos y los mensajes de un cuerpo se prueban ahí, no en integración;
+  - filtros de errores y mappers HTTP: `quoting-domain-error.filter.spec.ts` (cada `code` a su status) y `quote-item-request.mapper.spec.ts`;
+  - casos de uso: los de `supplier` y los de `customers` (rubros, fábricas, encargados y piezas). Los de `customers` se arman con `CustomersWorld` (`customers/infrastructure/persistence/in-memory/customers-world.ts`): repositorios en memoria, `FixedClock`, transacción y cotizaciones falsas. Los de `files` usan `FilesWorld` y los de `quoting`, `QuotingWorld`, con repositorios en memoria de la cotización y de la solicitud, y fakes de los puertos de piezas, catálogo, archivos, encabezado y lista de cotizaciones, todos en `quoting/infrastructure/persistence/in-memory/`.
 
 ---
 
@@ -78,9 +81,9 @@ Cada test hace una **petición HTTP real** a la aplicación completa y verifica,
 
 | Pieza | Ubicación | Qué hace |
 | --- | --- | --- |
-| Base de datos | `test/shared/harness/global-setup.ts`, `global-teardown.ts` | Levanta un PostgreSQL 16 efímero con Testcontainers, **uno por corrida**, y aplica las migraciones con `prisma migrate deploy` |
-| Aplicación | `test/shared/harness/test-app.ts` | `startTestApp()`, `stopTestApp()` y `getPrisma()`. Usa `AppModule` con `configureApp()`, la misma configuración HTTP que `main.ts` |
-| Contrato | `test/shared/contract/envelopes.ts` | `expectData`, `expectError` y `expectNoContent` con las reglas de `docs/openapi/` |
+| Base de datos | `test/shared/harness/global-setup.ts`, `global-teardown.ts` | Levanta un PostgreSQL 16 efímero con Testcontainers, **uno por corrida**, aplica las migraciones con `prisma migrate deploy` y corre el seed mínimo con `prisma db seed` (los estados de la tabla `status`) |
+| Aplicación | `test/shared/harness/test-app.ts` | `startTestApp([overrides])`, `stopTestApp()` y `getPrisma()`. Usa `AppModule` con `configureApp()`, la misma configuración HTTP que `main.ts`. Los `overrides` reemplazan el proveedor de un puerto que sale del proceso (por ejemplo, el almacenamiento S3 con `FILE_STORAGE_OVERRIDE`) |
+| Contrato | `test/shared/contract/envelopes.ts` | `expectData`, `expectError` y `expectNoContent` con las reglas de `docs/api-contract/openapi/` |
 | Datos | `test/shared/factories/<entidad>.factory.ts` | `a<Entidad>Body()` arma el cuerpo de la petición con los nombres del contrato; `create<Entidad>()` guarda el estado previo con Prisma |
 
 La configuración está en `backend/test/jest-integration.config.ts`. La suite corre en serie (`maxWorkers: 1`).
@@ -91,7 +94,7 @@ La configuración está en `backend/test/jest-integration.config.ts`. La suite c
   - por recurso: `test/modules/<subsistema>/<recurso>.int.spec.ts`, por ejemplo `categories.int.spec.ts`;
   - por caso de uso: `test/modules/<subsistema>/<caso-de-uso>.int.spec.ts`, por ejemplo `register-supplier.int.spec.ts`. Conviene cuando un caso de uso tiene escenarios suficientes como para ocupar su propio archivo.
 
-  Hoy todos los archivos son por recurso. Las dos formas son válidas.
+  Hay archivos de las dos formas, por ejemplo `categories.int.spec.ts` y `register-quotation-request.int.spec.ts`; las dos son válidas.
 - **Como mucho 5 `describe` por archivo, cada uno con hasta 5 `it`.** Si no alcanza, el archivo se divide por caso de uso. Las variantes del mismo caso van con `it.each`.
 - **Un `describe` por recurso y uno anidado por endpoint**, por ejemplo `describe('POST /categories')`. En un archivo por caso de uso, un `describe` por situación. El `it` describe el comportamiento esperado.
 - **Cada test sigue cuatro pasos:** Preparar → Ejecutar → Contrato → Base.
@@ -168,8 +171,8 @@ Según [ADR-010](../decisiones/010-continuous-integration.md):
 | Módulo | Unitarias | Integración | Huecos |
 | --- | --- | --- | --- |
 | `customers`, rubros | Entidad y los 6 casos de uso | `categories.int.spec.ts` | — |
-| `customers`, fábricas | Entidad | `factories.int.spec.ts` | Sin specs de sus 5 casos de uso |
-| `customers`, encargados | Entidad | `managers.int.spec.ts` | Sin specs de sus 5 casos de uso |
+| `customers`, fábricas | Entidad, objetos de valor y los 5 casos de uso | `create-factory`, `reactivate-factory`, `factories`, `update-factory` y `delete-factory` (`*.int.spec.ts`) | — |
+| `customers`, encargados | Entidad y los 5 casos de uso | `managers.int.spec.ts` y `list-managers.int.spec.ts` | — |
 | `supplier` | Entidad y los 5 casos de uso | `suppliers/int/` y `suppliers/api/` | Integración repartida en dos carpetas y dos configuraciones, con escenarios duplicados ([A-06](../seguimiento/pendientes-actuales.md#a-06--p2--unificar-los-tests-de-proveedores-y-quitar-el-nivel-de-api)) |
 | `shared` | `cuit.spec.ts` | — | `Mail` y `Phone` sin spec |
 
@@ -177,9 +180,8 @@ En conjunto hay hoy unas 230 pruebas unitarias contra unas 60 de integración, s
 
 Otros puntos pendientes de la suite:
 
-- **Factories viejas sin uso.** `test/shared/factories/category-factory.ts`, `factory-factory.ts` y `customer-factory.ts` (con faker) no las usa ningún test y conviven con las vigentes (`category.factory.ts`, `factory.factory.ts`, `manager.factory.ts`, `supplier-factory.ts`).
 - **`expectList` desactualizado.** En `envelopes.ts` espera un array plano, pero los listados devuelven `{ items, total, page, limit }`. No lo usa ningún test.
-- **Sin autenticación.** `test/shared/auth/login-as.ts` está comentado porque todavía no existe el módulo de sesión. Cuando exista, cada endpoint suma un 401 y un 403 representativos.
+- **Autenticación.** Los tests de integración inician sesión de verdad con `signInAs` (`test/shared/harness/auth.ts`). Cada endpoint suma un 401 y, si exige un permiso, un 403 representativos, y `authorization.int.spec.ts` comprueba además que ninguna ruta registrada quede abierta. `test/shared/auth/login-as.ts` sigue comentado y sin uso: es de antes del módulo de sesión y se puede borrar.
 
 ---
 
@@ -187,4 +189,4 @@ Otros puntos pendientes de la suite:
 
 - [Suite de integración](../../backend/test/README.md): guía corta para agregar una prueba de integración.
 - [Arquitectura del backend](../arquitectura/backend.md) y [ADR-010](../decisiones/010-continuous-integration.md) (CI).
-- [Contrato de la API](../api-contract/API_CONTRACT_SPRINT_2.md) y [OpenAPI](../openapi/openapi.yaml): la referencia contra la que se escriben las pruebas.
+- [Contrato vigente de la API](../api-contract/) (el `API_CONTRACT_SPRINT_<n>.md` de número más alto) y [OpenAPI](../api-contract/openapi/openapi.yaml): la referencia contra la que se escriben las pruebas.

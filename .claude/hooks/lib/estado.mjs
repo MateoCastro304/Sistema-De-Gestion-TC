@@ -24,10 +24,18 @@ export function archivosCambiados(base = raiz(), area = 'backend') {
 }
 
 /**
+ * Hash del área para las marcas de verificación. El backend usa el de sus cambios respecto de HEAD; el
+ * frontend, el de su contenido (commitear lo verificado no invalida su marca).
+ */
+export function hashArea(area, base = raiz()) {
+  return area === 'frontend' ? hashContenido(area, base) : hashCambios(area, base);
+}
+
+/**
  * Hash de los cambios del área respecto de HEAD. Incluye los archivos nuevos sin versionar: un archivo nuevo
  * no aparece en `git diff`. Los finales de línea se normalizan.
  */
-export function hashArea(area, base = raiz()) {
+function hashCambios(area, base) {
   const h = createHash('sha256');
   h.update(sinCR(git(['diff', 'HEAD', '--no-ext-diff', '--binary', '--', `${area}/`], base)));
   const nuevos = git(['ls-files', '--others', '--exclude-standard', '--', `${area}/`], base)
@@ -39,6 +47,36 @@ export function hashArea(area, base = raiz()) {
     h.update(`\0${rel}\0`);
     const abs = path.join(base, rel);
     if (existsSync(abs)) h.update(sinCR(readFileSync(abs, 'utf8')));
+  }
+  return h.digest('hex');
+}
+
+/**
+ * Hash del contenido del área tal como está en disco: los archivos versionados y los nuevos sin versionar
+ * (no los ignorados). No depende de HEAD, así que commitear lo que se verificó no invalida la marca; cualquier
+ * cambio de contenido, archivo nuevo o archivo borrado sí. Los finales de línea se normalizan.
+ */
+/** Orden por código de carácter: el mismo en cualquier máquina (sin depender del idioma). */
+function porCodigo(a, b) {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
+function hashContenido(area, base) {
+  const h = createHash('sha256');
+  const archivos = [
+    ...new Set(
+      git(['ls-files', '--cached', '--others', '--exclude-standard', '--', `${area}/`], base)
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean),
+    ),
+  ].sort(porCodigo);
+  for (const rel of archivos) {
+    h.update(`\0${rel}\0`);
+    const abs = path.join(base, rel);
+    // Un versionado que se borró sigue en el índice: cuenta como cambio.
+    h.update(existsSync(abs) ? sinCR(readFileSync(abs, 'utf8')) : '\0borrado\0');
   }
   return h.digest('hex');
 }

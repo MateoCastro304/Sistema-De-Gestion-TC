@@ -65,3 +65,36 @@ describe('validate (auth variables)', () => {
     expect(() => validate({ ...baseEnv, JWT_REFRESH_SECRET: baseEnv.JWT_SECRET })).toThrow(/JWT_REFRESH_SECRET/);
   });
 });
+
+describe('validate (storage variables)', () => {
+  const s3Env = {
+    ...baseEnv,
+    STORAGE_DRIVER: 's3',
+    S3_REGION: 'us-east-1',
+    S3_BUCKET: 'torneria-archivos',
+    S3_BUCKET_UPLOADS: 'torneria-subidas',
+  };
+
+  it('accepts the s3 driver with its region and both buckets', () => {
+    expect(() => validate(s3Env)).not.toThrow();
+  });
+
+  it.each(['S3_REGION', 'S3_BUCKET', 'S3_BUCKET_UPLOADS'])(
+    'rejects the s3 driver without %s, saying it is required for that driver',
+    (name) => {
+      const { [name as keyof typeof s3Env]: _omitted, ...env } = s3Env;
+
+      expect(() => validate(env)).toThrow(`${name} es obligatoria con STORAGE_DRIVER=s3`);
+    },
+  );
+
+  it('rejects the s3 driver with an empty S3_BUCKET_UPLOADS', () => {
+    expect(() => validate({ ...s3Env, S3_BUCKET_UPLOADS: '' })).toThrow(
+      'S3_BUCKET_UPLOADS es obligatoria con STORAGE_DRIVER=s3',
+    );
+  });
+
+  it.each([undefined, 'local'])('does not require the buckets when STORAGE_DRIVER is %p', (driver) => {
+    expect(() => validate({ ...baseEnv, ...(driver ? { STORAGE_DRIVER: driver } : {}) })).not.toThrow();
+  });
+});

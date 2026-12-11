@@ -170,7 +170,9 @@ const MODULE_PATHS: Record<AppModule, string> = {
   materials: '/catalogos/materiales',
   // El alta va antes que el listado: `canOpen` toma la primera URL que coincide.
   requestsCreate: '/solicitudes/nueva',
-  requests: '/solicitudes',
+  quotationRequests: '/solicitudes',
+  quotations: '/cotizaciones',
+  quoting: '/cotizar',
 }
 
 function isUnder(pathname: string, base: string): boolean {

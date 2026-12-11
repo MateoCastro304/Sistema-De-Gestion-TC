@@ -30,6 +30,8 @@ export const USERS = {
   hfunes: { id: 8, firstName: 'Hugo', roles: ['AT'] },
   /** Encargado de Cotización dado de baja. */
   ogimenez: { id: 9, firstName: 'Omar', roles: ['EC'] },
+  /** El superadmin del backend (`dev-users.seed.ts`): los seis roles. Contraseña `superadmin123`. */
+  superadmin: { id: 10, firstName: 'Super', roles: ['JT', 'ERP', 'EC', 'ER', 'AT', 'AS'] },
 } as const
 
 export type Username = keyof typeof USERS

@@ -12,6 +12,7 @@ import { customerFullName } from '../utils/errorMessages'
 
 interface CustomersTableProps {
   customers: Customer[]
+  /** Fábricas activas: de ahí sale el rubro de cada encargado. */
   factories: Factory[]
   categories: Category[]
   /** Called when the user confirms the baja lógica of a customer. */
@@ -67,7 +68,8 @@ export function CustomersTable({
     {
       header: 'Fábrica',
       render: (c) => {
-        const name = factoryById(c.factoryId)?.name
+        // El listado trae el resumen de la fábrica (Sprint 3); el rubro sale de las fábricas activas.
+        const name = c.factory?.name ?? factoryById(c.factoryId)?.name
         return name ? (
           <span className="cell-icon table__cell--contacto">
             <EntityIcon name="fabrica" />

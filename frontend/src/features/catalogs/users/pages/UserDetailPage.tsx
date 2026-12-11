@@ -7,7 +7,7 @@ import { heroPhoto } from '@/shared/lib/heroPhoto'
 import fotoDispositivo from '@/assets/foto-dispositivo.webp'
 import { useUser } from '../api/users.queries'
 import { USER_STATUS_LABELS, type UserStatus } from '../types/user'
-import { formatLongDateTime } from '../utils/dates'
+import { formatLongDateTime } from '@/shared/lib/dates'
 import { USERS_PATH } from '../utils/paths'
 
 /** El aviso del prototipo cuando el usuario no puede ingresar. */

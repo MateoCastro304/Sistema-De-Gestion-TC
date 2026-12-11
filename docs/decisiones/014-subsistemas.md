@@ -12,7 +12,7 @@ El backend es un monolito modular. Cada subsistema es un hexágono propio ([ADR-
 
 Hoy existen dos subsistemas:
 
-- `customers`: rubros, fábricas y encargados.
+- `customers`: rubros, fábricas, encargados y piezas.
 - `supplier`: proveedores.
 
 El documento [visión general de arquitectura](../arquitectura/overview.md#backend) lista otros cinco módulos (`identity`, `customers`, `employees`, `supplier`, `technicalCatalog`). Esa lista no coincide con el código ni con la documentación funcional.
@@ -27,13 +27,14 @@ Los archivos (pedido en PDF, planos, fotos de la pieza patrón, modelos 3D) se g
 
 | Carpeta (`backend/src/subsystems/`) | Funcionalidad | Agregados del dominio | Estado |
 | --- | --- | --- | --- |
-| `customers` | [Clientes, fábricas y rubros](../funcionalidades/clientes.md) | Rubro, FabricaCliente, EncargadoCliente | Implementado |
-| `technical-catalog` | [Catálogos técnicos](../funcionalidades/catalogos-tecnicos.md) | Proveedor, Material, TipoProceso (con su historial de precio), cotización del dólar y parámetros del negocio (RNF15: validez de la oferta, % de seña) | Proveedores implementados en `subsystems/supplier`, pendientes de mover. El resto, contratado en el Sprint 2 y sin implementar |
+| `customers` | [Clientes, fábricas y rubros](../funcionalidades/clientes.md) | Rubro, FabricaCliente, EncargadoCliente, Pieza (las piezas son de la fábrica y llevan su id) | Implementado |
+| `technical-catalog` | [Catálogos técnicos](../funcionalidades/catalogos-tecnicos.md) | Material, TipoProceso (con su historial de precio), cotización del dólar y parámetros del negocio (RNF15: validez de la oferta, % de seña) | Materiales y tipos de proceso implementados; el resto, contratado en el Sprint 2 y sin implementar |
 | `identity` | [Usuarios y empleados](../funcionalidades/usuarios-y-empleados.md) | Usuario, Rol, Sesión, RefreshToken, Empleado | Contratado en el Sprint 2, sin implementar |
-| `quoting` | [Solicitudes y cotizaciones](../funcionalidades/cotizaciones.md) | SolicitudCotizacion, Cotizacion, ItemCotizacion (Composite), Descuento, HistorialCambio, ProcesoPlanificado, Repuesto | Propuesto |
+| `supplier` | Proveedores | Proveedor | Implementado |
+| `quoting` | [Solicitudes y cotizaciones](../funcionalidades/cotizaciones.md) | SolicitudCotizacion, Cotizacion, ItemCotizacion (Composite), Descuento, HistorialCambio, ProcesoPlanificado, Repuesto | En implementación: ítems de cotización (CU-14.1) |
 | `work-orders` | [Órdenes de trabajo](../funcionalidades/ordenes-de-trabajo.md) | OrdenDeTrabajo, EjecucionProceso, Remito, Factura | Propuesto |
 | `reporting` | [Reportes](../funcionalidades/reportes.md) | Ninguno: solo modelos de lectura | Propuesto |
-| `files` | Transversal; sin funcionalidad propia | Archivo (tabla `file`) y su almacenamiento en S3 | Propuesto |
+| `files` | Transversal; sin funcionalidad propia | Archivo (tabla `file`) y su almacenamiento en S3 | Implementado para la documentación de las solicitudes (CU-13, CU-14.1): subida en dos pasos, confirmación, limpieza programada, asociación con una pieza y miniaturas firmadas. Sin generación de vistas previas ni descarga |
 
 Notas sobre la tabla:
 
@@ -47,21 +48,35 @@ Cada subsistema escribe solo en sus tablas. Las claves foráneas entre tablas de
 
 | Subsistema | Tablas que escribe |
 | --- | --- |
-| `customers` | `category`, `factory_customer`, `manager_customer` |
-| `technical-catalog` | `supplier`, `material`, `process_type`, `process_type_price_history`, `exchange_rate` |
+| `customers` | `category`, `factory_customer`, `manager_customer`, `part` |
+| `supplier` | `supplier` |
+| `technical-catalog` | `material`, `process_type`, `process_type_price_history`, `exchange_rate` |
 | `identity` | `employee`, `app_user`, `role`, `permission`, `role_permission`, `user_role`, `user_session`, `refresh_token`, `login_attempt` |
-| `quoting` | `quote_request` y las tablas de cotización, ítem, descuento e historial que se creen |
+| `quoting` | `quote_request`, `quote`, `quote_item`, `quoted_material`, `quoted_own_process`, `quoted_outsourced_process`, `quoted_painting`, `quoted_spare_part`, `quoted_item_file` y las tablas de descuento e historial que se creen |
 | `work-orders` | Las tablas de orden de trabajo, ejecución, remito y factura que se creen |
 | `files` | `file` |
 | `reporting` | Ninguna |
 
 ### Subsistema `files`
 
-- **Qué tiene.** Es dueño de la tabla `file` y de un puerto de almacenamiento (`FileStoragePort`). La implementación de producción usa S3. La de desarrollo todavía no está definida: [`storage.config.ts`](../../backend/src/config/storage.config.ts) prevé un *driver* `local`, y el [backlog de ingeniería](../seguimiento/engineering-backlog.md#9-infraestructura-aws) menciona MinIO.
-- **Qué no expone.** No hay un alta genérica de archivos.
-- **Quién valida la entidad.** Lo hace el subsistema dueño de la entidad a la que pertenece el archivo. Primero valida esa entidad: que exista, que esté activa y que el usuario tenga permiso. Después invoca, mediante su adaptador anticorrupción, el caso de uso de registro de `files`. Por ejemplo, para adjuntar un plano a una pieza, `quoting` valida la pieza y llama a `files`.
+- **Qué tiene.** Es dueño de la tabla `file` y de **un único puerto de almacenamiento**, `FileStoragePort`. La implementación de producción usa S3. En desarrollo se usa SeaweedFS, que expone la API de S3 (`make storage-up`), así que el mismo adaptador sirve para los dos entornos: [`storage.config.ts`](../../backend/src/config/storage.config.ts) configura el *endpoint* del backend, el *endpoint* público de las URL firmadas y dos contenedores: el de las subidas, cuyo contenido es temporal, y el de los archivos confirmados. Ningún otro subsistema usa el SDK de S3.
+- **Qué ofrece.** Casos de uso que exporta su módulo y que invoca el subsistema dueño de la entidad, por su adaptador anticorrupción. `files` no tiene endpoints HTTP propios.
+
+  | Caso de uso | Qué hace |
+  | --- | --- |
+  | Registrar una subida | Crea el registro del archivo, sin confirmar, y entrega una URL firmada para que el navegador suba el contenido directo al almacenamiento. Si la entidad admite un solo archivo de ese tipo (el PDF de la solicitud), un índice único parcial de la base lo garantiza |
+  | Confirmar una subida | Comprueba que el contenido llegó con el tamaño declarado, lo copia al contenedor definitivo y marca el archivo como confirmado. Confirmar dos veces devuelve el mismo resultado |
+  | Listar los archivos confirmados | Los de una o varias entidades. Los sin confirmar no se muestran |
+  | Asociar archivos a una pieza | Ver [ADR-015](015-archivos-de-cotizacion.md) |
+  | Describir archivos por id | Para los ítems de cotización |
+  | Limpiar las subidas sin confirmar | Tarea programada de `files`, cada hora: elimina el contenido subido y el registro de las subidas que no se confirmaron en 24 horas. Nunca toca el contenedor definitivo |
+
+- **Miniaturas.** Cuando la vista previa de un archivo está lista, `files` entrega su miniatura como URL firmada de 1 hora. **La generación de miniaturas y vistas previas no está implementada:** un archivo confirmado queda en procesamiento. La cola y los conversores necesitan su propio ADR (P-09 del contrato).
+- **Qué no expone.** No hay un alta genérica de archivos: el registro de una subida lo pide siempre el subsistema dueño de la entidad.
+- **Quién valida la entidad.** Lo hace el subsistema dueño de la entidad a la que pertenece el archivo. Primero valida esa entidad: que exista, que admita archivos y que el usuario tenga permiso. Después invoca, mediante su adaptador anticorrupción, el caso de uso de registro de `files`. Por ejemplo, para la documentación de una solicitud, `quoting` valida la solicitud y llama a `files`.
 - **Por qué así.** `entity_id` se valida donde está el conocimiento sobre esa entidad, y `files` no depende de ningún otro subsistema.
-- **Orden de las operaciones.** La subida a S3 se hace **fuera** de la transacción de base de datos.
+- **Capas.** El dominio (la entidad del archivo y sus reglas, los errores y los puertos del repositorio y del almacenamiento) no conoce S3 ni Prisma. Los casos de uso usan solo esos puertos y el reloj. S3, Prisma, la configuración y la tarea programada viven en la infraestructura del subsistema.
+- **Orden de las operaciones.** El contenido no pasa por el backend: lo sube el navegador con la URL firmada y la copia al contenedor definitivo la hace el almacenamiento. Las operaciones sobre el almacenamiento se hacen **fuera** de las transacciones de base de datos. Las carreras entre pedidos se resuelven con escrituras condicionales, como confirmar una sola vez o reservar un archivo antes de limpiarlo, y con el índice único parcial.
 
 ## Alternativas consideradas
 
@@ -88,6 +103,6 @@ Cada subsistema escribe solo en sus tablas. Las claves foráneas entre tablas de
 ## Referencias y pendientes
 
 - [Arquitectura del backend](../arquitectura/backend.md) y [ADR-013](013-arquitectura-interna-backend.md).
-- **Mover `subsystems/supplier` a `subsystems/technical-catalog`.** Es un refactor sin cambio funcional, registrado en [pendientes actuales (A-05)](../seguimiento/pendientes-actuales.md#a-05--p2--mover-supplier-a-technical-catalog).
+- **`supplier` queda como subsistema propio** (decisión del equipo, 2026-12-07): muchos subsistemas dependen de los proveedores y su granularidad es la de los demás. Cancela [A-05](../seguimiento/pendientes-actuales.md#a-05--p2--mover-supplier-a-technical-catalog).
 - **Frontera entre `quoting` y `work-orders`.** La orden de trabajo referencia ItemCotizacion, CompraDeMaterial y ProcesoPlanificado, y la Pieza se usa en las dos áreas. Falta definir qué subsistema es dueño de cada tabla: [DA-01](../arquitectura/backend.md#decisiones-pendientes).
 - **Creación de la orden de trabajo al adjudicar un ítem** ([RN33](../dominio/02-reglas-de-negocio.md), transición C8 de la [máquina de estados](../dominio/06-maquinas-de-estado.md)): [DA-02](../arquitectura/backend.md#decisiones-pendientes).

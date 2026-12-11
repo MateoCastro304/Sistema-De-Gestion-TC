@@ -6,7 +6,7 @@
 // Es una lista de lo PERMITIDO, no de lo prohibido: lo que no está en la lista se bloquea.
 // Grep y Glob tienen que indicar la carpeta: sin `path` buscan en todo el repo y verían el código.
 
-import { leerStdin, parsear, raiz, relativa, bloquear, permitir } from './lib/comun.mjs';
+import { leerStdin, parsear, raiz, relativa, bloquear, permitir, CARPETA_PLAN_EN_RUTA } from './lib/comun.mjs';
 
 const PLANTILLAS = /^\.claude\/skills\/implementar-hu-(?:backend|frontend)\/plantillas\//;
 // Lo que el autor-e2e puede ver del frontend: los tests, los mocks y la configuración de Playwright.
@@ -23,13 +23,16 @@ const FRONT_PARA_E2E = (r) =>
 // `openapi` dentro de docs/ (hoy docs/api-contract/openapi/), para que no dependa de dónde esté.
 const DOCS_SIN_OPENAPI = (r) => /^docs\//.test(r) && !/(^|\/)openapi(\/|$)/i.test(r);
 const PLANES = (r) => /^\.claude\/plans\//.test(r);
+// Un archivo dado dentro de la carpeta de un plan: `.claude/plans/<HU-nn | HU-nn.n | DTC-nn>/<archivo>`.
+const archivoDePlan = (archivo) => (r) =>
+  new RegExp(`^\\.claude/plans/${CARPETA_PLAN_EN_RUTA}/${archivo.replace(/[.-]/g, '\\$&')}$`).test(r);
 const ENV = (r) => /(^|\/)\.env(?![\w])(?![\w.-]*\.example)/.test(r);
 
 export const PERFILES = {
   analista: {
     descripcion: 'el analista-spec lee solo docs/ (sin openapi), los planes y las plantillas, y escribe solo escenarios.md',
     leer: (r) => DOCS_SIN_OPENAPI(r) || PLANES(r) || PLANTILLAS.test(r),
-    escribir: (r) => /^\.claude\/plans\/HU-\d+\/escenarios\.md$/.test(r),
+    escribir: archivoDePlan('escenarios.md'),
     consola: () => false,
   },
   autor: {
@@ -47,7 +50,7 @@ export const PERFILES = {
   revisor: {
     descripcion: 'el revisor-hu lee todo (salvo .env), escribe solo revision.md y en consola solo usa git diff/status/log/show y fronteras.mjs',
     leer: (r) => !ENV(r),
-    escribir: (r) => /^\.claude\/plans\/HU-\d+\/revision\.md$/.test(r),
+    escribir: archivoDePlan('revision.md'),
     consola: (comando) =>
       !/[;&|<>`$\n\r]/.test(comando) &&
       /^\s*(?:git\s+(?:diff|status|log|show)\b|node\s+\.claude\/hooks\/fronteras\.mjs\b)/.test(comando),
@@ -62,7 +65,7 @@ export const PERFILES = {
   'revisor-front': {
     descripcion: 'el revisor-front lee todo (salvo .env), escribe solo revision-front.md y en consola solo usa git diff/status/log/show',
     leer: (r) => !ENV(r),
-    escribir: (r) => /^\.claude\/plans\/HU-\d+\/revision-front\.md$/.test(r),
+    escribir: archivoDePlan('revision-front.md'),
     consola: (comando) => !/[;&|<>`$\n\r]/.test(comando) && /^\s*git\s+(?:diff|status|log|show)\b/.test(comando),
   },
 };

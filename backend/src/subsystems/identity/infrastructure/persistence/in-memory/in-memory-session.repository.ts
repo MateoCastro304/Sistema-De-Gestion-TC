@@ -1,6 +1,7 @@
 import { RefreshToken } from '../../../core/domain/entities/refresh-token.entity';
 import { Session } from '../../../core/domain/entities/session.entity';
 import {
+  EndOtherSessionsParams,
   OpenSessionParams,
   RotateRefreshTokenParams,
   SessionRepository,
@@ -104,6 +105,21 @@ export class InMemorySessionRepository extends SessionRepository {
     this.tokens
       .filter((token) => token.sessionId === sessionId && token.revokedAt === null)
       .forEach((token) => (token.revokedAt = now));
+    return Promise.resolve();
+  }
+
+  endOthers(params: EndOtherSessionsParams): Promise<void> {
+    [...this.sessions.values()]
+      .filter((stored) => stored.userId === params.userId && stored.id !== params.exceptSessionId)
+      .forEach((stored) => {
+        if (stored.endedAt === null) {
+          stored.endedAt = params.now;
+          stored.endReason = params.reason;
+        }
+        this.tokens
+          .filter((token) => token.sessionId === stored.id && token.revokedAt === null)
+          .forEach((token) => (token.revokedAt = params.now));
+      });
     return Promise.resolve();
   }
 

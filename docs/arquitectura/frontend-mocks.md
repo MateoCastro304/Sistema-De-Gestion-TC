@@ -20,6 +20,15 @@ y cada petición respondida por un mock.
 
 Los mocks **nunca llegan a producción**: `main.tsx` los carga sólo en dev y con
 esa variable, y el código está en un `import()` dinámico que el build descarta.
+Los E2E usan un build aparte, en modo desarrollo (`npm run build:e2e`), que sí
+los lleva: ver `docs/testing/pruebas-frontend.md`.
+
+Si ese `import()` falla, `main.tsx` recarga la página **una sola vez**; si vuelve
+a fallar, la app arranca sin mocks y lo avisa en la consola (`[mocks] No se
+pudieron iniciar…`). La recarga existe porque Chrome corta los pedidos en curso
+cuando Windows avisa un cambio de red (`net::ERR_NETWORK_CHANGED`), aunque vayan
+a `localhost`, y recuerda el `import()` que falló: reintentarlo sin recargar no
+sirve. Sin la recarga, los E2E fallaban al azar en las corridas largas.
 
 ## Dónde están
 
@@ -42,8 +51,10 @@ los junta todos:
 | Empleados          | `catalogs/employees/api/employees.{db,mocks}.ts`               | `/employees`                                  |
 | Usuarios           | `catalogs/users/api/users.{db,mocks}.ts`                       | `/users`                                      |
 | Tipos de proceso   | `catalogs/process-types/api/process-types.{db,mocks}.ts`       | `/process-types`, `/exchange-rate`            |
-| Materiales         | `catalogs/materials/api/materials.mocks.ts`                    | `/materials`, `/materials/names`              |
-| Solicitudes        | `requests/api/quotation-requests.{db,mocks}.ts`                | `/quotation-requests`, `/quotation-requests/{id}/documents` (y `…/{fileId}/confirm`), `/quotation-assignees` |
+| Materiales         | `catalogs/materials/api/materials.{db,mocks}.ts`               | `/materials`, `/materials/names`              |
+| Solicitudes        | `requests/api/requests.{db,mocks}.ts` y `requests/api/quotation-requests.mocks.ts` | `/quotation-requests` (listado, alta y detalle), `/quotation-requests/{id}/documents` (y `…/{fileId}/confirm`), `/quotation-assignees` |
+| Piezas             | `parts/api/parts.{db,mocks}.ts`                                | `/factories/{id}/parts`, `/factories/{id}/parts/without-drawing` |
+| Archivos           | `files/api/files.{db,mocks}.ts` y `files/api/mock-assets/`     | `/files/{id}`, `/files/{id}/preview`, `/files/{id}/printable`, `/files/{id}/download` |
 
 ## Reglas
 
@@ -55,13 +66,14 @@ los junta todos:
   encargados; `supplier/`: proveedores). Si el contrato o el backend cambian, se
   actualiza el mock **en el mismo PR**.
 - **Los mensajes que la pantalla interpreta tienen que ser idénticos.** Por
-  ejemplo, `customers/utils/errorMessages.ts` traduce los 409 de fábricas leyendo
-  el texto en inglés del backend (`"active managers"`, `"already inactive"`): si
-  el mock manda otro texto, la pantalla muestra el error equivocado.
+  ejemplo, el `409 FACTORY_HAS_ACTIVE_QUOTATIONS` de la baja de una fábrica se
+  muestra tal cual en la ventana, y los `details` de un `400` o un `409` se
+  muestran en su campo: si el mock manda otro texto, la pantalla muestra otro
+  mensaje que el del backend.
 - **Los datos se guardan como los guarda el backend:** CUIT de proveedor con
   guiones, CUIT de fábrica en 11 dígitos, mails en minúsculas, teléfonos sin
   separadores (`+5493515550001`), textos recortados y opcionales vacíos como
-  `null` (desde el Sprint 2) o `''` (encargados y fábricas, como su backend).
+  `null` (desde el Sprint 2; encargados y fábricas, desde el Sprint 3).
 - **Un mock puede leer la tabla de otro feature** (`import ... from
   '@/features/<otro>/api/<otro>.db'`), como un JOIN del backend: una fábrica
   necesita que su rubro exista; un usuario, su empleado. ESLint lo permite sólo
@@ -72,8 +84,8 @@ los junta todos:
   `*.db.ts` (por ejemplo `users.db.ts` lee `employees.db.ts`), pero no los dos a la vez.
 - **Los datos se resetean al recargar la página.** Cada recarga vuelve a la
   semilla: es lo que hace independientes a los tests.
-- **La semilla es la del prototipo** (`semilla()` en
-  `docs/prototipo/fuente/Castro Tornería - Prototipo.dc.html`), con las fechas
+- **La semilla es la del prototipo** (`semilla()` en el prototipo vigente:
+  `node scripts/lib/fuentes.mjs prototipo buscar "semilla()"`), con las fechas
   pasadas de la hora de Córdoba a UTC. Si se cambia una semilla, revisar los tests
   que nombran esos datos.
 
@@ -133,7 +145,10 @@ En `src/shared/mocks/`:
 | `sameText(a, b)` / `containsText(a, b)` / `comparable(texto)` | `text.ts` | Comparar sin mayúsculas, acentos ni espacios repetidos (contrato §4) |
 
 `authorize` recibe los roles de `MODULE_ROLES` (`@/domain/roles`), así los mocks
-usan la misma matriz de permisos que la app.
+usan la misma matriz de permisos que la app. Las lecturas que el contrato abre a
+más roles (`GET /factories`, `GET /factories/{id}` y `GET /managers`, que también
+lee el `EC`) toman sus roles de `API_READ_ROLES`: `rolesFor` en
+`app/mocks/handlers.ts` elige cuál de las dos listas usar según el método y la ruta.
 
 Los errores de los endpoints del Sprint 1 no llevan `code` (su backend no lo
 manda); los del contrato sí, con los códigos de su catálogo (§5).
@@ -162,7 +177,7 @@ En el backend la sesión vive en el servidor y el refresh token viaja en la cook
 - El login cuenta los intentos fallidos y bloquea al quinto (`423`), mientras no
   se recargue la página.
 
-**Usuarios de ejemplo** (`users.db.ts`), todos con la contraseña `Castro1977`:
+**Usuarios de ejemplo** (`users.db.ts`), todos con la contraseña `Castro1977` salvo `superadmin`:
 
 | Usuario    | Rol      | Notas                     |
 | ---------- | -------- | ------------------------- |
@@ -175,6 +190,7 @@ En el backend la sesión vive en el servidor y el refresh token viaja en la cook
 | `dcastro`  | ERP + EC | Dos roles                 |
 | `hfunes`   | AT       | Bloqueado                 |
 | `ogimenez` | EC       | Dado de baja (no aparece entre los Encargados de Cotización asignables) |
+| `superadmin` | Los seis | Contraseña `superadmin123`, como en la semilla del backend. Su empleado es "Super Administrador". Para recorrer todas las pantallas con un solo usuario |
 
 ### El Sprint 1 pide sesión
 
@@ -189,15 +205,6 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
 
 ### Endpoints del Sprint 1 (siguen al backend)
 
-- **Encargados:** el backend llama `Manager` al encargado: la ruta es `/managers`
-  (y `/factories/{factoryId}/managers`), aunque el feature se llame `customers`.
-  Los `400` de validación marcan el campo como el backend: `name` si falta el
-  nombre y `mail` si no hay ningún medio de contacto. Fábrica inexistente responde
-  `404` y dada de baja `409`, con el texto del backend.
-- **Fábricas:** la razón social viaja como `legalName`. El mock la guarda como
-  `name` (igual que los formularios) y la traduce al recibir y al responder, como
-  hace `customers.api.ts` con el backend real. La semilla incluye **Agro Pampa**,
-  una fábrica sin encargados.
 - **Rubros:** el alta con el nombre de un rubro dado de baja lo reactiva y
   responde `201` con ese rubro. Al modificar, el nombre no puede ser el de otro
   rubro, activo o dado de baja. La baja con fábricas activas se calcula con la
@@ -205,6 +212,30 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
 - **Proveedores:** el CUIT vuelve con guiones; el `404` lleva el mensaje y el `id`
   del backend.
 - **Paginación:** el tope de `limit` es `100` en todos los listados.
+
+### Fábricas y encargados (contrato del Sprint 3, DTC-248)
+
+- **Nombres:** el backend llama `Manager` al encargado (`/managers` y
+  `/factories/{factoryId}/managers`), aunque el feature se llame `customers`. La
+  fábrica viaja con `legalName`; `customers.api.ts` la traduce a `name`, y
+  `errorMessages.ts` marca en `name` el error de `legalName`.
+- **Código:** 3 letras o números, guardado en mayúsculas y único entre todas las
+  fábricas, también las dadas de baja: el código de una fábrica dada de baja no se
+  reutiliza. No se modifica (`400` si viene en el `PATCH`).
+- **CUIT opcional y reactivación:** el alta con el CUIT de una fábrica dada de baja
+  la reactiva (`200`, no `201`) junto con los encargados que se dieron de baja con
+  ella; si el código no coincide, `409 FACTORY_CODE_TAKEN`. Con el CUIT de una
+  activa, `409 FACTORY_CUIT_TAKEN`.
+- **Baja en cascada:** `DELETE /factories/{id}` (motivo opcional) da de baja a sus
+  encargados activos y los marca con `FACTORY_DEACTIVATED`. Con cotizaciones en
+  curso responde `409 FACTORY_HAS_ACTIVE_QUOTATIONS` con `blockingQuotations`
+  (`customers.api.ts` lo lee con `validateStatus`, porque `ApiError` no guarda ese
+  dato). Las cotizaciones que bloquean están en `blockingQuotations` de
+  `customers.db.ts`: OxyCAM tiene dos.
+- **Semilla:** EDASA (EDA, dos encargados activos y uno dado de baja por
+  separado), OxyCAM (OXY, un encargado y cotizaciones en curso), Agro Pampa (AGP,
+  sin encargados, dirección ni condición de pago) y Tornería Del Valle (TDV, dada
+  de baja con su encargado en la cascada).
 
 ### Endpoints del contrato
 
@@ -218,27 +249,101 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   09:30, el del prototipo. Con la clave `castro-mock-exchange-rate-down` en
   `localStorage` responde el `502 EXCHANGE_RATE_UNAVAILABLE`, como si el backend
   nunca hubiera podido obtener la cotización (lo usan los tests E2E).
-- **Materiales** no tiene `.db.ts` porque ningún otro mock lo lee todavía.
-- **`GET /managers` del contrato:** con `search`, `includeInactive` o `factoryId`
-  (y sin el parámetro viejo `active`) responde como el contrato vigente: por
-  defecto solo encargados activos de fábricas activas, búsqueda por nombre,
-  apellido, mail o fábrica, y el resumen `factory` (`id`, `legalName`, `code`,
-  `active`) en cada uno. Con `active` sigue respondiendo como el backend del
-  Sprint 1, para no romper las pantallas de Encargados. La semilla suma a
-  **Carlos Díaz** (EDASA), dado de baja, y el `code` de cada fábrica
-  (`FACTORY_CODES` de `customers.db.ts`).
-- **Solicitudes:** la semilla es la del prototipo (COT-117 a COT-121 y
-  COT-123); la próxima es COT-124. El alta crea la solicitud `PENDING` sin
-  archivos; los mensajes de error son los del contrato. Lo que el contrato no
-  define (por ejemplo, los topes de 60 y 1000 caracteres) responde el
-  `400 VALIDATION_ERROR` genérico en el campo.
-- **Subida de archivos:** `POST …/documents` valida formato, tamaño y "un solo
-  PDF", y devuelve una URL firmada de un host ficticio,
+
+### Solicitudes y cotizaciones (Sprint 3)
+
+- **Una sola tabla de solicitudes:** `requests.db.ts`. La leen la cotización
+  (`requests.mocks.ts`, `GET /quotation-requests/{id}`) y el alta y el listado de
+  HU-13 (`quotation-requests.mocks.ts`). El alta toma el número siguiente al más
+  alto (la próxima es COT-124) y guarda el encargado y la fábrica copiados, como la
+  semilla. Lo que el contrato no define (los topes de 60 y 1000 caracteres, entre
+  otros) responde el `400 VALIDATION_ERROR` genérico en el campo.
+- **Subida de archivos (HU-13):** `POST …/documents` valida formato, tamaño y "un
+  solo PDF", y devuelve una URL firmada de un host ficticio,
   `https://mock-storage.local`, que también responde MSW: el `PUT` guarda cuántos
-  bytes llegaron y `…/confirm` los compara con los declarados.
+  bytes llegaron y `…/confirm` los compara con los declarados y agrega el archivo
+  a la solicitud.
 - **Sin Encargados de Cotización activos:** con la clave
   `castro-mock-no-active-assignees` en `localStorage`, `GET /quotation-assignees`
   responde la lista vacía (lo usan los tests E2E).
+
+- **Semilla del prototipo:** solicitudes COT-123 a COT-114 (`requests.db.ts`) y
+  siete cotizaciones (`quotations.db.ts`; el id sale del orden de la semilla:
+  1 = COT-121-1 Borrador con un ítem y condición de pago, 2 = COT-120-1 Cotizado,
+  3 = COT-120-2 Borrador sin condición de pago, 7 = COT-116-1 Borrador sin ítems).
+  Los archivos de la documentación vienen procesados (`READY`), salvo los que
+  prueban otro estado (ver "Archivos").
+- **Agregados para las condiciones comerciales (HU-14.3), que no están en el
+  prototipo:** las solicitudes COT-113 (EDASA, "30 días fecha factura") y COT-112
+  (Metalúrgica Tecnovial, sin condición de pago), cada una con un borrador sin
+  condiciones: 8 = COT-113-1, con los ítems del escenario 1 (costo total 100.000 × 1
+  y 50.000 × 4), y 9 = COT-112-1, con un ítem de 100.000 × 3 (redondeo a 33.333,33).
+- **El estado de la solicitud no se guarda:** se calcula con sus cotizaciones (RN45):
+  sin cotizaciones, Pendiente; todas en estado final y al menos una adjudicada,
+  Concretada; si no, En cotización. Desestimada solo por la marca de la semilla
+  (COT-115): desestimar es CU-62.
+- **El número de la cotización** sale del último número usado de la solicitud
+  (`lastSequence`), que nunca baja: eliminar un borrador no libera su número.
+- **Precios:** los ítems se calculan como dice D-71, redondeando a dos decimales
+  en cada paso. El desglose de costos solo viaja si quien pide tiene `EC` (D-65).
+- **Fechas:** "hoy" es la fecha de Córdoba; el vencimiento suma días hábiles
+  saltando sábados y domingos (los feriados cuentan como hábiles).
+- **Condiciones comerciales** (`PUT /quotations/{id}/commercial-conditions`):
+  reemplazo completo; los precios se recalculan al responder. El contrato no fija qué
+  error gana si coinciden varios: el mock valida el cuerpo, después que la cotización
+  exista, que cada `itemId` sea suyo y sin repetir, que sea un borrador (`409`) y que
+  tenga ítems (`422`). Un porcentaje con más de dos decimales usa el mensaje de rango
+  (decisión del desarrollador).
+- **Ítems (HU-14.1, §3.13):** el alta, el `PATCH` y la baja validan en el orden
+  que fija el contrato ("Orden de las validaciones"). Los mensajes de los campos
+  que el contrato resume con "…" son los del prototipo 3.2; los que no están en
+  ninguno de los dos llevan "(mock)" en el código. Los costos se calculan en el
+  orden del contrato ("Cálculo de costos y precios") y un ítem con costo total
+  0,00 se rechaza con `ITEM_WITHOUT_COST`. Los números de los componentes
+  (proceso propio, tercerizado, repuesto) no se reutilizan aunque se eliminen
+  (D-95).
+- **Piezas** (`parts.db.ts`): la semilla del prototipo con la fábrica de cada
+  pieza, más la variante de P-450 rev. B (HU-14.1, escenario 5) y las piezas de los
+  borradores de HU-14.3. La lee el mock de cotizaciones: un ítem con una pieza
+  nueva la registra, y al eliminar el último ítem de una pieza, la pieza también
+  se elimina (RN47). Cada ítem trae `part.otherItemCount` (D-97), contado sobre
+  todas las cotizaciones de la semilla. Las búsquedas van antes de la guardia de
+  `/api/factories*` del Sprint 1, que es para el `ERP` (`app/mocks/handlers.ts`).
+- **Archivos de los ítems:** al registrar un ítem, sus archivos pasan a ser de su
+  pieza (§3.15, "Archivo y pieza"). Los de los ítems de la semilla ya son de la
+  pieza de su ítem: "P-450 rev B Brida ciega.pdf" de COT-120 no se puede vincular
+  a otra pieza (escenario 59).
+- **Archivos (DTC-245, §3.15):** los archivos son los de `requests.db.ts`;
+  `files.db.ts` decide sus derivados y arma las URLs. No hay conversión: los
+  derivados son ejemplos de `files/api/mock-assets/`, uno por clase (todos los
+  planos muestran el mismo plano de dos hojas, todos los PDF de pedido el mismo
+  pedido, todos los 3D la misma camisa y todas las fotos la misma pieza). Los CAD
+  (STEP, IGES, SLDPRT) usan el GLB con Draco, salvo `brida-p450.step`, que usa el
+  GLB sin Draco, como STL y OBJ: así el visor prueba los dos caminos.
+  - **URLs "firmadas":** el archivo de ejemplo que sirve Vite con los parámetros de
+    S3 y una firma distinta en cada respuesta, para que la pantalla nunca reutilice
+    una (D-84). Las miniaturas también se firman en cada respuesta (`presentFile`,
+    que usan los mocks de solicitudes y cotizaciones).
+  - **Estados de la semilla:** COT-121 tiene "P-4501 Camisa bomba.pdf" en
+    `PROCESSING` (pasa a `READY` a la segunda consulta de `GET /files/{id}`) y el
+    `.step` de la camisa, vinculado al ítem de COT-121-1; COT-120 tiene
+    `brida-p450.step` con PDF imprimible (`hasPrintable`); COT-119 y COT-116 tienen
+    un archivo `NO_PREVIEW` (la conversión falló).
+  - **Descarga del original:** no hay originales guardados. Un PDF o una imagen se
+    descargan con el archivo de ejemplo de su clase; un DWG, DXF o 3D, con un texto
+    que lo explica. La URL es un `blob:` para que el navegador lo guarde con el
+    nombre original (en S3 lo hace `response-content-disposition`).
+  - **Errores:** quien no tiene `ERP` ni `EC` recibe `404 FILE_NOT_FOUND` (D-88);
+    `/preview` responde `409 PREVIEW_NOT_READY` o `PREVIEW_NOT_AVAILABLE` según el
+    estado. Los `message` son propios: la pantalla decide por `code`.
+- **Materiales y proveedores:** `materials.db.ts` existe porque el mock de ítems
+  valida el material y devuelve su nombre y calidad. En `suppliers.db.ts`, los
+  proveedores 7 a 12 son los del prototipo (`semilla().prov`), con un solo tipo
+  cada uno, para que cada paso del ítem tenga a quién elegir.
+- **Mensajes que el contrato no tiene** (el tope de 365 días hábiles, las 1000
+  letras de las observaciones, la moneda inválida, los 200 caracteres de la
+  condición de pago y del motivo, el `409` de las condiciones): son propios, en el
+  estilo del contrato.
 
 ### Lo que no está mockeado
 

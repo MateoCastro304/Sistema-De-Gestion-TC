@@ -17,4 +17,24 @@ export class InMemoryUserAuthRepository extends UserAuthRepository {
   findById(userId: number): Promise<AuthUser | null> {
     return Promise.resolve(this.users.get(userId) ?? null);
   }
+
+  changePasswordHash(userId: number, passwordHash: string): Promise<void> {
+    const user = this.users.get(userId);
+    if (user) {
+      this.users.set(
+        userId,
+        AuthUser.reconstruct({
+          id: user.getId(),
+          username: user.getUsername(),
+          passwordHash,
+          active: user.isActive(),
+          employee: user.getEmployee(),
+          roles: user.getRoles(),
+          permissions: user.getPermissions(),
+          createdAt: user.getCreatedAt(),
+        }),
+      );
+    }
+    return Promise.resolve();
+  }
 }

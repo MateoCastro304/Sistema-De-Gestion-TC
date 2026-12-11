@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { heroPhoto } from '@/shared/lib/heroPhoto'
 import fotoTaller from '@/assets/foto-piezas-bronce.webp'
-import { Avatar, Badge, Button } from '@/shared/components/ui'
+import { Avatar, Badge, Button, FieldLabel } from '@/shared/components/ui'
 import { EmptyState } from '@/shared/components/feedback/EmptyState'
 import { isApiError } from '@/shared/api/ApiError'
 import { cn } from '@/shared/lib/cn'
@@ -36,6 +36,10 @@ interface FieldProps {
   error?:string
   /** Largo maximo del contrato (components/schemas/Supplier.yaml). */
   maxLength?: number
+  /** Solo en edición: "*" rojo en el rótulo. */
+  required?: boolean
+  /** Solo en edición: "Opcional" al lado del rótulo. */
+  optional?: boolean
 }
 
 /** La etiqueta del tipo, con su color. */
@@ -51,7 +55,7 @@ function TypeBadge({ type }: { type: SupplierType }) {
  * En lectura es texto; en edicion, un input en el mismo lugar. La celda de la
  * grilla no cambia, asi el layout no salta al entrar y salir de la edicion.
  */
-function Field({ label, value, name, editing, onChange, error, maxLength, readOnly = false, hint }: FieldProps) {
+function Field({ label, value, name, editing, onChange, error, maxLength, readOnly = false, hint, required = false, optional = false }: FieldProps) {
   /*
     Rediseño: la celda cambia de clase según el modo, porque el CSS
     tiene dos tratamientos distintos.
@@ -68,7 +72,9 @@ function Field({ label, value, name, editing, onChange, error, maxLength, readOn
           id={name}); en lectura no hay control al que apuntar, así que
           queda como texto. */}
       {editing ? (
-        <label htmlFor={name}>{label}</label>
+        <FieldLabel htmlFor={name} required={required} optional={optional}>
+          {label}
+        </FieldLabel>
       ) : (
         <span className="field__label">{label}</span>
       )}
@@ -275,6 +281,7 @@ export function SupplierDetailPage() {
             <div className="card__grid card__grid--3">
               <Field
                 label="Razón social"
+                required
                 name="legalName"
                 value={form?.legalName ?? supplier.legalName}
                 editing={isEditing}
@@ -284,6 +291,7 @@ export function SupplierDetailPage() {
               />
               <Field
                 label="CUIT"
+                optional
                 name="cuit"
                 value={form?.cuit ?? supplier.cuit ?? ''}
                 editing={isEditing}
@@ -308,7 +316,9 @@ export function SupplierDetailPage() {
 
               <div className={cn(isEditing ? 'form-field' : 'field', 'card__full')}>
                 {isEditing ? (
-                  <label htmlFor="address">Dirección</label>
+                  <FieldLabel htmlFor="address" optional>
+                    Dirección
+                  </FieldLabel>
                 ) : (
                   <span className="field__label">Dirección</span>
                 )}
@@ -329,7 +339,9 @@ export function SupplierDetailPage() {
 
               <div className={cn(isEditing ? 'form-field' : 'field', 'card__full')}>
                 {isEditing ? (
-                  <label htmlFor="observation">Observación</label>
+                  <FieldLabel htmlFor="observation" optional>
+                    Observación
+                  </FieldLabel>
                 ) : (
                   <span className="field__label">Observación</span>
                 )}
@@ -355,6 +367,7 @@ export function SupplierDetailPage() {
             <div className="card__grid card__grid--3">
               <Field
                 label="Persona de contacto"
+                optional
                 name="contactName"
                 value={form?.contactName ?? supplier.contactName ?? ''}
                 editing={isEditing}
@@ -364,6 +377,7 @@ export function SupplierDetailPage() {
               />
               <Field
                 label="Email"
+                optional
                 name="contactEmail"
                 value={form?.contactEmail ?? supplier.contactEmail ?? ''}
                 editing={isEditing}
@@ -373,6 +387,7 @@ export function SupplierDetailPage() {
               />
               <Field
                 label="Teléfono"
+                optional
                 name="contactPhone"
                 value={form?.contactPhone ?? supplier.contactPhone ?? ''}
                 editing={isEditing}

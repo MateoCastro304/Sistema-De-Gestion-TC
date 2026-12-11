@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button, Input, Select } from '@/shared/components/ui'
+import { Button, Input, Select, FieldLabel } from '@/shared/components/ui'
 import type { CustomerInput } from '../types/customer'
 import {
   customerFormSchema,
@@ -9,7 +9,7 @@ import {
   toCustomerInput,
 } from '../schemas/customer.schema'
 import type { CustomerFormValues } from '../schemas/customer.schema'
-import { useFactories } from '../api/customers.queries'
+import { useActiveFactories } from '../api/customers.queries'
 import { FactoryFormModal } from './FactoryFormModal'
 
 interface CustomerFormProps {
@@ -74,7 +74,8 @@ export function CustomerForm({
         : emptyCustomerForm),
   })
 
-  const { data: factories = [], isLoading: loadingFactories } = useFactories()
+  // Solo las activas: a una fábrica dada de baja no se le agregan encargados.
+  const { data: factories = [], isLoading: loadingFactories } = useActiveFactories()
   // "Nueva fábrica" inline: se abre cuando el usuario no encuentra la fábrica
   // que buscaba en el selector.
   const [factoryModalOpen, setFactoryModalOpen] = useState(false)
@@ -89,6 +90,7 @@ export function CustomerForm({
         <div className="form-field">
           <Input
             label="Nombre"
+            required
             placeholder="Ej: Laura"
             error={errors.firstName?.message}
             {...register('firstName')}
@@ -97,7 +99,8 @@ export function CustomerForm({
 
         <div className="form-field">
           <Input
-            label="Apellido (opcional)"
+            label="Apellido"
+            optional
             placeholder="Ej: Gómez"
             error={errors.lastName?.message}
             {...register('lastName')}
@@ -145,9 +148,9 @@ export function CustomerForm({
           )
         ) : (
           <div className="form-field--full">
-            <label className="form-field__label" htmlFor="factoryId">
+            <FieldLabel htmlFor="factoryId" required>
               Fábrica
-            </label>
+            </FieldLabel>
             <Controller
               control={control}
               name="factoryId"

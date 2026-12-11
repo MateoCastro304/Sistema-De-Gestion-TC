@@ -5,8 +5,21 @@
  * `FileCategory` y `PreviewStatus` (§2).
  */
 
-/** Estado de la solicitud. Lo calcula el backend a partir de sus cotizaciones (RN45). */
-export type QuotationRequestStatus = 'PENDING' | 'IN_QUOTATION' | 'CONCLUDED' | 'DISMISSED'
+import type { DocumentType, PersonName, QuotationRequestStatus, RequestDocument } from './request'
+
+// Los tipos de la solicitud y de sus archivos son los de `./request`, que
+// comparte la cotización (CU-14). Acá van los del alta y el listado.
+export type {
+  DocumentType,
+  FileCategory,
+  PreviewStatus,
+  QuotationRequest,
+  QuotationRequestStatus,
+  RequestDocument,
+} from './request'
+
+/** Un Encargado de Cotización asignable (`GET /quotation-assignees`, D-66). */
+export type Assignee = PersonName
 
 /** Los rótulos del contrato (§2, `QuotationRequestStatus`). */
 export const REQUEST_STATUS_LABEL: Record<QuotationRequestStatus, string> = {
@@ -15,9 +28,6 @@ export const REQUEST_STATUS_LABEL: Record<QuotationRequestStatus, string> = {
   CONCLUDED: 'Concretada',
   DISMISSED: 'Desestimada',
 }
-
-/** Grupo de un archivo de la solicitud (§2, `DocumentType`). */
-export type DocumentType = 'REQUEST_PDF' | 'DRAWING' | 'PATTERN_PHOTO' | 'MODEL_3D'
 
 /** El orden de los grupos en el formulario (el del prototipo). */
 export const DOCUMENT_TYPES: DocumentType[] = ['REQUEST_PDF', 'DRAWING', 'PATTERN_PHOTO', 'MODEL_3D']
@@ -48,28 +58,6 @@ export const SINGLE_FILE_TYPES: readonly DocumentType[] = ['REQUEST_PDF']
 export const MAX_FILE_MB = 50
 export const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024
 
-/** Clase de vista previa, sale de la extensión (§2, `FileCategory`). */
-export type FileCategory = 'TWO_D' | 'THREE_D' | 'IMAGE'
-
-/** Estado de la vista previa (§2, `PreviewStatus`). */
-export type PreviewStatus = 'PROCESSING' | 'READY' | 'NO_PREVIEW'
-
-/** El recurso archivo (§3.15). Su `id` es un UUID (D-91). */
-export interface RequestDocument {
-  id: string
-  type: DocumentType
-  category: FileCategory
-  fileName: string
-  /** En minúsculas, sin el punto. */
-  extension: string
-  sizeBytes: number
-  status: PreviewStatus
-  /** URL firmada de la miniatura; `null` si `status` no es `READY`. */
-  thumbnailUrl: string | null
-  hasPrintable: boolean
-  partId: number | null
-}
-
 /** Lo que se manda en `POST /quotation-requests/{requestId}/documents`. */
 export interface DocumentUploadInput {
   type: DocumentType
@@ -87,62 +75,6 @@ export interface DocumentUploadTicket {
     headers: Record<string, string>
     expiresAt: string
   }
-}
-
-/** Un Encargado de Cotización asignable (`GET /quotation-assignees`, D-66). */
-export interface Assignee {
-  id: number
-  firstName: string
-  lastName: string
-}
-
-/** Resumen de una cotización de la solicitud (§3.11). */
-export interface RequestQuotationSummary {
-  id: number
-  code: string
-  status: string
-  responsible: { id: number; firstName: string; lastName: string }
-  itemCount: number
-  currency: 'ARS' | 'USD'
-  finalPrice: number | null
-  expiresAt: string | null
-}
-
-/** La solicitud completa: respuesta del alta y del detalle (§3.11). */
-export interface QuotationRequest {
-  id: number
-  number: number
-  /** `COT-` + `number`. */
-  code: string
-  status: QuotationRequestStatus
-  /** `AAAA-MM-DD`. */
-  requestDate: string
-  /** N.º de pedido o nota del cliente; `null`: "Sin número". */
-  customerReference: string | null
-  description: string
-  manager: {
-    factoryId: string
-    id: string
-    firstName: string
-    lastName: string
-    mail: string | null
-    phone: string | null
-    active: boolean
-  }
-  factory: {
-    id: string
-    legalName: string
-    code: string
-    cuit: string | null
-    categoryName: string
-    paymentTerms: string | null
-    active: boolean
-  }
-  assignee: Assignee
-  documents: RequestDocument[]
-  quotations: RequestQuotationSummary[]
-  dismissal: { date: string; reason: string; by: Assignee } | null
-  createdAt: string
 }
 
 /** Un elemento de `GET /quotation-requests`. */

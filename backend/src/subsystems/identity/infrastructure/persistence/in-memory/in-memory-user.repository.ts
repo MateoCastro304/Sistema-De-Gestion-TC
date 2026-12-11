@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { User } from '../../../core/domain/entities/user.entity';
+import type { Role } from '../../../core/domain/value-objects/role.vo';
 import { UserListParams, UserListResult, UserRepository } from '../../../core/domain/ports/user.repository';
 
 /**
@@ -26,6 +27,10 @@ export class InMemoryUserRepository implements UserRepository {
 
   async findByEmployeeId(employeeId: number): Promise<User | null> {
     return this.items.find((u) => u.getEmployeeId() === employeeId) ?? null;
+  }
+
+  async findActiveByRole(role: Role): Promise<User[]> {
+    return this.items.filter((u) => u.getStatus() !== 'INACTIVE' && u.getRoles().includes(role));
   }
 
   async list(params: UserListParams): Promise<UserListResult> {

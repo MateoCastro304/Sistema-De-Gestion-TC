@@ -5,33 +5,15 @@ import { paginate, readPageOrError } from '@/shared/mocks/paging'
 import { authorize } from '@/shared/mocks/session'
 import { containsText, sameText } from '@/shared/mocks/text'
 import type { Material, MaterialCreate } from '../types/material'
+import { materialsDb as db } from './materials.db'
 
 /**
  * MSW handlers de materiales (CU-37 Registrar, CU-39 Consultar), según el
- * contrato del Sprint 2 (§3.6). Para el Administrativo Técnico y el
- * Encargado de Cotización. Los datos son la semilla del prototipo
- * (`semilla().mat`) y se resetean al recargar la página.
+ * contrato vigente (§3.6). Para el Administrativo Técnico y el Encargado de
+ * Cotización. La tabla está en `materials.db.ts`.
  */
 
 const ROLES = MODULE_ROLES.materials
-
-const SEED_DATE = '2026-03-12T12:00:00.000Z'
-
-const SEED: [string, string][] = [
-  ['Acero', '1010'], ['Acero', '1045'], ['Acero', 'F-24'],
-  ['Acero inoxidable', 'AISI 304'], ['Acero inoxidable', 'AISI 316'],
-  ['Aluminio', '6061'], ['Aluminio', '7075'],
-  ['Bronce', 'SAE 62'], ['Bronce', 'SAE 65'],
-  ['Fundición gris', 'FG 20'],
-  ['Nylon', 'PA 6'],
-  ['POM', 'Acetal'],
-  ['Teflón', 'PTFE'],
-]
-
-const db = {
-  materials: SEED.map(([name, quality], index): Material => ({ id: index + 1, name, quality, createdAt: SEED_DATE })),
-  nextId: SEED.length + 1,
-}
 
 const ALREADY_EXISTS = 'Ya existe un material registrado con ese nombre y calidad'
 
@@ -72,10 +54,13 @@ export const materialHandlers = [
     const query = new URL(request.url).searchParams
     const name = query.get('name')?.trim() ?? ''
     const quality = query.get('quality')?.trim() ?? ''
-    // Los filtros tienen el mismo tope que los campos del alta (contrato §3.6).
+    const search = query.get('search')?.trim() ?? ''
+    // Los filtros tienen el mismo tope que los campos del alta (contrato §3.6);
+    // `search` (Sprint 3), hasta 120. Sus mensajes no están en el contrato (mock).
     const filterErrors: FieldError[] = []
     if (name.length > 60) filterErrors.push({ field: 'name', message: 'El material admite hasta 60 caracteres' })
     if (quality.length > 60) filterErrors.push({ field: 'quality', message: 'La calidad admite hasta 60 caracteres' })
+    if (search.length > 120) filterErrors.push({ field: 'search', message: 'La búsqueda admite hasta 120 caracteres' })
     if (filterErrors.length > 0) {
       return validationError(request, filterErrors, 'Los parámetros de consulta no son válidos.')
     }
@@ -84,6 +69,8 @@ export const materialHandlers = [
       // `name` es coincidencia exacta; `quality`, "contiene".
       .filter((m) => !name || sameText(m.name, name))
       .filter((m) => containsText(m.quality, quality))
+      // `search`: nombre y calidad unidos por un espacio ("Acero 1045") contienen el texto.
+      .filter((m) => containsText(`${m.name} ${m.quality}`, search))
       .sort(byNameAndQuality)
     return HttpResponse.json(paginate(matching, pageParams))
   }),

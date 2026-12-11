@@ -44,7 +44,8 @@ mensaje. Nunca le contás al revisor por qué hiciste cada cosa: dejaría de ser
 ## 0. Arranque
 
 1. Normalizá el número (`CU-37`, `37` → `HU-37`) y resolvé las fuentes:
-   `node scripts/lib/fuentes.mjs hu <nn>` y `node scripts/lib/fuentes.mjs contrato`.
+   `node scripts/lib/fuentes.mjs hu <nn>`, `node scripts/lib/fuentes.mjs contrato` y
+   `node scripts/lib/fuentes.mjs prototipo`.
 2. **Si la HU no existe**, ⏸ pedile al desarrollador que la cargue en
    `docs/dominio/historias-de-usuario/sprint<n>/hu-<nn>-<slug>.md` y terminá. No armes una HU desde el CU,
    desde Jira ni desde otra fuente. De la HU sacás el id de Jira (`DTC-xx`) y el sprint (`@sprint<n>`).
@@ -52,7 +53,12 @@ mensaje. Nunca le contás al revisor por qué hiciste cada cosa: dejaría de ser
    `esperando-aprobacion`, repetí el último corte y esperá: no avances solo.
 4. Si no existe, creá `progreso-front.md` desde la plantilla (`Estado: especificacion`, `Plan aprobado: no`,
    rama, rutas de la HU y del contrato vigente, carpeta de la feature y de sus E2E).
-5. Mirá que `frontend/node_modules` exista. Si no, ⏸ pedile al desarrollador `npm install` en `frontend/`. El
+5. **Rama de la HU.** Mirá la rama actual (`git branch --show-current`). Si no es la de esta HU (por ejemplo,
+   si es `develop` o `main`), ⏸ frená y pedile al desarrollador que la cree desde `develop` actualizado:
+   `git switch -c feature/DTC-<xx>-<slug-en-inglés>-frontend` (el slug resume la HU en inglés, como
+   `feature/DTC-33-login-frontend`). No sigas hasta que esté en esa rama, y anotala en "Rama" de
+   `progreso-front.md`.
+6. Mirá que `frontend/node_modules` exista. Si no, ⏸ pedile al desarrollador `npm install` en `frontend/`. El
    front no necesita Docker ni el backend.
 
 ## A. Especificación
@@ -76,7 +82,8 @@ Si no existe, delegá en **analista-spec**, en primer plano (necesitás el resul
 ## B. Plan completo
 
 1. Leé `escenarios.md`, la sección de los endpoints en el contrato vigente y la pantalla en el prototipo
-   (`docs/prototipo/fuente/CONTEXTO.md`; el `.dc.html` con grep, no entero).
+   vigente (`node scripts/lib/fuentes.mjs prototipo`; se busca con `node scripts/lib/fuentes.mjs prototipo
+   buscar <texto>`, no se lee entero). `docs/prototipo/fuente/` puede estar desactualizada: no se usa.
 2. Leé la arquitectura: `docs/arquitectura/frontend.md`, `frontend-estructura.md`, `frontend-shared.md` y
    `frontend-mocks.md`. Mirá una feature parecida ya hecha (por ejemplo `features/catalogs/materials/`) y
    verificá en el código lo que vas a reutilizar: componentes de `shared/`, helpers de mocks, roles en
@@ -121,7 +128,8 @@ Para cada paso de la tabla, en orden:
 - **Tests E2E (paso 2).** Delegá en **autor-e2e**, en primer plano:
 
   > HU-<nn> (Jira DTC-<xx>, CU-<nn>). Plan en `.claude/plans/HU-<nn>/` (`escenarios.md` y las filas E2E de
-  > `tests-front.md`). Contrato vigente: `<ruta del contrato>`. Archivo destino:
+  > `tests-front.md`). Contrato vigente: `<ruta del contrato>`. Prototipo vigente: `<ruta del prototipo>`
+  > (buscalo con Grep en modo `-o`, no lo leas entero). Archivo destino:
   > `frontend/e2e/<area>/<feature>/<feature>.e2e.spec.ts`. Etiqueta: `@sprint<n>`. Mocks de la feature:
   > `<archivos>`. Ruta nueva: `<ruta>` | ninguna. Seguí `.claude/rules/frontend-tests.md`. No leas pantallas
   > ni componentes y no corras nada.
@@ -140,7 +148,9 @@ Para cada paso de la tabla, en orden:
   ⏸ preguntale al desarrollador. Nunca debilitás un test para que pase. Actualizá los estados de
   `tests-front.md`.
 - **Verificación completa (paso 6).** `node scripts/verificar.mjs --front`: lint, build y **todos** los E2E
-  (los sprints cerrados siguen en verde). Si se rompe un test de otra feature, es una novedad: se informa y se
+  (los sprints cerrados siguen en verde). Es la **única** corrida de la suite completa de la HU (tarda ~5 min):
+  en los demás cortes va la rápida con los E2E de la feature, y no se corren `tsc`, `eslint` ni `playwright`
+  sueltos para repetir lo que `verificar.mjs` ya hizo (si algo falla, se lee su salida). Si se rompe un test de otra feature, es una novedad: se informa y se
   corrige dentro del paso si es por esta HU.
 - **Documentación (paso 7).** Según `rules/docs.md`, actualizás los documentos **descriptivos** que la HU dejó
   viejos: `frontend-estructura.md` (estado de la feature, rutas, paneles), `frontend-shared.md` (un componente
@@ -148,15 +158,22 @@ Para cada paso de la tabla, en orden:
   README de la feature. Los **normativos** (`docs/dominio/`, `docs/decisiones/`, `docs/api-contract/`) no se
   editan: si encontrás una inconsistencia, se reporta en el corte y se propone el cambio. En el corte listá
   qué documento cambió y por qué, o "ninguno: la HU no cambió nada de lo que describen".
-- **Revisión (paso 8).** Delegá en **revisor-front**, en primer plano, con `verificar.mjs --front` en verde:
+- **Revisión (paso 8).** Delegá en **revisor-front**, en primer plano, con `verificar.mjs --front` en verde (en
+  una vuelta después de una corrección, con la verificación que pidió esa corrección):
 
   > HU-<nn>. Plan en `.claude/plans/HU-<nn>/`. Contrato vigente: `<ruta del contrato>`. Archivos tocados:
   > <salida de `git diff --name-only HEAD` + no versionados de frontend/ y docs/>. Escribí
   > `revision-front.md` según tu checklist y devolvé solo el veredicto.
 
   En el corte mostrá el veredicto y los ❌ con su evidencia. Si *requiere cambios*, proponé cada corrección
-  como un paso nuevo agregado al plan (con aprobación) y repetí 6, 7 y 8. A la tercera vuelta, ⏸ el
-  desarrollador decide.
+  como un paso nuevo agregado al plan (con aprobación). Al terminar la corrección:
+  - verificación rápida con los E2E de la feature (`--front --rapido --e2e e2e/<area>/<feature>`);
+  - la completa (paso 6) se repite **solo** si la corrección tocó algo fuera de la feature: `shared/`, `app/`,
+    `domain/`, `styles/`, otra feature, `e2e/support/` o la configuración;
+  - la documentación (paso 7), solo si la corrección cambió algo de lo que describe;
+  - la revisión (paso 8), siempre.
+
+  A la tercera vuelta, ⏸ el desarrollador decide.
 - **Cierre (paso 9).** `tests-front.md` con estado final y conteo real; `Estado: cerrada`. Resumen final,
   **criterio por criterio** de la HU: cómo se cumple y con qué test; lo que falta en los mocks o queda para el
   backend; lo NO verificado (sale de `verificar.mjs --front`). No commiteás ni pusheás.

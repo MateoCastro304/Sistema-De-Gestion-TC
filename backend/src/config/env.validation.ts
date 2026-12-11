@@ -32,6 +32,9 @@ const DURACION = /^\d+(ms|s|m|h|d|w|y)?$/;
 // Lista separada por comas de duraciones, para la escala de bloqueo (ej. 1m,5m,15m,1h).
 const LISTA_DURACIONES = /^\d+(ms|s|m|h|d|w|y)?(,\d+(ms|s|m|h|d|w|y)?)*$/;
 
+// Con el driver s3 la falta se detecta al arrancar, no al primer uso de archivos.
+const REQUERIDA_CON_S3 = { message: '$property es obligatoria con STORAGE_DRIVER=s3' };
+
 class EnvironmentVariables {
   @IsEnum(Entorno)
   NODE_ENV!: Entorno;
@@ -143,17 +146,18 @@ class EnvironmentVariables {
   // Solo hacen falta si el driver es s3.
   @ValidateIf((env: EnvironmentVariables) => env.STORAGE_DRIVER === StorageDriver.S3)
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty(REQUERIDA_CON_S3)
   S3_BUCKET?: string;
 
   @ValidateIf((env: EnvironmentVariables) => env.STORAGE_DRIVER === StorageDriver.S3)
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty(REQUERIDA_CON_S3)
   S3_REGION?: string;
 
+  // El contenedor de las subidas sin confirmar.
   @ValidateIf((env: EnvironmentVariables) => env.STORAGE_DRIVER === StorageDriver.S3)
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty(REQUERIDA_CON_S3)
   S3_BUCKET_UPLOADS?: string;
 
   @IsOptional()

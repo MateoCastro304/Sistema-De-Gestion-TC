@@ -14,7 +14,7 @@ import type { Customer, CustomerInput } from '../types/customer'
 import {
   useCustomer,
   useDeactivateCustomer,
-  useFactories,
+  useFactory,
   useCategories,
   useUpdateCustomer,
 } from '../api/customers.queries'
@@ -38,7 +38,8 @@ export function CustomerDetailPage() {
   const showToast = useToast()
 
   const customerQuery = useCustomer(factoryId, id)
-  const { data: factories = [] } = useFactories()
+  // Su fábrica, también si está dada de baja (el listado de activas no la tendría).
+  const { data: factory } = useFactory(factoryId)
   const { data: categories = [] } = useCategories()
   const update = useUpdateCustomer(factoryId, id)
   const deactivate = useDeactivateCustomer()
@@ -84,9 +85,16 @@ export function CustomerDetailPage() {
 
   const customer = customerQuery.data
   const fullName = customerFullName(customer)
-  const factory = factories.find((f) => f.id === customer.factoryId)
   const categoryName =
     categories.find((c) => c.id === factory?.categoryId)?.name ?? '—'
+
+  // Avisos del prototipo para un encargado inactivo. No hay "Reactivar": un
+  // encargado dado de baja no se reactiva por separado (contrato, D-69).
+  const inactiveBanner = customer.isActive
+    ? null
+    : factory?.active === false
+      ? 'Este encargado está inactivo porque su fábrica fue dada de baja: no se puede reactivar.'
+      : 'Este encargado está inactivo: no aparece en los listados ni recibe informes de cotización.'
 
   const handleSubmit = (input: CustomerInput) => {
     update.mutate(input, {
@@ -171,17 +179,18 @@ export function CustomerDetailPage() {
                 </Button>
               </>
             ) : (
-              <>
-                {customer.isActive && (
+              // Un encargado inactivo no ofrece acciones (prototipo).
+              customer.isActive && (
+                <>
                   <Button variant="secondary" onClick={() => setConfirmOpen(true)}>
                     Eliminar
                   </Button>
-                )}
-                {/* key: sin ella React reusa este mismo <button> para "Guardar
-                    cambios" (type="submit") en medio del click, y el navegador
-                    envía el formulario apenas se entra a editar. */}
-                <Button key="edit" onClick={() => setEditing(true)}>Editar</Button>
-              </>
+                  {/* key: sin ella React reusa este mismo <button> para "Guardar
+                      cambios" (type="submit") en medio del click, y el navegador
+                      envía el formulario apenas se entra a editar. */}
+                  <Button key="edit" onClick={() => setEditing(true)}>Editar</Button>
+                </>
+              )
             )}
           </div>
         </div>
@@ -189,6 +198,12 @@ export function CustomerDetailPage() {
 
       <div className="detail-layout">
         <div className="detail-main">
+          {inactiveBanner && (
+            <p className="field-alert" role="status">
+              {inactiveBanner}
+            </p>
+          )}
+
           {editing ? (
             <>
               <CustomerForm

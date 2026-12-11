@@ -1,62 +1,51 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { isApiError } from '@/shared/api/ApiError'
-import { Button, PageHero, Pagination, SearchField, Select } from '@/shared/components/ui'
+import { Button, CheckBox, PageHero, Pagination, SearchField, Select } from '@/shared/components/ui'
 import { EmptyState } from '@/shared/components/feedback/EmptyState'
-import { usePagedList } from '@/shared/hooks/usePagedList'
 import fotoTaller from '@/assets/foto-ejes.webp'
 import { PANELS } from '@/features/catalogs/panels'
-import {
-  useAllCustomers,
-  useFactories,
-  useCategories,
-} from '../api/customers.queries'
+import { useFactories, useCategories } from '../api/customers.queries'
 import { FactoriesTable } from '../components/FactoriesTable'
-import { normalizeText } from '@/shared/lib/normalizeText'
 
-/** CU-60 Consultar Fábrica: listing of the FabricaCliente catalog. */
+/** Tamaño de página del listado (coincide con el default del backend). */
+const PAGE_SIZE = 20
+
+/**
+ * CU-60 Consultar Fábrica: el backend busca (nombre, código o CUIT), filtra
+ * por rubro, incluye las dadas de baja si se pide y pagina (contrato §3.9).
+ */
 export function FactoriesPage() {
-  const factoriesQuery = useFactories()
   const { data: categories = [] } = useCategories()
-  // Para contar encargados activos por fábrica necesitamos todos: paginamos
-  // internamente hasta que el backend ofrezca un conteo dedicado (DTC-54).
-  const { data: customers = [] } = useAllCustomers({ active: true })
 
-  // Filters: free-text search (razón social / CUIT, case-insensitive) + rubro.
+  // `search` es lo que se ve en el buscador; `debouncedSearch`, lo que viaja a la API.
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [categoryId, setCategoryId] = useState('')
+  const [includeInactive, setIncludeInactive] = useState(false)
+  const [page, setPage] = useState(1)
 
-  // Count encargados per factory, to show in the table.
-  const contactsByFactory = customers.reduce<Record<string, number>>(
-    (acc, customer) => {
-      acc[customer.factoryId] = (acc[customer.factoryId] ?? 0) + 1
-      return acc
-    },
-    {},
-  )
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300)
+    return () => clearTimeout(timer)
+  }, [search])
 
-  const factories = useMemo(() => factoriesQuery.data ?? [], [factoriesQuery.data])
+  const factoriesQuery = useFactories({
+    search: debouncedSearch || undefined,
+    categoryId: categoryId || undefined,
+    includeInactive: includeInactive || undefined,
+    page,
+    limit: PAGE_SIZE,
+  })
+  // El encabezado cuenta las fábricas activas, sin búsqueda ni filtros: el
+  // total de una página de un solo ítem lo da sin traer el catálogo.
+  const activeCount = useFactories({ page: 1, limit: 1 })
 
-  const filteredFactories = useMemo(() => {
-    const query = normalizeText(search.trim())
-    // Compare CUIT by digits so "30-71" matches a stored "30712345671".
-    const queryDigits = query.replace(/\D/g, '')
-    return factories.filter((factory) => {
-      if (categoryId && factory.categoryId !== categoryId) return false
-      if (!query) return true
-      const matchesName = normalizeText(factory.name).includes(query)
-      const matchesCuit =
-        queryDigits.length > 0 && factory.cuit.includes(queryDigits)
-      return matchesName || matchesCuit
-    })
-  }, [factories, search, categoryId])
+  const factories = factoriesQuery.data?.items ?? []
+  const total = factoriesQuery.data?.total ?? 0
+  const isFiltering = debouncedSearch !== '' || categoryId !== ''
 
-  const isFiltering = search.trim() !== '' || categoryId !== ''
-
-  // La lista llega entera y se filtra acá, así que también se pagina acá.
-  const { pageItems, page, setPage, pageSize, total } = usePagedList(filteredFactories)
-
-  // Cambiar un filtro vuelve a la primera página.
+  // Buscar o filtrar vuelve a la primera página.
   const handleSearchChange = (value: string) => {
     setSearch(value)
     setPage(1)
@@ -67,10 +56,19 @@ export function FactoriesPage() {
     setPage(1)
   }
 
+  const handleIncludeInactiveChange = (checked: boolean) => {
+    setIncludeInactive(checked)
+    setPage(1)
+  }
+
+  // "Limpiar búsqueda" no espera al debounce: el botón ya dijo qué quiere.
   const clearFilters = () => {
     handleSearchChange('')
+    setDebouncedSearch('')
     setCategoryId('')
   }
+
+  const activeTotal = activeCount.data?.total ?? 0
 
   return (
     <>
@@ -82,54 +80,46 @@ export function FactoriesPage() {
         photoPosition="center 45%"
         back={{ to: PANELS.clientes.to, label: PANELS.clientes.label }}
       >
-        {factoriesQuery.isLoading ? (
+        {activeCount.isPending ? (
           'Cargando…'
         ) : (
           <>
-            {/* Con una búsqueda activa el total es el de los que coinciden,
-                no el del catálogo entero: el texto lo dice. */}
-            <strong>{total}</strong>{' '}
-            {isFiltering
-              ? total === 1
-                ? 'fábrica coincide con la búsqueda'
-                : 'fábricas coinciden con la búsqueda'
-              : total === 1
-                ? 'fábrica registrada'
-                : 'fábricas registradas'}
+            <strong>{activeTotal}</strong> {activeTotal === 1 ? 'fábrica activa' : 'fábricas activas'}
           </>
         )}
       </PageHero>
 
-      {/* Barra de herramientas: buscador, filtro por rubro y alta. Los
-          filtros aparecen recién cuando el listado cargó. */}
+      {/* Barra de herramientas: buscador, filtro por rubro, dadas de baja y alta. */}
       <div className="toolbar">
-        {factoriesQuery.isSuccess && (
-          <>
-            <SearchField
-              value={search}
-              onChange={handleSearchChange}
-              placeholder="Buscar por razón social o CUIT"
-            />
+        <SearchField
+          value={search}
+          onChange={handleSearchChange}
+          placeholder="Buscar por nombre, código o CUIT"
+        />
 
-            {/* "Todos los rubros" es una opción más (valor ''), no un
-                placeholder: volver a elegirla limpia el filtro. */}
-            <Select
-              aria-label="Filtrar por rubro"
-              value={categoryId}
-              onChange={handleCategoryChange}
-              options={[
-                { value: '', label: 'Todos los rubros' },
-                ...categories.map((category) => ({ value: category.id, label: category.name })),
-              ]}
-            />
-          </>
-        )}
+        {/* "Todos los rubros" es una opción más (valor ''), no un
+            placeholder: volver a elegirla limpia el filtro. */}
+        <Select
+          aria-label="Filtrar por rubro"
+          value={categoryId}
+          onChange={handleCategoryChange}
+          options={[
+            { value: '', label: 'Todos los rubros' },
+            ...categories.map((category) => ({ value: category.id, label: category.name })),
+          ]}
+        />
+
+        <label className="check-label">
+          <CheckBox checked={includeInactive} onChange={() => handleIncludeInactiveChange(!includeInactive)} />
+          Incluir dadas de baja
+        </label>
+
         <Link to="/catalogos/fabricas/nuevo" className="btn btn--primary toolbar__cta">
           + Nueva fábrica
         </Link>
       </div>
 
-      {factoriesQuery.isLoading && (
+      {factoriesQuery.isPending && (
         <div className="empty-state">
           <p className="empty-state__text">Cargando fábricas…</p>
         </div>
@@ -141,7 +131,6 @@ export function FactoriesPage() {
         <FactoriesTable
           factories={[]}
           categories={categories}
-          contactsByFactory={contactsByFactory}
           emptyState={
             <EmptyState
               kind="error"
@@ -158,9 +147,8 @@ export function FactoriesPage() {
 
       {factoriesQuery.isSuccess && (
         <FactoriesTable
-          factories={pageItems}
+          factories={factories}
           categories={categories}
-          contactsByFactory={contactsByFactory}
           emptyState={
             isFiltering ? (
               <EmptyState
@@ -172,7 +160,7 @@ export function FactoriesPage() {
                   </Button>
                 }
               >
-                Revisá cómo está escrito, buscá por CUIT o probá con otro rubro.
+                Revisá cómo está escrito, buscá por código o CUIT, o probá con otro rubro.
               </EmptyState>
             ) : (
               <EmptyState
@@ -187,9 +175,7 @@ export function FactoriesPage() {
               </EmptyState>
             )
           }
-          footer={
-            <Pagination page={page} pageSize={pageSize} total={total} onPageChange={setPage} />
-          }
+          footer={<Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />}
         />
       )}
     </>

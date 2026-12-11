@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { ProcessType, ProcessTypeCreate, ProcessTypeUpdate } from '../types/process-type'
-import { formatMoney, parseMoney, type MoneyProblem } from '../utils/money'
+import { formatMoney, parseMoney, type MoneyProblem } from '@/shared/lib/money'
 
 /** Límites del contrato (§3.4, `POST /process-types`). */
 const NAME_MAX_LENGTH = 100

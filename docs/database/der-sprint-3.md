@@ -11,6 +11,9 @@ erDiagram
     manager_customer ||--o{ quote_request : "pide"
     app_user ||--o{ quote_request : "asignado"
     quote_request ||--o{ quote : "origina"
+    status ||--o{ quote_request : "estado (scope QUOTE_REQUEST)"
+    status ||--o{ quote : "estado (scope QUOTE)"
+    status ||--o{ file : "vista previa (scope PREVIEW)"
     app_user ||--o{ quote : "responsable"
     quote ||--|{ quote_item : "tiene (1..* al emitir)"
     factory_customer ||--o{ part : "tiene"
@@ -33,10 +36,15 @@ erDiagram
     file ||--o{ file_download : "auditoría"
     app_user ||--o{ file_download : ""
 
+    status {
+        int id PK
+        varchar name
+        status_scope_enum scope
+    }
     quote_request {
         int id PK
         int number UK
-        quote_request_status_enum status
+        int status_id FK
         int manager_factory_id FK
         int manager_customer_id FK
         int assigned_user_id FK
@@ -68,7 +76,7 @@ erDiagram
         int id PK
         int quote_request_id FK
         int sequence
-        quote_status_enum status
+        int status_id FK
         int responsible_user_id FK
         currency_enum currency
         numeric exchange_rate
@@ -174,7 +182,7 @@ erDiagram
         int part_id FK
         int uploaded_by_user_id FK
         timestamptz upload_confirmed_at
-        preview_status_enum preview_status
+        int preview_status_id FK
         preview_format_enum preview_format
         varchar thumbnail_key
         varchar preview_key

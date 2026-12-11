@@ -2,10 +2,10 @@ import { useNavigate, Link } from 'react-router'
 import { heroPhoto } from '@/shared/lib/heroPhoto'
 import fotoTaller from '@/assets/foto-dispositivo.webp'
 import { useToast } from '@/app/providers/ToastContext'
-import type { FactoryInput } from '../types/factory'
 import { useCreateFactory } from '../api/customers.queries'
-import { FactoryForm } from '../components/FactoryForm'
-import { factoryErrorMessage } from '../utils/errorMessages'
+import { toFactoryInput, type FactoryFormValues } from '../schemas/factory.schema'
+import { FactoryForm, type FactoryFormControls } from '../components/FactoryForm'
+import { factoryErrorMessage, factoryFieldErrors, reactivatedMessage } from '../utils/errorMessages'
 
 /** CU-58 Registrar Fábrica. */
 export function NewFactoryPage() {
@@ -13,21 +13,25 @@ export function NewFactoryPage() {
   const showToast = useToast()
   const create = useCreateFactory()
 
-  const handleSubmit = (input: FactoryInput) => {
-    create.mutate(input, {
-      onSuccess: (factory) => {
-        showToast('success', 'Fábrica registrada correctamente.')
-        // Escenario 1: ofrecer continuar con el alta de sus encargados (HU-E1)
-        // abriendo el modal de "Agregar encargado" al llegar al detalle.
-        void navigate(`/catalogos/fabricas/${factory.id}`, {
-          state: { addContact: true },
-        })
+  const handleSubmit = (values: FactoryFormValues, controls: FactoryFormControls) => {
+    create.mutate(toFactoryInput(values), {
+      onSuccess: ({ factory, reactivated }) => {
+        // Con el CUIT de una fábrica dada de baja, el backend la reactiva (D-96).
+        showToast(
+          'success',
+          reactivated ? reactivatedMessage(factory.activeManagerCount) : 'Fábrica creada. Ya podés cargar sus encargados.',
+        )
+        // Como el prototipo: se abre su detalle, desde donde se cargan los encargados.
+        void navigate(`/catalogos/fabricas/${factory.id}`)
       },
       onError: (error) => {
-        showToast(
-          'error',
-          factoryErrorMessage(error, 'No se pudo registrar la fábrica.'),
-        )
+        // Formato o unicidad del código, el CUIT o el nombre: se marcan en su campo.
+        const fieldErrors = factoryFieldErrors(error)
+        if (fieldErrors.length > 0) {
+          controls.setFieldErrors(fieldErrors)
+          return
+        }
+        showToast('error', factoryErrorMessage(error, 'No se pudo registrar la fábrica.'))
       },
     })
   }

@@ -1,7 +1,7 @@
 import { Table, type Column } from '@/shared/components/ui'
 import type { ProcessTypeHistoryEntry } from '../types/process-type'
-import { formatArs, formatUsd } from '../utils/money'
-import { formatLongDateTime } from '../utils/dates'
+import { formatArs, formatUsd } from '@/shared/lib/money'
+import { formatLongDateTime } from '@/shared/lib/dates'
 
 const COLUMNS: Column<ProcessTypeHistoryEntry>[] = [
   { header: 'Fecha y hora', render: (entry) => formatLongDateTime(entry.changedAt) },

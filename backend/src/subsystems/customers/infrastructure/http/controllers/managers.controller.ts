@@ -1,33 +1,36 @@
-import { RequirePermissions } from '../../../../../shared/http/auth/auth.decorators';
 import {
-  Controller,
-  Get,
-  Post,
   Body,
-  Param,
-  Patch,
+  Controller,
+  Delete,
+  Get,
   HttpCode,
   HttpStatus,
-  ParseIntPipe,
-  ParseBoolPipe,
-  UseFilters,
+  Param,
+  Patch,
+  Post,
   Query,
-  DefaultValuePipe,
+  UseFilters,
 } from '@nestjs/common';
-
-import { CreateManagerDto } from '../dto/create-manager.dto';
-import { UpdateManagerDto } from '../dto/update-manager.dto';
+import { CurrentUser, RequirePermissions } from '../../../../../shared/http/auth/auth.decorators';
+import { ParseIntegerPathPipe } from '../../../../../shared/http/parse-integer-path.pipe';
+import type { AuthenticatedUser } from '../../../../../shared/domain/authenticated-user';
 import { CreateManager } from '../../../core/application/use-cases/create-manager.use-case';
 import { GetManagerById } from '../../../core/application/use-cases/get-manager-by-id.use-case';
 import { ListManagers } from '../../../core/application/use-cases/list-managers.use-case';
 import { UpdateManager } from '../../../core/application/use-cases/update-manager.use-case';
 import { DeactivateManager } from '../../../core/application/use-cases/deactivate-manager.use-case';
-import { ManagerResponseDto } from '../dto/manager-response.dto';
-import { ManagerExceptionFilter } from '../filters/managers-exception.filter';
+import { CreateManagerDto } from '../dto/create-manager.dto';
+import { UpdateManagerDto } from '../dto/update-manager.dto';
+import { ListManagersQueryDto } from '../dto/list-managers-query.dto';
+import { DeactivationRequestDto } from '../dto/deactivation-request.dto';
+import { CustomersDomainErrorFilter } from '../filters/customers-domain-error.filter';
+import { ManagerMapper } from '../mappers/manager.mapper';
+
+const factoryIdPipe = new ParseIntegerPathPipe('factoryId', 'El identificador de la fábrica no es válido.');
+const managerIdPipe = new ParseIntegerPathPipe('managerId', 'El identificador del encargado no es válido.');
 
 @Controller()
-@RequirePermissions('customer:manage')
-@UseFilters(ManagerExceptionFilter)
+@UseFilters(CustomersDomainErrorFilter)
 export class ManagersController {
   constructor(
     private readonly createManager: CreateManager,
@@ -38,54 +41,52 @@ export class ManagersController {
   ) {}
 
   @Get('managers')
-  async findAll(
-    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
-    @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit: number,
-    @Query('factoryId', new ParseIntPipe({ optional: true })) factoryId?: number,
-    @Query('nameContains') nameContains?: string,
-    @Query('active', new ParseBoolPipe({ optional: true })) active?: boolean,
-  ) {
-    const { items, total } = await this.listManagers.execute({
-      page,
-      limit,
-      factoryId,
-      nameContains,
-      active,
-    });
+  @RequirePermissions('customer:read')
+  async list(@Query() query: ListManagersQueryDto) {
+    const { items, total } = await this.listManagers.execute(query);
     return {
-      items: items.map((manager) => ManagerResponseDto.fromDomain(manager)),
+      items: items.map((item) => ManagerMapper.toResponseWithFactory(item)),
       total,
-      page,
-      limit,
+      page: query.page,
+      limit: query.limit,
     };
   }
 
-  @Get('factories/:factoryId/managers/:id')
-  async findById(@Param('factoryId', ParseIntPipe) factoryId: number, @Param('id', ParseIntPipe) id: number) {
-    const manager = await this.getManagerById.execute(factoryId, id);
-    return ManagerResponseDto.fromDomain(manager);
+  @Get('factories/:factoryId/managers/:managerId')
+  @RequirePermissions('customer:manage')
+  async findOne(
+    @Param('factoryId', factoryIdPipe) factoryId: number,
+    @Param('managerId', managerIdPipe) managerId: number,
+  ) {
+    return ManagerMapper.toResponse(await this.getManagerById.execute(factoryId, managerId));
   }
 
   @Post('factories/:factoryId/managers')
+  @RequirePermissions('customer:manage')
   @HttpCode(HttpStatus.CREATED)
-  async create(@Param('factoryId', ParseIntPipe) factoryId: number, @Body() createDto: CreateManagerDto) {
-    const manager = await this.createManager.execute(factoryId, createDto);
-    return ManagerResponseDto.fromDomain(manager);
+  async create(@Param('factoryId', factoryIdPipe) factoryId: number, @Body() body: CreateManagerDto) {
+    return ManagerMapper.toResponse(await this.createManager.execute(factoryId, body));
   }
 
-  @Patch('factories/:factoryId/managers/:id')
+  @Patch('factories/:factoryId/managers/:managerId')
+  @RequirePermissions('customer:manage')
   async update(
-    @Param('factoryId', ParseIntPipe) factoryId: number,
-    @Param('id', ParseIntPipe) id: number,
-    @Body() updateDto: UpdateManagerDto,
+    @Param('factoryId', factoryIdPipe) factoryId: number,
+    @Param('managerId', managerIdPipe) managerId: number,
+    @Body() body: UpdateManagerDto,
   ) {
-    const manager = await this.updateManager.execute(factoryId, id, updateDto);
-    return ManagerResponseDto.fromDomain(manager);
+    return ManagerMapper.toResponse(await this.updateManager.execute(factoryId, managerId, body));
   }
 
-  @Patch('factories/:factoryId/managers/:id/deactivate')
+  @Delete('factories/:factoryId/managers/:managerId')
+  @RequirePermissions('customer:manage')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async deactivate(@Param('factoryId', ParseIntPipe) factoryId: number, @Param('id', ParseIntPipe) id: number) {
-    await this.deactivateManager.execute(factoryId, id);
+  async deactivate(
+    @Param('factoryId', factoryIdPipe) factoryId: number,
+    @Param('managerId', managerIdPipe) managerId: number,
+    @Body() body: DeactivationRequestDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<void> {
+    await this.deactivateManager.execute(factoryId, managerId, { reason: body.reason, userId: user.userId });
   }
 }

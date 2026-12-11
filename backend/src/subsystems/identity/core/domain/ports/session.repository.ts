@@ -10,6 +10,14 @@ export type OpenSessionParams = {
   expiresAt: Date;
 };
 
+export type EndOtherSessionsParams = {
+  userId: number;
+  /** La sesión que sigue abierta: la desde la que se hizo el pedido. */
+  exceptSessionId: string;
+  reason: SessionEndReason;
+  now: Date;
+};
+
 export type RotateRefreshTokenParams = {
   sessionId: string;
   /** El token vigente que se reemplaza. */
@@ -49,4 +57,11 @@ export abstract class SessionRepository {
    * estaba cerrada no hace nada: conserva el primer motivo.
    */
   abstract end(sessionId: string, reason: SessionEndReason, now: Date): Promise<void>;
+
+  /**
+   * Cierra todas las sesiones abiertas del usuario menos `exceptSessionId` y
+   * revoca sus refresh tokens vigentes. Las que ya estaban cerradas conservan su
+   * primer motivo.
+   */
+  abstract endOthers(params: EndOtherSessionsParams): Promise<void>;
 }

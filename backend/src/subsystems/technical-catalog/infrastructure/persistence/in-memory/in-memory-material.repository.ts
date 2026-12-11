@@ -11,6 +11,10 @@ import {
 export class InMemoryMaterialRepository extends MaterialRepository {
   saved: Material[] = [];
 
+  async findById(id: number): Promise<Material | null> {
+    return this.saved.find((m) => m.getId() === id) ?? null;
+  }
+
   async existsByKeys(nameKey: string, qualityKey: string): Promise<boolean> {
     return this.saved.some((m) => m.getNameKey() === nameKey && m.getQualityKey() === qualityKey);
   }

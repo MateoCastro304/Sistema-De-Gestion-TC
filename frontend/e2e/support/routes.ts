@@ -42,4 +42,15 @@ export const detail = {
   employee: (id: number) => `${ROUTES.employees}/${id}`,
   user: (id: number) => `${ROUTES.users}/${id}`,
   processType: (id: number) => `${ROUTES.processTypes}/${id}`,
+
+  // Sprint 3 (propuestas): cotizar una solicitud (datos generales), carga de un
+  // borrador y detalle de la solicitud (a cargo de HU-13).
+  quote: (requestId: number) => `/cotizar/${requestId}`,
+  quotationDraft: (quotationId: number) => `/cotizar/borrador/${quotationId}`,
+  request: (requestId: number) => `/solicitudes/${requestId}`,
+  // Condiciones comerciales de un borrador (HU-14.3).
+  commercialConditions: (quotationId: number) => `/cotizar/borrador/${quotationId}/condiciones`,
+  // Carga de un ítem del borrador: alta y edición (HU-14.1).
+  newItem: (quotationId: number) => `/cotizar/borrador/${quotationId}/items/nuevo`,
+  item: (quotationId: number, itemId: number) => `/cotizar/borrador/${quotationId}/items/${itemId}`,
 }

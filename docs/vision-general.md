@@ -1,6 +1,6 @@
 # Visión general del sistema
 
-Punto de partida para orientarse en el sistema de gestión de Tornería Castro SRL. Las especificaciones formales (objetivos, alcance, reglas, requisitos y casos de uso) están en [`domain/`](dominio/00-indice-y-convenciones.md); este documento las resume y enlaza. Los términos del negocio se definen en el [glosario](glosario.md).
+Punto de partida para orientarse en el sistema de gestión de Tornería Castro SRL. Las especificaciones formales (objetivos, alcance, reglas, requisitos y casos de uso) están en [`dominio/`](dominio/00-indice-y-convenciones.md); este documento las resume y enlaza. Los términos del negocio se definen en el [glosario](dominio/08-glosario.md).
 
 > Fuente: ERS V1.1 §1 y §2 (contexto, propósito y usuarios, antes en [01-introduccion-alcance.md](dominio/01-introduccion-alcance.md) §1, §2 y §7).
 
@@ -81,5 +81,5 @@ El recorrido completo, con lo que se registra en cada ítem, está en [01-introd
 
 - **Dominio:** [índice y convenciones](dominio/00-indice-y-convenciones.md), [reglas de negocio](dominio/02-reglas-de-negocio.md), [requisitos](dominio/03-requerimientos.md), [casos de uso](dominio/04-actores-y-casos-de-uso.md), [modelo](dominio/05-modelo-de-dominio.md), [máquinas de estado](dominio/06-maquinas-de-estado.md) y [matriz de permisos](dominio/Matriz%20de%20permisos.md).
 - **Arquitectura y decisiones:** [visión general de arquitectura](arquitectura/overview.md) y [ADR](decisiones/).
-- **Referencias técnicas:** [contrato OpenAPI](openapi/openapi.yaml), [referencia de API del Sprint 2](api-contract/API_CONTRACT_SPRINT_2.md), [migraciones](uso-ORM-DB/Migrations.md) y [pruebas del backend](testing/pruebas-backend.md).
+- **Referencias técnicas:** [contrato vigente de la API](api-contract/) (el `API_CONTRACT_SPRINT_<n>.md` de número más alto), [OpenAPI](api-contract/openapi/openapi.yaml), [migraciones](database/Prisma/Migrations.md) y [pruebas del backend](testing/pruebas-backend.md).
 - **Trabajo en el proyecto:** [SETUP](SETUP.md), [CONTRIBUTING](CONTRIBUTING.MD) y [seguimiento](seguimiento/pendientes-actuales.md).

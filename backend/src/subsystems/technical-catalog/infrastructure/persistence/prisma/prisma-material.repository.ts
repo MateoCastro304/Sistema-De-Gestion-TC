@@ -18,6 +18,11 @@ export class PrismaMaterialRepository extends MaterialRepository {
     super();
   }
 
+  async findById(id: number): Promise<Material | null> {
+    const row = await this.clients.current().material.findUnique({ where: { id } });
+    return row ? MaterialPrismaMapper.toDomain(row) : null;
+  }
+
   async existsByKeys(nameKey: string, qualityKey: string): Promise<boolean> {
     return (await this.clients.current().material.count({ where: { nameKey, qualityKey } })) > 0;
   }

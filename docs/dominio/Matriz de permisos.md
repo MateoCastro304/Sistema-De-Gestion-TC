@@ -27,7 +27,7 @@ Roles: **ERP** Encargado de Recepción · **EC** Encargado de Cotización · **A
 | DTC-102 | 04 | Registrar baja de encargado | | ✅ | | | | | |
 | DTC-92 | 58 | Registrar fábrica | | ✅ | | | | | |
 | DTC-96 | 59 | Modificar fábrica | | ✅ | | | | | |
-| DTC-97 | 60 | Consultar fábrica | | ✅ | | | | | |
+| DTC-97 | 60 | Consultar fábrica | | ✅ | ✅ | | | | |
 | DTC-98 | 61 | Registrar baja de fábrica | | ✅ | | | | | |
 | DTC-93 | 41 | Registrar rubro | | ✅ | | | | | |
 | DTC-103 | 42 | Modificar rubro | | ✅ | | | | | |

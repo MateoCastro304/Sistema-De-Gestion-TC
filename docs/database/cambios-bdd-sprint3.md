@@ -58,17 +58,16 @@ Definidas el 05/12/2026:
 | BD3-08 | Los componentes 0..* tienen clave `(quote_item_id, id)`, con `id` correlativo dentro del ítem que **no se reutiliza**; los contadores viven en `quote_item` (§5). |
 | BD3-09 | Dos migraciones: **A** (cotizaciones, archivos y sesión) y **B** (fábricas, junto con la implementación del fix de fábricas). |
 | BD3-10 | La base **se reinicia**: no hay datos que migrar. |
+| BD3-11 | Los estados **no son enums**: viven en la tabla `status` (`name`, `scope`), con FK simple desde cada tabla ([ADR-016](../decisiones/016-tabla-de-estados.md), propuesta). Cada subsistema escribe las filas de su `scope`. |
 
 ## 3. Enums
 
 | Enum | Valores | Cambio |
 | ---- | ------- | ------ |
-| `quote_request_status_enum` | `PENDING`, `IN_QUOTATION`, `CONCLUDED`, `DISMISSED` | Nuevo |
-| `quote_status_enum` | `DRAFT`, `QUOTED`, `EXPIRED`, `AWARDED`, `PARTIALLY_AWARDED` | Nuevo |
+| `status_scope_enum` | `QUOTE_REQUEST`, `QUOTE`, `PREVIEW` | Nuevo (BD3-11). `WORK_ORDERS` se suma con las órdenes de trabajo |
 | `currency_enum` | `ARS`, `USD` | Nuevo |
 | `item_type_enum` | `SINGLE_PART`, `ASSEMBLY`, `REPAIR` | Nuevo |
 | `measure_unit_enum` | `KG`, `M` | Nuevo |
-| `preview_status_enum` | `PROCESSING`, `READY`, `NO_PREVIEW` | Nuevo |
 | `preview_format_enum` | `PDF`, `GLB`, `IMAGE` | Nuevo |
 | `document_type_enum` | `REQUEST_PDF`, `DRAWING`, `PATTERN_PHOTO`, `MODEL_3D` | Cambia: eran `BLUEPRINT`, `REFERENCE_PART_PHOTO`, `DESIGN_3D` y `OTHER`. Con la base reiniciada, el SQL que genera Prisma alcanza |
 | `session_end_reason_enum` | Suma `PASSWORD_CHANGED` | Cambia (D-55) |
@@ -76,6 +75,26 @@ Definidas el 05/12/2026:
 
 La clase de vista del archivo (`FileCategory` del contrato) **no se guarda**: sale
 de la extensión.
+
+### 3.1 `status` (BD3-11)
+
+| Columna | Tipo | Nulo | Notas |
+| ------- | ---- | :--: | ----- |
+| `id` | `INTEGER` autoincremental | No | PK. El código no lo fija: busca por `(scope, name)` |
+| `name` | `VARCHAR(40)` | No | El código del estado, el mismo que informa la API |
+| `scope` | `status_scope_enum` | No | Área a la que pertenece el estado |
+
+`UNIQUE (scope, name)`. Las 12 filas las carga el seed mínimo (`backend/prisma/seed/minimal.sql`, `npx prisma db seed`), que corre en el deploy, en desarrollo y en los tests de integración. La migración no inserta filas:
+
+| `scope` | `name` |
+| ------- | ------ |
+| `QUOTE_REQUEST` | `PENDING`, `IN_QUOTATION`, `CONCLUDED`, `DISMISSED` |
+| `QUOTE` | `DRAFT`, `QUOTED`, `EXPIRED`, `AWARDED`, `PARTIALLY_AWARDED` |
+| `PREVIEW` | `PROCESSING`, `READY`, `NO_PREVIEW` |
+
+Dueño: cada subsistema, las filas de su `scope` (`quoting`: `QUOTE_REQUEST` y
+`QUOTE`; `files`: `PREVIEW`). Que una fila sea del `scope` que corresponde a la
+columna que la usa lo valida la entidad: no hay FK compuesta.
 
 ## 4. Tablas de la migración A
 
@@ -88,7 +107,7 @@ de la extensión.
 | `part_id` | `INTEGER` | Sí | Nueva. FK → `part`, `ON DELETE SET NULL` | Pieza a la que quedó asociado (BD3-03) |
 | `uploaded_by_user_id` | `INTEGER` | No | Nueva. FK → `app_user`, `RESTRICT` | Quién pidió la subida |
 | `upload_confirmed_at` | `TIMESTAMPTZ(6)` | Sí | Nueva | `NULL` mientras la subida no se confirmó: el archivo no se muestra y se limpia a las 24 horas |
-| `preview_status` | `preview_status_enum` | No | Nueva, `DEFAULT 'PROCESSING'` | Estado de la vista previa |
+| `preview_status_id` | `INTEGER` | No | Nueva. FK → `status` (scope `PREVIEW`), sin `DEFAULT` | Estado de la vista previa (`PROCESSING` al crearse) |
 | `preview_format` | `preview_format_enum` | Sí | Nueva | Formato de la vista web, cuando está lista |
 | `thumbnail_key`, `preview_key`, `printable_key` | `VARCHAR(1024)` | Sí | Nuevas | Claves en S3 de los derivados |
 | `processing_error` | `VARCHAR(1000)` | Sí | Nueva | Último error de conversión (no se expone) |
@@ -117,7 +136,7 @@ Auditoría de descargas (D-89). Solo `INSERT`: no hay operación que la modifiqu
 | Columna | Tipo | Nulo | Cambio |
 | ------- | ---- | :--: | ------ |
 | `number` | `INTEGER` | No | Nueva. `UNIQUE`. El `COT-n` del contrato (§5) |
-| `status` | `quote_request_status_enum` | No | Nueva, `DEFAULT 'PENDING'` (BD3-06) |
+| `status_id` | `INTEGER` | No | Nueva. FK → `status` (scope `QUOTE_REQUEST`), sin `DEFAULT`; la entidad la crea en `PENDING` (BD3-06) |
 | `manager_factory_id`, `manager_customer_id` | `INTEGER` | No | Sin cambios: FK compuesta → `manager_customer` |
 | `assigned_user_id` | `INTEGER` | No | Nueva. FK → `app_user`, `RESTRICT`. Encargado de Cotización asignado (RN48) |
 | `request_date` | `DATE` | No | Renombrada (era `req_date`) |
@@ -167,7 +186,7 @@ Auditoría de descargas (D-89). Solo `INSERT`: no hay operación que la modifiqu
 | `id` | `INTEGER` autoincremental | No | PK |
 | `quote_request_id` | `INTEGER` | No | FK → `quote_request`, `RESTRICT` |
 | `sequence` | `INTEGER` | No | Número de orden dentro de la solicitud (`COT-123-1`) |
-| `status` | `quote_status_enum` | No | `DEFAULT 'DRAFT'` |
+| `status_id` | `INTEGER` | No | FK → `status` (scope `QUOTE`), sin `DEFAULT`; la entidad la crea en `DRAFT` |
 | `responsible_user_id` | `INTEGER` | No | FK → `app_user`. Quien la creó (RN48) |
 | `currency` | `currency_enum` | No | No cambia después de crearla |
 | `exchange_rate` | `NUMERIC(12,2)` | No | Valor del dólar |
@@ -184,7 +203,7 @@ Auditoría de descargas (D-89). Solo `INSERT`: no hay operación que la modifiqu
 | `created_at`, `updated_at` | `TIMESTAMPTZ(6)` | No | |
 
 - `UNIQUE (quote_request_id, sequence)`.
-- Índices: `(responsible_user_id)` y `(status)`, para los filtros de la consulta.
+- Índices: `(responsible_user_id)` y `(status_id)`, para los filtros de la consulta.
 - **Los importes se guardan**: HU-14.3 pide que "se registren los precios", el
   listado muestra el precio final sin recalcular y una cotización emitida
   conserva sus precios.
@@ -323,16 +342,26 @@ material y la pintura no necesitan contador: hay uno solo por ítem y su clave e
 | `quoted_*` (0..*) | `PRIMARY KEY (quote_item_id, id)` | `schema.prisma` | D-95 |
 | `quoted_item_file` | `PRIMARY KEY (quote_item_id, file_id)` | `schema.prisma` | RN47 |
 
-No hay índices únicos parciales nuevos.
+Un índice único parcial, escrito a mano porque Prisma no lo expresa:
+
+```sql
+-- Un solo PDF de la solicitud activo, confirmado o no (D-59)
+CREATE UNIQUE INDEX "file_request_pdf_key"
+  ON "file" ("entity_type", "entity_id")
+  WHERE "document_type" = 'REQUEST_PDF' AND "is_active";
+```
 
 ### 6.2 CHECK (SQL a mano, migración A)
+
+Las reglas que miraban el estado **no son CHECK** (BD3-11): las validan las entidades.
+`File`: una vista previa `READY` tiene miniatura, vista y formato. `QuoteRequest`: está
+`DISMISSED` si y solo si tiene fecha de descarte. `Quote`: solo `DRAFT` carece de
+fechas de emisión y vencimiento, y una emitida tiene fechas y condición de pago.
 
 ```sql
 -- file
 ALTER TABLE "file" ADD CONSTRAINT "ck_file_size_range" CHECK ("size_bytes" > 0 AND "size_bytes" <= 52428800);
 ALTER TABLE "file" ADD CONSTRAINT "ck_file_extension_lower" CHECK ("extension" = lower("extension") AND "extension" <> '');
-ALTER TABLE "file" ADD CONSTRAINT "ck_file_ready_has_derivatives"
-  CHECK ("preview_status" <> 'READY' OR ("thumbnail_key" IS NOT NULL AND "preview_key" IS NOT NULL AND "preview_format" IS NOT NULL));
 
 -- quote_request
 ALTER TABLE "quote_request" ADD CONSTRAINT "ck_quote_request_number_positive" CHECK ("number" > 0);
@@ -342,8 +371,6 @@ ALTER TABLE "quote_request" ADD CONSTRAINT "ck_quote_request_reference_trimmed"
   CHECK ("customer_reference" IS NULL OR ("customer_reference" = btrim("customer_reference") AND "customer_reference" <> ''));
 ALTER TABLE "quote_request" ADD CONSTRAINT "ck_quote_request_dismissal_complete"
   CHECK ((("dismissed_at" IS NULL) = ("dismissal_reason" IS NULL)) AND (("dismissed_at" IS NULL) = ("dismissed_by_user_id" IS NULL)));
-ALTER TABLE "quote_request" ADD CONSTRAINT "ck_quote_request_dismissed_status"
-  CHECK (("status" = 'DISMISSED') = ("dismissed_at" IS NOT NULL));
 
 -- part
 ALTER TABLE "part" ADD CONSTRAINT "ck_part_identity"
@@ -362,9 +389,6 @@ ALTER TABLE "quote" ADD CONSTRAINT "ck_quote_general_discount"
      AND ("general_discount_percentage" IS NULL OR ("general_discount_percentage" > 0 AND "general_discount_percentage" < 100)));
 ALTER TABLE "quote" ADD CONSTRAINT "ck_quote_down_payment"
   CHECK ("down_payment_percentage" IS NULL OR ("down_payment_percentage" > 0 AND "down_payment_percentage" < 100));
-ALTER TABLE "quote" ADD CONSTRAINT "ck_quote_issued_data"
-  CHECK ("status" = 'DRAFT' OR ("quoted_at" IS NOT NULL AND "expires_at" IS NOT NULL AND "payment_terms" IS NOT NULL));
-ALTER TABLE "quote" ADD CONSTRAINT "ck_quote_draft_dates" CHECK ("status" <> 'DRAFT' OR ("quoted_at" IS NULL AND "expires_at" IS NULL));
 ALTER TABLE "quote" ADD CONSTRAINT "ck_quote_expires_after_quoted" CHECK ("expires_at" IS NULL OR "expires_at" > "quoted_at");
 ALTER TABLE "quote" ADD CONSTRAINT "ck_quote_totals_non_negative"
   CHECK ("subtotal" >= 0 AND "general_discount_amount" >= 0 AND "item_discounts_amount" >= 0 AND "final_price" >= 0);
@@ -469,7 +493,6 @@ JOIN "permission" p ON p."code" = m."permission_code";
 | El proveedor de cada componente es del tipo correcto (material, tercerizado, pintura, repuesto) | Caso de uso del ítem | Haría falta copiar el tipo del proveedor en cada fila y una FK compuesta |
 | Un archivo vinculado a un ítem es de su solicitud y, si ya tiene pieza, de la misma pieza (`FILE_BELONGS_TO_OTHER_PART`) | Caso de uso del ítem, antes de pedir la asociación a `files` | Cruza tres tablas |
 | Transiciones de estado de la solicitud y de la cotización | Métodos de las entidades (`06-maquinas-de-estado.md`) | Son reglas con efectos |
-| Un solo PDF de la solicitud | Caso de uso de la subida | Sería un índice parcial por `document_type` sobre la entidad polimórfica |
 | Recalcular costos, precios y totales | Dominio (RN23 a RN27), en la misma transacción | Son cálculos |
 | Eliminar la pieza sin ítems al borrar un ítem o un borrador (RN47) | Caso de uso, en la misma transacción | Regla con efectos |
 | Limpieza de subidas sin confirmar a las 24 horas | Tarea programada de `files` | Depende del tiempo |
@@ -486,7 +509,7 @@ porque cambia columnas que usa el subsistema `customers` (BD3-09).
 | `code` | `VARCHAR(3) NOT NULL`, `UNIQUE`, `CHECK (code ~ '^[A-Z0-9]{3}$')`. Único entre todas las fábricas, incluidas las dadas de baja: no se reutiliza |
 | `cuit` | Admite `NULL`. Se borra el índice parcial `factory_customer_cuit_active_key` y se crea `UNIQUE (cuit)` entre todas (D-81). Con `NULL` repetidos no choca |
 | `pay_method` | Pasa a `payment_terms VARCHAR(200)` (renombre escrito a mano para no perder la columna) |
-| Datos | Ninguno: la base se reinicia (BD3-10). El `seed.ts` suma el código de cada fábrica |
+| Datos | Ninguno: la base se reinicia (BD3-10). El `populate.ts` suma el código de cada fábrica |
 
 ## 9. Plan de migraciones
 
@@ -496,6 +519,7 @@ porque cambia columnas que usa el subsistema `customers` (BD3-09).
 | 1b | (misma migración) | SQL a mano agregado antes de aplicarla | `CHECK` de §6.2 y permisos de §6.4 |
 | 2 | Reinicio y aplicación | El desarrollador (`make migrate-dev`, con la base reiniciada) | |
 | 3 | `sprint3_factories` | Con la implementación del fix de fábricas | §8 |
+| 4 | `sprint3_request_pdf_unique` | Creada vacía (`make migrate-create`, la corre el desarrollador), con HU-13 | Índice parcial `file_request_pdf_key` de §6.1, a mano |
 
 **La IA no ejecuta migraciones** (CLAUDE.md): modifica `schema.prisma` y agrega el
 SQL a mano a la migración que crea el desarrollador.

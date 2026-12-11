@@ -50,12 +50,25 @@ Esto va más allá del estilo: permite generar registros de cambios automáticam
 
 ## Pull requests
 
-Cada PR se utilizar al subir cambios a main y debe:
+Los cambios entran a `develop` y a `main` solo por PR: no se pushea directo a esas ramas. El equipo trabaja
+sobre `develop`; `main` es la versión estable, la que va a producción.
 
-- Referenciar su ticket de Jira.
+Todo PR debe:
+
+- Pasar la CI (GitHub no deja mergear si algún job está en rojo).
 - Usar la plantilla de PR (`.github/PULL_REQUEST_TEMPLATE.md`): no elimines la lista de verificación.
-- Ser revisado y aprobado por al menos otro integrante del equipo antes de fusionarse.
+- Referenciar su ticket de Jira, si lo tiene (los de DevOps citan el ítem del backlog o el `AUD-nn`).
 - Centrarse en un solo tema. Si encontrás algo que corregir que no está relacionado, abrí otro PR.
+
+Según la rama destino:
+
+| Hacia | Aprobación | Quién mergea |
+| --- | --- | --- |
+| `develop` | No hace falta: alcanza con la CI en verde | El autor |
+| `main` | Del PO o del Scrum Master | Solo el PO o el Scrum Master |
+
+Si hay un arreglo urgente, también va por PR. Saltear la regla es una excepción que hace un admin, y se deja
+escrito por qué.
 
 ## La regla de las variables de entorno
 

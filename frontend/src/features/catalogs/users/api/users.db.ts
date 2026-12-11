@@ -68,8 +68,10 @@ export const usersDb = {
     // Encargado de Cotización dado de baja (prototipo): no se ofrece para asignar
     // una solicitud (HU-13, escenario 2).
     user(9, 'ogimenez', 12, ['EC'], '2026-08-03T11:05:00.000Z', { active: false }),
+    // Con todos los roles, como el del backend (`dev-users.seed.ts`): para ver todas las pantallas con los mocks.
+    user(10, 'superadmin', 13, [...ROLE_ORDER], null, { password: 'superadmin123' }),
   ],
-  nextId: 10,
+  nextId: 11,
 }
 
 /** Inactivo le gana a bloqueado (D-26). */

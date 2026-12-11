@@ -5,6 +5,7 @@ import { TransactionManagerPort } from '../../../../../shared/transaction/transa
 import { RefreshToken } from '../../../core/domain/entities/refresh-token.entity';
 import { Session } from '../../../core/domain/entities/session.entity';
 import {
+  EndOtherSessionsParams,
   OpenSessionParams,
   RotateRefreshTokenParams,
   SessionRepository,
@@ -90,6 +91,22 @@ export class PrismaSessionRepository extends SessionRepository {
       await client.refreshToken.updateMany({
         where: { sessionId, revokedAt: null },
         data: { revokedAt: now },
+      });
+    });
+  }
+
+  async endOthers(params: EndOtherSessionsParams): Promise<void> {
+    await this.transactions.runInTransaction(async () => {
+      const client = this.clients.current();
+      const others = { userId: params.userId, id: { not: params.exceptSessionId } };
+      // `endedAt: null` conserva el primer motivo de las que ya estaban cerradas.
+      await client.userSession.updateMany({
+        where: { ...others, endedAt: null },
+        data: { endedAt: params.now, endReason: params.reason },
+      });
+      await client.refreshToken.updateMany({
+        where: { session: others, revokedAt: null },
+        data: { revokedAt: params.now },
       });
     });
   }

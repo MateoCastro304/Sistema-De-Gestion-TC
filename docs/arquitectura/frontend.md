@@ -2,7 +2,7 @@
 
 Este documento describe cómo está organizado el frontend del sistema de gestión: sus partes, cómo se relacionan entre sí y con el backend, y los criterios que lo ordenan. Complementa la [visión general de arquitectura](overview.md). Cómo se programa una feature, paso a paso, está en las guías de desarrollo del frontend (ver [Documentación relacionada](#documentación-relacionada)).
 
-Estado: están hechas la sesión, todos los catálogos (Sprints 1 y 2) y, de solicitudes, el listado y el alta con su documentación (CU-13). Cotizaciones, piezas, órdenes de trabajo y reportes tienen solo la estructura de carpetas.
+Estado: están hechas la sesión y todos los catálogos (Sprints 1 y 2). Cotizaciones (`quotations`) tiene "Cotizar" y la carga del borrador (CU-14), y solicitudes (`requests`) el listado y el alta con su documentación (CU-13) y la consulta de una solicitud que usa la cotización. Piezas, órdenes de trabajo y reportes tienen solo la estructura de carpetas.
 
 ---
 
@@ -44,7 +44,7 @@ Todas las features tienen la misma forma interna (pantallas, componentes, llamad
 
 ### Navegación
 
-El menú lateral lleva a **paneles de tarjetas** que agrupan catálogos: Clientes (encargados, fábricas y rubros), Gestión (proveedores, materiales y tipos de proceso) y Administración (empleados y usuarios). Solicitudes, en el grupo Cotizaciones, es un ítem directo a su listado, sin panel. Cada rol ve solo los paneles, las tarjetas y los ítems que la matriz de permisos le habilita. Los paneles, el ítem marcado del menú y la miga de pan salen de una única configuración.
+El menú lateral lleva a **paneles de tarjetas** que agrupan catálogos: Clientes (encargados, fábricas y rubros), Gestión (proveedores, materiales y tipos de proceso) y Administración (empleados y usuarios). Cada rol ve solo los paneles y las tarjetas que la matriz de permisos le habilita. Los paneles, el ítem marcado del menú y la miga de pan salen de una única configuración.
 
 ---
 
@@ -80,7 +80,7 @@ Esta suite prueba el frontend, no la integración con el backend real ([ADR-012]
 
 ## Principios y restricciones
 
-- **El contrato manda.** Endpoints, campos, reglas y códigos de error salen del contrato vigente de la API (`docs/api-contract/API_CONTRACT_SPRINT_<n>.md` con el `<n>` más alto); los textos de las pantallas, del [prototipo](../prototipo/fuente/CONTEXTO.md). Lo ya implementado del Sprint 1 sigue al backend.
+- **El contrato manda.** Endpoints, campos, reglas y códigos de error salen del contrato vigente de la API (`docs/api-contract/API_CONTRACT_SPRINT_<n>.md` con el `<n>` más alto); los textos y los estilos de las pantallas, del prototipo vigente (el HTML de un solo archivo de [`docs/prototipo/`](../prototipo/) con la versión más alta: `node scripts/lib/fuentes.mjs prototipo`). Lo ya implementado del Sprint 1 sigue al backend.
 - **Los permisos los aplica el backend.** El frontend oculta lo que un rol no puede usar (la matriz de permisos vive en `domain/roles.ts` y se consulta con `canAccess()`), pero eso es solo interfaz: el filtrado real lo hace el backend ([ADR-005](../decisiones/005-autentication.md), [visión general de arquitectura](overview.md#principios-y-restricciones)).
 - **Un solo sistema de diseño.** Los componentes visuales comunes están en `shared/` y se reutilizan; las pantallas no definen botones, tablas o diálogos propios.
 - **Accesibilidad.** Todo campo tiene su rótulo y todo botón de ícono, su descripción. Las pruebas dependen de eso.
@@ -90,24 +90,24 @@ Esta suite prueba el frontend, no la integración con el backend real ([ADR-012]
 
 ## Decisiones relevantes
 
-| Decisión | ADR | Estado registrado |
-| --- | --- | --- |
-| React + TypeScript con Vite, React Router, TanStack Query, React Hook Form + Zod y Axios | [ADR-006](../decisiones/006-frontend-stack.md) | Decisión pendiente |
-| Autenticación y roles (la interfaz oculta, el backend valida) | [ADR-005](../decisiones/005-autentication.md) | Decisión pendiente |
-| Lint y compilación del frontend en la CI | [ADR-010](../decisiones/010-continuous-integration.md) | Aceptado (implementado parcialmente) |
-| Simulación de la API con MSW para desarrollar y probar sin backend | [ADR-011](../decisiones/011-frontend-api-mocks.md) | Propuesta |
-| Pruebas E2E del frontend con Playwright contra los mocks | [ADR-012](../decisiones/012-frontend-e2e-tests.md) | Propuesta |
+El estado de cada decisión está en el encabezado de su ADR, y no se repite acá.
 
-> La [visión general de arquitectura](overview.md#decisiones-de-arquitectura-adr) registra ADR-005 y ADR-006 como aprobados. Ver [inconsistencias documentales](../seguimiento/inconsistencias-documentales.md#estados-de-los-adr).
+| Decisión | ADR |
+| --- | --- |
+| React + TypeScript con Vite, React Router, TanStack Query, React Hook Form + Zod y Axios | [ADR-006](../decisiones/006-frontend-stack.md) |
+| Autenticación y roles (la interfaz oculta, el backend valida) | [ADR-005](../decisiones/005-autentication.md) |
+| Lint y compilación del frontend en la CI | [ADR-010](../decisiones/010-continuous-integration.md) |
+| Simulación de la API con MSW para desarrollar y probar sin backend | [ADR-011](../decisiones/011-frontend-api-mocks.md) |
+| Pruebas E2E del frontend con Playwright contra los mocks | [ADR-012](../decisiones/012-frontend-e2e-tests.md) |
 ---
 
 ## Atributos de calidad y límites
 
 - **Tipos de la API escritos a mano.** Cada feature declara sus tipos según el contrato; la carpeta pensada para generarlos automáticamente (`src/api-contract/`) está vacía. Un cambio del contrato no produce un error de compilación.
-- **Paquete sin dividir.** Toda la aplicación se descarga en un solo archivo de más de 500 kB; las rutas no se cargan de forma diferida.
+- **Paquete casi sin dividir.** La aplicación se descarga en un solo archivo de más de 500 kB; las rutas no se cargan de forma diferida. Solo los visores de archivos (pdf.js, three.js y el decodificador de Draco, de `features/files`) van en archivos aparte que se bajan al abrir un visor.
 - **Pruebas.** Hay pruebas E2E, pero no pruebas unitarias, y la CI todavía no corre ninguna de las dos.
 
-Estos puntos están registrados en [pendientes actuales](../seguimiento/pendientes-actuales.md) (H-03) y en el [backlog de ingeniería](../seguimiento/engineering-backlog.md#4-frontend).
+Estos puntos están registrados en [pendientes actuales](../seguimiento/pendientes-actuales.md) (H-03) y en el [backlog de ingeniería](../seguimiento/devops/backlog-devops.md#4-frontend).
 
 ---
 

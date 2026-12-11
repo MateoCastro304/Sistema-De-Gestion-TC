@@ -8,11 +8,11 @@ Este documento describe todo lo que hay en `frontend/src/shared/`: los component
 shared/
 ├── api/                # http, ApiError, Page<T>, queryClient
 ├── components/
-│   ├── ui/             # Button, Input, Select, Table, Modal, PageHero... (todo por index.ts)
+│   ├── ui/             # Button, Input, FieldLabel, Select, Table, Modal, PageHero... (todo por index.ts)
 │   ├── feedback/       # EmptyState
 │   └── forms/          # (vacía por ahora)
 ├── hooks/              # usePagedList
-├── lib/                # cn, cuit, formatPhone, heroPhoto, normalizeText, rowTone
+├── lib/                # cn, cuit, dates, formatPhone, heroPhoto, money, normalizeText, rowTone
 ├── mocks/              # Helpers de los mocks de MSW (solo desarrollo y tests)
 └── types/              # (vacía por ahora)
 ```
@@ -33,13 +33,16 @@ shared/
 | Qué mostrar cuando un listado está vacío, sin resultados o con error | `<EmptyState />`              | `@/shared/components/feedback/EmptyState` |
 | Mostrar un dato o un guion si falta                          | `<ValueOrDash />`                     | `@/shared/components/ui`                |
 | Mostrar un teléfono legible (`+54 9 351 444-5678`)           | `formatPhone()`                       | `@/shared/lib/formatPhone`              |
+| Mostrar o leer un monto con formato argentino (`1.385,50`, `$ 1.557,00`) | `formatMoney()`, `formatArs()`, `formatUsd()`, `parseMoney()` | `@/shared/lib/money` |
 | Un botón                                                     | `<Button />`                          | `@/shared/components/ui`                |
 | Un botón de eliminar                                         | `<TrashButton />`                     | `@/shared/components/ui`                |
 | El ícono del tacho de basura                                 | `<IconTrash />`                       | `@/shared/components/ui`                |
 | Un campo de texto con label, error y ayuda                   | `<Input />`                           | `@/shared/components/ui`                |
+| El rótulo de un campo que no es `Input` (un `Select`, un textarea, un grupo) | `<FieldLabel />` | `@/shared/components/ui` |
 | Un desplegable                                               | `<Select />` (no `<select>` nativo)   | `@/shared/components/ui`                |
 | Un casillero de selección                                    | `<CheckBox />`                        | `@/shared/components/ui`                |
 | Un buscador con lupa                                         | `<SearchField />`                     | `@/shared/components/ui`                |
+| Mostrar una fecha con hora en la hora de Córdoba (`15/10/2026 09:30`, `1 oct 2026 · 10:22`) | `formatDateTime()`, `formatLongDateTime()` | `@/shared/lib/dates` |
 | Buscar sin importar mayúsculas ni acentos                    | `normalizeText()`                     | `@/shared/lib/normalizeText`            |
 | Un diálogo o una confirmación de borrado                     | `<Modal />` (`tone="danger"` para borrar) | `@/shared/components/ui`            |
 | La cabecera con foto de un listado o de un panel             | `<PageHero />`                        | `@/shared/components/ui`                |
@@ -245,6 +248,7 @@ Botón de eliminar: gris en reposo y rojo al pasar el mouse.
 
 - `label` es obligatorio y dice **qué** se borra: "Eliminar proveedor", no "Eliminar".
 - Sin `children` es un botón redondo solo con ícono (para filas de tabla). Con `children` es una pastilla con texto (para barras de acciones).
+- El lector de pantalla lo anuncia con `label`, salvo que `children` diga lo mismo: ahí lo anuncia el texto. Así un texto corto como "Quitar" se anuncia "Quitar pintura".
 - `disabled` lo deshabilita.
 
 ### `IconTrash`
@@ -253,9 +257,21 @@ El dibujo del tacho. Normalmente no se usa suelto: ya lo incluyen `TrashButton` 
 
 ### `Input`
 
-Campo de texto con `label`, `error` y `hint` (el error tiene prioridad sobre la ayuda). `full` lo hace ocupar todas las columnas de un `.form-grid`. `prefix` muestra un texto fijo adentro del campo, a la izquierda (`"$"`, `"US$"`, como los montos de tipos de proceso): es sólo visual, no entra en el valor ni en el nombre accesible. Usa `forwardRef`, así que funciona con `register()` de react-hook-form.
+Campo de texto con `label`, `error` y `hint` (el error tiene prioridad sobre la ayuda). `full` lo hace ocupar todas las columnas de un `.form-grid`. `prefix` muestra un texto fijo adentro del campo, a la izquierda (`"$"`, `"US$"`, como los montos de tipos de proceso), y `suffix` uno a la derecha (`"días hábiles"`): son sólo visuales, no entran en el valor ni en el nombre accesible. Usa `forwardRef`, así que funciona con `register()` de react-hook-form.
+
+`required` pone el "*" rojo en el rótulo y `aria-required` en el campo (no activa la validación nativa: la valida zod). `optional` pone "Opcional" en gris al lado del rótulo. Todo campo de un formulario lleva una de las dos marcas, como en el prototipo; el rótulo nunca lleva "(opcional)" ni "*" escritos.
 
 Si no se le pasa `id`, genera uno con `useId()`: así el `<label>` siempre queda asociado al campo, tocar el rótulo enfoca el input y el lector de pantalla lo anuncia con su nombre. Los tests E2E encuentran los campos por su rótulo (`getByLabel`), así que esto no se puede romper.
+
+### `FieldLabel`
+
+El rótulo de un campo, con las mismas marcas que `Input` (`required`, `optional`). Se usa donde el rótulo se escribe aparte: un `Select`, un textarea, un grupo de checkboxes. `htmlFor` lo asocia al campo; `id` sirve para un `aria-labelledby`; `as="span"` cuando no nombra a un control nativo. Ni el "*" ni "Opcional" entran en el nombre accesible, así que `getByLabel('Apellido')` sigue funcionando.
+
+```tsx
+<FieldLabel htmlFor="factory-category" required>
+  Rubro
+</FieldLabel>
+```
 
 ### `Select`
 
@@ -328,7 +344,8 @@ Muestra el dato o, si falta (vacío, solo espacios, `null` o `undefined`), un gu
 Diálogo que se dibuja sobre toda la página (`role="dialog"`, nombrado con su `title`). Se cierra con Escape o con un click afuera, y bloquea el scroll del fondo mientras está abierto.
 
 - `open`, `onClose` y `title` son obligatorios.
-- `size`: `sm`, `md` (por defecto) o `lg`.
+- `size`: `sm`, `md` (por defecto), `lg` o `xl` (1100 px, la ventana de un visor de archivos).
+- `closeButton={false}` quita la × de la cabecera, para cuando el pie ya trae su propio "Cerrar" (el visor de archivos): sin ella habría dos botones "Cerrar". Escape y el click afuera siguen cerrando.
 - `tone="danger"` es la confirmación de un borrado: agrega el tacho y el rojo.
 - Los botones de acción van en `footer`. Para enviar un formulario del cuerpo desde el pie, el botón lleva `type="submit"` y `form={idDelForm}`.
 
@@ -434,6 +451,11 @@ No lo uses en un listado que pagina el backend (Encargados, Proveedores): ahí l
 | `formatCuit(cuit)`          | Muestra 11 dígitos como `XX-XXXXXXXX-X`                                 |
 | `toneByStatus(activo)`      | Tono de fila según el estado: `azul` si está activo, `neutral` si está dado de baja |
 | `heroPhoto(url)`            | Devuelve el `style` que pasa una foto al CSS como `--hero-foto`, para las cabeceras `.page-header--foto` de altas y detalles |
+| `formatMoney(n)` / `formatArs(n)` / `formatUsd(n)` | Dos decimales con punto de miles y coma decimal: `1.385,50`, `$ 1.385,50`, `US$ 1,13` |
+| `parseMoney(texto)` | Lee un monto escrito por el usuario (`1.385,50`, `1385,5`, `1385.5`, con o sin `$`): `{ ok: true, value }` o `{ ok: false, problem }`, con `missing`, `invalid` (no es un número mayor a 0) o `decimals` (más de dos) |
+| `roundMoney(n)` | Redondea a dos decimales |
+| `formatDateTime(iso)` | Una fecha UTC de la API en la hora de Córdoba: `15/10/2026 09:30` |
+| `formatLongDateTime(iso)` | El formato largo de los detalles: `1 oct 2026 · 10:22` |
 
 El backend guarda los teléfonos sin separadores y el CUIT de las fábricas en 11 dígitos: por eso los formateadores existen. Nunca guardes el valor formateado.
 

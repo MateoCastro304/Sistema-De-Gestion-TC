@@ -1,0 +1,190 @@
+import { Injectable } from '@nestjs/common';
+import { ClockPort } from '../../../../../shared/clock/clock.port';
+import { BusinessDays } from '../../domain/value-objects/business-days.vo';
+import { Quotation, QuotationTotals } from '../../domain/entities/quotation.entity';
+import {
+  ItemDiscount,
+  ItemPricing,
+  OutsourcedProcess,
+  OwnProcess,
+  QuoteItem,
+  SparePart,
+} from '../../domain/entities/quote-item.entity';
+import { QuotationNotFound } from '../../domain/errors/quotation-not-found.error';
+import { MaterialData, PaintingData } from '../../domain/value-objects/item-components.vo';
+import {
+  CatalogDirectory,
+  ItemCatalog,
+  MaterialRef,
+  ProcessTypeRef,
+  SupplierRef,
+} from '../../domain/ports/catalog-directory.port';
+import { ItemDocument, ItemDocuments } from '../../domain/ports/item-documents.port';
+import { PartDirectory, PartRef } from '../../domain/ports/part-directory.port';
+import { QuotationHeader, QuotationHeaderReader } from '../../domain/ports/quotation-header-reader.port';
+import { RequesterDirectory } from '../../domain/ports/requester-directory.port';
+import { StaffDirectory } from '../../domain/ports/staff-directory.port';
+import { QuotationRepository } from '../../domain/ports/quotation.repository';
+
+export type ItemDetail = {
+  id: number;
+  position: number;
+  /** `otherItemCount`: cuántos otros ítems, de esta o de otra cotización, usan la pieza (D-97). */
+  part: PartRef & { otherItemCount: number };
+  description: string;
+  quantity: number;
+  deliveryDays: number;
+  documents: ItemDocument[];
+  material: { data: MaterialData; ref: MaterialRef; supplier: SupplierRef; cost: number };
+  ownProcesses: (OwnProcess & { processType: ProcessTypeRef; costPerUnit: number })[];
+  outsourcedProcesses: (OutsourcedProcess & { supplier: SupplierRef })[];
+  painting: (PaintingData & { supplier: SupplierRef; supplyCost: number; laborCostPerUnit: number }) | null;
+  spareParts: (SparePart & { supplier: SupplierRef; costPerUnit: number })[];
+  discount: ItemDiscount | null;
+  pricing: ItemPricing;
+};
+
+/** La cotización completa: el recurso que devuelven la consulta y los endpoints de ítems (D-75). */
+export type QuotationDetail = {
+  header: QuotationHeader;
+  /** Solo en borrador: el vencimiento si se emitiera hoy (RN30). */
+  projectedExpiresAt: string | null;
+  items: ItemDetail[];
+  totals: QuotationTotals;
+};
+
+@Injectable()
+export class GetQuotationDetail {
+  constructor(
+    private readonly quotations: QuotationRepository,
+    private readonly headers: QuotationHeaderReader,
+    private readonly parts: PartDirectory,
+    private readonly catalog: CatalogDirectory,
+    private readonly documents: ItemDocuments,
+    private readonly requesters: RequesterDirectory,
+    private readonly staff: StaffDirectory,
+    private readonly clock: ClockPort,
+  ) {}
+
+  /** Une lo que `quoting` calcula (costos, precios, totales) con lo que le informan los otros subsistemas. */
+  async execute(quotationId: number): Promise<QuotationDetail> {
+    const quotation = await this.quotations.findById(quotationId);
+    if (!quotation) {
+      throw new QuotationNotFound(quotationId);
+    }
+    const items = quotation.getItems();
+    const header = await this.header(quotationId);
+    const partIds = items.map((item) => item.getPartId());
+    const parts = await this.parts.getMany(partIds);
+    const itemsByPart = await this.quotations.countItemsByPart(partIds);
+    const catalog = await this.catalog.resolve({
+      materialIds: items.map((item) => item.getMaterial().materialId),
+      processTypeIds: items.flatMap((item) => item.getOwnProcesses().map((process) => process.processTypeId)),
+      supplierIds: items.flatMap((item) => GetQuotationDetail.supplierIds(item)),
+    });
+
+    const details: ItemDetail[] = [];
+    for (const item of items) {
+      const documents = await this.documents.describe(item.getDocumentIds());
+      details.push(GetQuotationDetail.itemDetail(quotation, item, parts, itemsByPart, catalog, documents));
+    }
+    const projectedExpiresAt = quotation.isDraft() ? BusinessDays.add(this.clock.today(), header.validityDays) : null;
+    return { header, projectedExpiresAt, items: details, totals: quotation.totals() };
+  }
+
+  /** Completa lo que la cotización y su solicitud guardan como referencias con lo que informan `customers` e `identity`. */
+  private async header(quotationId: number): Promise<QuotationHeader> {
+    const { request, responsibleUserId, ...record } = await this.headers.read(quotationId);
+    const { managerFactoryId, managerId, assigneeUserId, ...requestData } = request;
+    const manager = await this.requesters.manager(managerFactoryId, managerId);
+    const factory = await this.requesters.factory(managerFactoryId);
+    return {
+      ...record,
+      request: {
+        ...requestData,
+        manager: {
+          factoryId: String(manager.factoryId),
+          id: String(manager.id),
+          firstName: manager.firstName,
+          lastName: manager.lastName,
+        },
+        factory: {
+          id: String(factory.id),
+          legalName: factory.legalName,
+          code: factory.code,
+          paymentTerms: factory.paymentTerms,
+        },
+        assignee: await this.staff.user(assigneeUserId),
+      },
+      responsible: await this.staff.user(responsibleUserId),
+    };
+  }
+
+  private static itemDetail(
+    quotation: Quotation,
+    item: QuoteItem,
+    parts: PartRef[],
+    itemsByPart: Map<number, number>,
+    catalog: ItemCatalog,
+    documents: ItemDocument[],
+  ): ItemDetail {
+    const costs = item.componentCosts();
+    const supplier = (id: number) => catalog.suppliers.find((candidate) => candidate.id === id) as SupplierRef;
+    const painting = item.getPainting();
+    const material = item.getMaterial();
+
+    return {
+      id: item.getId() as number,
+      position: quotation.positionOf(item),
+      part: {
+        ...(parts.find((part) => part.id === item.getPartId()) as PartRef),
+        // El conteo incluye al propio ítem: los otros son uno menos.
+        otherItemCount: (itemsByPart.get(item.getPartId()) ?? 1) - 1,
+      },
+      description: item.getDescription(),
+      quantity: item.getQuantity(),
+      deliveryDays: item.getDeliveryDays(),
+      documents,
+      material: {
+        data: material,
+        ref: catalog.materials.find((candidate) => candidate.id === material.materialId) as MaterialRef,
+        supplier: supplier(material.supplierId),
+        cost: costs.material,
+      },
+      ownProcesses: item.getOwnProcesses().map((process, index) => ({
+        ...process,
+        processType: catalog.processTypes.find((type) => type.id === process.processTypeId) as ProcessTypeRef,
+        costPerUnit: costs.ownProcesses[index],
+      })),
+      outsourcedProcesses: item
+        .getOutsourcedProcesses()
+        .map((process) => ({ ...process, supplier: supplier(process.supplierId) })),
+      painting:
+        painting && costs.painting
+          ? {
+              ...painting,
+              supplier: supplier(painting.supplierId),
+              supplyCost: costs.painting.supply,
+              laborCostPerUnit: costs.painting.laborPerUnit,
+            }
+          : null,
+      spareParts: item.getSpareParts().map((part, index) => ({
+        ...part,
+        supplier: supplier(part.supplierId),
+        costPerUnit: costs.spareParts[index],
+      })),
+      discount: item.getDiscount(),
+      pricing: quotation.pricingOf(item),
+    };
+  }
+
+  private static supplierIds(item: QuoteItem): number[] {
+    const painting = item.getPainting();
+    return [
+      item.getMaterial().supplierId,
+      ...item.getOutsourcedProcesses().map((process) => process.supplierId),
+      ...(painting ? [painting.supplierId] : []),
+      ...item.getSpareParts().map((part) => part.supplierId),
+    ];
+  }
+}

@@ -1,5 +1,5 @@
 import type { InputHTMLAttributes, Ref } from 'react'
-import { Button } from '@/shared/components/ui'
+import { Button, FieldLabel } from '@/shared/components/ui'
 import { cn } from '@/shared/lib/cn'
 
 interface PasswordFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
@@ -11,6 +11,8 @@ interface PasswordFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>,
   onToggleVisible: () => void
   /** Si llega, muestra el botón "Generar" (sólo en "Contraseña"). */
   onGenerate?: () => void
+  /** Obligatorio: "*" rojo en el rótulo y `aria-required`. */
+  required?: boolean
   ref?: Ref<HTMLInputElement>
 }
 
@@ -26,15 +28,16 @@ export function PasswordField({
   visible,
   onToggleVisible,
   onGenerate,
+  required = false,
   className,
   ref,
   ...rest
 }: PasswordFieldProps) {
   return (
     <div className={cn('form-field', error && 'form-field--error')}>
-      <label className="form-field__label" htmlFor={id}>
+      <FieldLabel htmlFor={id} required={required}>
         {label}
-      </label>
+      </FieldLabel>
       <div className="password-field">
         <span className="form-field__affix">
           <input
@@ -43,6 +46,7 @@ export function PasswordField({
             type={visible ? 'text' : 'password'}
             autoComplete="new-password"
             aria-invalid={error ? true : undefined}
+            aria-required={required || undefined}
             className={className}
             {...rest}
           />

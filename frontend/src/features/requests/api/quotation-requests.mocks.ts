@@ -5,9 +5,9 @@ import { paginate, readPageOrError, readPathId } from '@/shared/mocks/paging'
 import { authorize } from '@/shared/mocks/session'
 import { containsText } from '@/shared/mocks/text'
 import { findCategory } from '@/features/catalogs/categories/api/categories.db'
-import { FACTORY_CODES, customersDb, findFactory } from '@/features/catalogs/customers/api/customers.db'
-import { findEmployee } from '@/features/catalogs/employees/api/employees.db'
-import { findUser, statusOf, usersDb } from '@/features/catalogs/users/api/users.db'
+import { customersDb, findFactory } from '@/features/catalogs/customers/api/customers.db'
+import { statusOf, usersDb } from '@/features/catalogs/users/api/users.db'
+import { requestStatus } from '@/features/quotations/api/quotations.db'
 import {
   ALLOWED_EXTENSIONS,
   DOCUMENT_TYPES,
@@ -19,16 +19,20 @@ import {
   type DocumentUploadInput,
   type DocumentUploadTicket,
   type FileCategory,
-  type QuotationRequest,
   type QuotationRequestSummary,
   type RequestDocument,
 } from '../types/quotation-request'
-import { findQuotationRequest, quotationRequestsDb, type QuotationRequestRow } from './quotation-requests.db'
+import { findRequestRow, personName, requestsDb, type RequestRow } from './requests.db'
+import { toQuotationRequest } from './requests.mocks'
 
 /**
  * MSW handlers de las solicitudes de cotización (CU-13), según el contrato
  * vigente: §3.11 (`/quotation-requests`, `/quotation-assignees`) y §3.15
  * (subida de la documentación).
+ *
+ * Las solicitudes se guardan en la tabla de `requests.db.ts`, la misma que lee
+ * la cotización (CU-14); el detalle (`GET /quotation-requests/{id}`) es de
+ * `requests.mocks.ts`.
  *
  * La subida va directo al almacenamiento con una URL firmada. Acá esa URL es
  * de un host ficticio (`MOCK_STORAGE`) que también responde MSW: el PUT guarda
@@ -40,7 +44,7 @@ import { findQuotationRequest, quotationRequestsDb, type QuotationRequestRow } f
  * genérico en el campo).
  */
 
-const READ_ROLES = MODULE_ROLES.requests
+const READ_ROLES = MODULE_ROLES.quotationRequests
 const WRITE_ROLES = MODULE_ROLES.requestsCreate
 
 /** Host ficticio de las URLs firmadas de subida. */
@@ -68,18 +72,11 @@ function isValidDate(value: string): boolean {
 
 // Encargados de Cotización -------------------------------------------------
 
-/** El nombre y el apellido del empleado del usuario (D-66). */
-function assigneeOf(userId: number): Assignee {
-  const user = findUser(userId)
-  const employee = user ? findEmployee(user.employeeId) : undefined
-  return { id: userId, firstName: employee?.firstName ?? '', lastName: employee?.lastName ?? '' }
-}
-
 /** Usuarios activos (un bloqueado sigue activo) con rol EC, por nombre y apellido. */
 function activeAssignees(): Assignee[] {
   return usersDb.users
     .filter((user) => user.roles.includes('EC') && statusOf(user) !== 'INACTIVE')
-    .map((user) => assigneeOf(user.id))
+    .map((user): Assignee => personName(user.id))
     .sort((a, b) => `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, 'es'))
 }
 
@@ -89,45 +86,18 @@ function noActiveAssignees(): boolean {
 
 // Respuestas ----------------------------------------------------------------
 
-function toResponse(row: QuotationRequestRow): QuotationRequest {
-  const manager = customersDb.customers.find((c) => c.factoryId === row.factoryId && c.id === row.managerId)
-  const factory = findFactory(row.factoryId)
-  return {
-    id: row.id,
-    number: row.number,
-    code: `COT-${row.number}`,
-    status: row.status,
-    requestDate: row.requestDate,
-    customerReference: row.customerReference,
-    description: row.description,
-    manager: {
-      factoryId: row.factoryId,
-      id: row.managerId,
-      firstName: manager?.firstName ?? '',
-      lastName: manager?.lastName ?? '',
-      mail: manager?.mail || null,
-      phone: manager?.phone || null,
-      active: manager?.isActive ?? false,
-    },
-    factory: {
-      id: row.factoryId,
-      legalName: factory?.name ?? '',
-      code: FACTORY_CODES[row.factoryId] ?? '',
-      cuit: factory?.cuit || null,
-      categoryName: factory ? (findCategory(Number(factory.categoryId))?.name ?? '') : '',
-      paymentTerms: factory?.payMethod || null,
-      active: factory?.isActive ?? false,
-    },
-    assignee: assigneeOf(row.assigneeId),
-    documents: row.documents,
-    quotations: [],
-    dismissal: null,
-    createdAt: row.createdAt,
-  }
+/** Archivos registrados con `POST …/documents` que todavía no se confirmaron, por id. */
+const pendingUploads = new Map<string, PendingUpload>()
+
+interface PendingUpload {
+  requestId: number
+  file: RequestDocument
+  /** Bytes que llegaron con el PUT a la URL firmada; `null` si no se subió. */
+  uploadedBytes: number | null
 }
 
-function toSummary(row: QuotationRequestRow): QuotationRequestSummary {
-  const full = toResponse(row)
+function toSummary(row: RequestRow): QuotationRequestSummary {
+  const full = toQuotationRequest(row)
   const documentCounts = Object.fromEntries(
     DOCUMENT_TYPES.map((type) => [type, row.documents.filter((d) => d.type === type).length]),
   ) as Record<DocumentType, number>
@@ -206,7 +176,7 @@ function categoryOf(type: DocumentType): FileCategory {
   return 'TWO_D'
 }
 
-function validateDocument(body: Partial<DocumentUploadInput>, row: QuotationRequestRow): FieldError[] {
+function validateDocument(body: Partial<DocumentUploadInput>, row: RequestRow): FieldError[] {
   const type = body.type
   if (!type || !DOCUMENT_TYPES.includes(type)) return [{ field: 'type', message: 'Ingresá el grupo del archivo' }]
   const fileName = asText(body.fileName)
@@ -243,7 +213,7 @@ function readRequestId(request: Request, raw: unknown): number | Response {
 }
 
 function requestNotFound(request: Request) {
-  return apiError(request, 404, 'No encontramos la solicitud.', { code: 'QUOTATION_REQUEST_NOT_FOUND' })
+  return apiError(request, 404, 'No se encontró la solicitud de cotización.', { code: 'QUOTATION_REQUEST_NOT_FOUND' })
 }
 
 // Handlers ----------------------------------------------------------------------
@@ -263,7 +233,7 @@ export const quotationRequestHandlers = [
     const search = new URL(request.url).searchParams.get('search')?.trim() ?? ''
     if (search.length > 120) return validationError(request, [{ field: 'search', message: GENERIC_INVALID }])
 
-    const matching = quotationRequestsDb.requests
+    const matching = requestsDb.requests
       .map(toSummary)
       .filter(
         (r) =>
@@ -281,16 +251,6 @@ export const quotationRequestHandlers = [
     return HttpResponse.json(paginate(matching, pageParams))
   }),
 
-  http.get('/api/quotation-requests/:requestId', ({ request, params }) => {
-    const caller = authorize(request, READ_ROLES)
-    if (caller instanceof Response) return caller
-    const id = readRequestId(request, params.requestId)
-    if (id instanceof Response) return id
-    const row = findQuotationRequest(id)
-    if (!row) return requestNotFound(request)
-    return HttpResponse.json(toResponse(row))
-  }),
-
   http.post('/api/quotation-requests', async ({ request }) => {
     const caller = authorize(request, WRITE_ROLES)
     if (caller instanceof Response) return caller
@@ -303,7 +263,7 @@ export const quotationRequestHandlers = [
     // 400: el encargado tiene que existir en esa fábrica.
     const factoryId = String(body.factoryId)
     const managerId = String(body.managerId)
-    const manager = customersDb.customers.find((c) => c.factoryId === factoryId && c.id === managerId)
+    const manager = customersDb.managers.find((m) => m.factoryId === factoryId && m.id === managerId)
     const factory = findFactory(factoryId)
     if (!manager || !factory) {
       return validationError(request, [
@@ -312,7 +272,7 @@ export const quotationRequestHandlers = [
     }
 
     // 422: el encargado y su fábrica tienen que estar activos (escenario 4).
-    if (!manager.isActive || !factory.isActive) {
+    if (!manager.isActive || !factory.active) {
       return apiError(
         request,
         422,
@@ -328,23 +288,39 @@ export const quotationRequestHandlers = [
       })
     }
 
-    // Alta: número correlativo, Pendiente, sin documentación ni cotizaciones.
-    const number = quotationRequestsDb.nextNumber++
-    const row: QuotationRequestRow = {
-      id: number,
-      number,
-      status: 'PENDING',
+    // Alta: número correlativo (D-60), sin documentación ni cotizaciones (queda Pendiente).
+    // El encargado y la fábrica se guardan copiados, como la semilla de `requests.db.ts`.
+    const row: RequestRow = {
+      id: Math.max(0, ...requestsDb.requests.map((r) => r.id)) + 1,
       requestDate: asText(body.requestDate),
       customerReference: asText(body.customerReference) || null,
       description: asText(body.description),
-      factoryId,
-      managerId,
-      assigneeId,
+      manager: {
+        factoryId,
+        id: managerId,
+        firstName: manager.firstName,
+        lastName: manager.lastName,
+        mail: manager.mail,
+        phone: manager.phone,
+        active: manager.isActive,
+      },
+      factory: {
+        id: factory.id,
+        legalName: factory.legalName,
+        code: factory.code,
+        cuit: factory.cuit,
+        categoryName: findCategory(Number(factory.categoryId))?.name ?? '',
+        paymentTerms: factory.paymentTerms,
+        active: factory.active,
+      },
+      assigneeUserId: assigneeId,
       documents: [],
+      lastSequence: 0,
+      dismissal: null,
       createdAt: new Date().toISOString(),
     }
-    quotationRequestsDb.requests.push(row)
-    return HttpResponse.json(toResponse(row), { status: 201 })
+    requestsDb.requests.push(row)
+    return HttpResponse.json(toQuotationRequest(row), { status: 201 })
   }),
 
   http.post('/api/quotation-requests/:requestId/documents/:fileId/confirm', ({ request, params }) => {
@@ -352,13 +328,13 @@ export const quotationRequestHandlers = [
     if (caller instanceof Response) return caller
     const id = readRequestId(request, params.requestId)
     if (id instanceof Response) return id
-    const row = findQuotationRequest(id)
+    const row = findRequestRow(id)
     if (!row) return requestNotFound(request)
 
     const fileId = String(params.fileId)
     const confirmed = row.documents.find((d) => d.id === fileId)
     if (confirmed) return HttpResponse.json(confirmed)
-    const pending = quotationRequestsDb.pendingUploads.get(fileId)
+    const pending = pendingUploads.get(fileId)
     if (!pending || pending.requestId !== id) {
       return apiError(request, 404, 'No encontramos el archivo.', { code: 'FILE_NOT_FOUND' })
     }
@@ -366,10 +342,10 @@ export const quotationRequestHandlers = [
       return apiError(request, 409, 'El archivo todavía no se subió.', { code: 'FILE_NOT_UPLOADED' })
     }
     if (pending.uploadedBytes !== pending.file.sizeBytes || pending.uploadedBytes > MAX_FILE_BYTES) {
-      quotationRequestsDb.pendingUploads.delete(fileId)
+      pendingUploads.delete(fileId)
       return apiError(request, 422, 'El archivo subido no tiene el tamaño declarado.', { code: 'FILE_SIZE_MISMATCH' })
     }
-    quotationRequestsDb.pendingUploads.delete(fileId)
+    pendingUploads.delete(fileId)
     row.documents.push(pending.file)
     return HttpResponse.json(pending.file)
   }),
@@ -379,14 +355,15 @@ export const quotationRequestHandlers = [
     if (caller instanceof Response) return caller
     const id = readRequestId(request, params.requestId)
     if (id instanceof Response) return id
-    const row = findQuotationRequest(id)
+    const row = findRequestRow(id)
     if (!row) return requestNotFound(request)
 
     const body = (await request.json()) as Partial<DocumentUploadInput>
     const errors = validateDocument(body, row)
     if (errors.length > 0) return validationError(request, errors)
 
-    if (row.status === 'CONCLUDED' || row.status === 'DISMISSED') {
+    const status = requestStatus(row.id)
+    if (status === 'CONCLUDED' || status === 'DISMISSED') {
       return apiError(request, 409, 'La solicitud está cerrada: no admite documentación nueva.', {
         code: 'QUOTATION_REQUEST_CLOSED',
       })
@@ -406,7 +383,7 @@ export const quotationRequestHandlers = [
       hasPrintable: false,
       partId: null,
     }
-    quotationRequestsDb.pendingUploads.set(file.id, { requestId: id, file, uploadedBytes: null })
+    pendingUploads.set(file.id, { requestId: id, file, uploadedBytes: null })
     const ticket: DocumentUploadTicket = {
       file,
       upload: {
@@ -421,7 +398,7 @@ export const quotationRequestHandlers = [
 
   // El almacenamiento: recibe el original con la URL firmada (sin sesión).
   http.put(`${MOCK_STORAGE}/files/:fileId/original`, async ({ request, params }) => {
-    const pending = quotationRequestsDb.pendingUploads.get(String(params.fileId))
+    const pending = pendingUploads.get(String(params.fileId))
     if (!pending) return new HttpResponse(null, { status: 403 })
     pending.uploadedBytes = (await request.arrayBuffer()).byteLength
     return new HttpResponse(null, { status: 200 })

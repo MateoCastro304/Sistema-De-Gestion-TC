@@ -14,7 +14,7 @@ stateDiagram-v2
     [*] --> Borrador : CU-14 confirmar datos generales / new()
     Borrador --> Borrador : CU-14 / guardarBorrador()
     Borrador --> [*] : CU-14 A10 / eliminarBorrador()
-    Borrador --> Cotizado : CU-14 [≥ 1 ítem] / emitir()
+    Borrador --> Cotizado : CU-14 [≥ 1 ítem y condición de pago] / emitir()
     Cotizado --> Cotizado : CU-22 [hoy <= fechaVtoOferta] / controlarFechaValidez()
     Cotizado --> Cotizado : CU-18 Modificar / registra HistorialCambio
     Cotizado --> Vencido : CU-22 [hoy > fechaVtoOferta] / marcarVencido()
