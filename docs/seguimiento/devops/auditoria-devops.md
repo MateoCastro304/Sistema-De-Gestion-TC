@@ -2645,7 +2645,7 @@ propone, no se edita sola; las migraciones las corrés vos.
 | AUD-06 | | | | | | |
 | AUD-07 | | | | | | |
 | AUD-08 | | | | | | |
-| AUD-09 | | | | | | |
+| AUD-09 | Aceptado | Mateo Montovani | `docs/fix-descriptive-docs` (`ad1c0ae`) | Sí (2026-12-08) | | README en español, con inicio rápido `dev-env` → `dev-build`. |
 | AUD-10 | | | | | | |
 | AUD-11 | | | | | | |
 | AUD-12 | | | | | | |
@@ -2670,8 +2670,8 @@ propone, no se edita sola; las migraciones las corrés vos.
 | AUD-31 | | | | | | |
 | AUD-32 | | | | | | |
 | AUD-33 | | | | | | |
-| AUD-34 | | | | | | |
-| AUD-35 | | | | | | |
+| AUD-34 | Aceptado | Mateo Montovani | `fix/factory-unaccent-restore` | Sí (2026-12-10): simulacro de restauración en dev, `pg_restore` sin errores y 77/77 índices | Pendiente (falta la pregunta de control) | Migración `20261211003350_fix_immutable_unaccent_search_path`. También se calificó el diccionario (`'public.unaccent'::regdictionary`), que tenía el mismo problema. Falta automatizar el simulacro (AUD-01). |
+| AUD-35 | Aceptado | Mateo Montovani | — (clon local) + `SETUP.md` | Sí (2026-12-08): `verificar.mjs` completo en verde | | Las 5 migraciones con CRLF quedaron sin tocar a propósito (checksum de Prisma). Cada clon de Windows tiene que aplicarlo. |
 | AUD-36 | | | | | | |
 | AUD-37 | | | | | | |
 | AUD-38 | | | | | | |
