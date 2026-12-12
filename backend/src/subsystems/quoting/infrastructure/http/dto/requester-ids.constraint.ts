@@ -1,9 +1,10 @@
 import { ValidationArguments, ValidatorConstraint, ValidatorConstraintInterface } from 'class-validator';
 
 /**
- * `factoryId` y `managerId` identifican juntos al encargado cliente: son texto
- * (D-79) con un número que entra en la columna. Cualquiera de los dos que falte
- * o esté mal se señala en `managerId`, que es el campo del formulario.
+ * `factoryId` y `managerId` identifican juntos al encargado cliente: el contrato
+ * los declara enteros; también se acepta el entero como texto (D-79), que es como
+ * viajan en las respuestas. Cualquiera de los dos que falte o esté mal se señala
+ * en `managerId`, que es el campo del formulario.
  */
 @ValidatorConstraint({ name: 'requesterIds' })
 export class RequesterIdsConstraint implements ValidatorConstraintInterface {
@@ -19,6 +20,7 @@ export class RequesterIdsConstraint implements ValidatorConstraintInterface {
   }
 
   private static isId(value: unknown): boolean {
-    return typeof value === 'string' && /^\d+$/.test(value) && Number(value) <= RequesterIdsConstraint.MAX_ID;
+    const id = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+    return typeof id === 'number' && Number.isInteger(id) && id >= 0 && id <= RequesterIdsConstraint.MAX_ID;
   }
 }

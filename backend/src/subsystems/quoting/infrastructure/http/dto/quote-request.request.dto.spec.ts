@@ -44,6 +44,10 @@ describe('RegisterQuoteRequestRequestDto', () => {
     await expect(detailsOf(RegisterQuoteRequestRequestDto, aBody({ customerReference: null }))).resolves.toEqual([]);
   });
 
+  it('acepta los identificadores del encargado como enteros, como declara el contrato', async () => {
+    await expect(detailsOf(RegisterQuoteRequestRequestDto, aBody({ factoryId: 1, managerId: 2 }))).resolves.toEqual([]);
+  });
+
   it('informa un error por cada dato obligatorio que falta', async () => {
     await expect(detailsOf(RegisterQuoteRequestRequestDto, {})).resolves.toEqual([
       REQUESTER,
@@ -56,8 +60,11 @@ describe('RegisterQuoteRequestRequestDto', () => {
   it.each([
     { factoryId: undefined },
     { factoryId: 'abc' },
-    { factoryId: 1 },
+    { factoryId: 1.5 },
+    { factoryId: true },
     { managerId: '' },
+    { managerId: -1 },
+    { managerId: 2147483648 },
     { managerId: '1.5' },
     { managerId: '2147483648' },
   ])('señala en managerId el identificador inválido %o', async (overrides) => {
