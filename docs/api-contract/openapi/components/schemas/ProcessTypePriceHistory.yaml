@@ -1,0 +1,28 @@
+type: object
+required: [items]
+properties:
+  items:
+    type: array
+    items:
+      type: object
+      required: [id, changedAt, changedBy, exchangeRate, previousValueUsd, newValueUsd]
+      properties:
+        id:
+          type: integer
+        changedAt:
+          type: string
+          format: date-time
+        changedBy:
+          type: object
+          required: [id, username]
+          properties:
+            id:
+              type: integer
+            username:
+              type: string
+        exchangeRate:
+          type: number
+        previousValueUsd:
+          type: number
+        newValueUsd:
+          type: number

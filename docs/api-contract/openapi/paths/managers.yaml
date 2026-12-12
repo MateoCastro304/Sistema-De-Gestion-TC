@@ -1,0 +1,29 @@
+get:
+  summary: Consultar encargados
+  description: 'Rol: `ERP` o `EC`. Cada elemento trae el resumen `factory`.'
+  operationId: listManagers
+  tags: [Encargados]
+  parameters:
+    - $ref: '../components/parameters/Page.yaml'
+    - $ref: '../components/parameters/Limit.yaml'
+    - $ref: '../components/parameters/Search.yaml'
+    - name: factoryId
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+    - $ref: '../components/parameters/IncludeInactive.yaml'
+  responses:
+    '200':
+      description: Página de encargados.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/ManagerList.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'

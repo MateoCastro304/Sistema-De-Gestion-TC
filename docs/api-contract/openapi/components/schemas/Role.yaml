@@ -1,0 +1,3 @@
+type: string
+description: 'Rol del usuario: JT Jefe de Taller, ERP Encargado de Recepción, EC Encargado de Cotización, ER Encargado de Reportes, AT Administrativo Técnico, AS Administrador del Sistema.'
+enum: [JT, ERP, EC, ER, AT, AS]

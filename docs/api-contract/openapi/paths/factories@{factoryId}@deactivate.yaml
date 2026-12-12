@@ -1,0 +1,28 @@
+parameters:
+  - $ref: '../components/parameters/FactoryId.yaml'
+patch:
+  summary: Dar de baja fábrica
+  description: 'Rol: `ERP`. Da de baja también a sus encargados.'
+  operationId: deactivateFactory
+  tags: [Fábricas]
+  responses:
+    '204':
+      description: Fábrica dada de baja.
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`FACTORY_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`FACTORY_INACTIVE`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

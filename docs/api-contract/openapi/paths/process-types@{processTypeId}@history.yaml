@@ -1,0 +1,26 @@
+parameters:
+  - $ref: '../components/parameters/ProcessTypeId.yaml'
+get:
+  summary: Consultar el historial de precios
+  description: 'Rol: `AT` o `EC`. No paginado.'
+  operationId: getProcessTypeHistory
+  tags: [Tipos de proceso]
+  responses:
+    '200':
+      description: Historial de precios.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/ProcessTypePriceHistory.yaml'
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`PROCESS_TYPE_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

@@ -1,0 +1,58 @@
+post:
+  summary: Registrar empleado
+  description: 'Rol: `AS`.'
+  operationId: createEmployee
+  tags: [Empleados]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/EmployeeCreate.yaml'
+  responses:
+    '201':
+      description: Empleado registrado.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Employee.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '409':
+      description: '`EMPLOYEE_DNI_TAKEN`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+get:
+  summary: Consultar empleados
+  description: 'Rol: `AS`.'
+  operationId: listEmployees
+  tags: [Empleados]
+  parameters:
+    - $ref: '../components/parameters/Page.yaml'
+    - $ref: '../components/parameters/Limit.yaml'
+    - $ref: '../components/parameters/Search.yaml'
+    - $ref: '../components/parameters/IncludeInactive.yaml'
+    - name: hasUser
+      in: query
+      required: false
+      schema:
+        type: boolean
+  responses:
+    '200':
+      description: Página de empleados.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/EmployeeList.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'

@@ -1,0 +1,11 @@
+type: object
+description: Datos de paginación de una colección.
+required: [total, page, limit]
+properties:
+  total:
+    type: integer
+    description: Registros que cumplen los filtros, en todas las páginas.
+  page:
+    type: integer
+  limit:
+    type: integer

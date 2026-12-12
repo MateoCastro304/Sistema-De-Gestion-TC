@@ -1,0 +1,5 @@
+description: 'Sesión inválida: `ACCESS_TOKEN_EXPIRED`, `SESSION_EXPIRED` o `UNAUTHENTICATED`.'
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/Error.yaml'

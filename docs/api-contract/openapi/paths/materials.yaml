@@ -1,0 +1,72 @@
+post:
+  summary: Registrar material
+  description: 'Rol: `AT` o `EC`.'
+  operationId: createMaterial
+  tags: [Materiales]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/MaterialCreate.yaml'
+  responses:
+    '201':
+      description: Material registrado.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Material.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '409':
+      description: '`MATERIAL_ALREADY_EXISTS`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+get:
+  summary: Consultar materiales
+  description: 'Rol: `AT` o `EC`.'
+  operationId: listMaterials
+  tags: [Materiales]
+  parameters:
+    - $ref: '../components/parameters/Page.yaml'
+    - $ref: '../components/parameters/Limit.yaml'
+    - name: name
+      in: query
+      required: false
+      description: Nombre exacto.
+      schema:
+        type: string
+        maxLength: 60
+    - name: quality
+      in: query
+      required: false
+      description: La calidad contiene el texto.
+      schema:
+        type: string
+        maxLength: 60
+    - name: search
+      in: query
+      required: false
+      description: Nombre y calidad juntos ("Acero 1045") contienen el texto.
+      schema:
+        type: string
+        maxLength: 120
+  responses:
+    '200':
+      description: Página de materiales.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/MaterialList.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'

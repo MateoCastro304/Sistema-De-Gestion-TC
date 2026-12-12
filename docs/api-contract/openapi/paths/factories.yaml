@@ -1,0 +1,59 @@
+post:
+  summary: Registrar fábrica
+  description: 'Rol: `ERP`.'
+  operationId: createFactory
+  tags: [Fábricas]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/FactoryCreate.yaml'
+  responses:
+    '201':
+      description: Fábrica registrada.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Factory.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '409':
+      description: '`FACTORY_CODE_TAKEN`, `FACTORY_CUIT_TAKEN` o `FACTORY_NAME_TAKEN`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+get:
+  summary: Consultar fábricas
+  description: 'Rol: `ERP` o `EC`. Ordenadas por nombre.'
+  operationId: listFactories
+  tags: [Fábricas]
+  parameters:
+    - $ref: '../components/parameters/Page.yaml'
+    - $ref: '../components/parameters/Limit.yaml'
+    - $ref: '../components/parameters/Search.yaml'
+    - name: categoryId
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+    - $ref: '../components/parameters/IncludeInactive.yaml'
+  responses:
+    '200':
+      description: Página de fábricas.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/FactoryList.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'

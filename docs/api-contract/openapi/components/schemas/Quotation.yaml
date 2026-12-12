@@ -1,0 +1,93 @@
+type: object
+required: [id, code, sequence, status, request, responsible, currency, exchangeRate, validityDays, notes, createdAt, quotedAt, expiresAt, projectedExpiresAt, items, commercialConditions, totals]
+properties:
+  id:
+    type: integer
+  code:
+    type: string
+    example: COT-120-1
+  sequence:
+    type: integer
+  status:
+    $ref: './QuotationStatus.yaml'
+  request:
+    type: object
+    required: [id, code, status, requestDate, customerReference, description, manager, factory, assignee]
+    properties:
+      id:
+        type: integer
+      code:
+        type: string
+      status:
+        $ref: './QuotationRequestStatus.yaml'
+      requestDate:
+        type: string
+        format: date
+      customerReference:
+        type: string
+        nullable: true
+      description:
+        type: string
+      manager:
+        $ref: './ManagerRef.yaml'
+      factory:
+        allOf:
+          - $ref: './FactoryRef.yaml'
+          - type: object
+            required: [paymentTerms]
+            properties:
+              paymentTerms:
+                type: string
+                nullable: true
+      assignee:
+        $ref: './PersonSummary.yaml'
+  responsible:
+    $ref: './PersonSummary.yaml'
+  currency:
+    $ref: './Currency.yaml'
+  exchangeRate:
+    type: number
+  validityDays:
+    type: integer
+  notes:
+    type: string
+    nullable: true
+  createdAt:
+    type: string
+    format: date-time
+  quotedAt:
+    type: string
+    format: date
+    nullable: true
+  expiresAt:
+    type: string
+    format: date
+    nullable: true
+  projectedExpiresAt:
+    type: string
+    format: date
+    nullable: true
+    description: Solo en `DRAFT`, el vencimiento si se emitiera hoy.
+  items:
+    type: array
+    items:
+      $ref: './QuotationItem.yaml'
+  commercialConditions:
+    $ref: './CommercialConditions.yaml'
+  totals:
+    type: object
+    required: [subtotal, generalDiscountAmount, itemDiscountsAmount, discountTotal, finalPrice, downPaymentAmount]
+    properties:
+      subtotal:
+        type: number
+      generalDiscountAmount:
+        type: number
+      itemDiscountsAmount:
+        type: number
+      discountTotal:
+        type: number
+      finalPrice:
+        type: number
+      downPaymentAmount:
+        type: number
+        nullable: true

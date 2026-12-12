@@ -1,0 +1,44 @@
+parameters:
+  - $ref: '../components/parameters/QuotationId.yaml'
+put:
+  summary: Registrar condiciones comerciales
+  description: 'Rol: `EC`. Reemplazo completo.'
+  operationId: putCommercialConditions
+  tags: [Condiciones comerciales]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/CommercialConditionsInput.yaml'
+  responses:
+    '200':
+      description: La cotización completa.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Quotation.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`QUOTATION_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`QUOTATION_NOT_DRAFT`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '422':
+      description: '`QUOTATION_WITHOUT_ITEMS`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

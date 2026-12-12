@@ -1,0 +1,3 @@
+type: string
+description: Puesto del empleado.
+enum: [ADMINISTRATION, WORKSHOP_HEAD, HEAD, EMPLOYEE]

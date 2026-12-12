@@ -1,0 +1,16 @@
+get:
+  summary: Consultar los responsables de cotizaciones
+  description: 'Rol: `ERP` o `EC`. No paginado.'
+  operationId: listQuotationResponsibles
+  tags: [Cotizaciones]
+  responses:
+    '200':
+      description: Responsables de al menos una cotización.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/PersonList.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'

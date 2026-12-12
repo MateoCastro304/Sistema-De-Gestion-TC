@@ -1,0 +1,5 @@
+description: '`FORBIDDEN`: el usuario no tiene ninguno de los roles del endpoint.'
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/Error.yaml'

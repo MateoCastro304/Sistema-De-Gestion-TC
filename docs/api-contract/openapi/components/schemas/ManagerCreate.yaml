@@ -1,0 +1,17 @@
+type: object
+description: Tiene que llegar al menos uno de `mail` y `phone`.
+required: [firstName, lastName]
+properties:
+  firstName:
+    type: string
+    minLength: 1
+  lastName:
+    type: string
+    minLength: 1
+  mail:
+    type: string
+    nullable: true
+    format: email
+  phone:
+    type: string
+    nullable: true

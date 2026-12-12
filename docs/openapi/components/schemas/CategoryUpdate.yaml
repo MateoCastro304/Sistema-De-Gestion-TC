@@ -1,8 +1,0 @@
-type: object
-description: |
-  Modifiable fields of a category. All optional — the client sends only
-  the fields that should change. At least one property must be present.
-minProperties: 1
-properties:
-  name:
-    $ref: "./Category.yaml#/properties/name"

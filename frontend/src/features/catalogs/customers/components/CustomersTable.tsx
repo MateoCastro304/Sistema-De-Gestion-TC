@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { Avatar, Badge, Table, TrashButton, ValueOrDash } from '@/shared/components/ui'
+import { Avatar, Badge, EntityIcon, Table, TrashButton, ValueOrDash } from '@/shared/components/ui'
 import type { Column } from '@/shared/components/ui'
 import { toneByStatus } from '@/shared/lib/rowTone'
 import { cn } from '@/shared/lib/cn'
+import { formatPhone } from '@/shared/lib/formatPhone'
 import type { Customer } from '../types/customer'
 import type { Factory } from '../types/factory'
 import type { Category } from '../types/category'
@@ -11,6 +12,7 @@ import { customerFullName } from '../utils/errorMessages'
 
 interface CustomersTableProps {
   customers: Customer[]
+  /** Fábricas activas: de ahí sale el rubro de cada encargado. */
   factories: Factory[]
   categories: Category[]
   /** Called when the user confirms the baja lógica of a customer. */
@@ -39,7 +41,7 @@ export function CustomersTable({
       header: 'Nombre',
       render: (c) => (
         <span className="table__cell--nombre">
-          <Avatar name={customerFullName(c)} icon="encargado" tone={toneByStatus(c.isActive)} />
+          <Avatar name={customerFullName(c)} icon="encargado" tone={toneByStatus(c.isActive)} shape="round" />
           <b>
             {customerFullName(c)}
           </b>
@@ -51,7 +53,7 @@ export function CustomersTable({
     },
     {
       header: 'Teléfono',
-      render: (c) => <ValueOrDash value={c.phone} className="table__cell--mono" />,
+      render: (c) => <ValueOrDash value={formatPhone(c.phone)} className="table__cell--mono" />,
     },
     {
       header: 'Email',
@@ -65,15 +67,31 @@ export function CustomersTable({
     },
     {
       header: 'Fábrica',
-      render: (c) => (
-        <ValueOrDash value={factoryById(c.factoryId)?.name} className="table__cell--contacto" />
-      ),
+      render: (c) => {
+        // El listado trae el resumen de la fábrica (Sprint 3); el rubro sale de las fábricas activas.
+        const name = c.factory?.name ?? factoryById(c.factoryId)?.name
+        return name ? (
+          <span className="cell-icon table__cell--contacto">
+            <EntityIcon name="fabrica" />
+            <span className="cell-icon__text">{name}</span>
+          </span>
+        ) : (
+          <ValueOrDash />
+        )
+      },
     },
     {
       header: 'Rubro',
       render: (c) => {
         const factory = factoryById(c.factoryId)
-        return factory ? <Badge variant="suave" icon="rubro">{categoryName(factory.categoryId)}</Badge> : <ValueOrDash />
+        return factory ? (
+          <span className="cell-icon cell-icon--soft">
+            <EntityIcon name="rubro" />
+            {categoryName(factory.categoryId)}
+          </span>
+        ) : (
+          <ValueOrDash />
+        )
       },
     },
     {
@@ -103,10 +121,12 @@ export function CustomersTable({
       /* Rediseño: filas-tarjeta en vez de <table>. Los datos, el filtro y
          el rowKey son los mismos; lo nuevo son sólo props de presentación. */
       variant="cards"
-      /* Teléfono, rubro y acciones van fijos: el teléfono no se parte
-         (nowrap) y con 1.4fr se montaba sobre el email. */
-      gridTemplate="minmax(0,1.7fr) 150px minmax(0,1.2fr) minmax(0,1fr) 130px 150px"
+      /* Las columnas del prototipo: teléfono, fábrica, rubro y acciones
+         van fijos; nombre y email se reparten el resto. */
+      gridTemplate="minmax(0,1.4fr) 220px minmax(0,1.3fr) 150px 140px 190px"
       rowClassName={(c) => cn(`table__row--${toneByStatus(c.isActive)}`)}
+      // Tocar la fila abre el detalle, igual que "Ver".
+      rowHref={(c) => `/catalogos/encargados/${c.factoryId}/${c.id}`}
       columns={columns}
       data={customers}
       rowKey={(c) => `${c.factoryId}-${c.id}`}

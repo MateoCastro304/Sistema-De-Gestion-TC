@@ -1,0 +1,14 @@
+type: object
+required: [id, name, quality, createdAt]
+properties:
+  id:
+    type: integer
+  name:
+    type: string
+    example: Acero
+  quality:
+    type: string
+    example: '1045'
+  createdAt:
+    type: string
+    format: date-time

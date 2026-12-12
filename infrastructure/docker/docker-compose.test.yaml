@@ -31,10 +31,17 @@ services:
     build:
       context: ../../backend
       dockerfile: Dockerfile
-      target: production
+      # No production: se mantiene el target build por compatibilidad. El seed minimo
+      # (prisma/seed/minimal.sql) tambien corre en production; la demo (populate) no.
+      target: build
     restart: 'no'
     env_file:
       - ./.env.test
+    # seed no esta en el compose base: sin esto no recibe DATABASE_URL ni ve a postgres.
+    environment:
+      <<: *database-url
+    networks:
+      - torneria-network
     depends_on:
       migrate:
         condition: service_completed_successfully

@@ -1,0 +1,37 @@
+type: object
+description: Datos del ítem. Los importes van en la moneda de la cotización.
+required: [description, quantity, deliveryDays, material]
+properties:
+  description:
+    type: string
+    minLength: 1
+    maxLength: 300
+  quantity:
+    type: integer
+    minimum: 1
+    maximum: 1000000
+  deliveryDays:
+    type: integer
+    minimum: 1
+    maximum: 365
+  documentIds:
+    $ref: './ItemDocumentIds.yaml'
+  material:
+    $ref: './ItemMaterialInput.yaml'
+  ownProcesses:
+    type: array
+    items:
+      $ref: './ItemOwnProcessInput.yaml'
+  outsourcedProcesses:
+    type: array
+    items:
+      $ref: './ItemOutsourcedProcessInput.yaml'
+  painting:
+    type: object
+    nullable: true
+    allOf:
+      - $ref: './ItemPaintingInput.yaml'
+  spareParts:
+    type: array
+    items:
+      $ref: './ItemSparePartInput.yaml'

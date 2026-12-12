@@ -1,0 +1,16 @@
+type: object
+required: [description, supplierId, quantityPerUnit, unitPrice]
+properties:
+  id:
+    type: integer
+    description: Solo en la modificación. Con `id` se modifica ese repuesto; sin `id`, es uno nuevo.
+  description:
+    type: string
+    maxLength: 200
+  supplierId:
+    type: integer
+    description: Proveedor activo de tipo `REPLACEMENT`.
+  quantityPerUnit:
+    $ref: './PositiveAmount.yaml'
+  unitPrice:
+    $ref: './PositiveAmount.yaml'

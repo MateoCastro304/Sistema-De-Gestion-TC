@@ -6,9 +6,6 @@ services:
       - '3000:3000'
     env_file:
       - ./.env.dev
-    depends_on:
-      openapi-build:
-        condition: service_completed_successfully
     volumes:
       - ../../backend:/app
       - /app/node_modules
@@ -16,6 +13,42 @@ services:
     command: npm run start:dev
     environment:
       - TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal
+    # El contenedor esta "up" desde que arranca el shell, pero Nest tarda mucho
+    # mas en escuchar: compila TypeScript sobre el bind mount. Sin esto, quien
+    # depende del backend (nginx, o el frontend por el proxy) le pega a un puerto
+    # cerrado y devuelve 502, que se lee como un error del backend en vez de
+    # como "todavia no termino de arrancar".
+    # Solo dev: el healthcheck de produccion (docker-compose.yaml) no cambia.
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/health/db']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      # Largo a proposito: la primera compilacion puede tardar.
+      start_period: 90s
+      # Durante el start_period chequea cada 1 s en vez de cada 10 s, asi no
+      # queda "unhealthy" ni "starting" varios segundos despues de que Nest
+      # ya escucha.
+      start_interval: 1s
+
+  # En dev migrate usa la imagen "development" con backend/ montado: asi el
+  # "prisma generate" escribe el cliente en backend/src/generated/prisma, que
+  # es del host y el backend (que espera a que migrate termine) ya lo ve al dia.
+  # Con target production el cliente quedaria dentro de este contenedor.
+  # Prisma 7 ya no regenera el cliente solo despues de migrar.
+  # image propia: compose reutiliza una imagen que ya existe con el nombre del
+  # servicio (torneria-migrate) aunque cambie el target del build. Con el nombre
+  # viejo, quien ya tenia la imagen "production" seguia corriendo migrate como
+  # usuario node y "prisma generate" fallaba con EACCES sobre backend/src/generated.
+  # Con un nombre nuevo, compose la construye sola la primera vez.
+  migrate:
+    image: torneria-migrate-dev
+    build:
+      target: development
+    volumes:
+      - ../../backend:/app
+      - /app/node_modules
+    command: sh -c "npx prisma migrate deploy && npx prisma db seed && npx prisma generate"
 
   postgres:
     container_name: torneria-postgres-dev
@@ -45,20 +78,31 @@ services:
       # Sin polling, en Windows y Mac los cambios de codigo no se ven
       # hasta reiniciar el contenedor.
       - VITE_WATCH_POLLING=true
-      # En Docker el backend siempre esta: nunca responder con mocks,
+      # Por defecto (make dev-up) el backend esta: nunca responder con mocks,
       # aunque el .env.local de quien levanta los tenga prendidos.
-      - VITE_USE_MOCKS=false
+      # "make frontend-up" lo exporta en true para trabajar sin backend.
+      - VITE_USE_MOCKS=${VITE_USE_MOCKS:-false}
 
   web:
     container_name: torneria-web-server-dev
     image: nginx:alpine
-    depends_on: [backend, frontend]
+    # nginx arranca cuando el backend esta "healthy" (ver su healthcheck): asi
+    # "make dev-up" no vuelve hasta que http://localhost responde, en vez de
+    # devolver 502 mientras Nest todavia compila. Con la forma de lista
+    # (depends_on: [backend, frontend]) la condicion era service_started.
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_started
     ports:
       - '80:80'
     volumes:
       - ./nginx/nginx.dev.conf:/etc/nginx/conf.d/default.conf:ro
 
+  # Perfil "tools" (make tools-up): Swagger y Adminer no siempre se usan.
   openapi-build:
+    profiles: ['tools']
     build:
       context: ../../tooling/openapi
       dockerfile: Dockerfile
@@ -67,10 +111,13 @@ services:
     networks:
       - torneria-network
     volumes:
-      - ../../docs/openapi:/docs/openapi:ro
+      # Misma ruta relativa que en el repositorio (desde /app, ../../docs/...):
+      # es la que esperan redocly.yaml y package.json de tooling/openapi.
+      - ../../docs/api-contract/openapi:/docs/api-contract/openapi:ro
       - ../../build:/build
 
   openapi-docs:
+    profiles: ['tools']
     image: swaggerapi/swagger-ui
     container_name: torneria-openapi-docs
     ports:
@@ -82,10 +129,14 @@ services:
         condition: service_completed_successfully
     environment:
       - SWAGGER_JSON=/spec/openapi.yaml
+      # "Try it out" sends cookies, so the session endpoints can be tested:
+      # the browser keeps the refresh_token cookie set by POST /auth/login.
+      - WITH_CREDENTIALS=true
     volumes:
       - ../../build:/spec:ro
 
   adminer:
+    profiles: ['tools']
     image: adminer:latest
     container_name: torneria-adminer
     restart: unless-stopped
@@ -97,5 +148,94 @@ services:
       postgres:
         condition: service_healthy
 
+  # Perfil "storage" (make storage-up, o make dev-up): S3 local y backups.
+  seaweed:
+    profiles: ['storage']
+    image: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
+    container_name: torneria-seaweed-dev
+    restart: unless-stopped
+    # start.sh arma el JSON de credenciales y despues llama al entrypoint
+    # de la imagen, que corrige los permisos de /data y baja a usuario seaweed.
+    entrypoint: ['sh', '/etc/config/start.sh']
+    ports:
+      - '127.0.0.1:8333:8333'
+    networks:
+      - torneria-network
+    # Valida las tres credenciales, asi que es el unico servicio que las ve
+    # todas. Las de backup y admin vienen de .env.storage.dev (el Makefile lo
+    # pasa con --env-file): el backend carga .env.dev entero y no tiene que verlas.
+    environment:
+      - S3_BUCKET=${S3_BUCKET}
+      - S3_BUCKET_UPLOADS=${S3_BUCKET_UPLOADS}
+      - S3_BUCKET_BACKUPS=${S3_BUCKET_BACKUPS}
+      - S3_BACKEND_ACCESS_KEY=${S3_BACKEND_ACCESS_KEY}
+      - S3_BACKEND_SECRET_KEY=${S3_BACKEND_SECRET_KEY}
+      - S3_BACKUP_ACCESS_KEY=${S3_BACKUP_ACCESS_KEY}
+      - S3_BACKUP_SECRET_KEY=${S3_BACKUP_SECRET_KEY}
+      - S3_ADMIN_ACCESS_KEY=${S3_ADMIN_ACCESS_KEY}
+      - S3_ADMIN_SECRET_KEY=${S3_ADMIN_SECRET_KEY}
+      - S3_CORS_ORIGINS=${S3_CORS_ORIGINS}
+    volumes:
+      - ./seaweed:/etc/config:ro
+      - seaweed_dev_data:/data
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8333/healthz']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # One-shot, como migrate: configura los buckets con la credencial de admin
+  # y termina. Usa la misma API que S3 real.
+  storage-init:
+    profiles: ['storage']
+    image: amazon/aws-cli:2.22.0@sha256:de60944022e023e69cc50e3cfc91766d0788c27586b01fb77806bc435b484a35
+    container_name: torneria-storage-init
+    restart: 'no'
+    entrypoint: ['sh', '/etc/config/init.sh']
+    networks:
+      - torneria-network
+    depends_on:
+      seaweed:
+        condition: service_healthy
+    environment:
+      - S3_BUCKET_UPLOADS=${S3_BUCKET_UPLOADS}
+      - S3_ADMIN_ACCESS_KEY=${S3_ADMIN_ACCESS_KEY}
+      - S3_ADMIN_SECRET_KEY=${S3_ADMIN_SECRET_KEY}
+      - AWS_ENDPOINT_URL=http://seaweed:8333
+      - AWS_DEFAULT_REGION=us-east-1
+    volumes:
+      - ./seaweed:/etc/config:ro
+
+  # Dump diario de la DB al bucket de backups (03:00 UTC). Misma imagen base
+  # que postgres, asi pg_dump siempre es de la version del servidor.
+  backup:
+    profiles: ['storage']
+    build:
+      context: ./postgres
+      dockerfile: Dockerfile
+      target: backup
+    container_name: torneria-backup-dev
+    restart: unless-stopped
+    # crond no reenvia el SIGTERM de "docker compose down": un init lo hace.
+    init: true
+    networks:
+      - torneria-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      storage-init:
+        condition: service_completed_successfully
+    environment:
+      - PGHOST=postgres
+      - PGUSER=${POSTGRES_USER}
+      - PGPASSWORD=${POSTGRES_PASSWORD}
+      - PGDATABASE=${POSTGRES_DB}
+      - S3_BUCKET_BACKUPS=${S3_BUCKET_BACKUPS}
+      - S3_BACKUP_ACCESS_KEY=${S3_BACKUP_ACCESS_KEY}
+      - S3_BACKUP_SECRET_KEY=${S3_BACKUP_SECRET_KEY}
+      - AWS_ENDPOINT_URL=http://seaweed:8333
+      - AWS_DEFAULT_REGION=us-east-1
+
 volumes:
   postgres_dev_data:
+  seaweed_dev_data:

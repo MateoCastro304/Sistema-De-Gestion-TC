@@ -26,7 +26,8 @@ export default async function globalSetup(): Promise<void> {
   Object.assign(process.env, TEST_ENV);
   process.env.DATABASE_URL = container.getConnectionUri();
 
-  execSync('npx prisma migrate deploy', {
-    env: { ...process.env, DATABASE_URL: container.getConnectionUri() },
-  });
+  const env = { ...process.env, DATABASE_URL: container.getConnectionUri() };
+  execSync('npx prisma migrate deploy', { env });
+  // Seed mínimo (los estados): lo mismo que corre el deploy, sin datos de demo.
+  execSync('npx prisma db seed', { env });
 }

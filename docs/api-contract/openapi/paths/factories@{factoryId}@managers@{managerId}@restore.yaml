@@ -1,0 +1,33 @@
+parameters:
+  - $ref: '../components/parameters/FactoryId.yaml'
+  - $ref: '../components/parameters/ManagerId.yaml'
+post:
+  summary: Reactivar encargado
+  description: 'Rol: `ERP`.'
+  operationId: restoreManager
+  tags: [Encargados]
+  responses:
+    '200':
+      description: Encargado reactivado.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Manager.yaml'
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`MANAGER_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`FACTORY_INACTIVE` o `MANAGER_MAIL_TAKEN`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

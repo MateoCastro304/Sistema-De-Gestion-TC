@@ -1,0 +1,38 @@
+parameters:
+  - $ref: '../components/parameters/FactoryId.yaml'
+post:
+  summary: Registrar encargado
+  description: 'Rol: `ERP`.'
+  operationId: createManager
+  tags: [Encargados]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/ManagerCreate.yaml'
+  responses:
+    '201':
+      description: Encargado registrado.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Manager.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`FACTORY_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`MANAGER_MAIL_TAKEN` o `FACTORY_INACTIVE`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

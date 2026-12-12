@@ -1,0 +1,62 @@
+parameters:
+  - $ref: '../components/parameters/ProcessTypeId.yaml'
+get:
+  summary: Consultar tipo de proceso
+  description: 'Rol: `AT` o `EC`.'
+  operationId: getProcessType
+  tags: [Tipos de proceso]
+  responses:
+    '200':
+      description: El tipo de proceso.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/ProcessType.yaml'
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`PROCESS_TYPE_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+patch:
+  summary: Modificar tipo de proceso
+  description: 'Rol: `AT` o `EC`. Un cambio de precio queda en el historial.'
+  operationId: updateProcessType
+  tags: [Tipos de proceso]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/ProcessTypeUpdate.yaml'
+  responses:
+    '200':
+      description: Tipo de proceso modificado.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/ProcessType.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`PROCESS_TYPE_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`PROCESS_TYPE_NAME_TAKEN`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

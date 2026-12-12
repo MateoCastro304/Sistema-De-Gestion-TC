@@ -1,11 +1,14 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { PrismaModule } from './shared/infrastructure/prisma/prisma.module';
 import { HealthModule } from './health/health.module';
-import { CustomersModule } from './customers/customers.module';
-import { SuppliersModule } from './suppliers/suppliers.module';
-import { CategoriesModule } from './categories/categories.module';
-import { FactoryModule } from './factory/factory.module';
+import { IdentityModule } from './subsystems/identity/infrastructure/identity.module';
+import { CustomersModule } from './subsystems/customers/infrastructure/customers.module';
+import { TechnicalCatalogModule } from './subsystems/technical-catalog/infrastructure/technical-catalog.module';
+import { QuotingModule } from './subsystems/quoting/infrastructure/quoting.module';
+import { SuppliersModule } from './subsystems/supplier/infrastructure/suppliers.module';
+import { FilesModule } from './subsystems/files/infrastructure/files.module';
 
 import { validate } from './config/env.validation';
 
@@ -15,12 +18,16 @@ import { validate } from './config/env.validation';
       isGlobal: true,
       validate,
     }),
+    // Enciende las tareas programadas (la limpieza de subidas sin confirmar de `files`).
+    ScheduleModule.forRoot(),
     PrismaModule,
     HealthModule,
+    IdentityModule,
     CustomersModule,
     SuppliersModule,
-    CategoriesModule,
-    FactoryModule,
+    TechnicalCatalogModule,
+    FilesModule,
+    QuotingModule,
   ],
   controllers: [],
   providers: [],

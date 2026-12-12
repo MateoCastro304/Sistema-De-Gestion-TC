@@ -1,0 +1,104 @@
+post:
+  summary: Crear cotización
+  description: 'Rol: `EC`. Se crea en `DRAFT`.'
+  operationId: createQuotation
+  tags: [Cotizaciones]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/QuotationCreate.yaml'
+  responses:
+    '201':
+      description: Cotización creada.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Quotation.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '409':
+      description: '`QUOTATION_REQUEST_CLOSED`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+get:
+  summary: Consultar cotizaciones
+  description: 'Rol: `ERP` o `EC`. Incluye los borradores.'
+  operationId: listQuotations
+  tags: [Cotizaciones]
+  parameters:
+    - $ref: '../components/parameters/Page.yaml'
+    - $ref: '../components/parameters/Limit.yaml'
+    - name: factoryId
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+    - name: managerId
+      in: query
+      required: false
+      description: 'Requiere `factoryId`.'
+      schema:
+        type: integer
+        minimum: 1
+    - name: drawing
+      in: query
+      required: false
+      description: 'Número de plano o código interno (contiene).'
+      schema:
+        type: string
+        maxLength: 60
+    - name: status
+      in: query
+      required: false
+      schema:
+        $ref: '../components/schemas/QuotationStatus.yaml'
+    - name: responsibleId
+      in: query
+      required: false
+      description: 'Usuario que creó la cotización.'
+      schema:
+        type: integer
+        minimum: 1
+    - name: search
+      in: query
+      required: false
+      description: 'La descripción de la solicitud contiene el texto.'
+      schema:
+        type: string
+        maxLength: 120
+    - name: requestDateFrom
+      in: query
+      required: false
+      description: 'Inclusive.'
+      schema:
+        type: string
+        format: date
+    - name: requestDateTo
+      in: query
+      required: false
+      description: 'Inclusive. No anterior a `requestDateFrom`.'
+      schema:
+        type: string
+        format: date
+  responses:
+    '200':
+      description: Página de cotizaciones.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/QuotationList.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'

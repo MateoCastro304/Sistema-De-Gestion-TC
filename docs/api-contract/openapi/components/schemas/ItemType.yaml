@@ -1,0 +1,3 @@
+type: string
+description: Tipo de ítem. En el Sprint 3 solo se acepta `SINGLE_PART`.
+enum: [SINGLE_PART, ASSEMBLY, REPAIR]

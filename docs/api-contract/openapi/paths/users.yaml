@@ -1,0 +1,64 @@
+post:
+  summary: Registrar usuario
+  description: 'Rol: `AS`.'
+  operationId: createUser
+  tags: [Usuarios]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/UserCreate.yaml'
+  responses:
+    '201':
+      description: Usuario registrado.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/User.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '409':
+      description: '`USERNAME_TAKEN` o `EMPLOYEE_ALREADY_HAS_USER`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '422':
+      description: '`EMPLOYEE_INACTIVE`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+get:
+  summary: Consultar usuarios
+  description: 'Rol: `AS`.'
+  operationId: listUsers
+  tags: [Usuarios]
+  parameters:
+    - $ref: '../components/parameters/Page.yaml'
+    - $ref: '../components/parameters/Limit.yaml'
+    - $ref: '../components/parameters/Search.yaml'
+    - name: role
+      in: query
+      required: false
+      schema:
+        $ref: '../components/schemas/Role.yaml'
+    - $ref: '../components/parameters/IncludeInactive.yaml'
+  responses:
+    '200':
+      description: Página de usuarios.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/UserList.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'

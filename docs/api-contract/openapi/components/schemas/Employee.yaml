@@ -1,0 +1,47 @@
+type: object
+required: [id, firstName, lastName, dni, position, address, email, phone, active, user, createdAt, updatedAt]
+properties:
+  id:
+    type: integer
+  firstName:
+    type: string
+  lastName:
+    type: string
+  dni:
+    type: string
+    pattern: '^[0-9]{7,8}$'
+  position:
+    $ref: './EmployeePosition.yaml'
+  address:
+    type: string
+    nullable: true
+  email:
+    type: string
+    nullable: true
+  phone:
+    type: string
+    nullable: true
+  active:
+    type: boolean
+  user:
+    type: object
+    nullable: true
+    description: Su usuario, o `null` si no tiene.
+    required: [id, username, roles, status]
+    properties:
+      id:
+        type: integer
+      username:
+        type: string
+      roles:
+        type: array
+        items:
+          $ref: './Role.yaml'
+      status:
+        $ref: './UserStatus.yaml'
+  createdAt:
+    type: string
+    format: date-time
+  updatedAt:
+    type: string
+    format: date-time

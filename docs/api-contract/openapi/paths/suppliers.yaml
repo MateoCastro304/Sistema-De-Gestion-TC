@@ -1,0 +1,62 @@
+post:
+  summary: Registrar proveedor
+  description: 'Rol: `AT` o `EC`.'
+  operationId: createSupplier
+  tags: [Proveedores]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/SupplierCreate.yaml'
+  responses:
+    '201':
+      description: Proveedor registrado.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Supplier.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '409':
+      description: '`SUPPLIER_LEGAL_NAME_TAKEN` o `SUPPLIER_CUIT_TAKEN`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+get:
+  summary: Consultar proveedores
+  description: 'Rol: `AT` o `EC`. Solo los activos.'
+  operationId: listSuppliers
+  tags: [Proveedores]
+  parameters:
+    - $ref: '../components/parameters/Page.yaml'
+    - $ref: '../components/parameters/Limit.yaml'
+    - name: search
+      in: query
+      required: false
+      description: 'Busca en razón social, contacto y CUIT.'
+      schema:
+        type: string
+    - name: type
+      in: query
+      required: false
+      schema:
+        $ref: '../components/schemas/SupplierType.yaml'
+  responses:
+    '200':
+      description: Página de proveedores.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/SupplierList.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'

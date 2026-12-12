@@ -1,0 +1,6 @@
+name: quotationId
+in: path
+required: true
+schema:
+  type: integer
+  minimum: 1

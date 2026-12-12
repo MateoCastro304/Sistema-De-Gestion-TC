@@ -1,0 +1,11 @@
+type: object
+required: [fileId, url, expiresAt]
+properties:
+  fileId:
+    type: string
+    format: uuid
+  url:
+    type: string
+  expiresAt:
+    type: string
+    format: date-time

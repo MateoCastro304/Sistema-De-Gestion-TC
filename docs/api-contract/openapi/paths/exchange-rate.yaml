@@ -1,0 +1,22 @@
+get:
+  summary: Consultar el tipo de cambio actual
+  description: 'Rol: `AT` o `EC`.'
+  operationId: getExchangeRate
+  tags: [Tipo de cambio]
+  responses:
+    '200':
+      description: Cotización del dólar.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/ExchangeRate.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '502':
+      description: '`EXCHANGE_RATE_UNAVAILABLE`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

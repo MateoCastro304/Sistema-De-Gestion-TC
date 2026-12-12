@@ -1,0 +1,32 @@
+allOf:
+  - type: object
+    required: [type, part]
+    properties:
+      type:
+        $ref: './ItemType.yaml'
+      part:
+        type: object
+        description: |
+          Según `mode`: `EXISTING` → `partId`; `NEW` y `NEW_REVISION` →
+          `drawingNumber`, `revision`, `name`; `NEW_VARIANT` → además `variant`;
+          `NEW_WITHOUT_DRAWING` → `name`.
+        required: [mode]
+        properties:
+          mode:
+            $ref: './PartMode.yaml'
+          partId:
+            type: integer
+          drawingNumber:
+            type: string
+            maxLength: 60
+          revision:
+            type: string
+            nullable: true
+            maxLength: 20
+          variant:
+            type: string
+            maxLength: 500
+          name:
+            type: string
+            maxLength: 120
+  - $ref: './QuotationItemInput.yaml'

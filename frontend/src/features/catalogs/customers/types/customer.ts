@@ -6,10 +6,17 @@
  * clientes: encargados y fábricas":
  *   nombre, apellido, teléfono, mail y la fábrica a la que pertenece.
  *
- * The company data (nombre, CUIT, dirección, forma de pago, rubro) lives in
- * {@link ./factory.ts Factory}; a contact references it by `factoryId`. One
- * factory can have several contacts.
+ * The company data lives in {@link ./factory.ts Factory}; a contact references
+ * it by `factoryId`. One factory can have several contacts.
  */
+
+/** Resumen de la fábrica que trae cada encargado en `GET /managers` (Sprint 3). */
+export interface CustomerFactorySummary {
+  id: string
+  name: string
+  code: string
+  active: boolean
+}
 
 /** "Lo que recibo" - forma completa de un cliente, tal como llega del backend */
 export interface Customer {
@@ -21,31 +28,32 @@ export interface Customer {
    */
   id: string
   firstName: string
-  /** Optional (DB `last_name` is nullable): the backend answers `''` when absent. */
+  /** `''` when absent. */
   lastName: string
-  /** Optional: `''` when absent. At least one of `phone` / `mail` is required. */
+  /** `''` when absent (the API answers `null`). At least one of `phone` / `mail` is required. */
   phone: string
-  /** Optional: `''` when absent. At least one of `mail` / `phone` is required. */
+  /** `''` when absent (the API answers `null`). At least one of `mail` / `phone` is required. */
   mail: string
   /** FabricaCliente this contact belongs to. */
   factoryId: string
   /** Logical-delete flag (baja lógica, CU-04). */
   isActive: boolean
+  /** Su fábrica: solo en el listado (`GET /managers`). */
+  factory?: CustomerFactorySummary
 }
 
 /**
- * Filtros del listado (`GET /customers`). Todos opcionales y combinables; el
- * backend filtra y pagina del lado del servidor (DTC-54). `factoryId` acota a
- * una fábrica (sección "encargados de la fábrica"); `nameContains` busca por
- * nombre o apellido; `active` deja solo activos (`true`) o solo inactivos
- * (`false`) —omitirlo trae ambos—. `page`/`limit` controlan la paginación.
+ * Filtros del listado (`GET /managers`). Todos opcionales y combinables; el
+ * backend filtra y pagina. Sin `includeInactive` trae solo encargados activos
+ * (que siempre son de fábricas activas). `search` busca en nombre, apellido,
+ * mail y nombre de la fábrica.
  */
 export interface CustomerListParams {
   page?: number
   limit?: number
   factoryId?: string
-  nameContains?: string
-  active?: boolean
+  search?: string
+  includeInactive?: boolean
 }
 
 /**

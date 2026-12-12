@@ -1,0 +1,11 @@
+type: object
+required: [username, password]
+properties:
+  username:
+    type: string
+    minLength: 1
+    example: wcastro
+  password:
+    type: string
+    minLength: 1
+    format: password

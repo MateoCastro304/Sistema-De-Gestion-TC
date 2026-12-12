@@ -1,5 +1,11 @@
-import { useEffect, useState } from 'react'
-import { Outlet, NavLink, useLocation } from 'react-router'
+import { Fragment, useEffect, useMemo, useState, type ComponentType } from 'react'
+import { Outlet, Link, useLocation } from 'react-router'
+import { UserMenu } from '@/app/layouts/UserMenu'
+import { BreadcrumbContext } from '@/app/providers/BreadcrumbContext'
+import { UnsavedChangesContext } from '@/app/providers/UnsavedChangesContext'
+import { useSession } from '@/app/providers/SessionContext'
+import { PANELS, canOpen, panelOf, visibleItems, type Panel } from '@/features/catalogs/panels'
+import { cn } from '@/shared/lib/cn'
 import logoBlanco from '@/assets/logo-castro-white.png'
 import logoMarino from '@/assets/logo-castro-navy.png'
 
@@ -23,32 +29,112 @@ import logoMarino from '@/assets/logo-castro-navy.png'
  * contenido y se cierra sola al navegar.
  */
 
-/** Rótulo de la topbar según el segmento de la URL. Sin cambios. */
-const SECTION_LABELS: Record<string, string> = {
-  encargados: 'Encargados',
-  fabricas: 'Fábricas',
-  rubros: 'Rubros',
-  proveedores: 'Proveedores',
+/**
+ * El menú va agrupado y cada ítem es un panel de tarjetas, no un
+ * listado: "Clientes" lleva a Encargados, Fábricas y Rubros; "Gestión",
+ * a Proveedores. Un listado marca en el menú el panel del que cuelga.
+ * Un ítem que no es un panel (Cotizaciones › Solicitudes) lleva directo a
+ * su listado: se ve si los roles lo pueden abrir y queda marcado en sus
+ * pantallas de abajo.
+ */
+type NavItem = { to: string; label: string; icon: ComponentType; panel?: Panel }
+
+const panelItem = (panel: Panel, icon: ComponentType): NavItem => ({ to: panel.to, label: panel.label, icon, panel })
+
+const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
+  {
+    label: 'Cotizaciones',
+    items: [{ to: '/solicitudes', label: 'Solicitudes', icon: IconSolicitud }],
+  },
+  {
+    label: 'Catálogos',
+    items: [panelItem(PANELS.clientes, IconFabrica), panelItem(PANELS.gestion, IconEngranaje)],
+  },
+  {
+    label: 'Administración',
+    items: [panelItem(PANELS.administracion, IconEscudo)],
+  },
+]
+
+const isUnder = (pathname: string, base: string) => pathname === base || pathname.startsWith(base + '/')
+
+/** El ítem del menú que no es un panel y del que cuelga la URL. */
+function linkItemOf(pathname: string): NavItem | undefined {
+  return NAV_GROUPS.flatMap((group) => group.items).find((item) => !item.panel && isUnder(pathname, item.to))
 }
 
-function sectionLabel(pathname: string): string {
-  const segment = pathname.match(/^\/catalogos\/([^/]+)/)?.[1]
-  return (segment && SECTION_LABELS[segment]) || 'Catálogos'
-}
+/** Un tramo de la miga de pan. Con `to` es un enlace. */
+type Crumb = { label: string; to?: string }
 
 /**
- * Ítems del menú en un array: agregar una sección nueva es una línea
- * acá, no tres bloques de JSX repetidos.
+ * La miga de pan sale de la URL, como en el prototipo:
+ *   panel    → CATÁLOGOS / CLIENTES (o ADMINISTRACIÓN / ADMINISTRACIÓN)
+ *   listado  → CLIENTES / ENCARGADOS
+ *   alta     → CLIENTES / ENCARGADOS / NUEVO
+ *   detalle  → CLIENTES / ENCARGADOS / Laura Gómez
+ * El nombre del detalle lo publica la pantalla (useCrumbTitle).
  */
-const NAV_ITEMS = [
-  { to: '/catalogos/encargados', label: 'Encargados', icon: IconPersona },
-  { to: '/catalogos/fabricas', label: 'Fábricas', icon: IconFabrica },
-  { to: '/catalogos/rubros', label: 'Rubros', icon: IconEtiqueta },
-  { to: '/catalogos/proveedores', label: 'Proveedores', icon: IconCaja },
-]
+function breadcrumb(pathname: string, title: string | null, allowed: boolean): Crumb[] {
+  if (pathname === '/') return [{ label: 'Sistema' }, { label: 'Inicio' }]
+  if (!allowed) return [{ label: 'Sistema' }, { label: 'Acceso denegado' }]
+  // Cotizar (CU-14) no cuelga de un panel: como en el prototipo, va bajo el
+  // grupo Cotizaciones, en Solicitudes (datos generales) o en Cotizaciones
+  // (carga del borrador). El último tramo lo publica la pantalla.
+  if (pathname.startsWith('/cotizar/')) {
+    const section = pathname.startsWith('/cotizar/borrador/')
+      ? { label: 'Cotizaciones', to: '/cotizaciones' }
+      : { label: 'Solicitudes', to: '/solicitudes' }
+    return [{ label: 'Cotizaciones' }, section, ...(title ? [{ label: title }] : [])]
+  }
+
+  // Un listado que cuelga del menú directo: COTIZACIONES / SOLICITUDES, y
+  // su alta SOLICITUDES / REGISTRAR, como el prototipo.
+  const link = linkItemOf(pathname)
+  if (link) {
+    const group = NAV_GROUPS.find((g) => g.items.includes(link))
+    if (pathname === link.to) return [{ label: group?.label ?? '' }, { label: link.label }]
+    return [{ label: link.label, to: link.to }, { label: pathname.endsWith('/nueva') ? 'Registrar' : (title ?? '') }]
+  }
+
+  const panel = panelOf(pathname)
+  if (!panel) return [{ label: 'Sistema' }, { label: 'Página no encontrada' }]
+  if (pathname === panel.to) {
+    // El primer tramo es el grupo del menú: Catálogos o Administración.
+    const group = NAV_GROUPS.find((g) => g.items.some((i) => i.panel === panel))
+    return [{ label: group?.label ?? 'Catálogos' }, { label: panel.label }]
+  }
+
+  const item = panel.items.find((i) => pathname === i.to || pathname.startsWith(i.to + '/'))
+  if (!item || pathname === item.to) return [{ label: panel.label }, { label: item?.label ?? '' }]
+
+  const last = pathname.endsWith('/nuevo') ? 'Nuevo' : title
+  return [
+    { label: panel.label },
+    { label: item.label, to: item.to },
+    ...(last ? [{ label: last }] : []),
+  ]
+}
 
 export function AppLayout() {
   const { pathname } = useLocation()
+  const activePanel = panelOf(pathname)
+
+  /** El menú sólo muestra los paneles con alguna tarjeta para los roles (CU-53). */
+  const roles = useSession().user?.roles ?? []
+  const navGroups = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) =>
+      item.panel ? visibleItems(item.panel, roles).length > 0 : canOpen(item.to, roles),
+    ),
+  })).filter((group) => group.items.length > 0)
+
+  /** Nombre del registro abierto, para la miga de pan (ver BreadcrumbContext). */
+  const [crumbTitle, setCrumbTitle] = useState<string | null>(null)
+  const crumbs = breadcrumb(pathname, crumbTitle, canOpen(pathname, roles))
+
+  /** ¿La pantalla abierta tiene datos sin guardar? La publica useUnsavedChanges(). */
+  const [dirty, setDirty] = useState(false)
+  const unsaved = useMemo(() => ({ setDirty }), [])
 
   /** Escritorio: barra ancha o riel de íconos. */
   const [collapsed, setCollapsed] = useState(false)
@@ -56,7 +142,7 @@ export function AppLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false)
 
   /* Al navegar el cajón se cierra solo (ver el onClick de los
-     NavLink más abajo). Se hace en el evento y no en un useEffect
+     Link del menú más abajo). Se hace en el evento y no en un useEffect
      sobre `pathname` porque llamar a setState dentro de un efecto
      dispara un render en cascada, y el lint del proyecto lo marca
      como error (react-hooks/set-state-in-effect). */
@@ -113,33 +199,39 @@ export function AppLayout() {
         </div>
 
         <nav className="sidebar__nav">
-          <div className="sidebar__section">
-            <span className="sidebar__section-label">Catálogos</span>
-            <ul className="sidebar__list">
-              {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-                <li key={to}>
-                  <NavLink
-                    to={to}
-                    /* El title es lo que queda cuando la barra está
-                       colapsada y sólo se ve el ícono. */
-                    title={label}
-                    /* En celular, entrar a una sección cierra el
-                       cajón; en escritorio no hay cajón abierto, así
-                       que esto no hace nada. */
-                    onClick={() => setDrawerOpen(false)}
-                    className={({ isActive }) =>
-                      isActive ? 'sidebar__link sidebar__link--active' : 'sidebar__link'
-                    }
-                  >
-                    <Icon />
-                    {/* El span es necesario: el CSS lo esconde en modo
-                        riel sin tocar el ícono. */}
-                    <span className="sidebar__link-text">{label}</span>
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </div>
+          {navGroups.map((group) => (
+            <div key={group.label} className="sidebar__section">
+              <span className="sidebar__section-label">{group.label}</span>
+              <ul className="sidebar__list">
+                {group.items.map(({ to, label, panel, icon: Icon }) => {
+                  const active = panel ? activePanel === panel : isUnder(pathname, to)
+                  return (
+                  <li key={to}>
+                    <Link
+                      to={to}
+                      /* El title es lo que queda cuando la barra está
+                         colapsada y sólo se ve el ícono. */
+                      title={label}
+                      /* En celular, entrar a una sección cierra el
+                         cajón; en escritorio no hay cajón abierto, así
+                         que esto no hace nada. */
+                      onClick={() => setDrawerOpen(false)}
+                      /* Activo también dentro de sus listados: en
+                         Encargados queda marcado "Clientes". */
+                      aria-current={active ? 'page' : undefined}
+                      className={cn('sidebar__link', active && 'sidebar__link--active')}
+                    >
+                      <Icon />
+                      {/* El span es necesario: el CSS lo esconde en modo
+                          riel sin tocar el ícono. */}
+                      <span className="sidebar__link-text">{label}</span>
+                    </Link>
+                  </li>
+                  )
+                })}
+              </ul>
+            </div>
+          ))}
         </nav>
 
         <span className="sidebar__tagline">
@@ -163,12 +255,24 @@ export function AppLayout() {
         <header className="topbar">
           {/* Escritorio: dónde estás. Celular: el CSS lo esconde y muestra
               el logo, porque ahí el menú (y su logo) está guardado. */}
-          <div className="topbar__breadcrumb">
-            <span>Catálogos</span>
-            <span aria-hidden="true">/</span>
-            <span className="topbar__breadcrumb-item--current">{sectionLabel(pathname)}</span>
-          </div>
+          <nav className="topbar__breadcrumb" aria-label="Estás en">
+            {crumbs.map((crumb, i) => {
+              const last = i === crumbs.length - 1
+              return (
+                <Fragment key={i}>
+                  {i > 0 && <span aria-hidden="true">/</span>}
+                  {crumb.to ? (
+                    <Link to={crumb.to} className="topbar__breadcrumb-link">{crumb.label}</Link>
+                  ) : (
+                    <span className={last ? 'topbar__breadcrumb-item--current' : undefined}>{crumb.label}</span>
+                  )}
+                </Fragment>
+              )
+            })}
+          </nav>
           <img className="topbar__logo" src={logoMarino} alt="Castro Tornería S.R.L." />
+          {/* Menú de usuario: el único lugar del sistema con "Cerrar sesión" (CU-52). */}
+          <UserMenu dirty={dirty} />
           {/* Este botón sólo se ve en celular (display:none arriba de
               900px). El de escritorio vive dentro de la barra lateral. */}
           <button
@@ -184,50 +288,54 @@ export function AppLayout() {
         </header>
 
         <div className="content">
-          <Outlet />
+          <BreadcrumbContext.Provider value={setCrumbTitle}>
+            <UnsavedChangesContext.Provider value={unsaved}>
+              <Outlet />
+            </UnsavedChangesContext.Provider>
+          </BreadcrumbContext.Provider>
         </div>
       </div>
     </div>
   )
 }
 
+
 /* ---- Íconos ----
    Inline y con stroke="currentColor" para que tomen el color del
    estado (claro normal, azul en el activo) sin CSS extra. Están
    declarados con `function` (no const) para poder referenciarlos
-   desde NAV_ITEMS, que está más arriba en el archivo. */
-
-function IconPersona() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <circle cx="10" cy="7" r="3.2" />
-      <path d="M4 16.5c.9-2.8 3.2-4.2 6-4.2s5.1 1.4 6 4.2" strokeLinecap="round" />
-    </svg>
-  )
-}
+   desde NAV_GROUPS, que está más arriba en el archivo. Son los mismos
+   trazos del prototipo: Clientes usa la fábrica; Gestión, el engranaje. */
 
 function IconFabrica() {
   return (
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <path d="M3 17V8.5l4.5 3V8.5l4.5 3V5h5v12z" strokeLinejoin="round" />
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 17V8.5l4.5 3V8.5l4.5 3V5h5v12z" />
     </svg>
   )
 }
 
-function IconEtiqueta() {
+/** El ícono de solicitud del prototipo (`IC.sol`). */
+function IconSolicitud() {
   return (
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <path d="M3 3h6.5l7.5 7.5-6.5 6.5L3 9.5z" strokeLinejoin="round" />
-      <circle cx="6.8" cy="6.8" r="1.2" />
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M7 3h6v2.5H7zM5.5 4.2H4v13.3h12V4.2h-1.5M7 9.5h6M7 12.5h6M7 15.5h3.5" />
     </svg>
   )
 }
 
-function IconCaja() {
+function IconEscudo() {
   return (
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
-      <path d="M10 2.6 17 6v8l-7 3.4L3 14V6z" strokeLinejoin="round" />
-      <path d="M3 6l7 3.4L17 6M10 9.4v8" strokeLinejoin="round" />
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M10 2.5l6 2.5v4.5c0 3.6-2.6 6.3-6 7.5-3.4-1.2-6-3.9-6-7.5V5z" />
+    </svg>
+  )
+}
+
+function IconEngranaje() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M10 7a3 3 0 1 1 0 6a3 3 0 1 1 0-6M10 2.5V5M10 15v2.5M2.5 10H5M15 10h2.5M4.7 4.7l1.8 1.8M13.5 13.5l1.8 1.8M4.7 15.3l1.8-1.8M13.5 6.5l1.8-1.8" />
     </svg>
   )
 }

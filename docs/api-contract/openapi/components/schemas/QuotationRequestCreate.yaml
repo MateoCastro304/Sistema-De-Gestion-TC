@@ -1,0 +1,22 @@
+type: object
+required: [factoryId, managerId, requestDate, description, assigneeId]
+properties:
+  factoryId:
+    type: integer
+  managerId:
+    type: integer
+  requestDate:
+    type: string
+    format: date
+    description: No posterior a la fecha del día.
+  customerReference:
+    type: string
+    nullable: true
+    maxLength: 60
+  description:
+    type: string
+    minLength: 1
+    maxLength: 1000
+  assigneeId:
+    type: integer
+    description: Usuario activo con rol `EC`.

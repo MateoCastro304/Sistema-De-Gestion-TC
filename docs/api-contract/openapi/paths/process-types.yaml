@@ -1,0 +1,52 @@
+post:
+  summary: Registrar tipo de proceso
+  description: 'Rol: `AT` o `EC`.'
+  operationId: createProcessType
+  tags: [Tipos de proceso]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/ProcessTypeCreate.yaml'
+  responses:
+    '201':
+      description: Tipo de proceso registrado.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/ProcessType.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '409':
+      description: '`PROCESS_TYPE_NAME_TAKEN`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+get:
+  summary: Consultar tipos de proceso
+  description: 'Rol: `AT` o `EC`.'
+  operationId: listProcessTypes
+  tags: [Tipos de proceso]
+  parameters:
+    - $ref: '../components/parameters/Page.yaml'
+    - $ref: '../components/parameters/Limit.yaml'
+    - $ref: '../components/parameters/Search.yaml'
+  responses:
+    '200':
+      description: Página de tipos de proceso.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/ProcessTypeList.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'

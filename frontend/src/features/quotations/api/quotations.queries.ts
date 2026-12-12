@@ -1,0 +1,137 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { partKeys } from '@/features/parts'
+import { requestKeys } from '@/features/requests'
+import type { CommercialConditionsInput, ItemCreate, ItemUpdate, Quotation, QuotationUpdate } from '../types/quotation'
+import {
+  createItem,
+  createQuotation,
+  deleteItem,
+  deleteQuotation,
+  getQuotation,
+  issueQuotation,
+  saveCommercialConditions,
+  updateItem,
+  updateQuotation,
+} from './quotations.api'
+import { quotationKeys } from './quotations.keys'
+
+export function useQuotation(id: number) {
+  return useQuery({
+    queryKey: quotationKeys.detail(id),
+    queryFn: () => getQuotation(id),
+    // Con un id inválido (/cotizar/borrador/abc) no se pide nada.
+    enabled: Number.isInteger(id) && id > 0,
+  })
+}
+
+/**
+ * Alta (CU-14). La solicitud cambia: puede pasar a En cotización y suma una
+ * cotización a su lista.
+ */
+export function useCreateQuotation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: createQuotation,
+    onSuccess: (quotation) => {
+      queryClient.setQueryData(quotationKeys.detail(quotation.id), quotation)
+      void queryClient.invalidateQueries({ queryKey: requestKeys.detail(quotation.request.id) })
+    },
+  })
+}
+
+/** Datos generales de un borrador. La respuesta es la cotización completa. */
+export function useUpdateQuotation(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: QuotationUpdate) => updateQuotation(id, input),
+    onSuccess: (quotation) => {
+      queryClient.setQueryData(quotationKeys.detail(id), quotation)
+      void queryClient.invalidateQueries({ queryKey: requestKeys.detail(quotation.request.id) })
+    },
+  })
+}
+
+/**
+ * Condiciones comerciales de un borrador (CU-14.3). La respuesta es la
+ * cotización completa; la solicitud se refresca porque resume el precio final
+ * de sus cotizaciones.
+ */
+export function useSaveCommercialConditions(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: CommercialConditionsInput) => saveCommercialConditions(id, input),
+    onSuccess: (quotation) => {
+      queryClient.setQueryData(quotationKeys.detail(id), quotation)
+      void queryClient.invalidateQueries({ queryKey: requestKeys.detail(quotation.request.id) })
+    },
+  })
+}
+
+/**
+ * Eliminación de un borrador. La solicitud puede volver a Pendiente, así que
+ * se vuelve a pedir; el detalle del borrador eliminado se descarta.
+ */
+export function useDeleteQuotation(id: number, requestId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => deleteQuotation(id),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: quotationKeys.detail(id) })
+      void queryClient.invalidateQueries({ queryKey: requestKeys.detail(requestId) })
+    },
+  })
+}
+
+/**
+ * Después de registrar, modificar o eliminar un ítem: la pieza pudo nacer o
+ * desaparecer y sus búsquedas cambian, y la solicitud resume el precio final
+ * de sus cotizaciones.
+ */
+function useAfterItemChange(id: number) {
+  const queryClient = useQueryClient()
+  return (quotation: Quotation | undefined, requestId: number) => {
+    if (quotation) queryClient.setQueryData(quotationKeys.detail(id), quotation)
+    else void queryClient.invalidateQueries({ queryKey: quotationKeys.detail(id) })
+    void queryClient.invalidateQueries({ queryKey: partKeys.all })
+    void queryClient.invalidateQueries({ queryKey: requestKeys.detail(requestId) })
+  }
+}
+
+/** Alta de un ítem (CU-14.1). La respuesta es la cotización completa. */
+export function useCreateItem(id: number) {
+  const afterChange = useAfterItemChange(id)
+  return useMutation({
+    mutationFn: (input: ItemCreate) => createItem(id, input),
+    onSuccess: (quotation) => afterChange(quotation, quotation.request.id),
+  })
+}
+
+/** Modificación de un ítem (CU-14.1, A17). La respuesta es la cotización completa. */
+export function useUpdateItem(id: number, itemId: number) {
+  const afterChange = useAfterItemChange(id)
+  return useMutation({
+    mutationFn: (input: ItemUpdate) => updateItem(id, itemId, input),
+    onSuccess: (quotation) => afterChange(quotation, quotation.request.id),
+  })
+}
+
+/** Baja de un ítem: responde `204`, así que el borrador se vuelve a pedir. */
+export function useDeleteItem(id: number, requestId: number) {
+  const afterChange = useAfterItemChange(id)
+  return useMutation({
+    mutationFn: (itemId: number) => deleteItem(id, itemId),
+    onSuccess: () => afterChange(undefined, requestId),
+  })
+}
+
+/** Emisión: la cotización pasa a Cotizado con su fecha y su vencimiento. */
+export function useIssueQuotation(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => issueQuotation(id),
+    onSuccess: (quotation) => {
+      queryClient.setQueryData(quotationKeys.detail(id), quotation)
+      void queryClient.invalidateQueries({ queryKey: requestKeys.detail(quotation.request.id) })
+    },
+  })
+}

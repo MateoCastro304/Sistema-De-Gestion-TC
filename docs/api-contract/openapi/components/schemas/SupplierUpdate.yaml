@@ -1,0 +1,26 @@
+type: object
+description: Campos del alta salvo `supplierType`. Un opcional en `null` se borra.
+properties:
+  legalName:
+    type: string
+    maxLength: 80
+  cuit:
+    type: string
+    nullable: true
+    pattern: '^[0-9]{2}-[0-9]{8}-[0-9]$'
+  contactName:
+    type: string
+    nullable: true
+  contactEmail:
+    type: string
+    nullable: true
+    format: email
+  contactPhone:
+    type: string
+    nullable: true
+  address:
+    type: string
+    nullable: true
+  observation:
+    type: string
+    nullable: true

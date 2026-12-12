@@ -1,0 +1,26 @@
+parameters:
+  - $ref: '../components/parameters/EmployeeId.yaml'
+get:
+  summary: Consultar empleado
+  description: 'Rol: `AS`.'
+  operationId: getEmployee
+  tags: [Empleados]
+  responses:
+    '200':
+      description: El empleado.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Employee.yaml'
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`EMPLOYEE_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

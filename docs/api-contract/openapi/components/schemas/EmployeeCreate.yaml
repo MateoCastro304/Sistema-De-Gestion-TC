@@ -1,0 +1,27 @@
+type: object
+required: [firstName, lastName, dni, position]
+properties:
+  firstName:
+    type: string
+    maxLength: 100
+  lastName:
+    type: string
+    maxLength: 100
+  dni:
+    type: string
+    pattern: '^[0-9]{7,8}$'
+  position:
+    $ref: './EmployeePosition.yaml'
+  address:
+    type: string
+    nullable: true
+    maxLength: 200
+  email:
+    type: string
+    nullable: true
+    format: email
+    maxLength: 120
+  phone:
+    type: string
+    nullable: true
+    maxLength: 50

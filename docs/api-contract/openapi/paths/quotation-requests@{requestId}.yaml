@@ -1,0 +1,26 @@
+parameters:
+  - $ref: '../components/parameters/RequestId.yaml'
+get:
+  summary: Consultar solicitud
+  description: 'Rol: `ERP` o `EC`.'
+  operationId: getQuotationRequest
+  tags: [Solicitudes]
+  responses:
+    '200':
+      description: La solicitud, con su documentación y sus cotizaciones.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/QuotationRequest.yaml'
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`QUOTATION_REQUEST_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

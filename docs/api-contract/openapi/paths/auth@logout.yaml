@@ -1,0 +1,15 @@
+post:
+  summary: Cerrar sesión
+  description: Con la cookie `refresh_token` o, si no llega, el `accessToken`. Responde `204` siempre.
+  operationId: logout
+  tags: [Sesión]
+  security:
+    - refreshCookie: []
+    - bearerAuth: []
+    - {}
+  responses:
+    '204':
+      description: Sesión cerrada. Borra la cookie.
+      headers:
+        Set-Cookie:
+          $ref: '../components/headers/ClearRefreshCookie.yaml'

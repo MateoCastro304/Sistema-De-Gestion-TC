@@ -1,0 +1,15 @@
+type: object
+nullable: true
+description: '`null` mientras no se registraron. Los descuentos por ítem están en cada ítem.'
+required: [paymentTerms, generalDiscount, downPaymentPercentage]
+properties:
+  paymentTerms:
+    type: string
+  generalDiscount:
+    type: object
+    allOf:
+      - $ref: './Discount.yaml'
+    nullable: true
+  downPaymentPercentage:
+    type: number
+    nullable: true

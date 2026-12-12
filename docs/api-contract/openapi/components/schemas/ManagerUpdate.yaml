@@ -1,0 +1,15 @@
+type: object
+properties:
+  firstName:
+    type: string
+    minLength: 1
+  lastName:
+    type: string
+    minLength: 1
+  mail:
+    type: string
+    nullable: true
+    format: email
+  phone:
+    type: string
+    nullable: true

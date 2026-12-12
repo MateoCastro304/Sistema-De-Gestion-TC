@@ -1,0 +1,23 @@
+type: object
+description: Al menos un campo. `exchangeRate` es obligatorio si llega alguno de los precios.
+minProperties: 1
+properties:
+  name:
+    type: string
+    maxLength: 100
+  description:
+    type: string
+    nullable: true
+    maxLength: 500
+  hourlyRateArs:
+    type: number
+    exclusiveMinimum: true
+    minimum: 0
+  hourlyRateUsd:
+    type: number
+    exclusiveMinimum: true
+    minimum: 0
+  exchangeRate:
+    type: number
+    exclusiveMinimum: true
+    minimum: 0

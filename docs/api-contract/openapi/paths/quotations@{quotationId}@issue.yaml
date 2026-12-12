@@ -1,0 +1,38 @@
+parameters:
+  - $ref: '../components/parameters/QuotationId.yaml'
+post:
+  summary: Emitir cotización
+  description: 'Rol: `EC`. Pasa a `QUOTED`.'
+  operationId: issueQuotation
+  tags: [Cotizaciones]
+  responses:
+    '200':
+      description: Cotización emitida.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Quotation.yaml'
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`QUOTATION_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`QUOTATION_NOT_DRAFT`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '422':
+      description: '`QUOTATION_WITHOUT_ITEMS` o `PAYMENT_TERMS_REQUIRED`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

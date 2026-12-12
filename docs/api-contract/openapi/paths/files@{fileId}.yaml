@@ -1,0 +1,26 @@
+parameters:
+  - $ref: '../components/parameters/FileId.yaml'
+get:
+  summary: Consultar archivo
+  description: 'Rol: `ERP` o `EC`.'
+  operationId: getFile
+  tags: [Archivos]
+  responses:
+    '200':
+      description: El archivo, con su estado y su miniatura.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/File.yaml'
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`FILE_NOT_FOUND` (también si la subida nunca se confirmó).'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

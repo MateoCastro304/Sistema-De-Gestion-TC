@@ -1,0 +1,39 @@
+post:
+  summary: Iniciar sesión
+  description: 'Público. Emite la cookie `refresh_token`.'
+  operationId: login
+  tags: [Sesión]
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/LoginRequest.yaml'
+  responses:
+    '200':
+      description: Sesión abierta.
+      headers:
+        Set-Cookie:
+          $ref: '../components/headers/SetRefreshCookie.yaml'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Session.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      description: '`INVALID_CREDENTIALS`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '423':
+      description: '`USER_BLOCKED`'
+      headers:
+        Retry-After:
+          $ref: '../components/headers/RetryAfter.yaml'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

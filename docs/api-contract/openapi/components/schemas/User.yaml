@@ -1,0 +1,23 @@
+type: object
+required: [id, username, employee, roles, status, lastAccessAt, createdAt]
+properties:
+  id:
+    type: integer
+  username:
+    type: string
+  employee:
+    $ref: './PersonSummary.yaml'
+  roles:
+    type: array
+    items:
+      $ref: './Role.yaml'
+  status:
+    $ref: './UserStatus.yaml'
+  lastAccessAt:
+    type: string
+    format: date-time
+    nullable: true
+    description: Inicio de su última sesión; `null` si nunca ingresó.
+  createdAt:
+    type: string
+    format: date-time

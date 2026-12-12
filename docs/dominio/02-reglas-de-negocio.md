@@ -1,0 +1,476 @@
+# 02 · Reglas de negocio
+
+> Fuente: ERS V1.3 §3.1 (RN01–RN48).
+>
+> **Formato de cada regla**
+> - **Tipo:** `Estructural` (define datos o relaciones) · `Restricción` (prohíbe o condiciona una operación) · `Cálculo` (fórmula) · `Disparador` (acción automática ante un evento o el tiempo) · `Acceso` (quién ve o hace qué).
+> - **Trazabilidad:** dónde se implementa (CU, clases o estados). Toda RN tiene que estar implementada en al menos un lugar.
+
+## Índice por tema
+
+| Tema | Reglas |
+|---|---|
+| A. Clientes y solicitudes | RN01–RN03, RN45, RN48 |
+| B. Cotización: identidad y composición | RN04–RN12, RN47 |
+| C. Materiales, proveedores y mano de obra | RN13–RN22 |
+| D. Cálculo del precio | RN23–RN29, RN46 |
+| E. Informe y ciclo de la cotización | RN30–RN33 |
+| F. Trabajo adjudicado (Orden de Trabajo) | RN34–RN41 |
+| G. Confidencialidad y acceso | RN42–RN44 |
+
+---
+
+## A. Clientes y solicitudes
+
+### RN01 — Identificación del cliente: fábrica y encargado
+- **Tipo:** Estructural
+- **Enunciado:** Todo pedido de cotización proviene de un **encargado** que pertenece a una **fábrica cliente**.
+  - De la fábrica se registran: nombre, **código**, condición de persona física o jurídica, CUIT, dirección, rubro y condición de pago (texto, opcional).
+  - El **código de fábrica** tiene exactamente 3 caracteres (letras, números o ambos), lo elige el encargado de recepción al registrar la fábrica, es **único sin distinguir mayúsculas**, **no se modifica** y **no se reutiliza** aunque la fábrica se dé de baja.
+  - Al dar de baja una fábrica, **se dan de baja también sus encargados**; los encargados dados de baja, o de una fábrica dada de baja, no se ofrecen al registrar una solicitud. La baja no se admite si la fábrica tiene cotizaciones que no están en un estado final. Se registran la fecha, el motivo (opcional) y el usuario de la baja.
+  - Una fábrica dada de baja **se reactiva al registrarla de nuevo con su CUIT**, y con ella vuelven los encargados que se dieron de baja junto con ella; los dados de baja por separado no se reactivan.
+  - De cada encargado se registran: nombre, apellido, correo electrónico, teléfono y fábrica a la que pertenece.
+  - Una fábrica puede tener varios encargados de distintas áreas solicitando cotizaciones.
+  - Si el solicitante es un **particular**, se registra igualmente como encargado asociado a una fábrica cliente de rubro **«Particular»**.
+- **Trazabilidad:** CU-01..04, CU-58..61 · `FabricaCliente`, `EncargadoCliente`, `Rubro`.
+
+### RN02 — Condición de pago de la fábrica cliente
+- **Tipo:** Estructural
+- **Enunciado:** Cada fábrica cliente puede tener **una única condición de pago** acordada, registrada como **texto**. Puede variar en el tiempo, aunque habitualmente se mantiene. Debe estar disponible al cotizar porque condiciona las condiciones comerciales del presupuesto.
+  - Cada cotización tiene **una única condición de pago, de texto y obligatoria**: el sistema **sugiere** la condición de pago de la fábrica, si la tiene, y el encargado de cotización **puede modificarla**; si la fábrica no tiene condición de pago, el encargado de cotización la **ingresa manualmente**.
+  - No se puede confirmar las condiciones comerciales ni emitir la cotización sin condición de pago.
+  - La condición de pago se informa al cliente (RN30).
+- **Trazabilidad:** CU-58, CU-59, CU-14.3, CU-14 · `FabricaCliente.condicionPago`, `Cotizacion.condicionPago`.
+
+### RN03 — Registro obligatorio de la solicitud de cotización
+- **Tipo:** Restricción
+- **Enunciado:** Toda solicitud de cotización recibida por correo o WhatsApp **debe registrarse** con:
+  - fecha de solicitud y encargado cliente solicitante;
+  - número de pedido o referencia del cliente, cuando lo informe;
+  - descripción breve;
+  - documentación asociada, **opcional**: PDF de la solicitud, planos, fotografías de la pieza patrón o diseños 3D (un pedido puede llegar sin archivos ni PDF de solicitud).
+
+  La fecha de solicitud se propone como la del día y puede modificarse para registrar pedidos que llegaron días antes, pero **nunca puede ser posterior a la fecha actual**.
+
+  Al registrarse se le asigna un **número correlativo** y se asigna al **encargado de cotización** que la elaborará, seleccionado entre los usuarios activos con ese rol (RN48). **Ningún trabajo puede ingresar a producción sin su registro administrativo previo.**
+- **Trazabilidad:** CU-13 · `SolicitudCotizacion`, `Documento`, `SolicitudCotizacion.encargadoAsignado`.
+
+### RN45 — Estados de la solicitud de cotización
+- **Tipo:** Restricción / Disparador
+- **Enunciado:** Toda solicitud tiene un estado que indica si su demanda sigue abierta:
+
+  | Estado | Significado |
+  |---|---|
+  | `Pendiente` | Registrada, sin cotizaciones |
+  | `EnCotizacion` | Tiene al menos una cotización y la demanda sigue abierta |
+  | `Concretada` | Todas sus cotizaciones están en estado final (adjudicada total o parcialmente, o vencida) y al menos una fue adjudicada |
+  | `Desestimada` | La demanda terminó sin trabajo; se registran fecha, motivo y responsable |
+
+  - `Concretada` y `Desestimada` son **finales**: sobre ellos no se crean nuevas cotizaciones.
+  - Pasa de `Pendiente` a `EnCotizacion` al crearse su primera cotización, y **vuelve a `Pendiente`** si se elimina su único borrador.
+  - Se **concreta automáticamente** cuando una de sus cotizaciones alcanza un estado final y se cumple la condición anterior.
+  - Puede **desestimarse** desde `Pendiente` o `EnCotizacion` siempre que ninguna de sus cotizaciones esté adjudicada ni en estado cotizada vigente; al desestimarse **se eliminan sus borradores**.
+  - El sistema **advierte** sobre las solicitudes en cotización cuyas cotizaciones están todas vencidas desde hace más de una cantidad de días parametrizable, para que el encargado de cotización decida crear una nueva cotización o desestimar la solicitud.
+- **Trazabilidad:** CU-13, CU-14, CU-22, CU-23, CU-62 · `SolicitudCotizacion.estado : EstadoSolicitud` · `06-maquinas-de-estado.md` §2 · RNF15.
+
+### RN48 — Encargado asignado y responsable de la cotización
+- **Tipo:** Estructural / Acceso
+- **Enunciado:**
+  - Al registrar una solicitud, el encargado de recepción la **asigna a un encargado de cotización**, seleccionado entre los usuarios activos con ese rol; la solicitud ingresa a la cola de trabajo de ese encargado.
+  - Cada cotización registra como **responsable** al usuario que la crea, que puede no ser el encargado asignado a la solicitud (por ejemplo, cuando dos encargados se reparten una solicitud con muchas piezas, RN05).
+  - La consulta de cotizaciones y la estadística de desvíos filtran por el **responsable de la cotización**; la estadística de efectividad de adjudicación, que mide por solicitud, filtra por el **encargado asignado a la solicitud**.
+  - En esta versión **no se contempla reasignar** una solicitud a otro encargado.
+- **Trazabilidad:** CU-13, CU-14, CU-15, CU-51, CU-57 · `SolicitudCotizacion.encargadoAsignado : Usuario`, `Cotizacion.responsable : Usuario`.
+
+---
+
+## B. Cotización: identidad y composición
+
+### RN04 — Datos mínimos de identificación de una cotización
+- **Tipo:** Estructural / Restricción
+- **Enunciado:** Toda cotización se identifica con:
+  - fábrica y encargado cliente;
+  - número de plano de las piezas a cotizar;
+  - fecha de cotización (la fecha de emisión) y valor del dólar cargado en los datos generales —propuesto desde una API externa y modificable por el encargado de cotización—, que **se conserva al emitir**;
+  - número de pedido o nota de pedido del cliente;
+  - **número de cotización** compuesto por el número correlativo de su solicitud y un número de orden dentro de ella (por ejemplo, `COT-123-1` es la primera cotización de la solicitud `COT-123`).
+
+  El número se asigna **al crearse** la cotización; los saltos en la numeración (por ejemplo, por la eliminación de un borrador) son admisibles.
+- **Trazabilidad:** CU-14 (paso 6: crea la cotización y asigna el número) · `Cotizacion.nroCotizacion`, `Cotizacion.precioDolar`, `SolicitudCotizacion.numeroPedidoCliente`.
+- **Nota de implementación:** el número de orden debe ser **único bajo concurrencia** dentro de la solicitud (contador atómico, no `MAX(n)+1`).
+
+### RN05 — Relación entre solicitud y cotizaciones
+- **Tipo:** Estructural
+- **Enunciado:** Una solicitud puede originar **más de una cotización**:
+  - cuando tiene muchas piezas, que se reparten en varias cotizaciones elaboradas en paralelo;
+  - cuando la oferta vence o el cliente pide revisar cantidades, materiales o procesos: se crea una **nueva cotización**, desde cero o a partir de una anterior (CU-17).
+
+  Cada cotización conserva su propia identidad, fecha y valor del dólar. **Solo pueden crearse cotizaciones sobre una solicitud `Pendiente` o `EnCotizacion`** (RN45); una vez concretada o desestimada, un nuevo pedido del cliente se registra como una nueva solicitud.
+- **Trazabilidad:** `SolicitudCotizacion 1 → 0..* Cotizacion` · CU-14, CU-17, CU-18.
+
+### RN06 — Identificación y documentación de la pieza
+- **Tipo:** Estructural / Restricción
+- **Enunciado:**
+  - Una pieza pertenece a una fábrica cliente y se identifica por su **número de plano, su revisión y su variante**: no pueden existir dos piezas de la misma fábrica con igual número de plano, revisión y variante.
+  - La **revisión** se registra con el formato que indique el plano (por ejemplo, A, B, 1.2 o 4) y puede no existir.
+  - La comparación de estos datos **no distingue mayúsculas, espacios ni guiones**.
+  - Si la pieza no tiene número de plano, el sistema genera un **código interno** formado por el código de la fábrica (RN01) y un **correlativo de 4 dígitos por fábrica** (por ejemplo, `OXY-0001` para OxyCAM; queda pendiente definir qué ocurre al llegar a `9999`), que la identifica en lugar del número de plano y **se informa al cliente**.
+  - La documentación técnica (planos PDF o AutoCAD, fotografías de pieza patrón y diseños 3D en SolidWorks o STEP) se recibe con cada solicitud y se vincula a los ítems que la utilizan (RN47).
+- **Trazabilidad:** CU-13, CU-14.1 · `Pieza` (unicidad `{fabrica, numeroPlano, revision, variante}` o `{fabrica, codigoInterno}`), `Documento`.
+
+### RN07 — Revisiones y variantes de un mismo plano
+- **Tipo:** Restricción
+- **Enunciado:** Un mismo número de plano puede corresponder a varias piezas.
+  - Una **revisión distinta** (por ejemplo, la revisión B de un plano cotizado antes en revisión A) es la evolución del plano en el tiempo y se registra como **una pieza distinta**.
+  - Una **variante** convive con otra pieza del mismo número de plano y revisión pero presenta diferencias mínimas (distintas posiciones, equipos diferentes); se registra como **una pieza distinta** con una descripción de su diferencia.
+  - Al cotizar, el sistema muestra las revisiones y variantes existentes del número de plano para que el encargado de cotización elija la pieza que corresponde o registre una nueva.
+- **Trazabilidad:** CU-14.1 (A19, A20) · `Pieza.revision`, `Pieza.variante`.
+
+### RN08 — Reutilización de antecedentes de cotización
+- **Tipo:** Derivación
+- **Enunciado:** Al cotizar, se puede consultar el historial de cotizaciones de un número de plano —que reúne **todas sus revisiones y variantes, agrupadas por pieza**— e **iniciar la nueva cotización a partir de una anterior**, con procesos y costos precargados y modificables. La consulta muestra:
+  - número de plano, revisión y variante;
+  - fecha de cotización y cotización a la que perteneció;
+  - si fue adjudicada o no;
+  - valor del dólar de ese momento;
+  - desvío de costo si el trabajo se realizó;
+  - observaciones;
+  - acceso a la hoja de ruta.
+
+  La cotización usada como base puede corresponder a otra revisión o variante del mismo número de plano; el nuevo ítem queda vinculado a la pieza que se está cotizando.
+- **Trazabilidad:** CU-16, CU-17 · `Pieza 1 → 0..* ItemCotizacion`.
+
+### RN09 — Composición de la cotización en ítems
+- **Tipo:** Estructural
+- **Enunciado:** Una cotización tiene **uno o más ítems**, que se cotizan de forma individual y secuencial y conforman un único informe. El ítem es la unidad que se presupuesta y que, si se adjudica, se fabrica. **Un ítem no existe fuera de su cotización.**
+- **Trazabilidad:** CU-14, CU-14.1 · `Cotizacion ◇ 1..* ItemCotizacion`.
+
+### RN10 — Tipos de ítem
+- **Tipo:** Estructural
+- **Enunciado:** Cada ítem es de uno de tres tipos: **pieza individual**, **conjunto o ensamblaje**, o **reparación**. El tipo determina qué procesos son aplicables (armado y desarmado en reparaciones; ensamblaje y pintura general en conjuntos).
+- **Trazabilidad:** CU-14.1, CU-14.2 · `TipoItem`.
+
+### RN11 — Estructura jerárquica de conjuntos y reparaciones
+- **Tipo:** Estructural
+- **Enunciado:** Un ítem de tipo conjunto o reparación se compone de otros ítems (**piezas hijas**), cada uno con sus propios costos (RN12). Además puede tener componentes propios del conjunto, que se ejecutan con las piezas ya ensambladas (ensamblaje, pintura general, tratamiento final, repuestos del conjunto).
+  - Cada pieza hija se registra con su **cantidad por conjunto**: cuántas unidades de esa pieza lleva una unidad del ítem que la contiene (RN46).
+  - Una pieza hija **no existe fuera del conjunto** que la contiene en esa cotización.
+  - **La estructura admite cualquier profundidad.**
+- **Trazabilidad:** CU-14.2 · `ItemCotizacion ◆ 0..* piezasHijas` (patrón Composite), `ItemCotizacion.cantidadPorConjunto`.
+
+### RN12 — Composición económica del ítem
+- **Tipo:** Estructural / Restricción
+- **Enunciado:** Todo ítem, cualquiera sea su tipo, puede incluir:
+  - un **material**: **obligatorio en las piezas individuales** y opcional en conjuntos y reparaciones;
+  - procesos propios, procesos tercerizados, pintura y repuestos, todos **opcionales**;
+  - si es de primer nivel, un **descuento particular** (RN26).
+
+  **Todo ítem debe tener al menos un costo.** En los conjuntos y reparaciones estos componentes propios se suman a los de sus piezas hijas. Los datos técnicos principales son el material, la cantidad de piezas y, sobre todo, la mano de obra.
+- **Trazabilidad:** CU-14.1, CU-14.2 · `ItemCotizacion → 0..1 CompraDeMaterial`, `→ 0..* ProcesoPlanificado`, `→ 0..* Repuesto`, `→ 0..1 Descuento`.
+
+### RN47 — Pieza, ítem y documentación
+- **Tipo:** Estructural
+- **Enunciado:**
+  - Cada ítem corresponde a **una única pieza**, y una misma pieza puede cotizarse en **muchos ítems**: en distintas solicitudes y cotizaciones, más de una vez en una misma cotización o como componente de distintos conjuntos.
+  - Cada ítem conserva su propia cantidad, costos, precio, plazo de entrega y adjudicación.
+  - Un ítem se vincula con **cero o más archivos** de la documentación de su solicitud (planos, fotografías de pieza patrón o diseños 3D), **sin un archivo principal**; los componentes de un conjunto pueden vincular los mismos archivos que el conjunto.
+  - La pieza se registra al confirmarse el **primer ítem** que la utiliza; si ese ítem se elimina y la pieza no tiene otros ítems, **la pieza se elimina con él**.
+- **Trazabilidad:** CU-14.1, CU-14.2 · `Pieza 1 → 0..* ItemCotizacion`, `ItemCotizacion 0..* — 0..* Documento`.
+
+---
+
+## C. Materiales, proveedores y mano de obra
+
+### RN13 — Clasificación del material
+- **Tipo:** Estructural
+- **Enunciado:** Los materiales se clasifican por **calidad** (p. ej. Acero 1010 o 1045) y por **presentación**, entendida como la forma en que se pide el material al proveedor: cilindro sólido, hexágono sólido, planchuela, caño, cortado por hilo o láser, entre otras.
+- **Trazabilidad:** `Material.calidad`, `CompraDeMaterial.presentacion`.
+
+### RN14 — Valorización y estimación del material
+- **Tipo:** Cálculo
+- **Enunciado:** El precio del material se establece **por kilogramo** en todas las presentaciones, **excepto caño o cilindro hueco, que se calcula por metro**. La cantidad a cotizar se estima para **toda la cantidad efectiva del ítem** (RN46; por ejemplo, el material de los cinco ejes), según supuestos de trabajo: cantidad de piezas, sobrante previsto y forma de la presentación.
+- **Fórmula:** `costoMaterial = cantidadMaterial × precioXUnidad`, donde `unidadMedida = metro` si la presentación ∈ {caño, cilindro hueco}; si no, `kg`.
+- **Trazabilidad:** CU-14.1, CU-25 · `CompraDeMaterial.unidadMedida`.
+
+### RN15 — Preselección y cambio de proveedor
+- **Tipo:** Restricción
+- **Enunciado:** Puede haber varios proveedores para un mismo material, servicio tercerizado o repuesto, con precios distintos. Al cotizar se **preselecciona** uno para cada caso. Una vez adjudicado el trabajo, el proveedor **puede cambiarse** (por disponibilidad, precio o plazo), dejando constancia en el historial.
+- **Trazabilidad:** CU-14.1, CU-25, CU-63 · `HistorialCambio` (historialPieza).
+
+### RN16 — Desglose de la mano de obra por proceso
+- **Tipo:** Estructural
+- **Enunciado:** Cada trabajo se descompone en procesos. Cada proceso tiene su propio costo de mano de obra, normalmente por hora, que **varía según el tipo de trabajo**: la hora de herrería (soldadura, pintura) no cuesta lo mismo que la de mecanizado manual (fresado, torneado) o la de mecanizado CNC.
+  - Las horas de cada proceso propio se estiman **por unidad del ítem**.
+  - Cuando un proceso tiene un tiempo de preparación que se realiza una sola vez por lote (preparar o programar la máquina), el encargado de cotización **lo prorratea** entre las unidades al estimar las horas por unidad.
+- **Trazabilidad:** CU-14.1 · `ProcesoPropio.horasPorUnidad`, `ProcesoPropio → TipoProceso`.
+
+### RN17 — Precio hora por tipo de proceso
+- **Tipo:** Estructural / Restricción
+- **Enunciado:** Cada tipo de proceso tiene un **costo por hora preestablecido** en un catálogo (p. ej. Mecanizado Torno Manual $1557/h, Mecanizado Torno CNC $2547/h). El sistema lo propone al cotizar, **en la moneda de la cotización** (RN28), y el encargado de cotización puede:
+  - **modificarlo en una cotización puntual**, sin afectar el catálogo; o
+  - **actualizarlo en el catálogo** para todas las cotizaciones futuras.
+- **Trazabilidad:** CU-09..12, CU-14.1 · `TipoProceso`, `ProcesoPropio.precioHora` (copia editable).
+
+### RN18 — Actualización del precio hora por variación del dólar
+- **Tipo:** Cálculo
+- **Enunciado:** El precio hora de cada tipo de proceso se guarda **en pesos y en dólares**. Ante variaciones del tipo de cambio **se actualiza solo el valor en dólares**; el precio en pesos no cambia.
+- **Fórmula:** `precioHoraBaseUSD = precioHoraBasePesos / valorDolarActual`.
+- **Trazabilidad:** CU-10 · `TipoProceso.calcularPrecioUSD()`.
+
+### RN19 — Procesos tercerizados
+- **Tipo:** Estructural
+- **Enunciado:** Algunos procesos se contratan a terceros: tratamientos superficiales (zincado, galvanizado), tratamientos térmicos y corte por hilo, entre otros; la pintura se costea aparte (RN20). Para cada proceso tercerizado se registran:
+  - un **nombre** (por ejemplo, Galvanizado) y una **descripción**;
+  - el **proveedor** seleccionado;
+  - el **costo total del servicio** por toda la cantidad efectiva del ítem (por ejemplo, lo que cobra el proveedor por galvanizar los cinco ejes).
+
+  Los procesos tercerizados **no se tipifican en un catálogo**, y los tratamientos superficiales y térmicos se registran como procesos tercerizados.
+- **Trazabilidad:** CU-14.1 · `ProcesoTercerizado.nombre`, `ProcesoTercerizado.costoTotal`.
+
+### RN20 — Pintura como proceso mixto
+- **Tipo:** Cálculo
+- **Enunciado:** La pintura combina insumo y mano de obra:
+  - el **insumo** se estima para todo el ítem: tipo de pintura, proveedor, cantidad de litros y precio por litro (**costo de lote**);
+  - la **mano de obra** de aplicación se estima por unidad: horas de pintado por unidad y precio por hora (**costo por unidad**).
+- **Fórmula:** `insumoPintura = litrosPintura × precioLitro` · `manoObraPintura = horasPintadoPorUnidad × precioHoraPintado` (ver RN23).
+- **Trazabilidad:** CU-14.1 · `Pintado`.
+
+### RN21 — Consulta obligatoria de tercerizaciones al cerrar cada ítem
+- **Tipo:** Restricción (de interfaz)
+- **Enunciado:** Al terminar de cargar cada ítem, el sistema **debe preguntar** si requiere tratamiento térmico, tratamiento superficial u otra tercerización, para no omitir costos de servicios externos.
+- **Trazabilidad:** CU-14.1 · RNF01.
+
+### RN22 — Repuestos adquiridos a terceros
+- **Tipo:** Estructural / Cálculo
+- **Enunciado:** Una pieza o conjunto puede requerir componentes que la empresa no fabrica (rodamientos, tornillos, retenes). Para cada repuesto se registran descripción, **cantidad por unidad del ítem** (por ejemplo, 2 rodamientos por eje), proveedor y costo estimado por unidad del repuesto. Su costo se suma al análisis económico y al precio final.
+- **Fórmula:** `costoRepuestosPorUnidad = Σ(cantidadPorUnidad × precioUnitario)` (costo por unidad, RN23).
+- **Trazabilidad:** CU-14.1 · `Repuesto`.
+
+---
+
+## D. Cálculo del precio
+
+### RN23 — Costos de lote y costos por unidad
+- **Tipo:** Cálculo
+- **Enunciado:** Los costos de un ítem se clasifican en dos tipos:
+  - **Costos de lote:** se estiman una sola vez para toda la cantidad efectiva del ítem: material, procesos tercerizados e insumo de pintura.
+  - **Costos por unidad:** se estiman para una unidad del ítem y se multiplican por su cantidad efectiva: procesos propios, mano de obra de pintura y repuestos.
+- **Fórmula:**
+  ```
+  costoLote      = costoMaterial
+                 + Σ(costoServicioTercerizado)
+                 + litrosPintura × precioLitro
+  costoPorUnidad = Σ(horasPorUnidad × costoHora)            [procesos propios]
+                 + horasPintadoPorUnidad × precioHoraPintado
+                 + Σ(cantidadPorUnidad × precioUnitario)     [repuestos]
+  ```
+- **Trazabilidad:** CU-14.1 · `ItemCotizacion.calcularCostoLote()`, `ItemCotizacion.calcularCostoPorUnidad()`.
+
+### RN24 — Costo total del ítem (cálculo recursivo)
+- **Tipo:** Cálculo
+- **Enunciado:** El costo total de cualquier ítem —pieza individual, conjunto o reparación— es la suma de sus costos de lote, sus costos por unidad multiplicados por su cantidad efectiva (RN46) y el costo total de cada una de sus piezas hijas. Se aplica **recursivamente, igual en cualquier profundidad**: una pieza individual no tiene hijas, y un conjunto o reparación suma el costo de sus hijas y el de sus propios componentes.
+  - Como la empresa obtiene su ganancia ajustando el precio hora de los tipos de proceso, **el costo total del ítem es su precio**: no se aplica un margen adicional.
+  - Un ejemplo completo está en el Anexo E de la ERS.
+- **Fórmula:**
+  ```
+  costoTotalÍtem = costoLote + cantidadEfectiva × costoPorUnidad + Σ(costoTotalÍtemHija)
+  ```
+- **Trazabilidad:** CU-14.1, CU-14.2 · `ItemCotizacion.calcularCostoTotal()` (Composite).
+
+### RN25 — Precio de los ítems y precio final de la cotización
+- **Tipo:** Cálculo
+- **Enunciado:** Los precios se calculan **solo para los ítems de primer nivel**.
+  - Sobre el costo total de cada ítem se aplica primero el **descuento general** y luego, sobre ese resultado, el **descuento del ítem**, si lo hay (RN26).
+  - El **precio unitario se redondea a dos decimales** y el precio total del ítem es el precio unitario por la cantidad; la diferencia de centavos que produzca el redondeo se absorbe en el total del ítem.
+  - El precio final de la cotización es la suma de los precios totales de sus ítems de primer nivel.
+- **Fórmula:**
+  ```
+  precioNetoÍtem     = costoTotalÍtem × (1 − %descuentoGeneral) × (1 − %descuentoÍtem)
+  precioUnitarioÍtem = redondear(precioNetoÍtem / cantidad, 2)
+  precioTotalÍtem    = precioUnitarioÍtem × cantidad
+  precioFinal        = Σ(precioTotalÍtem)
+  ```
+- **Trazabilidad:** CU-14, CU-14.3, CU-18 · `ItemCotizacion.calcularPrecio()`, `Cotizacion.calcularPrecioFinal()`.
+
+### RN26 — Descuentos generales o por ítem
+- **Tipo:** Restricción / Cálculo
+- **Enunciado:** El descuento puede ser **general** (sobre el total de la cotización) o **particular** (sobre un ítem de primer nivel). Se expresa **siempre como porcentaje** y lleva su motivo. **Un mismo descuento es general o por ítem, nunca ambas cosas.**
+  - Ambos tipos pueden coexistir en una misma cotización y **se acumulan**: primero el general y luego, sobre el precio ya descontado, el del ítem.
+  - Ejemplo: un 3 % general y un 10 % sobre un ítem de $100.000 dan $87.300.
+  - El porcentaje debe ser mayor a 0 y menor a 100, con **hasta dos decimales**.
+- **Trazabilidad:** CU-14.3, CU-18 · `Descuento.porcentaje`, `Cotizacion → 0..1 descuentoGeneral`, `ItemCotizacion → 0..1 descuentoItem`.
+
+### RN27 — Seña o adelanto
+- **Tipo:** Cálculo
+- **Enunciado:** Cuando la compra de material es costosa, la cotización incluye una **seña**, expresada como porcentaje del precio final.
+- **Fórmula:** `montoSeña = redondear(precioFinal × porcSeña / 100, 2)`, con `0 < porcSeña < 100` y hasta dos decimales. Como se calcula sobre el precio final, si cambia un descuento se recalcula.
+- **Trazabilidad:** CU-14.3 · `Cotizacion.calcularSeña()`.
+
+### RN28 — Moneda de referencia
+- **Tipo:** Restricción
+- **Enunciado:** Los precios se referencian al valor del dólar vigente al cotizar, y las cotizaciones pueden emitirse **en pesos o en dólares**.
+  - La moneda se fija en los datos generales y es **única para toda la cotización**: todos los costos se registran en esa moneda y el catálogo propone el precio hora en la moneda correspondiente.
+  - Si un proveedor cotiza en otra moneda, el encargado de cotización **convierte el importe** con el valor del dólar registrado en la cotización.
+  - La actualización automática de una cotización anterior por variación del dólar queda como **requerimiento futuro**.
+- **Trazabilidad:** CU-14 · `Cotizacion.moneda`, `Cotizacion.precioDolar`.
+
+### RN29 — Validez de la oferta
+- **Tipo:** Disparador
+- **Enunciado:** Toda cotización tiene un plazo de validez referencial, **habitualmente 7 días hábiles** (parametrizable, RNF15). Los días hábiles son de lunes a viernes y el sistema **no considera feriados**. Superado sin adjudicación, la cotización queda **vencida**; si el cliente sigue interesado, debe crearse una **nueva cotización**.
+- **Fórmula:** `fechaVtoOferta = fechaCotizacion + plazoValidez días hábiles` (se calcula al emitir, al pasar a `Cotizado`). Ejemplo: emitida el viernes 20/11/2026 con 7 días hábiles, vence el martes 01/12/2026.
+- **Trazabilidad:** CU-14 (paso 15), CU-22 · `Cotizacion.calcularFechaVto()`, `marcarVencido()` · `06-maquinas-de-estado.md` §1.
+
+### RN46 — Cantidad efectiva de un ítem
+- **Tipo:** Cálculo
+- **Enunciado:** La cantidad efectiva de un ítem es la cantidad de unidades que se fabrican de él en la cotización:
+  - en un ítem de primer nivel, es la cantidad solicitada por el cliente;
+  - en una pieza hija, es su cantidad por conjunto multiplicada por la cantidad efectiva del ítem que la contiene.
+- **Fórmula:** `cantidadEfectiva(hija) = cantidadPorConjunto × cantidadEfectiva(padre)`. Ejemplo: si se cotizan 3 reductores y cada uno lleva 2 ejes, la cantidad efectiva del eje es 2 × 3 = 6.
+- **Trazabilidad:** CU-14.2 · `ItemCotizacion.calcularCantidadEfectiva()`.
+
+---
+
+## E. Informe y ciclo de la cotización
+
+### RN30 — Formato y contenido del informe de cotización
+- **Tipo:** Restricción
+- **Enunciado:** Toda cotización se comunica al cliente con un informe en el **formato propio de Tornería Castro**, cualquiera sea el formato que pida el cliente, de modo de conservar un criterio uniforme. El informe contiene:
+  - precio unitario y total de cada ítem y precio final;
+  - número de plano con su revisión —o el código interno si la pieza no tiene plano— y nombre de la pieza;
+  - plazo de entrega de cada ítem en días hábiles;
+  - observaciones, condición de pago de la cotización (RN02) y validez de la oferta.
+
+  Puede enviarse por correo electrónico o WhatsApp. Al generarlo, el encargado de cotización elige su **nivel de detalle** entre opciones cerradas:
+
+  | Aspecto | Opciones |
+  |---|---|
+  | Componentes de conjuntos y reparaciones | No mostrarlos · mostrar descripción y cantidad sin precio · mostrarlos con precio |
+  | Descuentos | Discriminados · incluidos en el precio |
+
+  Cuando los componentes se muestran con precio, se informa el costo total de cada componente de primer nivel del ítem, una línea con los trabajos propios del conjunto sin desglose y, al final del ítem, los descuentos discriminados y el total del ítem; esta opción **no admite** descuentos incluidos en el precio. **En ningún nivel se informan costos internos** (material, horas, costo hora, procesos tercerizados ni proveedores).
+- **Trazabilidad:** CU-20, CU-21 · RN42, RNF06, RNF19, RNF20.
+
+### RN31 — Estados de la cotización
+- **Tipo:** Restricción
+- **Enunciado:** Una cotización **nace en `Borrador`** al confirmarse sus datos generales y atraviesa luego los estados `Cotizado` (emitida), `Vencido`, `Adjudicado` y `AdjudicadoParcial`. `Vencido`, `Adjudicado` y `AdjudicadoParcial` son **finales**. Mientras está en borrador puede **eliminarse**; al emitirse se calcula su fecha de vencimiento. El estado determina qué operaciones se admiten:
+
+  | Operación | Estados admitidos |
+  |---|---|
+  | Cargar ítems y condiciones, guardar | `Borrador` |
+  | Eliminar | `Borrador` |
+  | Emitir | `Borrador` |
+  | Modificar (CU-18) | `Borrador`, `Cotizado` |
+  | Generar o enviar informe | `Cotizado` |
+  | Adjudicar (CU-23) | **solo** `Cotizado` (vigente) |
+  | Ninguna (estado final) | `Vencido`, `Adjudicado`, `AdjudicadoParcial` |
+
+  Si se intenta modificar una cotización **vencida**, el sistema genera directamente una **nueva cotización** de la misma solicitud, siempre que la solicitud admita nuevas cotizaciones (RN05).
+- **Trazabilidad:** `06-maquinas-de-estado.md` §1 · `EstadoCotizacion` · CU-14, CU-18, CU-22, CU-23.
+
+### RN32 — Variabilidad de la cotización antes de la adjudicación
+- **Tipo:** Restricción
+- **Enunciado:** Una vez emitida y mientras esté en `Cotizado`, en la cotización pueden variar precios (p. ej. descuentos posteriores), cantidad de piezas, tipo de material y procesos. **Toda variación queda registrada en el historial con su responsable y fecha.**
+  - Los cambios realizados mientras la cotización está en `Borrador` **no se registran** en el historial, porque todavía no es una oferta.
+  - Cuando varía la cantidad de un ítem, el sistema recalcula los costos por unidad y la cantidad efectiva de sus piezas hijas, pero **no los costos de lote**, que se estimaron para la cantidad anterior, y **advierte** que deben revisarse el material, los procesos tercerizados y el insumo de pintura.
+  - El ajuste del precio unitario al registrar la orden de compra (RN33) no se registra en el historial: queda justificado en las observaciones de la orden de compra.
+- **Trazabilidad:** CU-18 · `ItemCotizacion → 0..* HistorialCambio` (historialNegociacion) · RNF10.
+
+### RN33 — Adjudicación total o parcial
+- **Tipo:** Restricción / Disparador
+- **Enunciado:** El cliente puede adjudicar la cotización **total o parcialmente**, aprobando solo los ítems que le interesan. La adjudicación se concreta al recibir la **orden de compra**, que puede ser formal (PDF o Excel por correo) o informal (mensaje de WhatsApp). **Cada ítem adjudicado genera una Orden de Trabajo independiente**, por lo que OTs de una misma cotización pueden estar en estados distintos.
+  - La orden de compra es **única** para cada cotización: los ítems no adjudicados en ella quedan sin adjudicar en forma definitiva.
+  - Al registrarla, el **precio unitario** de cada ítem adjudicado se precarga con su precio cotizado y **puede ajustarse** para reflejar negociaciones no registradas en la cotización; el precio total del ítem es su precio unitario por la cantidad, y el de la orden de compra, la suma de los ítems adjudicados.
+  - Se registran además el número y la fecha de la orden de compra, su documento y las **observaciones** que justifiquen los ajustes.
+- **Trazabilidad:** CU-23 · `Cotizacion.adjudicar()`, `Cotizacion.nroOrdenCompra`, `fechaOrdenCompra`, `ordenCompraPdf`, `observacionesOC`, `ItemCotizacion.precioPactado`, `ItemCotizacion.crearOrdenDeTrabajo()` · RNF11 (atomicidad).
+
+---
+
+## F. Trabajo adjudicado (Orden de Trabajo)
+
+### RN34 — Precio adjudicado invariable
+- **Tipo:** Restricción (invariante)
+- **Enunciado:** Al recibirse la orden de compra, el precio acordado con el cliente **queda fijo y no puede modificarse**, aunque cambien costos internos, proveedores o procesos. El precio que queda fijo es el **precio pactado de cada ítem adjudicado** (RN33), que su Orden de Trabajo toma como valor congelado al momento de la adjudicación.
+- **Trazabilidad:** CU-23 · `ItemCotizacion.precioPactado` · RNF11.
+- **Nota de implementación:** ningún endpoint ni rol puede actualizar `precioPactado` después de registrada la orden de compra.
+
+### RN35 — Cambios de procesos y proveedores después de la adjudicación
+- **Tipo:** Restricción
+- **Enunciado:** Una vez adjudicado el trabajo pueden modificarse los procesos planificados y cambiarse los proveedores de **materiales, servicios tercerizados, insumo de pintura y repuestos**, registrando el **costo real** de cada compra o contratación. Ninguno de estos cambios altera el precio acordado (RN34), y todos quedan en el historial de cambios de la pieza con su responsable y fecha.
+- **Trazabilidad:** CU-25, CU-28, CU-63 · `OrdenDeTrabajo → 0..* HistorialCambio` (historialPieza).
+
+### RN36 — Cancelación excepcional de un trabajo
+- **Tipo:** Restricción
+- **Enunciado:** Un trabajo adjudicado puede **cancelarse solo mientras no esté finalizado** (desde `PteCompraMaterial`, `MaterialPedido`, `PteConstruccion` o `EnConstruccion`), registrando el motivo. Una vez construida la pieza ya no se cancela: solo resta entregarla y facturarla.
+- **Trazabilidad:** CU-24 · `OrdenDeTrabajo.cancelar()`, `motivoCancelacion` · `06-maquinas-de-estado.md` §3.
+
+### RN37 — Ciclo de estados de la Orden de Trabajo
+- **Tipo:** Restricción / Disparador
+- **Enunciado:** Cada OT recorre: `PteCompraMaterial` → `MaterialPedido` → `PteConstruccion` → `EnConstruccion` → `Finalizado` → `Entregado` → `Facturado`.
+  - Al pasar a `MaterialPedido` se registran proveedor, precio y cantidad efectivamente comprada si difieren de lo cotizado.
+  - Al pasar a `EnConstruccion` **se genera la hoja de ruta**.
+  - Al pasar a `Finalizado` **se registra la hoja de ruta completada**.
+- **Trazabilidad:** CU-25..27, CU-30..32 · `06-maquinas-de-estado.md` §3.
+
+### RN38 — Marcado automático de trabajos demorados
+- **Tipo:** Disparador
+- **Enunciado:** Antes de la finalización, si la fecha actual supera la fecha de entrega pactada, el trabajo **se marca como demorado**. La marca **no altera su avance** por los estados (demorado es una condición, no un estado). La **fecha de entrega pactada** de cada OT resulta de sumar a la fecha de la orden de compra el plazo de entrega del ítem, expresado en **días hábiles**.
+- **Condición:** `estado ∈ {PteCompraMaterial, MaterialPedido, PteConstruccion, EnConstruccion} ∧ hoy > fechaEntregaPactada ⇒ estaDemorado = true`.
+- **Fórmula:** `fechaEntregaPactada = fechaOrdenCompra + plazoEntrega (días hábiles)`.
+- **Trazabilidad:** CU-23 (calcula la fecha), CU-29 (Temporizador, diario) · `OrdenDeTrabajo.verificarDemora()`, `marcarDemorado()`, `ItemCotizacion.plazoEntrega`.
+
+### RN39 — Hoja de ruta: emisión, ejecución y registro
+- **Tipo:** Estructural
+- **Enunciado:** La hoja de ruta es la tabla de procesos a realizar, con las columnas **responsable, tiempo empleado y observaciones**, inicialmente vacías. Se imprime y acompaña a la pieza por el taller, donde cada responsable anota nombre y apellido, tiempo empleado y observaciones. Al terminar la pieza, la hoja se registra en el sistema **vinculando cada proceso planificado con su ejecución real**.
+- **Trazabilidad:** CU-27, CU-30 · `OrdenDeTrabajo.generarHojaDeRuta()`, `registrarHojaDeRuta()` · `ProcesoPlanificado → 0..1 EjecucionProceso` · RNF04.
+
+### RN40 — Cálculo del desvío
+- **Tipo:** Cálculo
+- **Enunciado:** El desvío de un trabajo se obtiene comparando, **de a pares**, cada componente real contra su planificación en la cotización:
+  - **Horas de procesos propios:** el tiempo real de cada proceso es el total empleado para todas las unidades del ítem, por lo que se compara contra las horas por unidad planificadas multiplicadas por la cantidad efectiva.
+  - **Material:** cantidad comprada contra cantidad cotizada, y precio de compra contra precio cotizado.
+  - **Procesos tercerizados, insumo de pintura y repuestos:** costo real contra costo cotizado.
+  - **Valor económico de los procesos propios:** horas reales valorizadas con el precio hora del tipo de proceso **vigente a la fecha de finalización**, contra lo cotizado. El precio hora se toma en la moneda de la cotización.
+
+  El desvío económico del trabajo es la suma de los desvíos económicos de sus componentes y, por agregación, se obtiene el de los conjuntos que lo contienen.
+- **Fórmula:**
+  ```
+  desvíoHoras         = horasReales − horasPorUnidad × cantidadEfectiva
+  desvíoEconómicoProp = horasReales × precioHoraVigenteAlFinalizar
+                      − horasPorUnidad × cantidadEfectiva × costoHoraCotizado
+  desvíoTrabajo       = Σ desvíos económicos de sus componentes   (recursivo en conjuntos)
+  ```
+- **Trazabilidad:** CU-30, CU-51, CU-63 · `EjecucionProceso.calcularDesvio()`, `CompraDeMaterial.ambito`.
+
+### RN41 — Entrega y facturación parcial
+- **Tipo:** Restricción
+- **Enunciado:** Las piezas de una misma cotización adjudicada pueden entregarse y facturarse por separado (p. ej., de 10 piezas adjudicadas se entregan y facturan 2 y luego las 8 restantes). En la entrega se registra el **nº de remito** y en la facturación el **nº de factura**. La emisión de ambos documentos está fuera del alcance.
+- **Trazabilidad:** CU-31, CU-32 · `Remito`, `Factura` (cada OT tiene los suyos).
+
+---
+
+## G. Confidencialidad y acceso
+
+### RN42 — Separación entre información al cliente e información interna
+- **Tipo:** Acceso
+- **Enunciado:** La información se clasifica en **tres niveles**:
+
+  | Nivel | Contenido |
+  |---|---|
+  | **(a) Información al cliente** | Precios unitarios y totales por ítem, precio final, plazos de entrega, condición de pago, seña y validez de la oferta |
+  | **(b) Información de producción** | Material (calidad, presentación, cantidad, proveedor y precio, cotizados y comprados); procesos tercerizados, insumo de pintura y repuestos (proveedor y costo, cotizados y reales); procesos propios **sin importes** (tipo, descripción y horas por unidad); horas reales; desvíos en horas y desvíos de material, tercerizados, pintura y repuestos |
+  | **(c) Información comercial reservada** | Costo hora y mano de obra de procesos propios y de pintura; costo total del ítem; precios cotizados y pactados; descuentos; seña; condición de pago; ajustes y observaciones de la orden de compra; desvío económico de procesos propios y total; rentabilidad; montos facturados; reportes de facturación y efectividad |
+
+  El informe al cliente **solo contiene el nivel (a)**. El jefe de taller **solo tiene acceso al nivel (b)**.
+- **Trazabilidad:** CU-19, CU-20, CU-25, CU-30, CU-63 · RNF09 · `07-matriz-rbac.md`.
+
+### RN43 — ~~DEPRECADO~~
+- Su contenido (acceso restringido del personal de taller) quedó incorporado en RN42 en la ERS V1.3. El número no se reutiliza.
+
+### RN44 — Rol del usuario y baja de empleados
+- **Tipo:** Acceso / Disparador
+- **Enunciado:**
+  - El **rol es un permiso del sistema asignado al usuario**, no un atributo del empleado. Se define al crear la cuenta y puede modificarse después.
+  - Los roles forman un **catálogo cerrado**, igual a los actores internos (JT, ERP, ER, EC, AT, AS), y no se administran desde el sistema.
+  - Un usuario puede tener **uno o varios** roles.
+  - **Al dar de baja lógica a un empleado, el sistema desactiva automáticamente su usuario**, si tiene uno.
+- **Trazabilidad:** CU-05, CU-06, CU-48 · `Usuario → 1..* Rol`, `Usuario → 1 Empleado`, `Empleado.activo`, `Usuario.activo`.

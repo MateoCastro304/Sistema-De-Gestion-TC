@@ -1,0 +1,3 @@
+type: string
+description: 'Tipo de proveedor: material, tercerizado, pintura o repuesto.'
+enum: [MATERIAL, PROCESS, PAINT, REPLACEMENT]

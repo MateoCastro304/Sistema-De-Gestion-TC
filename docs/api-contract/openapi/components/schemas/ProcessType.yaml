@@ -1,0 +1,22 @@
+type: object
+required: [id, name, description, hourlyRateArs, hourlyRateUsd, exchangeRate, createdAt, updatedAt]
+properties:
+  id:
+    type: integer
+  name:
+    type: string
+  description:
+    type: string
+    nullable: true
+  hourlyRateArs:
+    type: number
+  hourlyRateUsd:
+    type: number
+  exchangeRate:
+    type: number
+  createdAt:
+    type: string
+    format: date-time
+  updatedAt:
+    type: string
+    format: date-time

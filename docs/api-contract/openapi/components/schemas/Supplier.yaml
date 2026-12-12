@@ -1,0 +1,31 @@
+type: object
+description: Proveedor activo. Los opcionales vacíos se omiten (no viajan en `null`).
+required: [id, legalName, supplierType, active, createdAt, updatedAt]
+properties:
+  id:
+    type: integer
+  legalName:
+    type: string
+  supplierType:
+    $ref: './SupplierType.yaml'
+  cuit:
+    type: string
+    example: 30-70987654-3
+  contactName:
+    type: string
+  contactEmail:
+    type: string
+  contactPhone:
+    type: string
+  address:
+    type: string
+  observation:
+    type: string
+  active:
+    type: boolean
+  createdAt:
+    type: string
+    format: date-time
+  updatedAt:
+    type: string
+    format: date-time

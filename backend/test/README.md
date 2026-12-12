@@ -1,57 +1,114 @@
-# Tests de integración del backend — Tornería Castro
+# Pruebas de integración del backend — Tornería Castro
 
-La suite tiene **un solo nivel**: tests de integración que combinan API y base de datos. Cada `it`:
+Esta carpeta tiene las **pruebas de integración**. Las unitarias van en `src/**/*.spec.ts`, al lado del código.
 
-1. levanta la app NestJS completa (`AppModule` + `configureApp()`, la misma configuración HTTP que `main.ts`);
-2. hace una petición HTTP real con Supertest (controlador → caso de uso → dominio → repositorio Prisma → **PostgreSQL real**);
-3. verifica en el mismo test **el contrato** (status y forma de la respuesta según `docs/openapi/`) y **la base** (qué quedó o qué no quedó guardado).
+La estrategia completa está en [Pruebas del backend](../../docs/testing/pruebas-backend.md): los dos niveles, el reparto 70/30 por caso de uso, qué va en cada nivel y cómo evitar pruebas redundantes.
 
-Lógica pura de dominio: `src/**/*.spec.ts`, al lado del código (`npm test`).
+Cada prueba de integración:
+
+1. **Levanta la aplicación NestJS completa:** `AppModule` con `configureApp()`, la misma configuración HTTP que `main.ts`.
+2. **Hace una petición HTTP real con Supertest**, que recorre controller → caso de uso → dominio → repositorio Prisma → **PostgreSQL real**.
+3. **Verifica en la misma prueba el contrato y la base:**
+   - el contrato: status y forma de la respuesta según el contrato vigente (el `API_CONTRACT_SPRINT_<n>.md` de número más alto en `docs/api-contract/`);
+   - la base: qué quedó guardado y qué no.
 
 ## Estructura
 
 ```
 backend/test/
-├── jest-integration.config.ts
+├── jest-integration.config.ts       ← `test:int`: un archivo por suite
+├── jest-integration-all.config.ts   ← `test:int:all`: copia de la anterior, con `int-all.entry.spec.ts` como único testMatch
+├── int-all.entry.spec.ts            ← carga todas las suites en un solo registro de módulos
 ├── tsconfig.json
-├── modules/<módulo>/<recurso>.int.spec.ts    ← los tests: categories, factory, suppliers, managers
+├── modules/<subsistema>/<recurso>.int.spec.ts       ← las pruebas, un archivo por recurso…
+├── modules/<subsistema>/<caso-de-uso>.int.spec.ts   ← …o por caso de uso específico
+│   (technical-catalog/process-type/ usa <verbo>-<recurso>: post-process-type, get-process-type, get-exchange-rate)
 └── shared/
     ├── harness/    global-setup, global-teardown, container-registry, test-app
-    ├── contract/   envelopes.ts → expectData / expectList / expectError / expectNoContent
-    └── factories/  <entidad>.factory.ts → a<Entidad>Body() y create<Entidad>()
+    ├── contract/   envelopes.ts → expectData / expectError / expectNoContent · errors.ts → expectErrorCode (status, `error`, `code` y `details` exactos) · <recurso>.ts → la forma exacta de un recurso (por ejemplo `quotation.ts`)
+    ├── factories/  <entidad>.factory.ts → a<Entidad>Body() y create<Entidad>()
+    └── fakes/      file-storage.fake.ts → FakeFileStorage, en lugar del almacenamiento de archivos
 ```
 
-- `global-setup` levanta un Postgres efímero (Testcontainers) y aplica las migraciones; hay **un contenedor por corrida**.
-- `startTestApp()` / `stopTestApp()` / `getPrisma()` en `shared/harness/test-app.ts`.
-- `a<Entidad>Body()` arma el **cuerpo de la petición** con los nombres del contrato (no toca la base). `create<Entidad>()` **persiste** con Prisma el estado previo.
+- **Base de datos:** `global-setup` levanta un PostgreSQL efímero con Testcontainers, aplica las migraciones y corre el seed mínimo (`prisma db seed`: los estados de la tabla `status`, sin datos de demostración). Hay **un contenedor por corrida**.
+- **Aplicación:** `startTestApp()`, `stopTestApp()` y `getPrisma()` están en `shared/harness/test-app.ts`. `startTestApp([overrides])` reemplaza el proveedor de un puerto que sale del proceso: por ejemplo, `FILE_STORAGE_OVERRIDE` (`factories/file.factory.ts`) cambia el almacenamiento S3 por un `FakeFileStorage`, que firma las lecturas como `https://files.test/<key>`, y `CLOCK_OVERRIDE` (`factories/clock.factory.ts`) fija `ClockPort.today()` en `2026-11-20` para lo que depende de la fecha.
+- **Datos:**
+  - `a<Entidad>Body()` arma el **cuerpo de la petición** con los nombres del contrato y no toca la base.
+  - `create<Entidad>()` **guarda** con Prisma el estado previo que necesita la prueba.
+
+> **Excepción heredada.** `modules/supplier/` tiene sus pruebas repartidas en `int/` y `api/`, con una configuración aparte (`jest-api.config.ts`, script `test:api`) y escenarios duplicados. No es el modelo a seguir: está pendiente unificarlas en `modules/supplier/*.int.spec.ts` ([A-06](../../docs/seguimiento/pendientes-actuales.md#a-06--p2--unificar-los-tests-de-proveedores-y-quitar-el-nivel-de-api)).
+
+## Fakes
+
+`shared/fakes/` guarda implementaciones en memoria que reemplazan en las pruebas a un puerto hacia un servicio externo. Hoy hay una: `file-storage.fake.ts`, con la clase `FakeFileStorage`, que implementa `FileStoragePort` (subsistema `files`). Así las pruebas no usan S3 ni la red.
+
+Cada suite crea su instancia y la pasa al arrancar la aplicación:
+
+```ts
+const storage = new FakeFileStorage();
+app = await startTestApp([{ provide: FileStoragePort, useValue: storage }]);
+```
+
+La usan las suites de `modules/quoting/` y `modules/files/`. Si la prueba depende de lo que haya en el almacenamiento, se vacía con `storage.reset()` en `beforeEach`.
+
+| Para | Se usa |
+| --- | --- |
+| Simular que el cliente subió el original, con un tamaño dado | `upload(key, sizeBytes)` |
+| Saber si lo subido sigue ahí | `hasUpload(key)` |
+| Ver qué subidas se borraron | `deletedUploads` |
+| Ver las copias definitivas que existen | `keptKeys()` |
+| Ver todas las copias que se crearon, incluidas las ya borradas | `createdCopies` |
+| Comparar la URL de subida que devuelve la API | `uploadUrl(key)` |
+
+El archivo exporta además los nombres de los dos contenedores, `UPLOADS_BUCKET` (subidas) y `KEPT_BUCKET` (copias definitivas), que también usa `factories/file.factory.ts`. Esa factoría arma dos clases de archivo: `createFile()`, uno confirmado y con la vista previa lista, como el que usa un ítem, y `createRequestFile()`, el de una solicitud recién subido, con la vista previa en `PROCESSING`.
+
+El fake guarda claves y tamaños, no contenido: no comprueba las URL firmadas ni su vencimiento, ni reproduce fallas de S3. El adaptador real tiene sus pruebas unitarias en `src/subsystems/files/infrastructure/external/`.
 
 ## Convenciones
 
-- Un `describe` por recurso y uno anidado por endpoint (`describe('POST /categories')`). `it` en castellano.
-- Cada test: **Preparar → Ejecutar → Contrato → Base**. Un `2xx` no alcanza: confirmar que se guardó. Un `4xx` tampoco: confirmar que **no** se guardó nada.
-- Solo criterios de aceptación del contrato: por endpoint, los status que declara el OpenAPI y las reglas de su schema. Sin permutaciones de validación.
-- `beforeEach`: `deleteMany()` de las tablas del spec, **hijas primero** (`customer` → `factory` → `category`). Se borran datos, no el contenedor. La suite corre en serie (`maxWorkers: 1`).
-- Las rutas van sin prefijo: nginx quita `/api` antes de llegar al backend.
-- Errores: se discriminan por `statusCode`/`error`, nunca por `message`. Forma esperada: `{ statusCode, error, message, path, timestamp, details? }`.
-- La base es real: no se mockean repositorios ni `PrismaService`.
-- Todavía no hay 401/403: el OpenAPI marca la autenticación como pendiente.
+- **Organización:**
+  - Un archivo por recurso (`categories.int.spec.ts`) o por caso de uso específico (`register-supplier.int.spec.ts`). Las dos formas son válidas y conviven (por ejemplo, `quoting/` tiene un archivo por caso de uso).
+  - **Como mucho 5 `describe` por archivo, cada uno con hasta 5 `it`.** Si no alcanza, el archivo se divide por caso de uso. Las variantes del mismo caso van con `it.each`.
+  - Un `describe` por recurso y uno anidado por endpoint, por ejemplo `describe('POST /categories')`.
+  - El `it` describe el comportamiento esperado, sin etiquetas de caso de uso.
+- **Cuatro pasos en cada prueba:** Preparar → Ejecutar → Contrato → Base.
+  - Un `2xx` no alcanza: hay que confirmar que se guardó.
+  - Un `4xx` tampoco: hay que confirmar que **no** se guardó nada.
+- **Qué se prueba:** solo lo que necesita HTTP y una base real. Las reglas del dominio ya están probadas en las unitarias, así que acá alcanza con un caso representativo por regla, sin recorrer todas las combinaciones de validación.
+- **Limpieza:** en `beforeEach`, `deleteMany()` de las tablas del spec (en cotizaciones, `clearQuotingTables()` borra `quote`, `file` y `part` enteras), empezando por las hijas (`customer` → `factory` → `category`; en fábricas y encargados, `clearCustomersTables()` suma antes las cotizaciones y solicitudes). Se borran datos, no el contenedor. La suite corre en serie (`maxWorkers: 1`).
+- **Rutas sin prefijo:** nginx quita `/api` antes de llegar al backend.
+- **Errores:** se distinguen por `statusCode`, `error` y `details`, nunca por el texto de `message`. La forma esperada es `{ statusCode, error, message, path, timestamp, details? }`.
+- **La base es real:** no se mockean repositorios ni `PrismaService`.
+- **Autenticación:** las pruebas inician sesión con `signInAs` (`shared/harness/auth.ts`). Cada endpoint suma un 401 y, si exige un permiso, un 403 representativos.
 
-## Los tests obedecen al contrato
+## Las pruebas obedecen al contrato
 
-Donde el backend se desvía del OpenAPI, el test queda **en rojo a propósito**: es una brecha a corregir en el código, no un test roto. No se ajusta el test al comportamiento actual.
+Donde el backend se desvía del contrato vigente, la prueba queda **en rojo a propósito**. Es una brecha a corregir en el código, no una prueba rota. Nunca se ajusta la prueba al comportamiento actual.
 
 ## Cómo correr
 
+Las pruebas corren dentro del contenedor `backend`, con el entorno levantado:
+
 ```bash
 make dev-up
-make test-int                                                   # toda la suite
-docker exec torneria-backend npm run test:int -- --testPathPatterns "categories"
 ```
 
-Requiere Docker. El script usa `node --experimental-vm-modules` porque el runtime de Prisma carga su compilador wasm con `import()` dinámico dentro de la VM de Jest.
+```bash
+make backend-test-int
+```
 
-## Agregar tests de un módulo nuevo
+`make backend-test-int` corre `npm run test:int:all`: todas las suites en una sola corrida, con el archivo de cada una en el reporte (`[identity/login] › …`). El grafo de `AppModule` se carga una vez en vez de una por suite, y la corrida tarda aproximadamente la mitad. Cada suite sigue levantando y cerrando su propia app. Las suites no deben declarar `beforeAll`/`afterAll` fuera de su `describe`, y las dos configs (`jest-integration*.config.ts`) deben mantenerse iguales salvo por `testMatch`.
 
-1. `shared/factories/<entidad>.factory.ts` con `a<Entidad>Body()` y `create<Entidad>()`.
-2. `modules/<módulo>/<recurso>.int.spec.ts`.
-3. Correr solo ese archivo hasta que pase (o hasta que el único rojo sea una brecha documentada) y luego toda la suite.
+Para un solo archivo (o para filtrar por ruta), `npm run test:int`, desde `make backend-shell`:
+
+```bash
+npm run test:int -- --testPathPatterns categories
+```
+
+Hace falta Docker. El script usa `node --experimental-vm-modules` porque el runtime de Prisma carga su compilador WASM con `import()` dinámico dentro de la VM de Jest.
+
+## Agregar las pruebas de un módulo nuevo
+
+1. Crear `shared/factories/<entidad>.factory.ts` con `a<Entidad>Body()` y `create<Entidad>()`.
+2. Crear `modules/<subsistema>/<recurso>.int.spec.ts`, o `<caso-de-uso>.int.spec.ts` si el caso de uso amerita su propio archivo.
+3. Correr solo ese archivo hasta que pase, o hasta que el único rojo sea una brecha documentada. Después, correr toda la suite.

@@ -1,0 +1,29 @@
+type: object
+description: Fábrica cliente. `id` y `categoryId` viajan como texto.
+required: [id, legalName, code, cuit, categoryId, address, paymentTerms, active, activeManagerCount]
+properties:
+  id:
+    type: string
+    example: '3'
+  legalName:
+    type: string
+  code:
+    type: string
+    pattern: '^[A-Z0-9]{3}$'
+    example: OXY
+  cuit:
+    type: string
+    nullable: true
+    pattern: '^[0-9]{11}$'
+  categoryId:
+    type: string
+  address:
+    type: string
+    nullable: true
+  paymentTerms:
+    type: string
+    nullable: true
+  active:
+    type: boolean
+  activeManagerCount:
+    type: integer

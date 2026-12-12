@@ -1,0 +1,10 @@
+type: object
+description: Usuario o empleado, con su nombre.
+required: [id, firstName, lastName]
+properties:
+  id:
+    type: integer
+  firstName:
+    type: string
+  lastName:
+    type: string

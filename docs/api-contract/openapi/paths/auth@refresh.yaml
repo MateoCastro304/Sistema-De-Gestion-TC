@@ -1,0 +1,26 @@
+post:
+  summary: Renovar el token de acceso
+  description: Con la cookie `refresh_token`, sin `Authorization`. Rota el refresh token.
+  operationId: refreshSession
+  tags: [Sesión]
+  security:
+    - refreshCookie: []
+  responses:
+    '200':
+      description: Token renovado.
+      headers:
+        Set-Cookie:
+          $ref: '../components/headers/SetRefreshCookie.yaml'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Session.yaml'
+    '401':
+      description: '`SESSION_EXPIRED` o `UNAUTHENTICATED`. Borra la cookie.'
+      headers:
+        Set-Cookie:
+          $ref: '../components/headers/ClearRefreshCookie.yaml'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

@@ -1,0 +1,22 @@
+type: object
+required: [legalName, supplierType]
+properties:
+  legalName:
+    type: string
+    maxLength: 80
+  supplierType:
+    $ref: './SupplierType.yaml'
+  cuit:
+    type: string
+    pattern: '^[0-9]{2}-[0-9]{8}-[0-9]$'
+  contactName:
+    type: string
+  contactEmail:
+    type: string
+    format: email
+  contactPhone:
+    type: string
+  address:
+    type: string
+  observation:
+    type: string

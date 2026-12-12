@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button, Input, Select } from '@/shared/components/ui'
+import { Button, Input, Select, FieldLabel } from '@/shared/components/ui'
 import type { CustomerInput } from '../types/customer'
 import {
   customerFormSchema,
@@ -9,7 +9,7 @@ import {
   toCustomerInput,
 } from '../schemas/customer.schema'
 import type { CustomerFormValues } from '../schemas/customer.schema'
-import { useFactories } from '../api/customers.queries'
+import { useActiveFactories } from '../api/customers.queries'
 import { FactoryFormModal } from './FactoryFormModal'
 
 interface CustomerFormProps {
@@ -34,6 +34,13 @@ interface CustomerFormProps {
   formId?: string
   /** Esconde Cancelar/Guardar del pie: el que llama los pone en otro lado. */
   hideActions?: boolean
+  /** Título de la tarjeta (en el detalle: "Datos de contacto"). */
+  title?: string
+  /**
+   * Con lockedFactoryId, esconde el campo fijo de la fábrica. El detalle
+   * del encargado ya la muestra en su tarjeta oscura.
+   */
+  hideLockedFactory?: boolean
 }
 
 /**
@@ -50,6 +57,8 @@ export function CustomerForm({
   lockedFactoryId,
   formId,
   hideActions = false,
+  title,
+  hideLockedFactory = false,
 }: CustomerFormProps) {
   const {
     register,
@@ -65,7 +74,8 @@ export function CustomerForm({
         : emptyCustomerForm),
   })
 
-  const { data: factories = [], isLoading: loadingFactories } = useFactories()
+  // Solo las activas: a una fábrica dada de baja no se le agregan encargados.
+  const { data: factories = [], isLoading: loadingFactories } = useActiveFactories()
   // "Nueva fábrica" inline: se abre cuando el usuario no encuentra la fábrica
   // que buscaba en el selector.
   const [factoryModalOpen, setFactoryModalOpen] = useState(false)
@@ -75,10 +85,12 @@ export function CustomerForm({
   return (
     <>
     <form id={formId} className="card" onSubmit={submit} noValidate>
-      <div className="card__grid">
+      {title && <h2 className="card__title">{title}</h2>}
+      <div className="card__grid card__grid--2">
         <div className="form-field">
           <Input
             label="Nombre"
+            required
             placeholder="Ej: Laura"
             error={errors.firstName?.message}
             {...register('firstName')}
@@ -87,7 +99,8 @@ export function CustomerForm({
 
         <div className="form-field">
           <Input
-            label="Apellido (opcional)"
+            label="Apellido"
+            optional
             placeholder="Ej: Gómez"
             error={errors.lastName?.message}
             {...register('lastName')}
@@ -114,6 +127,7 @@ export function CustomerForm({
 
         {/* Factory: read-only when fixed by the context (immutable, RNF-3). */}
         {lockedFactoryId ? (
+          !hideLockedFactory && (
           <div className="form-field--full">
             <label className="form-field__label" htmlFor="factoryId">
               Fábrica
@@ -131,11 +145,12 @@ export function CustomerForm({
               disabled
             />
           </div>
+          )
         ) : (
           <div className="form-field--full">
-            <label className="form-field__label" htmlFor="factoryId">
+            <FieldLabel htmlFor="factoryId" required>
               Fábrica
-            </label>
+            </FieldLabel>
             <Controller
               control={control}
               name="factoryId"

@@ -1,0 +1,9 @@
+type: object
+required: [name, quality]
+properties:
+  name:
+    type: string
+    maxLength: 60
+  quality:
+    type: string
+    maxLength: 60

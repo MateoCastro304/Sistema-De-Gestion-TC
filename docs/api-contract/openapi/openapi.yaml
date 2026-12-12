@@ -1,0 +1,176 @@
+openapi: 3.0.3
+
+info:
+  title: Torneria Castro API
+  version: 0.3.0
+  description: |
+    Resumen del contrato de la API de **Castro Tornería S.R.L.** al cierre del Sprint 3.
+
+    > **Fuente de verdad:** `docs/api-contract/API_CONTRACT_SPRINT_3.md`. Ante
+    > cualquier diferencia, manda el `.md`, que tiene además las reglas de negocio.
+
+    **Autenticación:** todo salvo `/auth/login`, `/auth/refresh`, `/auth/logout` y
+    `/health/db` requiere `Authorization: Bearer <accessToken>`. La descripción de
+    cada operación indica el rol; "`AT` o `EC`" significa que alcanza con uno.
+
+    **Para probar desde acá:** elegí el server `http://localhost/api`, ejecutá
+    `POST /auth/login` y pegá el `accessToken` en **Authorize**.
+
+    **Convenciones:** JSON en `camelCase`. Fechas y horas ISO 8601 en UTC; fechas
+    de calendario `AAAA-MM-DD`. Montos con hasta dos decimales. Opcionales vacíos
+    en `null` (los proveedores los omiten). Colección paginada:
+    `{ items, total, page, limit }`; no paginada: `{ items }`. Errores con el
+    esquema `Error`; cualquier endpoint puede responder `500 INTERNAL_SERVER_ERROR`.
+  license:
+    name: UNLICENSED
+  contact:
+    name: Dropouts
+    email: dropouts@gmail.com
+
+servers:
+  - url: http://localhost/api
+    description: Desarrollo, a través de nginx (necesario para la cookie de sesión).
+  - url: http://localhost:3000
+    description: Desarrollo, backend directo (sin `/auth/refresh` ni `/auth/logout`).
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Sesión
+    description: Iniciar, renovar y cerrar sesión, y cambiar la contraseña (§3.1).
+  - name: Sistema
+    description: Estado del servicio.
+  - name: Empleados
+    description: Personal de la empresa (§3.2).
+  - name: Usuarios
+    description: Cuentas de acceso y roles (§3.3).
+  - name: Tipos de proceso
+    description: Procesos del taller y su historial de precios (§3.4).
+  - name: Tipo de cambio
+    description: Cotización del dólar (§3.5).
+  - name: Materiales
+    description: Catálogo de materiales (§3.6).
+  - name: Proveedores
+    description: Proveedores de material, tercerizados, pintura y repuestos (§3.7).
+  - name: Rubros
+    description: Rubros de las fábricas (§3.8).
+  - name: Fábricas
+    description: Fábricas cliente (§3.9).
+  - name: Encargados
+    description: Encargados de las fábricas (§3.10).
+  - name: Solicitudes
+    description: Solicitudes de cotización (§3.11).
+  - name: Archivos
+    description: Subida por URL firmada de S3, vistas previas y descarga (§3.15).
+  - name: Cotizaciones
+    description: Borrador, emisión y consulta de cotizaciones (§3.12).
+  - name: Ítems y piezas
+    description: Ítems de la cotización y piezas de las fábricas (§3.13).
+  - name: Condiciones comerciales
+    description: Condición de pago, descuentos y seña (§3.14).
+
+paths:
+  /auth/login:
+    $ref: './paths/auth@login.yaml'
+  /auth/refresh:
+    $ref: './paths/auth@refresh.yaml'
+  /auth/logout:
+    $ref: './paths/auth@logout.yaml'
+  /auth/change-password:
+    $ref: './paths/auth@change-password.yaml'
+  /health/db:
+    $ref: './paths/health@db.yaml'
+
+  /employees:
+    $ref: './paths/employees.yaml'
+  /employees/{employeeId}:
+    $ref: './paths/employees@{employeeId}.yaml'
+  /users:
+    $ref: './paths/users.yaml'
+  /users/{userId}:
+    $ref: './paths/users@{userId}.yaml'
+  /process-types:
+    $ref: './paths/process-types.yaml'
+  /process-types/{processTypeId}:
+    $ref: './paths/process-types@{processTypeId}.yaml'
+  /process-types/{processTypeId}/history:
+    $ref: './paths/process-types@{processTypeId}@history.yaml'
+  /exchange-rate:
+    $ref: './paths/exchange-rate.yaml'
+  /materials:
+    $ref: './paths/materials.yaml'
+  /materials/names:
+    $ref: './paths/materials@names.yaml'
+
+  /suppliers:
+    $ref: './paths/suppliers.yaml'
+  /suppliers/{supplierId}:
+    $ref: './paths/suppliers@{supplierId}.yaml'
+  /categories:
+    $ref: './paths/categories.yaml'
+  /categories/{categoryId}:
+    $ref: './paths/categories@{categoryId}.yaml'
+  /categories/{categoryId}/restore:
+    $ref: './paths/categories@{categoryId}@restore.yaml'
+  /factories:
+    $ref: './paths/factories.yaml'
+  /factories/{factoryId}:
+    $ref: './paths/factories@{factoryId}.yaml'
+  /factories/{factoryId}/deactivate:
+    $ref: './paths/factories@{factoryId}@deactivate.yaml'
+  /managers:
+    $ref: './paths/managers.yaml'
+  /factories/{factoryId}/managers:
+    $ref: './paths/factories@{factoryId}@managers.yaml'
+  /factories/{factoryId}/managers/{managerId}:
+    $ref: './paths/factories@{factoryId}@managers@{managerId}.yaml'
+  /factories/{factoryId}/managers/{managerId}/deactivate:
+    $ref: './paths/factories@{factoryId}@managers@{managerId}@deactivate.yaml'
+  /factories/{factoryId}/managers/{managerId}/restore:
+    $ref: './paths/factories@{factoryId}@managers@{managerId}@restore.yaml'
+
+  /quotation-requests:
+    $ref: './paths/quotation-requests.yaml'
+  /quotation-requests/{requestId}:
+    $ref: './paths/quotation-requests@{requestId}.yaml'
+  /quotation-assignees:
+    $ref: './paths/quotation-assignees.yaml'
+  /quotation-requests/{requestId}/documents:
+    $ref: './paths/quotation-requests@{requestId}@documents.yaml'
+  /quotation-requests/{requestId}/documents/{fileId}/confirm:
+    $ref: './paths/quotation-requests@{requestId}@documents@{fileId}@confirm.yaml'
+  /files/{fileId}:
+    $ref: './paths/files@{fileId}.yaml'
+  /files/{fileId}/preview:
+    $ref: './paths/files@{fileId}@preview.yaml'
+  /files/{fileId}/printable:
+    $ref: './paths/files@{fileId}@printable.yaml'
+  /files/{fileId}/download:
+    $ref: './paths/files@{fileId}@download.yaml'
+
+  /quotations:
+    $ref: './paths/quotations.yaml'
+  /quotations/{quotationId}:
+    $ref: './paths/quotations@{quotationId}.yaml'
+  /quotations/{quotationId}/issue:
+    $ref: './paths/quotations@{quotationId}@issue.yaml'
+  /quotation-responsibles:
+    $ref: './paths/quotation-responsibles.yaml'
+  /factories/{factoryId}/parts:
+    $ref: './paths/factories@{factoryId}@parts.yaml'
+  /factories/{factoryId}/parts/without-drawing:
+    $ref: './paths/factories@{factoryId}@parts@without-drawing.yaml'
+  /quotations/{quotationId}/items:
+    $ref: './paths/quotations@{quotationId}@items.yaml'
+  /quotations/{quotationId}/items/{itemId}:
+    $ref: './paths/quotations@{quotationId}@items@{itemId}.yaml'
+  /quotations/{quotationId}/commercial-conditions:
+    $ref: './paths/quotations@{quotationId}@commercial-conditions.yaml'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './components/securitySchemes/BearerAuth.yaml'
+    refreshCookie:
+      $ref: './components/securitySchemes/RefreshCookie.yaml'

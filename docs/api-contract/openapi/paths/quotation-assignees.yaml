@@ -1,0 +1,16 @@
+get:
+  summary: Consultar los Encargados de Cotización asignables
+  description: 'Rol: `ERP` o `EC`. Usuarios activos con rol `EC`. No paginado.'
+  operationId: listQuotationAssignees
+  tags: [Solicitudes]
+  responses:
+    '200':
+      description: Encargados de Cotización activos.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/PersonList.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'

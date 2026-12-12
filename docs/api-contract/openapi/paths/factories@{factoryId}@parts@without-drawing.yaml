@@ -1,0 +1,26 @@
+parameters:
+  - $ref: '../components/parameters/FactoryId.yaml'
+get:
+  summary: Consultar piezas sin plano
+  description: 'Rol: `EC`. No paginado.'
+  operationId: listPartsWithoutDrawing
+  tags: [Ítems y piezas]
+  responses:
+    '200':
+      description: Piezas sin plano y el próximo código interno.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/PartsWithoutDrawing.yaml'
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`FACTORY_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

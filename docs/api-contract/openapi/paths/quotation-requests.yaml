@@ -1,0 +1,52 @@
+post:
+  summary: Registrar solicitud de cotización
+  description: 'Rol: `ERP`. Nace sin documentación: los archivos se suben después con `…/documents`.'
+  operationId: createQuotationRequest
+  tags: [Solicitudes]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/QuotationRequestCreate.yaml'
+  responses:
+    '201':
+      description: Solicitud registrada.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/QuotationRequest.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '422':
+      description: '`REQUESTER_INACTIVE` o `ASSIGNEE_NOT_AVAILABLE`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+get:
+  summary: Consultar solicitudes
+  description: 'Rol: `ERP` o `EC`. Por número, descendente.'
+  operationId: listQuotationRequests
+  tags: [Solicitudes]
+  parameters:
+    - $ref: '../components/parameters/Page.yaml'
+    - $ref: '../components/parameters/Limit.yaml'
+    - $ref: '../components/parameters/Search.yaml'
+  responses:
+    '200':
+      description: Página de solicitudes.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/QuotationRequestList.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
