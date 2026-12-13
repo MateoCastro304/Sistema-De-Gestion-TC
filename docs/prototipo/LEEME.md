@@ -1,12 +1,26 @@
-# Prototipo · Castro Tornería (versión 3.3, igual a la app)
+# Prototipo · Castro Tornería (versión 4.0, Sprint 4)
 
-Esta es la única versión del prototipo en el repo. Las anteriores (V3, V3.1 y 3.2) se borraron para que no se mezclen.
+Esta es la única versión del prototipo en el repo. Las anteriores (V3, V3.1, 3.2 y 3.3) se borraron para que no se mezclen.
 
 La versión 3.3 deja el prototipo igual a la app (`frontend/`) al cierre del Sprint 3, en lo visual y en el comportamiento, para arrancar el próximo sprint desde ahí. Las pantallas que todavía no están en la app (Consultar cotizaciones, detalle de la solicitud, detalle de la cotización y emitir) siguen como estaban.
 
+## Qué suma la 4.0 (Sprint 4)
+
+Parte de la 3.3 (igual a la app al cierre del Sprint 3) y agrega las HU del DTC Sprint 4, con el mismo diseño de la app:
+
+- **CU-15 Consultar cotizaciones**: listado con la estructura de la app y filtros por cliente, fábrica, plano o código, estado, responsable, descripción y fechas (rango inválido).
+- **CU-67 Consultar solicitudes**: «Sólo las asignadas a mí» y aviso de ofertas vencidas (los dos *a confirmar*); detalle con documentación agrupada, cotizaciones, historial y acciones por rol.
+- **CU-62 Desestimar solicitud**: motivo obligatorio, advertencia de borradores, bloqueo por cotizaciones vigentes o adjudicadas.
+- **CU-14.2 Componentes de conjunto**: tipos Conjunto y Reparación, paso «Componentes», cantidad por conjunto y efectiva, costos en todos los niveles.
+- **CU-16 / CU-17 Historial de la pieza y usar como base**: desde la carga del ítem.
+- **CU-20 Informe de cotización**: opciones de detalle y vista del PDF con el formato de Tornería Castro.
+- **CU-23 Orden de compra**: formal o informal, adjudicación total o parcial, precio pactado y órdenes de trabajo.
+- **CU-19 / CU-29 Órdenes de trabajo**: menú «Taller» (Jefe de Taller y Encargado de Recepción), indicadores, filtros, demoradas y detalle sin datos económicos.
+- **CU-22 Vencimiento de ofertas**: en la barra "Prototipo", **Fecha › Avanzar un día** corre los controles diarios (vencimiento y demoradas). **Simular › Falla al guardar** prueba los escenarios de error.
+
 ## Cómo verlo
 
-Abrí **`Castro Torneria - Prototipo (un solo archivo) V3.3.html`** con doble clic. Trae todo adentro (código, fotos, fuente y librerías).
+Abrí **`Castro Torneria - Prototipo (un solo archivo) V4.0.html`** con doble clic. Trae todo adentro (código, fotos, fuente y librerías).
 
 - Para ingresar: en la pantalla de ingreso, «Solo prototipo · Ingresar con roles» (elegí uno o varios roles), o en la barra oscura "Prototipo" **Sesión › Ingresar como…**. Contraseña de todos: **Castro1977**.
 - La barra "Prototipo" también simula estados de listados, 404/Error, sesión expirada, "Sin EC activos" y "API del dólar caída".
