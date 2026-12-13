@@ -253,6 +253,85 @@ async function main(): Promise<void> {
   );
 
   await seedUsers();
+  await seedQuoting();
+}
+
+/**
+ * 5 solicitudes de cotizacion: una con dos cotizaciones en borrador, tres con una cotizacion
+ * en borrador y una sin cotizaciones todavia. Las cotizaciones no tienen items (totales en 0).
+ * Idempotente: si ya hay solicitudes no hace nada. Requiere el seed minimo (estados) y los usuarios.
+ */
+async function seedQuoting(): Promise<void> {
+  if ((await prisma.quoteRequest.count()) > 0) {
+    console.log('Solicitudes -> ya existian, no se cargan de nuevo');
+    return;
+  }
+
+  const statuses = await prisma.status.findMany({ where: { scope: { in: ['QUOTE_REQUEST', 'QUOTE'] } } });
+  const statusId = (scope: string, name: string): number => {
+    const found = statuses.find((s) => s.scope === scope && s.name === name);
+    if (!found) throw new Error(`Falta el estado ${scope}/${name}: correr antes "npx prisma db seed".`);
+    return found.id;
+  };
+  const [reception, quoter] = await Promise.all([
+    prisma.user.findUnique({ where: { username: 'recepcion' } }),
+    prisma.user.findUnique({ where: { username: 'cotizacion' } }),
+  ]);
+  if (!reception || !quoter) throw new Error('Faltan los usuarios recepcion y cotizacion.');
+
+  const today = new Date();
+  const daysAgo = (days: number): Date => new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - days));
+
+  const REQUESTS: { factoryCuitBase: string; reference: string | null; description: string; daysAgo: number; drafts: number }[] = [
+    { factoryCuitBase: '3071234001', reference: 'OC-4521', description: 'Ejes de transmisión y bujes de bronce para línea de corte', daysAgo: 9, drafts: 2 },
+    { factoryCuitBase: '3071234002', reference: 'PED-118', description: 'Mecanizado de bridas de acero SAE 1045', daysAgo: 6, drafts: 1 },
+    { factoryCuitBase: '3071234003', reference: null, description: 'Piñones y poleas para cosechadora', daysAgo: 4, drafts: 1 },
+    { factoryCuitBase: '3071234004', reference: 'REQ-77', description: 'Conectores roscados con tratamiento térmico', daysAgo: 2, drafts: 1 },
+    { factoryCuitBase: '3071234009', reference: 'LS-2026-31', description: 'Rodillos de acero inoxidable para envasadora', daysAgo: 0, drafts: 0 },
+  ];
+
+  let number = ((await prisma.quoteRequest.aggregate({ _max: { number: true } }))._max.number ?? 0) + 1;
+  let quotesCreated = 0;
+  for (const req of REQUESTS) {
+    const factory = await prisma.factory.findUnique({ where: { cuit: cuitDigits(req.factoryCuitBase) } });
+    const customer = factory && (await prisma.customer.findFirst({ where: { factoryId: factory.id }, orderBy: { id: 'asc' } }));
+    if (!factory || !customer) throw new Error(`Falta la fabrica con CUIT base ${req.factoryCuitBase}.`);
+
+    const request = await prisma.quoteRequest.create({
+      data: {
+        number: number++,
+        statusId: statusId('QUOTE_REQUEST', req.drafts > 0 ? 'IN_QUOTATION' : 'PENDING'),
+        managerFactoryId: factory.id,
+        managerCustomerId: customer.id,
+        assignedUserId: quoter.id,
+        createdByUserId: reception.id,
+        requestDate: daysAgo(req.daysAgo),
+        customerReference: req.reference,
+        description: req.description,
+        descriptionKey: req.description
+          .normalize('NFD')
+          .replace(/[̀-ͯ]/g, '')
+          .toLowerCase(),
+        lastQuoteSequence: req.drafts,
+      },
+    });
+
+    for (let sequence = 1; sequence <= req.drafts; sequence++) {
+      await prisma.quote.create({
+        data: {
+          quoteRequestId: request.id,
+          sequence,
+          statusId: statusId('QUOTE', 'DRAFT'),
+          responsibleUserId: quoter.id,
+          currency: sequence === 1 ? 'ARS' : 'USD',
+          exchangeRate: sequence === 1 ? '1.00' : '1200.00',
+          validityDays: 15,
+        },
+      });
+      quotesCreated++;
+    }
+  }
+  console.log(`Solicitudes -> creadas: ${REQUESTS.length}, cotizaciones en borrador: ${quotesCreated}`);
 }
 
 /** Un usuario por rol. Ver `DEV_USERS` para los nombres de usuario. */

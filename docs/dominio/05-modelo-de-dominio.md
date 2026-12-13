@@ -1,472 +1,543 @@
-# 05 · Modelo de dominio (diagrama de clases)
+# 05 · Modelo de dominio (diagramas de clases)
 
-> Fuente: Modelo de Dominio V1.3.
-> **No se especifican tipos de datos.** Los tipos los define `schema.prisma` y se documentan en `08-erd.md`.
+> Fuente: Modelo de Dominio V1.4 (§1, dividido por funcionalidad). Los diagramas son los del documento V1.4 (código Mermaid en `Workspace/Diagramas/md*.mmd`).
+> **No se especifican tipos de datos.** Los tipos los define `schema.prisma`.
+> Cada diagrama muestra solo las clases de su funcionalidad y los atributos y responsabilidades esenciales; una clase que aparece en varios diagramas es la misma. En cada relación, «Cambio» señala lo que difiere de la versión 1.3.
 
 ---
 
-## 1. Diagrama completo
+El modelo del dominio se presenta dividido por funcionalidad. Cada diagrama muestra sólo las clases que intervienen en esa funcionalidad y, de ellas, los atributos y responsabilidades esenciales para entender sus relaciones; una clase que aparece en varios diagramas es la misma, vista desde otro aspecto, y sus atributos completos son la unión de lo que muestran.
+Las multiplicidades codifican reglas del negocio y se leen desde cada extremo: «ItemCotizacion 1..* → 1 Pieza» significa que cada ítem cotiza una pieza y que una pieza se cotiza en uno o más ítems. El rombo lleno (composición) indica que la parte no existe fuera del todo y se elimina con él; la flecha indica qué clase conoce a la otra. En cada relación se indica, con «Cambio», lo que difiere de la versión 1.3.
+
+## 1. Clientes y solicitudes de cotización
 
 ```mermaid
 classDiagram
-    direction LR
-
-    namespace EntradaComercial {
-        class FabricaCliente {
-            -nombre
-            -cuit
-            -direccion
-            -condicionPago
-            -codigoFabrica
-        }
-        class Rubro {
-            -nombre
-            -descripcion
-        }
-        class EncargadoCliente {
-            -nombre
-            -apellido
-            -mail
-            -telefono
-        }
-        class SolicitudCotizacion {
-            -nroSolicitud
-            -fechaSolicitud
-            -descripcion
-            -numeroPedidoCliente
-            -fechaDesestimacion
-            -motivoDesestimacion
-            +new()
-            +agregarCotizacion()
-            +quitarCotizacion()
-            +evaluarCierre()
-            +desestimar()
-        }
-        class EstadoSolicitud {
-            -nombre
-        }
-        class Documento {
-            -tipoDocumento
-            -nombreArchivo
-            -ubicacion
-        }
-    }
-
-    namespace Cotizaciones {
-        class Cotizacion {
-            -nroCotizacion
-            -fechaCotizacion
-            -fechaVtoOferta
-            -plazoValidez
-            -moneda
-            -precioDolar
-            -condicionPago
-            -porcSeña
-            -precioFinal
-            -observaciones
-            -nroOrdenCompra
-            -fechaOrdenCompra
-            -ordenCompraPdf
-            -observacionesOC
-            +new()
-            +guardarBorrador()
-            +eliminarBorrador()
-            +emitir()
-            +calcularFechaVto()
-            +calcularPrecioFinal()
-            +calcularSeña()
-            +controlarFechaValidez()
-            +estaVigente()
-            +marcarVencido()
-            +adjudicar()
-            +estaAdjudicado()
-        }
-        class EstadoCotizacion {
-            -nombre
-        }
-        class ItemCotizacion {
-            -orden
-            -descripcion
-            -cantidad
-            -cantidadPorConjunto
-            -plazoEntrega
-            -precioUnitario
-            -precioPactado
-            -estaAdjudicado
-            +calcularCantidadEfectiva()
-            +calcularCostoLote()
-            +calcularCostoPorUnidad()
-            +calcularCostoTotal()
-            +calcularPrecio()
-            +marcarAdjudicado()
-            +crearOrdenDeTrabajo()
-        }
-        class TipoItem {
-            -nombre
-            +new()
-        }
-        class Descuento {
-            -porcentaje
-            -motivo
-        }
-        class HistorialCambio {
-            -fechaHoraCambio
-            -valorAnterior
-            -valorActual
-        }
-    }
-
-    namespace PiezaYMaterial {
-        class Pieza {
-            -idPieza
-            -numeroPlano
-            -revision
-            -variante
-            -codigoInterno
-            -nombre
-        }
-        class Material {
-            -nombre
-            -calidad
-        }
-        class CompraDeMaterial {
-            -ambito
-            -presentacion
-            -unidadMedida
-            -cantidadMaterial
-            -precioXUnidad
-        }
-        class Repuesto {
-            -ambito
-            -nombre
-            -descripcion
-            -cantidadPorUnidad
-            -precio
-            +new()
-            +calcularCostoPorUnidad()
-        }
-    }
-
-    namespace ProcesosPlanificados {
-        class ProcesoPlanificado {
-            <<abstract>>
-            -orden
-            -descripcion
-            +new()
-            +calcularCostoEstimado()
-        }
-        class ProcesoPropio {
-            -horasPorUnidad
-            -precioHora
-            +new()
-            +calcularCostoEstimado()
-        }
-        class ProcesoTercerizado {
-            -nombre
-            -costoTotalServicio
-            +calcularCostoEstimado()
-        }
-        class Pintado {
-            -cantidadLitros
-            -costoXLitro
-            -horasPintadoPorUnidad
-            -precioHora
-            +calcularCostoEstimado()
-        }
-        class TipoProceso {
-            -nombre
-            -descripcion
-            -precioHoraBasePesos
-            -precioHoraBaseUSD
-            +new()
-            +calcularPrecioUSD()
-        }
-    }
-
-    namespace Produccion {
-        class OrdenDeTrabajo {
-            -fechaEntregaPactada
-            -estaDemorado
-            -motivoCancelacion
-            -observaciones
-            +new()
-            +calcularFechaEntregaPactada()
-            +comprarMaterial()
-            +registrarContratacion()
-            +recibirMaterial()
-            +construir()
-            +generarHojaDeRuta()
-            +registrarHojaDeRuta()
-            +finalizar()
-            +entregar()
-            +facturar()
-            +cancelar()
-            +verificarDemora()
-            +marcarDemorado()
-        }
-        class EstadoOT {
-            -nombre
-        }
-        class EjecucionProceso {
-            <<abstract>>
-            -observaciones
-            +calcularCostoReal()
-            +calcularDesvio()
-        }
-        class EjecucionPropio {
-            -cantHorasReales
-            -precioHoraReal
-            +calcularCostoReal()
-            +calcularDesvio()
-        }
-        class EjecucionTercerizado {
-            -costoRealServicio
-            +calcularCostoReal()
-            +calcularDesvio()
-        }
-        class EjecucionPintado {
-            -cantHorasReales
-            -cantidadLitrosReal
-            -costoPorLitroReal
-            -precioHoraReal
-            +calcularCostoReal()
-            +calcularDesvio()
-        }
-        class Remito {
-            -numero
-            -fechaEntrega
-        }
-        class Factura {
-            -numero
-            -fechaFactura
-            -montoFinal
-        }
-    }
-
-    namespace ProveedoresPersonalAcceso {
-        class Proveedor {
-            -nombre
-            -descripcion
-            -direccion
-            -mail
-            -telefono
-            -observaciones
-        }
-        class TipoProveedor {
-            -tipo
-            -descripcion
-        }
-        class Empleado {
-            -nombre
-            -apellido
-            -activo
-        }
-        class Usuario {
-            -nombre
-            -contraseña
-            -activo
-            +validarContrasenia()
-        }
-        class Rol {
-            -rol
-            -descripcion
-        }
-        class Sesion {
-            -fechaHoraInicio
-            -fechaHoraFin
-            +estaActiva()
-        }
-    }
-
-    %% Entrada comercial
-    FabricaCliente --> "1..*" EncargadoCliente : encargados
-    FabricaCliente --> "1" Rubro : rubro
-    EncargadoCliente --> "1..*" SolicitudCotizacion : solicitudes
-    SolicitudCotizacion --> "1" EstadoSolicitud : estado
-    SolicitudCotizacion --> "0..*" Cotizacion : cotizaciones
-    SolicitudCotizacion --> "0..*" Documento : documentacion
-    SolicitudCotizacion --> "1" Usuario : encargadoAsignado
-    SolicitudCotizacion --> "0..1" Usuario : responsableDesestimacion
-
-    %% Cotización
-    Cotizacion --> "1" EstadoCotizacion : estado
-    Cotizacion --> "1" Usuario : responsable
-    Cotizacion --> "0..1" Descuento : descuentoGeneral
-    Cotizacion o-- "1..*" ItemCotizacion : itemsCotizacion
-    ItemCotizacion *-- "0..*" ItemCotizacion : piezasHijas
-    ItemCotizacion --> "1" TipoItem : tipoItem
-    ItemCotizacion --> "0..1" Descuento : descuentoItem
-    ItemCotizacion --> "0..*" HistorialCambio : historialNegociacion
-    ItemCotizacion --> "0..*" Documento : documentos
-    Pieza --> "0..*" ItemCotizacion : cotizaciones
-    Pieza --> "1" FabricaCliente : fabrica
-    HistorialCambio --> "1" Usuario : responsable
-
-    %% Material y repuestos
-    ItemCotizacion --> "0..1" CompraDeMaterial : materialCotizado
-    ItemCotizacion --> "0..*" Repuesto : repuestos
-    Material --> "0..*" CompraDeMaterial : compras
-    CompraDeMaterial --> "1" Proveedor : proveedorMaterial
-    Repuesto --> "1" Proveedor : proveedorRepuesto
-
-    %% Procesos planificados
-    ItemCotizacion --> "0..*" ProcesoPlanificado : procesos
-    ProcesoPlanificado <|-- ProcesoPropio
-    ProcesoPlanificado <|-- ProcesoTercerizado
-    ProcesoPlanificado <|-- Pintado
-    ProcesoPropio --> "1" TipoProceso : tipo
-    ProcesoTercerizado --> "1" Proveedor : proveedorProceso
-    Pintado --> "1" Proveedor : proveedorPintura
-
-    %% Producción
-    OrdenDeTrabajo --> "1" ItemCotizacion : itemAdjudicado
-    OrdenDeTrabajo --> "1" EstadoOT : estado
-    OrdenDeTrabajo --> "0..1" CompraDeMaterial : materialComprado
-    OrdenDeTrabajo --> "0..*" Repuesto : repuestosReales
-    OrdenDeTrabajo --> "0..*" ProcesoPlanificado : procAgregados
-    OrdenDeTrabajo --> "0..*" EjecucionProceso : registroProcesos
-    OrdenDeTrabajo --> "0..*" HistorialCambio : historialPieza
-    Remito --> "1" OrdenDeTrabajo : ordenTrabajo
-    Factura --> "1" OrdenDeTrabajo : ordenTrabajo
-    ProcesoPlanificado --> "0..1" EjecucionProceso : ejecucion
-    EjecucionProceso <|-- EjecucionPropio
-    EjecucionProceso <|-- EjecucionTercerizado
-    EjecucionProceso <|-- EjecucionPintado
-    EjecucionPropio --> "1" TipoProceso : tipo
-    EjecucionPropio --> "1" Empleado : responsable
-    EjecucionTercerizado --> "1" Proveedor : proveedorProcesoReal
-    EjecucionPintado --> "1" Proveedor : proveedorPinturaReal
-
-    %% Proveedores, personal y acceso
-    Proveedor --> "1" TipoProveedor : tipo
-    Usuario --> "1" Empleado : empleado
-    Usuario --> "1..*" Rol : roles
-    Sesion --> "1" Usuario : usuario
+direction LR
+class Rubro {
+  nombre
+}
+class FabricaCliente {
+  codigoFabrica
+  nombre
+  condicionPago
+  darDeBaja()
+}
+class EncargadoCliente {
+  nombre
+  apellido
+  mail
+  telefono
+}
+class SolicitudCotizacion {
+  numero
+  fechaSolicitud
+  pedidoCliente
+  descripcion
+  agregarCotizacion()
+  evaluarCierre()
+  desestimar(motivo)
+  reasignar(encargado)
+}
+class Documento {
+  tipoDocumento
+  nombreArchivo
+}
+class Usuario
+class Cotizacion
+FabricaCliente "0..*" --> "1" Rubro : rubro
+FabricaCliente "1" *-- "0..*" EncargadoCliente : encargados
+SolicitudCotizacion "0..*" --> "1" EncargadoCliente : solicitante
+SolicitudCotizacion "1" *-- "0..*" Documento : documentacion
+SolicitudCotizacion "0..*" --> "1" Usuario : encargadoAsignado
+SolicitudCotizacion "1" --> "0..*" Cotizacion : cotizaciones
 ```
 
-### 1.1 Valores de dominio (catálogos cerrados)
+**Clases**
+
+FabricaCliente concentra los datos comerciales de la fábrica (código, CUIT, condición de pago) y su baja da de baja a sus encargados (RN01, RN02). EncargadoCliente es la persona que pide cotizaciones; un particular se registra como encargado de una fábrica de rubro «Particular». SolicitudCotizacion representa el pedido que llega por mail o WhatsApp antes de que exista un presupuesto: es la entrada administrativa que cierra «el abismo» (ningún trabajo entra a producción sin registro, RN03), lleva el número correlativo del que derivan los de sus cotizaciones y evalúa su propio cierre (RN45). Documento es cada archivo recibido con la solicitud.
+
+**Relaciones**
+
+- FabricaCliente 0..* → 1 Rubro. Toda fábrica pertenece a un único rubro, que el reporte anual de facturación usa para agrupar (CU-50); un rubro puede no tener fábricas todavía. Sin cambios.
+- FabricaCliente 1 ◆ 0..* EncargadoCliente. Un encargado sólo existe como contacto de su fábrica y se da de baja con ella (RN01), por eso es composición. Cambio: el mínimo pasa de 1 a 0, porque la fábrica se registra antes que sus encargados (CU-58 y luego CU-1).
+- SolicitudCotizacion 0..* → 1 EncargadoCliente (solicitante). Cada solicitud la pide un encargado concreto (RN01), del que se toman el correo y el teléfono para enviar el informe. Cambio: en la versión 1.3 la relación se leía «Cliente 1..* Solicitud», lo que impedía registrar un encargado que todavía no pidió nada.
+- SolicitudCotizacion 1 ◆ 0..* Documento. Los archivos llegan con la solicitud y sólo tienen sentido dentro de ella; la documentación es opcional (RN03). Los ítems de cotización los referencian sin poseerlos (funcionalidad 2). Sin cambios.
+- SolicitudCotizacion 0..* → 1 Usuario (encargadoAsignado). La solicitud entra en la cola de trabajo de un encargado de cotización (RN48). Cambio: se agrega la responsabilidad reasignar(), porque el vínculo puede cambiar mientras la solicitud está abierta (CU-68).
+- SolicitudCotizacion 1 → 0..* Cotizacion. Una solicitud puede repartirse en varias cotizaciones elaboradas en paralelo o recibir una recotización (RN05); mientras está pendiente no tiene ninguna. Es asociación y no composición porque la cotización tiene identidad, historial y orden de compra propios. Sin cambios.
+- Estado de la solicitud. La solicitud conoce su historial de estados mediante CambioEstado (funcionalidad 5). Cambio: la clase EstadoSolicitud se unifica en Estado, y los datos de la desestimación (fecha, motivo y responsable) pasan al CambioEstado que la registra.
+
+---
+
+## 2. Cotización y composición del ítem
+
+```mermaid
+classDiagram
+direction LR
+class Cotizacion {
+  numero
+  moneda
+  valorDolar
+  plazoValidez
+  fechaEmision
+  fechaVencimiento
+  condicionPago
+  porcentajeSena
+  emitir()
+  reEmitir()
+  calcularPrecioFinal()
+}
+class ItemCotizacion {
+  tipo: TipoItem
+  cantidad
+  cantidadPorConjunto
+  plazoEntrega
+  calcularCantidadEfectiva()
+  calcularCostoTotal()
+}
+class TipoItem {
+  <<enumeration>>
+  PiezaIndividual
+  Conjunto
+  Reparacion
+}
+class Pieza {
+  numeroPlano
+  revision
+  variante
+  codigoInterno
+  nombre
+}
+class Descuento {
+  porcentaje
+  motivo
+}
+class CompraDeMaterial {
+  ambito
+  presentacion
+  unidadMedida
+  cantidad
+  precioUnitario
+}
+class ProcesoPlanificado {
+  <<abstract>>
+  orden
+  descripcion
+  calcularCostoEstimado()
+}
+class ProcesoPropio {
+  horasPorUnidad
+  costoHora
+}
+class Pintado {
+  litros
+  precioLitro
+  horasPintadoPorUnidad
+}
+class ProcesoTercerizado {
+  nombre
+  costoTotal
+}
+class Repuesto {
+  descripcion
+  cantidadPorUnidad
+  precioUnitario
+}
+class Material {
+  nombre
+  calidad
+}
+class TipoProceso
+class Proveedor
+class FabricaCliente
+class Documento
+class Usuario
+Cotizacion "1" *-- "0..*" ItemCotizacion : items
+ItemCotizacion "1" *-- "0..*" ItemCotizacion : piezasHijas
+ItemCotizacion "1..*" --> "1" Pieza : pieza
+Pieza "0..*" --> "1" FabricaCliente : fabrica
+ItemCotizacion "0..*" --> "0..*" Documento : documentos
+Cotizacion "1" *-- "0..1" Descuento : descuentoGeneral
+ItemCotizacion "1" *-- "0..1" Descuento : descuentoItem
+ItemCotizacion "1" *-- "0..1" CompraDeMaterial : materialCotizado
+CompraDeMaterial "0..*" --> "1" Material : material
+CompraDeMaterial "0..*" --> "1" Proveedor : proveedor
+ItemCotizacion "1" *-- "0..*" ProcesoPlanificado : procesos
+ProcesoPlanificado <|-- ProcesoPropio
+ProcesoPlanificado <|-- Pintado
+ProcesoPlanificado <|-- ProcesoTercerizado
+ProcesoPropio "0..*" --> "1" TipoProceso : tipo
+Pintado "0..*" --> "1" Proveedor : proveedorPintura
+ProcesoTercerizado "0..*" --> "1" Proveedor : proveedor
+ItemCotizacion "1" *-- "0..*" Repuesto : repuestos
+Repuesto "0..*" --> "1" Proveedor : proveedor
+Cotizacion "0..*" --> "1" Usuario : responsable
+Cotizacion "0..1" --> "0..1" Cotizacion : antecedente
+ItemCotizacion ..> TipoItem
+```
+
+**Clases**
+
+Cotizacion es la oferta formal: agrupa los datos generales (moneda única, valor del dólar, plazo de validez, fechas de emisión y vencimiento, condición de pago y seña), calcula el precio final y controla su vigencia (RN25 a RN31). ItemCotizacion es la clase nuclear: la línea que se presupuesta y que, si se adjudica, se fabrica; calcula su cantidad efectiva y su costo total separando costos de lote y por unidad (RN23, RN24, RN46). Pieza es la identidad de lo que se fabrica para una fábrica (plano, revisión, variante o código interno, RN06, RN07). CompraDeMaterial representa una compra de material: en este diagrama, la estimada al cotizar (ámbito cotizado); en la funcionalidad 3, la real. ProcesoPlanificado y sus subclases capturan las tres formas de costear un proceso.
+
+**Relaciones**
+
+- Cotizacion 1 ◆ 0..* ItemCotizacion (items). Un ítem no existe fuera de su cotización (RN09). Cambio: en la versión 1.3 figuraba como agregación con 1..*; se corrige a composición, que es lo que la propia argumentación describía, y el mínimo pasa a 0 porque un borrador puede quedar momentáneamente sin ítems (CU-14, A6). Emitir con al menos un ítem lo controla la emisión (CU-14, A13).
+- ItemCotizacion 1 ◆ 0..* ItemCotizacion (piezasHijas). Composición reflexiva que resuelve conjuntos y reparaciones de cualquier profundidad (RN11, RN24); se desarrolla más abajo. Sin cambios.
+- ItemCotizacion 1..* → 1 Pieza. Cada ítem cotiza una única pieza, y una pieza existe mientras al menos un ítem la use: se registra al confirmar el primero y se elimina con el último (RN47). Esta relación es la que hace posible la consulta de antecedentes por número de plano (CU-16). Cambio: la argumentación de la versión 1.3 decía 0..*; se unifica en 1..*, como indicaba su historial de cambios y RN47.
+- Pieza 0..* → 1 FabricaCliente. La identidad de la pieza es única dentro de su fábrica (RN06), y el código interno se forma con el código de la fábrica. Sin cambios.
+- ItemCotizacion 0..* → 0..* Documento. Cada ítem indica qué archivos de su solicitud se usaron para cotizarlo, sin un archivo principal, y los componentes pueden compartir los del conjunto (RN47). Sin cambios.
+- Cotizacion 1 ◆ 0..1 Descuento (general) e ItemCotizacion 1 ◆ 0..1 Descuento (por ítem). Ambos son opcionales, porcentuales y acumulables: primero el general y luego el del ítem (RN26). Sólo los ítems de primer nivel tienen descuento. Cambio: pasan de asociación a composición, porque un descuento no existe sin aquello sobre lo que se aplica.
+- ItemCotizacion 1 ◆ 0..1 CompraDeMaterial (materialCotizado). A lo sumo una estimación de material por ítem: obligatoria en piezas individuales y opcional en conjuntos y reparaciones (RN12); la presentación se registra como texto y la unidad de medida la elige el encargado de cotización (RN13, RN14). Cambio: se unifica la multiplicidad, que la versión 1.3 daba como 0..1 en un párrafo y como 1 en otro.
+- CompraDeMaterial 0..* → 1 Material y → 1 Proveedor. El catálogo de materiales aporta sólo la identidad (nombre y calidad); forma, cantidad, precio y proveedor viven en cada compra, que es lo que permite comparar la cotizada con la real (RN15). Sin cambios.
+- ItemCotizacion 1 ◆ 0..* ProcesoPlanificado y la generalización en ProcesoPropio, Pintado y ProcesoTercerizado. Tres formas reales de costear: horas por unidad según un tipo de proceso, insumo más mano de obra, o un servicio externo por su costo total (RN16, RN19, RN20); calcularCostoEstimado() es polimórfica. Sin cambios.
+- ProcesoPropio 0..* → 1 TipoProceso. Sólo el trabajo propio se valoriza con el catálogo (RN17). El costo hora usado queda copiado en el proceso, de modo que un cambio posterior del catálogo no altera las cotizaciones existentes. Sin cambios.
+- Pintado, ProcesoTercerizado y Repuesto 0..* → 1 Proveedor; ItemCotizacion 1 ◆ 0..* Repuesto. Cada componente externo tiene su proveedor preseleccionado (RN15), y los repuestos se cotizan por unidad del ítem (RN22). Sin cambios.
+- Cotizacion 0..* → 1 Usuario (responsable). Quien crea la cotización, que puede no ser el encargado asignado a la solicitud (RN48). Sin cambios.
+- Cotizacion 0..1 → 0..1 Cotizacion (antecedente). Cambio: relación nueva. Vincula una recotización con la cotización vencida que reemplaza (CU-64), de modo que puede seguirse la negociación de una misma demanda a través de sucesivas ofertas.
+- TipoItem. Enumeración con los tres tipos reales de trabajo (pieza individual, conjunto, reparación); «ser hija» es una posición en la jerarquía, no un tipo. Sin cambios.
+
+### Autorrelación de ItemCotizacion (Composite)
+
+ItemCotizacion —◆ 0..* piezasHijas es una composición reflexiva, y es la pieza más interesante del modelo porque resuelve, con un solo mecanismo, la estructura jerárquica que la ERS describe para conjuntos y reparaciones. En la realidad, un conjunto o ensamblaje es "un grupo de piezas individuales más procesos del conjunto", y una reparación es "un conjunto de piezas individuales más procesos de reparación (armado, desarmado)". Es decir: un ítem puede estar compuesto por otros ítems.
+
+Esto es el patrón Composite. Un ItemCotizacion que es pieza individual es una hoja: no tiene hijas (0 en piezasHijas) y su costo sale de su propio material y procesos. Un ItemCotizacion que es conjunto es un compuesto: contiene varias piezas hijas —cada una un ItemCotizacion completo, con su propia pieza, su propia compra de material y sus propios procesos— y además puede tener procesos propios del conjunto (ensamblaje, pintura del conjunto, tratamiento final). La potencia del patrón está en que el cálculo del costo se vuelve recursivo y uniforme: el costo total de cualquier ítem es su costo de lote más su costo por unidad multiplicado por su cantidad efectiva, más el costo total de sus hijas (RN24), y calcularCostoTotal() funciona igual sobre una hoja o sobre un compuesto sin código especial para cada caso. La cantidad de cada hija se expresa por conjunto y su cantidad efectiva se obtiene multiplicándola por la del padre, de modo que un cambio en la cantidad de conjuntos se propaga sola a toda la estructura. Lo mismo vale para la hoja de ruta y los desvíos, que se agregan naturalmente hacia arriba.
+
+La multiplicidad 0..* es correcta porque cubre los dos casos con la misma asociación: cero hijas para la pieza individual, una o más para el conjunto o la reparación. Y es composición (rombo lleno), no agregación, porque una pieza hija no tiene sentido ni vida fuera del conjunto en el contexto de esa cotización: si se elimina el conjunto, sus hijas se eliminan con él.
+
+Un beneficio lateral de esta autorrelación es que vuelve innecesario el valor "PiezaHija" que aparecía en TipoItem: la condición de "ser hija" no es un tipo del ítem sino su posición en la jerarquía, que la propia relación ya expresa. TipoItem queda entonces limpio, con los tres tipos reales de trabajo (pieza individual, conjunto, reparación), y la recursión se encarga de la composición. Así, el modelo representa piezas simples y ensamblajes de complejidad arbitraria con una sola clase y una sola relación, que es exactamente la flexibilidad que el taller necesita para cotizar desde un buje suelto hasta una máquina completa.
+
+---
+
+## 3. Adjudicación y producción
+
+```mermaid
+classDiagram
+direction LR
+class Cotizacion {
+  adjudicar()
+}
+class OrdenDeCompra {
+  tipo
+  numero
+  fecha
+  documento
+  observaciones
+}
+class ItemCotizacion {
+  estaAdjudicado
+  precioPactado
+}
+class OrdenDeTrabajo {
+  numero
+  fechaEntregaPactada
+  estaDemorado
+  fechaMarcaDemora
+  motivoCancelacion
+  registrarCompra()
+  iniciarConstruccion()
+  finalizar()
+  cancelar(motivo)
+  marcarDemorada()
+  calcularDesvio()
+}
+class ProcesoHojaRuta {
+  orden
+  descripcion
+  horasPlanificadas
+}
+class EjecucionProceso {
+  horasReales
+  precioHoraReal
+  observaciones
+  calcularDesvio()
+}
+class CompraDeMaterial {
+  ambito
+  cantidad
+  precioTotal
+  cantidadUtilizada
+  moneda
+  valorDolar
+  fecha
+}
+class ContratacionReal {
+  costoReal
+  cantidadReal
+  moneda
+  valorDolar
+  fecha
+}
+class ProcesoPlanificado {
+  <<abstract>>
+}
+class ProcesoTercerizado
+class Pintado
+class Repuesto
+class TipoProceso
+class Proveedor
+class Empleado
+Cotizacion "1" *-- "0..1" OrdenDeCompra : ordenCompra
+OrdenDeTrabajo "0..1" --> "1" ItemCotizacion : item
+OrdenDeTrabajo "1" *-- "0..*" ProcesoHojaRuta : planProduccion
+ProcesoHojaRuta "0..*" --> "0..1" ProcesoPlanificado : origen
+ProcesoHojaRuta "0..*" --> "0..1" TipoProceso : tipo
+ProcesoHojaRuta "1" *-- "0..1" EjecucionProceso : ejecucion
+EjecucionProceso "0..*" --> "1" Empleado : responsable
+OrdenDeTrabajo "1" *-- "0..*" CompraDeMaterial : materialComprado
+CompraDeMaterial "0..*" --> "0..1" CompraDeMaterial : cotizada
+CompraDeMaterial "0..*" --> "1" Proveedor : proveedor
+OrdenDeTrabajo "1" *-- "0..*" ContratacionReal : contrataciones
+ContratacionReal "0..*" --> "1" Proveedor : proveedor
+ContratacionReal "0..*" --> "0..1" ProcesoTercerizado : tercerizadoCotizado
+ContratacionReal "0..*" --> "0..1" Pintado : pinturaCotizada
+ContratacionReal "0..*" --> "0..1" Repuesto : repuestoCotizado
+note for ContratacionReal "Se vincula con un solo componente cotizado {xor},<br>o con ninguno si es una contratación no cotizada"
+```
+
+**Clases**
+
+OrdenDeCompra registra la aprobación del cliente. OrdenDeTrabajo es el trabajo adjudicado en curso: sigue su ciclo de estados, registra lo real que difiere de lo planificado, calcula los desvíos y se marca demorada o se cancela (RN36 a RN40). ProcesoHojaRuta es cada proceso del plan de producción de la orden, que se imprime como hoja de ruta, y EjecucionProceso lo que efectivamente ocurrió con él. CompraDeMaterial (ámbito real) y ContratacionReal registran los costos externos reales.
+
+**Relaciones**
+
+- Cotizacion 1 ◆ 0..1 OrdenDeCompra. Cambio: clase nueva. En la versión 1.3 la orden de compra eran atributos de Cotizacion (nroOrdenCompra, fechaOrdenCompra, ordenCompraPdf, observacionesOC). Se extrae porque es un concepto del negocio con datos propios (tipo formal o informal, número o referencia interna, documento y observaciones que justifican los ajustes de precio), existe a lo sumo una por cotización y no existe hasta la adjudicación (RN33).
+- OrdenDeTrabajo 0..1 → 1 ItemCotizacion. Es la bisagra de la adjudicación parcial: cada ítem adjudicado de primer nivel origina exactamente una orden (RN33), y por eso órdenes de una misma cotización avanzan por estados distintos. Un ítem no adjudicado o una pieza hija no tienen orden. El ítem conserva el precio pactado congelado (RN34), que la orden nunca modifica. Sin cambios.
+- OrdenDeTrabajo 1 ◆ 0..* ProcesoHojaRuta (planProduccion). Cambio: clase nueva. Al iniciar la construcción (CU-27) se copia cada proceso cotizado del ítem y de sus componentes; el jefe de taller modifica esa copia (CU-28) y la cotización, que ya está en un estado final, no se toca (RN35). Reemplaza la relación OrdenDeTrabajo → 0..* ProcesoPlanificado (procAgregados) de la versión 1.3, que mezclaba lo cotizado con lo agregado sobre la misma clase.
+- ProcesoHojaRuta 0..* → 0..1 ProcesoPlanificado (origen) y → 0..1 TipoProceso. Cada proceso del plan conoce el proceso cotizado del que proviene, contra el que se mide el desvío; uno agregado después de adjudicar no tiene origen y se compara contra cero horas cotizadas (RN40). El tipo de proceso permite tomar el precio hora vigente al finalizar; el pintado no tiene tipo.
+- ProcesoHojaRuta 1 ◆ 0..1 EjecucionProceso → 1 Empleado (responsable). Lo que efectivamente ocurrió con cada proceso del plan (horas reales, precio hora real, observaciones y quién lo hizo), registrado con la hoja de ruta completada (CU-30); un proceso no realizado no tiene ejecución. Cambio: en la versión 1.3 la ejecución apuntaba al proceso cotizado y tenía tres subclases; ahora apunta al plan de producción y registra sólo la mano de obra del taller, porque los costos externos se registran como compras y contrataciones.
+- OrdenDeTrabajo 1 ◆ 0..* CompraDeMaterial (materialComprado) y CompraDeMaterial 0..* → 0..1 CompraDeMaterial (cotizada). Cada compra real se vincula con el material cotizado que satisface, del ítem o de cualquiera de sus componentes; una compra adicional no cotizada no tiene vínculo (CU-25). La compra real registra además la cantidad utilizada, que alimenta el desvío técnico, y su moneda y valor del dólar si se pagó en otra moneda (RN28, RN40). Cambio: en la versión 1.3 la orden tenía exactamente una compra, lo que no permitía registrar las compras de un conjunto con varios materiales. Pendiente de relevamiento: compras de material en conjuntos.
+- OrdenDeTrabajo 1 ◆ 0..* ContratacionReal → 1 Proveedor. Cambio: clase nueva. Registra el costo real de cada servicio tercerizado, insumo de pintura y repuesto (CU-63) y su proveedor real, que puede diferir del cotizado (RN15, RN35). Se vincula con a lo sumo uno de los componentes cotizados —ProcesoTercerizado, Pintado o Repuesto, restricción {xor}— o con ninguno si no estaba cotizado. Reemplaza a EjecucionTercerizado, al insumo de EjecucionPintado y a la instancia real de Repuesto de la versión 1.3, de modo que todo costo externo real se registra de una única forma.
+
+---
+
+## 4. Entrega y facturación
+
+```mermaid
+classDiagram
+direction LR
+class OrdenDeTrabajo {
+  cantidad
+  calcularCantidadEntregada()
+  calcularCantidadFacturada()
+}
+class Entrega {
+  numeroRemito
+  fecha
+}
+class ItemEntregado {
+  cantidad
+}
+class Factura {
+  numeroFactura
+  fecha
+  importeNeto
+  moneda
+  valorDolar
+}
+class ItemFacturado {
+  cantidad
+}
+class Usuario
+Entrega "1" *-- "1..*" ItemEntregado : items
+ItemEntregado "0..*" --> "1" OrdenDeTrabajo : ordenTrabajo
+Factura "1" *-- "1..*" ItemFacturado : items
+ItemFacturado "0..*" --> "1" OrdenDeTrabajo : ordenTrabajo
+Entrega "0..*" --> "1" Usuario : registradaPor
+Factura "0..*" --> "1" Usuario : registradaPor
+note for Entrega "Todas sus OT son de la misma fábrica"
+note for ItemFacturado "Σ facturado ≤ Σ entregado ≤ cantidad de la OT"
+```
+
+**Clases**
+
+Entrega y Factura representan el remito y la factura que emite la empresa fuera del sistema (RN41). ItemEntregado e ItemFacturado registran qué cantidad de cada Orden de Trabajo comprende cada documento.
+
+**Relaciones**
+
+- Entrega 1 ◆ 1..* ItemEntregado → 1 OrdenDeTrabajo. Un remito puede comprender varias órdenes de la misma fábrica, y una orden puede entregarse en varias entregas parciales por cantidad (RN41); ItemEntregado registra cuánto de cada orden entregó cada remito. La orden pasa a Entregado cuando la suma de lo entregado alcanza su cantidad. Cambio: en la versión 1.3 Remito se relacionaba 1 a 1 con la orden y no admitía entregas parciales de una misma orden ni remitos de varias órdenes.
+- Factura 1 ◆ 1..* ItemFacturado → 1 OrdenDeTrabajo. La misma estructura para la facturación. La factura registra el importe neto (a validar: neto sin IVA), su moneda y el valor del dólar, con los que los reportes convierten a la moneda que elige el usuario (CU-49, CU-50). Cambio: en la versión 1.3 Factura se relacionaba con una sola orden y su monto no tenía moneda.
+- Entrega y Factura 0..* → 1 Usuario (registradaPor). Atribución de la operación a quien la registró (RNF10). Cambio: relación nueva.
+- Restricciones. La cantidad facturada de una orden no puede superar la entregada, ni ésta la cantidad de la orden; todas las órdenes de un remito o una factura son de la misma fábrica. OrdenDeTrabajo calcula sus cantidades entregada y facturada para decidir sus transiciones.
+
+---
+
+## 5. Trazabilidad e historial
+
+```mermaid
+classDiagram
+direction LR
+class SolicitudCotizacion
+class Cotizacion
+class OrdenDeTrabajo
+class TipoProceso {
+  nombre
+  conocerPrecioVigente(fecha)
+}
+class Estado {
+  ambito
+  nombre
+  esFinal()
+}
+class CambioEstado {
+  fechaHoraInicio
+  fechaHoraFin
+  motivo
+  esActual()
+  calcularDuracion()
+}
+class RegistroModificacion {
+  fechaHora
+  motivo
+  origen
+  reemision
+}
+class DetalleModificacion {
+  elemento
+  atributo
+  tipoCambio
+  valorAnterior
+  valorNuevo
+}
+class PrecioTipoProceso {
+  fechaDesde
+  fechaHasta
+  precioHoraPesos
+  valorDolar
+}
+class Envio {
+  fechaHora
+  canal
+  destinatario
+  resultado
+  detalleError
+}
+class Usuario
+SolicitudCotizacion "1" *-- "1..*" CambioEstado : historialEstados
+Cotizacion "1" *-- "1..*" CambioEstado : historialEstados
+OrdenDeTrabajo "1" *-- "1..*" CambioEstado : historialEstados
+CambioEstado "0..*" --> "1" Estado : estado
+CambioEstado "0..*" --> "0..1" Usuario : usuario
+SolicitudCotizacion "1" *-- "0..*" RegistroModificacion : historialCambios
+Cotizacion "1" *-- "0..*" RegistroModificacion : historialCambios
+OrdenDeTrabajo "1" *-- "0..*" RegistroModificacion : historialCambios
+RegistroModificacion "1" *-- "1..*" DetalleModificacion : detalles
+RegistroModificacion "0..*" --> "1" Usuario : usuario
+TipoProceso "1" *-- "1..*" PrecioTipoProceso : historialPrecios
+PrecioTipoProceso "0..*" --> "1" Usuario : usuario
+Cotizacion "1" *-- "0..*" Envio : envios
+Envio "0..*" --> "1" Usuario : usuario
+```
+
+**Clases**
+
+Estas clases sostienen los requisitos de trazabilidad y no repudio (RNF10, RNF21): el historial de estados, el historial de modificaciones, el historial de precios del catálogo y el registro de envíos. Ninguna tiene responsabilidades de modificación ni de eliminación; sólo se eliminan junto con un borrador de cotización, que todavía no constituye una oferta.
+
+**Relaciones**
+
+- SolicitudCotizacion, Cotizacion y OrdenDeTrabajo 1 ◆ 1..* CambioEstado → 1 Estado. Cada transición cierra el cambio de estado vigente y abre uno nuevo; el vigente es el estado actual (RN49). Además de auditar, permite medir cuánto tiempo pasa cada entidad en cada estado, por ejemplo cuánto tarda el material en llegar. Cambio: reemplaza los atributos de estado y las clases EstadoSolicitud, EstadoCotizacion y EstadoOT de la versión 1.3 por una única clase Estado con su ámbito; la desestimación y la cancelación guardan su motivo en el cambio de estado.
+- CambioEstado 0..* → 0..1 Usuario. Quien produjo la transición; queda vacío cuando la produce el temporizador (CU-22, CU-29).
+- SolicitudCotizacion, Cotizacion y OrdenDeTrabajo 1 ◆ 0..* RegistroModificacion 1 ◆ 1..* DetalleModificacion. Cada confirmación de cambios (CU-18, 25, 28, 63 y 68) genera un registro con usuario, fecha y hora, motivo y origen, y un detalle por dato modificado con su valor anterior y nuevo (RN32, RN35). Los valores se guardan como texto, de modo que el registro sigue siendo legible aunque el elemento se elimine. Cambio: reemplaza a HistorialCambio de la versión 1.3, que no registraba el usuario y sólo se asociaba al ítem y a la orden, por lo que quedaban sin historial los datos generales y las condiciones comerciales de la cotización y los cambios de la solicitud.
+- RegistroModificacion 0..* → 1 Usuario. El responsable de los cambios, que no puede desconocerlos (RNF10).
+- TipoProceso 1 ◆ 1..* PrecioTipoProceso. Cambio: clase nueva. Historial de precios con vigencia, precio en pesos y valor del dólar utilizado (RN18); conocerPrecioVigente(fecha) resuelve el precio hora vigente a la fecha de finalización que pide el desvío (RN40).
+- Cotizacion 1 ◆ 0..* Envio → 1 Usuario. Cambio: clase nueva. Registra cada envío del informe con su canal, destinatario, resultado y error, consultable desde la cotización (RNF21).
+
+---
+
+## 6. Seguridad, personal y parámetros
+
+```mermaid
+classDiagram
+direction LR
+class Empleado {
+  nombre
+  apellido
+  activo
+  darDeBaja()
+}
+class Usuario {
+  nombre
+  activo
+  bloqueado
+  intentosFallidos
+  validarContrasena()
+}
+class Rol {
+  <<enumeration>>
+  EncargadoRecepcion
+  EncargadoCotizacion
+  AdministrativoTecnico
+  JefeTaller
+  EncargadoReportes
+  AdministradorSistema
+}
+class Sesion {
+  fechaHoraInicio
+  fechaHoraFin
+  estaActiva()
+}
+class Parametro {
+  nombre
+  valor
+  fechaDesde
+  fechaHasta
+}
+class Proveedor {
+  razonSocial
+  cuit
+}
+class TipoProveedor {
+  <<enumeration>>
+  Material
+  ServicioTercerizado
+  Pintura
+  Repuesto
+}
+Usuario "0..1" --> "1" Empleado : empleado
+Usuario "0..*" --> "1..*" Rol : roles
+Sesion "0..*" --> "1" Usuario : usuario
+Parametro "0..*" --> "1" Usuario : modificadoPor
+Proveedor "0..*" --> "1..*" TipoProveedor : tipos
+```
+
+**Clases**
+
+Empleado representa al personal, que puede o no usar el sistema. Usuario y Sesion sostienen la autenticación y el control de acceso por rol, base de la separación entre la información del cliente, la de producción y la comercial reservada (RN42). Parametro guarda los parámetros del negocio administrables (RNF15). Proveedor se muestra aquí por su clasificación.
+
+**Relaciones**
+
+- Usuario 0..1 → 1 Empleado. Cada usuario pertenece a un empleado; un empleado puede no tener usuario (CU-45), y su baja desactiva el usuario (RN44). Sin cambios.
+- Usuario 0..* → 1..* Rol. El rol es un permiso del usuario y no un atributo del empleado (RN44); los roles son un catálogo cerrado que se corresponde con los actores, por lo que se modelan como enumeración. Cambio: en la versión 1.3 Rol era una clase administrable y la argumentación lo asociaba al empleado. Usuario incorpora además bloqueado e intentosFallidos (RNF08).
+- Sesion 0..* → 1 Usuario. Cada sesión pertenece a un usuario y vence por inactividad (RNF08). Sin cambios.
+- Parametro 0..* → 1 Usuario (modificadoPor). Cambio: clase nueva. Plazo de validez por defecto, días de aviso de solicitudes vencidas y tipo de dólar de referencia (CU-66); cada cambio cierra el valor vigente y crea uno nuevo, de modo que queda su historial.
+- Proveedor 0..* → 1..* TipoProveedor. Lista cerrada (material, servicio tercerizado, pintura, repuesto); un proveedor puede tener varios tipos, y el tipo filtra los proveedores que se ofrecen al cotizar cada componente. Cambio: en la versión 1.3 TipoProveedor era una clase administrable y cada proveedor tenía uno solo.
+
+---
+
+## 7. Valores de dominio (catálogos cerrados)
 
 | Clase / atributo | Valores |
 |---|---|
-| `EstadoSolicitud.nombre` | `Pendiente`, `EnCotizacion`, `Concretada`, `Desestimada` |
-| `EstadoCotizacion.nombre` | `Borrador`, `Cotizado`, `Vencido`, `Adjudicado`, `AdjudicadoParcial` |
-| `EstadoOT.nombre` | `PteCompraMaterial`, `MaterialPedido`, `PteConstruccion`, `EnConstruccion`, `Finalizado`, `Entregado`, `Facturado`, `Cancelado` |
+| `Estado` (solicitud) | `Pendiente`, `EnCotizacion`, `Concretada`, `Desestimada` |
+| `Estado` (cotización) | `Borrador`, `Cotizado`, `Vencido`, `Adjudicado`, `AdjudicadoParcial` |
+| `Estado` (OT) | `PteCompraMaterial`, `MaterialPedido`, `PteConstruccion`, `EnConstruccion`, `Finalizado`, `Entregado`, `Facturado`, `Cancelado` |
 | `TipoItem.nombre` | `PiezaIndividual`, `Conjunto`, `Reparacion` |
 | `Documento.tipoDocumento` | PDF de la solicitud, plano (PDF o AutoCAD), fotografía de pieza patrón, diseño 3D |
-| `TipoProveedor.tipo` | `ProveedorMaterial`, `ProveedorProceso`, `ProveedorRepuesto`, `ProveedorPintura` |
+| `TipoProveedor` | Lista cerrada: material, servicio tercerizado, pintura, repuesto; un proveedor puede tener varios (V1.4) |
 | `CompraDeMaterial.ambito` / `Repuesto.ambito` | `Cotizado`, `Real` (en `CompraDeMaterial`: `MaterialCotizado`, `MaterialComprado`) |
 | `CompraDeMaterial.unidadMedida` | `kg`, `metro` (metro solo para caño / cilindro hueco, RN14) |
-| `CompraDeMaterial.presentacion` | cilindro sólido, hexágono sólido, planchuela, caño, cilindro hueco, cortado por hilo, cortado por láser… (parametrizable, RNF15) |
-| `Rol.rol` | `JT`, `ERP`, `ER`, `EC`, `AT`, `AS` (RN44) |
+| `CompraDeMaterial.presentacion` | Texto libre (RN13) |
+| `Rol` | Enumeración: `JT`, `ERP`, `ER`, `EC`, `AT`, `AS` (RN44); un usuario tiene `1..*` roles |
 | `SolicitudCotizacion.nroSolicitud` | Correlativo, p. ej. `COT-123` (RN03) |
 | `Cotizacion.nroCotizacion` | Número de la solicitud + número de orden, p. ej. `COT-123-1` (RN04) |
 | `Pieza.codigoInterno` | Solo sin número de plano: `<código fábrica>-<correlativo de 4 dígitos>` (p. ej. `OXY-0001`, RN06) |
 
 ---
 
-## 2. Argumentación por bloque
+## 8. Observaciones para el diseño
 
-### 2.1 Entrada comercial
-- **FabricaCliente:** fábrica industrial con un rubro y varios encargados. Concentra los datos comerciales necesarios para cotizar: nombre, `codigoFabrica` (3 caracteres alfanuméricos, único sin distinguir mayúsculas, no modificable ni reutilizable), CUIT, dirección y `condicionPago` (texto, opcional) (RN01, RN02). Su baja lógica da de baja también a sus encargados.
-- **EncargadoCliente:** trabajador de la fábrica que pide cotizaciones; puede haber varios por fábrica. Un particular = encargado + fábrica de rubro «Particular».
-- **SolicitudCotizacion:** el pedido que llega por mail o WhatsApp antes de que exista un presupuesto.
-  - Registra la entrada administrativa (fecha, descripción, cliente) y su documentación, como instancias de `Documento`.
-  - Se asigna a un encargado de cotización (`encargadoAsignado : Usuario`, multiplicidad 1), seleccionado al registrarla entre los usuarios activos con ese rol (RN48).
-  - Lleva el número correlativo del pedido (`COT-123`), del que derivan los números de sus cotizaciones (`COT-123-1`, `COT-123-2`, …).
-  - Tiene un estado (`EstadoSolicitud`) que indica si la demanda sigue abierta; cuando se desestima registra fecha, motivo y responsable.
-  - Evalúa su cierre cada vez que una de sus cotizaciones alcanza un estado final, y no admite nuevas cotizaciones una vez concretada o desestimada (RN45).
-  - Asegura que ningún trabajo entre a producción sin registro (RN03).
-- **EstadoSolicitud:** codifica los estados de la máquina de estados de la solicitud (ver `06` §2).
-- **Documento:** archivo recibido con una solicitud: PDF de la solicitud, plano (PDF o AutoCAD), fotografía de pieza patrón o diseño 3D (`tipoDocumento`, `nombreArchivo`, `ubicacion`). Pertenece a una `SolicitudCotizacion` (1 — 0..*). Un `ItemCotizacion` se vincula con cero o más documentos de su solicitud (0..* — 0..*), **sin documento principal**, lo que deja trazado qué archivos se usaron para cotizar cada pieza (RN47).
-
-### 2.2 Cotización
-- **Cotizacion:** oferta económica formal de una solicitud.
-  - Agrupa los datos generales (moneda, fecha, plazo de validez, valor del dólar, seña), calcula el precio final y controla su vigencia.
-  - Su número se forma con el de la solicitud y un número de orden (`COT-123-1`) y se asigna al crearse; la moneda es única y queda fija.
-  - El precio final se obtiene aplicando sobre el costo total de cada ítem de primer nivel primero el descuento general y luego el del ítem (RN25).
-  - Registra los datos de su **única** orden de compra (`nroOrdenCompra`, `fechaOrdenCompra`, `ordenCompraPdf`, `observacionesOC`). Su precio pactado no es un atributo: se calcula como la suma de los precios pactados de los ítems adjudicados.
-  - Registra su condición de pago (`condicionPago`), de texto y obligatoria: se sugiere a partir de la condición de pago de la fábrica y el EC puede modificarla, o la ingresa manualmente si la fábrica no tiene (RN02).
-  - Registra su responsable (`responsable : Usuario`, multiplicidad 1): el usuario que la crea en CU-14, que puede no ser el encargado asignado a la solicitud (RN48).
-- **EstadoCotizacion:** codifica los estados de su máquina de estados (ver `06` §1).
-- **ItemCotizacion (clase nuclear):** una línea de la cotización, es decir el trabajo que se presupuesta y, si se adjudica, se fabrica. Puede ser pieza individual, conjunto/ensamblaje o reparación.
-  - Calcula su costo total separando los **costos de lote** (material, tercerizados e insumo de pintura) de los **costos por unidad** (procesos propios, mano de obra de pintura y repuestos), que se multiplican por su cantidad efectiva (RN23, RN24); aplica su descuento y fija su precio unitario y total (RN25).
-  - `calcularCostoLote()`, `calcularCostoPorUnidad()` y `calcularCostoTotal()` expresan el cálculo económico.
-  - Las piezas hijas registran su `cantidadPorConjunto`; `calcularCantidadEfectiva()` devuelve la cantidad solicitada en los ítems de primer nivel y `cantidadPorConjunto × cantidad efectiva del padre` en las hijas (RN46).
-  - Los ítems de primer nivel registran su `plazoEntrega`, en días hábiles contados desde la fecha de la orden de compra.
-  - En las piezas individuales el material es obligatorio (`ItemCotizacion 0..1 CompraDeMaterial` admite cero solo en conjuntos y reparaciones) y todo ítem debe tener al menos un costo (RN12).
-  - En adjudicación parcial, `estaAdjudicado` indica si el ítem fue aprobado.
-  - Al adjudicarse registra su `precioPactado` (unitario), precargado con el precio unitario cotizado y ajustable al registrar la OC (RN33); es el precio que su OT conserva congelado (RN34). Luego crea su OT.
-- **TipoItem:** clase de trabajo. "Pieza hija" no es un tipo: es la posición en la jerarquía.
-- **Descuento (siempre porcentual):** rebaja porcentual con su motivo. Se asocia opcionalmente al ítem de primer nivel (descuento por ítem) y opcionalmente a la cotización (descuento general). Un mismo descuento es general o por ítem, pero ambos pueden coexistir en una cotización y se acumulan: primero el general y luego el del ítem (RN26).
-- **HistorialCambio:** traza de un cambio (valor anterior, valor nuevo, fecha y hora, responsable). Se usa en dos momentos:
-  - sobre `ItemCotizacion` (`historialNegociacion`): variaciones de precios, cantidades, materiales y procesos mientras la cotización se negocia y no fue adjudicada;
-  - sobre `OrdenDeTrabajo` (`historialPieza`): cambios de procesos y proveedores después de la adjudicación, que no alteran el precio.
-
-### 2.3 Pieza, material y repuestos
-- **Pieza:** identidad de una pieza de una fábrica cliente. Atributos: `idPieza` (interno), `numeroPlano` (opcional), `revision` (formato libre: A, B, 1.2, 4; opcional), `variante` (descripción de la diferencia; opcional), `codigoInterno` (solo sin plano, p. ej. `OXY-0001`) y `nombre`; se asocia a 1 `FabricaCliente`.
-  - La combinación fábrica + número de plano + revisión + variante es **única** (o fábrica + código interno si no hay plano). Una revisión o una variante nuevas son piezas distintas que comparten el número de plano, lo que permite consultar juntas todas sus versiones (RN06, RN07).
-  - **No guarda archivos:** su documentación es la de los ítems que la cotizaron.
-  - Su relación con `ItemCotizacion` es 1 — 0..*: la misma pieza puede cotizarse en muchas solicitudes, en varias cotizaciones de una misma solicitud, más de una vez en una cotización o como componente de distintos conjuntos; cada ítem conserva su propia cantidad, costos y precio (RN47).
-- **Material:** catálogo (nombre + calidad). No conoce proveedor ni presentación; participa de tantas compras (0..*) como veces se lo cotice o adquiera.
-- **CompraDeMaterial:** compra de material asociada a un trabajo; desacopla material y proveedor del ítem y de la OT. Contiene cantidad, precio por unidad, presentación, unidad de medida (kg; metro para caño) y proveedor. `ambito` distingue sus dos instancias:
-  - **MaterialCotizado:** la estimada por el EC;
-  - **MaterialComprado:** la real, registrada por el JT.
-
-  Compararlas da el desvío de material (RN40).
-- **Repuesto:** componente que no se fabrica (rodamientos, retenes) y se compra afuera. Su cantidad se expresa **por unidad del ítem** (p. ej. 2 rodamientos por eje), por lo que su costo es un costo por unidad (RN22). Como el material, tiene una instancia cotizada y otra real, registrada por el JT en CU-63, que permite calcular su desvío.
-
-### 2.4 Procesos planificados
-- **ProcesoPlanificado (abstracta):** un paso del trabajo tal como se planifica. Tiene orden en la hoja de ruta, descripción y `calcularCostoEstimado()` polimórfico.
-  - **ProcesoPropio:** trabajo del taller, con horas estimadas **por unidad del ítem** (`horasPorUnidad`); el tiempo de preparación de un lote se prorratea entre las unidades (RN16). Su `precioHora` es una copia editable del catálogo (RN17).
-  - **Pintado:** combina insumo (litros × costo por litro, con su proveedor de pintura), que es un **costo de lote**, y mano de obra (`horasPintadoPorUnidad` × precio hora), que es un **costo por unidad** (RN20).
-  - **ProcesoTercerizado:** servicio externo (galvanizado, zincado, tratamientos térmicos…) con su costo total para toda la cantidad efectiva (costo de lote) y su proveedor; no registra horas. **No se tipifica:** cada instancia se identifica con un `nombre` y una descripción (RN19).
-- **TipoProceso:** catálogo con precio hora base en $ y USD (RN17, RN18). Solo se asocia a `ProcesoPropio` y `EjecucionPropio`, porque solo el trabajo del taller se cobra por hora según una categoría preestablecida.
-
-### 2.5 Producción y ejecución real
-- **OrdenDeTrabajo:** trabajo adjudicado en curso.
-  - Sigue su ciclo de estados (`06` §3).
-  - Registra la compra real del material (`MaterialComprado`) y las **contrataciones reales de tercerizados, insumo de pintura y repuestos** (CU-63); genera y registra la hoja de ruta; calcula desvíos; se marca demorada o se cancela.
-  - Es donde vive lo "real" que difiere de lo planificado. **El precio, en cambio, queda congelado en el ítem adjudicado (`precioPactado`)** al recibirse la OC y no vuelve a tocarse (RN34).
-  - Su `fechaEntregaPactada` se calcula sumando a la fecha de la OC el plazo de entrega del ítem en días hábiles; es la que controla CU-29 para marcarla como demorada (RN38).
-- **EjecucionProceso (abstracta):** lo que efectivamente pasó con un proceso. Subclases: `EjecucionPropio` (responsable, horas y precio hora reales), `EjecucionPintado` (lo anterior más litros, costo y proveedor de pintura reales) y `EjecucionTercerizado` (costo y proveedor reales del servicio). Cada una tiene `calcularCostoReal()` y `calcularDesvio()` contra su contraparte planificada.
-  - El **precio hora real** de `EjecucionPropio` no lo carga nadie: el sistema lo toma del `TipoProceso` vigente al registrarse la finalización (CU-30).
-  - El costo y el proveedor reales de `EjecucionTercerizado` y del insumo de `EjecucionPintado` los registra el JT en CU-63.
-- **Remito / Factura:** registran número y fecha (y monto en la factura). Como la entrega y la facturación pueden ser parciales, cada OT tiene los suyos. **El sistema no los emite.**
-
-### 2.6 Proveedores, personal y acceso
-- **Proveedor + TipoProveedor:** quien suministra material, servicios tercerizados, repuestos o pintura.
-- **Empleado:** el personal. `activo = false` en la baja lógica, y eso **desactiva su `Usuario`** (RN44).
-- **Usuario / Rol / Sesion:** autenticación y control de acceso por rol (RNF08, RNF09), base del requisito de que el taller no acceda a la información comercial reservada (RN42). Un usuario tiene `1..*` roles. `Usuario` es además el **encargado asignado** a cada solicitud y el **responsable** de cada cotización, lo que permite filtrar consultas y estadísticas por encargado de cotización (CU-15, CU-51, CU-57).
-
----
-
-## 3. Relaciones clave (multiplicidades = reglas de negocio)
-
-| Relación | Multiplicidad | Regla que codifica |
-|---|---|---|
-| `EncargadoCliente → SolicitudCotizacion` | 1 → 1..* | Un cliente pide muchas veces |
-| `SolicitudCotizacion → Cotizacion` | 1 → 0..* | Reparto en varias cotizaciones y nuevas cotizaciones; mientras está `Pendiente` no tiene ninguna (RN05, RN45) |
-| `SolicitudCotizacion → Documento` | 1 → 0..* | La documentación llega con la solicitud (RN03) |
-| `SolicitudCotizacion → Usuario` (encargadoAsignado) | 0..* → 1 | Toda solicitud tiene un encargado de cotización asignado (RN48) |
-| `Cotizacion → Usuario` (responsable) | 0..* → 1 | Toda cotización tiene un responsable (RN48) |
-| `Cotizacion ◇ ItemCotizacion` | 1 → 1..* | La cotización tiene al menos un ítem; un ítem no existe fuera de ella (RN09) |
-| `ItemCotizacion ◆ piezasHijas` | 0..* | Composite: conjunto/reparación de cualquier profundidad (RN11) |
-| `Pieza → ItemCotizacion` | 1 → 0..* | Una pieza se cotiza muchas veces; historial por nº de plano (RN08, RN47) |
-| `Pieza → FabricaCliente` | 1 | Unicidad por fábrica, nº de plano, revisión y variante (RN06) |
-| `ItemCotizacion ↔ Documento` | 0..* ↔ 0..* | Archivos usados para cotizar el ítem, sin principal (RN47) |
-| `ItemCotizacion → CompraDeMaterial` | 0..1 (MaterialCotizado) | Material obligatorio en piezas individuales, opcional en conjuntos y reparaciones (RN12) |
-| `ItemCotizacion → ProcesoPlanificado` | 0..* | Procesos opcionales; al menos un costo por ítem (RN12) |
-| `OrdenDeTrabajo → CompraDeMaterial` | 0..1 (MaterialComprado) | Material real para el desvío (RN40) |
-| `OrdenDeTrabajo → ItemCotizacion` | 1 ↔ 0..1 | **Bisagra de la adjudicación parcial**: cada ítem adjudicado genera exactamente una OT (RN33) |
-| `ProcesoPlanificado → EjecucionProceso` | 0..1 | Desvío par a par (RN40) |
-| `Descuento` en cotización y en ítem | 0..1 / 0..1 | General y por ítem acumulables; un mismo descuento es de un solo tipo (RN26) |
-| `Usuario → Rol` | 1..* | Múltiples roles por usuario (RN44) |
-
----
-
-## 4. Observaciones para el diseño
-
-- **Entidad faltante para RNF21:** el registro de envíos del informe (canal, destinatario, fecha y hora, usuario, resultado) no tiene clase en el modelo. `⚠️ SUPUESTO` Hay que agregarla en el diseño o en el `schema.prisma` (p. ej. `EnvioInforme`, asociada a `Cotizacion`).
+- **Registro de envíos (RNF21):** resuelto en V1.4 con la clase `Envio` (canal, destinatario, resultado y error; `Cotizacion 1 ◆ 0..* Envio → 1 Usuario`), diagrama 5.
 - **Contadores correlativos:** `SolicitudCotizacion.nroSolicitud` (RN03), el número de orden de `Cotizacion.nroCotizacion` dentro de su solicitud (RN04) y el código interno de `Pieza` (RN06) necesitan una generación atómica bajo concurrencia.
 - **Días hábiles:** `OrdenDeTrabajo.calcularFechaEntregaPactada()` suma días hábiles a la fecha de la OC (RN38). `⚠️ SUPUESTO` Falta definir si los días hábiles excluyen feriados y, en ese caso, cómo se administra el calendario. Para la validez de la oferta (RN29) se decidió no considerar feriados.
-- **Instancia real de repuestos:** el modelo indica que `Repuesto` tiene una instancia cotizada y otra real (CU-63). `⚠️ SUPUESTO` Se representa con `ambito` y la asociación `OrdenDeTrabajo → 0..* Repuesto` (`repuestosReales`), por analogía con `CompraDeMaterial`.
+- **Contratación real de repuestos, tercerizados y pintura:** en V1.4 se registran con la clase `ContratacionReal` (CU-63), vinculada a lo sumo a uno de los componentes cotizados ({xor}); reemplaza la instancia real de `Repuesto` supuesta en V1.3 (diagrama 3).
+- **Historial de estados:** `CambioEstado`/`Estado` reemplazan a los atributos de estado y a `EstadoSolicitud`/`EstadoCotizacion`/`EstadoOT` (RN49); el estado actual es el cambio vigente.

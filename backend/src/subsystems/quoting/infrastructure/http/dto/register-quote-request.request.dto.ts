@@ -15,14 +15,14 @@ const ASSIGNEE = RequiredFieldMessage.of('Elegí el Encargado de Cotización al 
 export class RegisterQuoteRequestRequestDto {
   /** Se valida junto con `managerId`. */
   @Allow()
-  factoryId: string;
+  factoryId!: number | string;
 
   @Validate(RequesterIdsConstraint)
-  managerId: string;
+  managerId!: number | string;
 
   @IsString({ message: REQUEST_DATE })
   @IsNotEmpty({ message: REQUEST_DATE })
-  requestDate: string;
+  requestDate!: string;
 
   @IsOptional()
   @IsString({ message: 'Valor inválido' })
@@ -31,8 +31,8 @@ export class RegisterQuoteRequestRequestDto {
   @Transform(trim)
   @IsString({ message: DESCRIPTION })
   @IsNotEmpty({ message: DESCRIPTION })
-  description: string;
+  description!: string;
 
   @IsInt({ message: ASSIGNEE })
-  assigneeId: number;
+  assigneeId!: number;
 }
