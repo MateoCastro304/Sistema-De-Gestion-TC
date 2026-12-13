@@ -1,6 +1,6 @@
 # Castro Tornería — contexto del proyecto
 
-Archivo de contexto permanente. Actualizarlo en cada cambio relevante (última actualización: 04/12/2026, Sprint 3: solicitud, cotización, ítem, condiciones comerciales, consulta de cotizaciones y cambio de contraseña).
+Archivo de contexto permanente. Actualizarlo en cada cambio relevante (última actualización: 11/12/2026, versión 3.3: el prototipo quedó igual a la app real al cierre del Sprint 3).
 
 ## Qué es
 
@@ -9,6 +9,44 @@ Sistema interno de **Castro Tornería S.R.L.** (Córdoba, desde 1977). El estilo
 - Sprint 1 (cerrado): Proveedores, Encargados, Fábricas y Rubros.
 - Sprint 2 (cerrado): sesión y roles, Empleados, Usuarios, Tipos de proceso, Materiales y Solicitudes de cotización.
 - Sprint 3: Registrar solicitud (HU-13, rehecha), Registrar cotización (HU-14), Ítem de cotización (HU-14.1), Condiciones comerciales (HU-14.3), Consultar cotizaciones (HU-15), Cambiar contraseña (HU-54) y cambios en Fábricas (código, condición de pago, baja en cascada). Fuente: historias en `docs/sprint-3/`, máquinas de estado `docs/sprint-3/06-maquinas-de-estado.md`, permisos `docs/Matriz de permisos.md`. Supuestos: `docs/Supuestos Sprint 3.md`.
+
+## Versión 3.3 — igual a la app (11/12/2026)
+
+El prototipo se alineó con la app React del repo (`frontend/`), pantalla por pantalla, para arrancar el próximo sprint desde lo que existe hoy. Lo que manda ahora es la app: si el prototipo y la app no coinciden en algo ya construido, gana la app.
+
+- **Estilos de la app adentro del prototipo.** El `<helmet>` trae una copia de `frontend/src/styles/styles.css` y de `ToastProvider.css`. Las pantallas usan las mismas clases que la app (BEM: `page-header`, `card`, `form-field`, `toolbar`, `data-table`, `modal`, `item-steps`, `system-page`, `login__*`, `toast`, etc.), así que una pantalla nueva del prototipo se puede pasar a React copiando la estructura. Si cambia `styles.css` en la app, se vuelve a copiar en el `<helmet>`.
+- **Escritorio a 0,8.** Igual que la app (`html { zoom: .8 }` desde 901 px). El corte a celular es **900 px** (antes 760).
+- **Tablas** dentro del `.dc.html` con `<sc-raw-table>`, `<sc-raw-tr>`, `<sc-raw-td>`… (con `<table>` común el navegador saca los `<sc-for>` de la tabla).
+- **Pantallas copiadas de la app:** ingreso, menú lateral y migas, menú de usuario, cambiar contraseña, paneles (Clientes, Gestión, Administración), todos los listados (encabezado con foto, buscador, filtros, selección múltiple, tarjetas, paginado de **20** por página), altas, detalles y edición de Proveedores, Encargados, Fábricas, Rubros, Tipos de proceso, Materiales, Empleados y Usuarios, todos los modales, Registrar solicitud, Cotizar (datos generales), Borrador, Condiciones comerciales, Ítem (7 pasos visibles), 404, Error, Acceso denegado, inicio sin módulos y avisos (toasts).
+- **Pantallas que siguen siendo solo del prototipo** (todavía no están en la app; quedan como estaban): Consultar cotizaciones (HU-15), detalle de la solicitud, detalle de la cotización en solo lectura y emitir.
+- **Datos:** siguen siendo los de ejemplo del prototipo (`semilla()`), no los mocks de la app.
+
+Reglas que cambiaron para seguir a la app:
+
+- Proveedor: **un solo tipo** por proveedor y campo **Observación**. Mensajes de error como la app (razón social obligatoria y única, CUIT XX-XXXXXXXX-X único, teléfono de 8 a 15 dígitos, email válido). El listado filtra por tipo.
+- Encargado: sin WhatsApp ni observaciones; apellido opcional; tiene que tener al menos un medio de contacto (mail o teléfono). El listado muestra solo los activos.
+- Fábrica: sin «+ Nuevo rubro» dentro del formulario; la baja pide **Motivo de la baja** (opcional).
+- Rubro: la acción es «Dar de baja».
+- Tipo de proceso: el tipo de cambio ocupa todo el ancho; los precios sin el sufijo «por hora».
+- Usuario: el detalle no tiene acciones.
+- Registrar solicitud: sin «+ Nuevo cliente»; documentación con el componente de archivos de la app; la confirmación no muestra el número (se asigna al registrar).
+- Ítem: tipos de ítem, solo «Pieza individual». Los pasos se ven como en la app: Tipo, pieza y cantidad · Material · Procesos propios · Tercerizados · Pintura · Repuestos · Costos. El plano del ítem va arriba en el primer paso y en la columna derecha (debajo del costo) en los demás.
+
+### Revisión final contra la app (13/12/2026)
+
+Se recorrió la app y el prototipo pantalla por pantalla, modal por modal, en escritorio y en celular, comparando textos, títulos y estructura de clases de cada vista. Lo que se ajustó en esta pasada:
+
+- **Visor de archivos** como el `FileViewerModal` de la app: PDF por páginas con zoom, imagen con zoom y **modelo 3D** con three.js (`assets/visor-3d.js`, armado desde three.js, y el modelo de ejemplo en `assets/modelo-camisa.js`). Estados de archivo como la app: *Procesando…* (pasa a listo a los 6 s), *sin vista previa* y listo; miniaturas en `assets/thumb-*.png` y páginas en `assets/visor-*.png`.
+- **Ítem**: los 7 pasos y la búsqueda de pieza con el mismo marcado de la app (opciones, revisiones, pieza nueva, pieza bloqueada, sugerencias de material, pintura, totales de costos).
+- **Modales**: tamaños, íconos, botones y textos de cada uno (Cerrar sesión, Cambiar contraseña, Registrar empleado, Nueva fábrica, Dar de baja, Eliminar, Emitir / No se puede emitir, Datos generales, Antes de confirmar el ítem, Cancelar ítem, Salir sin guardar, Confirmar condiciones, Confirmar solicitud, Nuevo proveedor/tipo de proceso rápidos). Escape cierra el modal y el cajón del menú en celular. El primer campo recibe el foco donde la app usa `autoFocus`.
+- **Validaciones y avisos** iguales a la app: CUIT con dígito verificador, nombres y CUIT únicos, reactivación de fábrica dada de baja por CUIT, contraseña de 8 a 72 caracteres, mensajes y toasts con el texto exacto; el foco va al primer campo con error.
+- **Listados**: estados vacíos y "sin resultados" con los textos de la app, encabezados centrados, casillas de selección, listas desplegables con el marcado `select__list` de la app.
+- **Condiciones comerciales**: botón «Quitar» en el descuento general, en cada descuento por ítem y en la seña cuando tienen valor.
+- **Navegación**: el menú lateral y las migas no piden confirmación al salir de una pantalla con datos sin guardar (la app no lo hace); sí la piden «Cancelar» / «Salir» de cada pantalla y «Cerrar sesión», como en la app.
+- **Celular**: las grillas mantienen sus columnas (`card__grid--2/3`) y es el CSS de la app el que las apila.
+- **Datos de ejemplo** sumados para cubrir lo que muestra la app: borradores COT-113-1 y COT-112-1, piezas P-450 rev. A/B (con variante), unidad del material (m para caños y cilindros huecos, kg el resto).
+
+Diferencias que quedan a propósito: los datos de ejemplo son los del prototipo (más encargados, fábricas y proveedores que los mocks de la app), la fecha fija en 20/11/2026, las pantallas que la app todavía no tiene (Consultar cotizaciones y detalles) y la barra "Prototipo". Las listas desplegables de los filtros son un `<select>` nativo con el mismo aspecto que el botón de la app.
 
 ## Archivo de trabajo
 
@@ -40,7 +78,7 @@ Los archivos `Sprint 1 - Estilo Landing*.dc.html`, `Menu Lateral.dc.html`, `Prov
   - Validaciones en `validar(tipo, valores, id, datos)`.
 - Modal genérico: `this.abrir({ icon, tono:'rojo', titulo, pre/strong/post, items, datos, dcols, aviso, campos, cols, validar, fijo, okLabel, ok, cancelLabel, sinOk, visor, extraLabel, extra })`. `campos` puede ser una función de los valores (cambia según lo elegido). `extra` = tercer botón. `datos` = grilla etiqueta/valor (resúmenes, cambios "anterior → nuevo"). `visor` = vista previa de foto o PDF simulado. En celular se muestra como panel inferior.
 - Avisos (toast): `this.aviso(texto, 'ok'|'error'|'info')`.
-- Celular (≤ 760px): cabecera con logo + menú desplegable (incluye usuario, roles y cerrar sesión), listados en tarjetas, formularios a una columna.
+- Celular (≤ 900px, como la app): barra con logo, avatar y botón de menú; el menú lateral sale como cajón. Listados en tarjetas, formularios a una columna.
 - Barra superior oscura "Prototipo": estados de listado (Normal / Cargando / Vacío / Error), pantallas 404 y Error, **Simular**: «Sin EC activos» (HU-13 esc. 3) y «API del dólar caída» (HU-14 esc. 5), "Ingresar como…" (un usuario por rol, uno con dos roles y uno bloqueado), "Roles (n)" con sesión abierta (sumar/quitar roles en vivo; `state.sesion.roles` pisa los roles del usuario), "Simular sesión expirada", contraseña demo **Castro1977** y "Reiniciar datos".
 - Solo prototipo, en el ingreso: "Ingresar con roles" (elegir varios; entra como wcastro con esos roles). Si al quitar un rol la pantalla actual queda sin permiso, vuelve al inicio del rol.
 
@@ -60,7 +98,7 @@ Usuarios de ejemplo: wcastro (AS), mrios (ERP), fpaz (EC), lbenitez (AT), rsanch
 ## Reglas de negocio presentes
 
 Sprint 1
-- Proveedor: varios tipos por registro (Material, Tercerizado, Repuesto, Pintura); al editar, el tipo no se modifica. Baja física, individual o múltiple, "no se puede deshacer".
+- Proveedor: un tipo por registro (Material, Tercerizado, Repuesto o Pintura), como la app; al editar, el tipo no se modifica. Baja física, individual o múltiple, "no se puede deshacer".
 - CUIT con formato XX-XXXXXXXX-X, opcional; no se repite.
 - Encargado: baja lógica (queda inactivo, se puede reactivar). Email obligatorio y único dentro de la misma fábrica. La fábrica no se cambia al editar.
 - Fábrica: sin encargados activos muestra el aviso de que no se podrán enviar informes de cotización.
@@ -79,10 +117,10 @@ Sprint 2
 Sprint 3
 - Fecha del prototipo: **viernes 20/11/2026** (`HOY`), para que la emisión del ejemplo de HU-14 venza el martes 01/12/2026. Tipo de cambio de la «API»: $ 1.385,50.
 - Fábrica: **Código** obligatorio, exactamente 3 letras/números, se guarda en mayúsculas, único sin distinguir mayúsculas e incluyendo las dadas de baja; no editable al modificar (tipo `ro`). **Condición de pago** = un texto opcional. **Dar de baja** (baja lógica `activo:false`): el modal lista y avisa que se dan de baja sus encargados; la fábrica queda sin acciones y sus encargados no se pueden reactivar. Listado con «Incluir dadas de baja».
-- Solicitud (HU-13): número `COT-123` (correlativo, se calcula al confirmar). Encargado cliente = encargado activo de fábrica activa, con «+ Nuevo cliente» (modal: fábrica nueva + encargado, o solo encargado de una fábrica existente; vuelve al formulario con el encargado elegido). Fecha (hoy, editable, no futura), N.º de pedido opcional, descripción obligatoria, **Encargado de Cotización asignado** (usuarios activos con rol EC; si no hay, alerta y no se puede registrar). Documentación **opcional**. Se registra en **Pendiente**, sin crear cotizaciones. Cancelar o salir por el menú con datos → confirmación.
+- Solicitud (HU-13): número `COT-123` (correlativo, se calcula al confirmar). Encargado cliente = encargado activo de fábrica activa (sin «+ Nuevo cliente», como la app). Fecha (hoy, editable, no futura), N.º de pedido opcional, descripción obligatoria, **Encargado de Cotización asignado** (usuarios activos con rol EC; si no hay, alerta y no se puede registrar). Documentación **opcional**. Se registra en **Pendiente**, sin crear cotizaciones. Cancelar o salir por el menú con datos → confirmación.
 - Estado de la solicitud **derivado** de sus cotizaciones (`estadoSol`): Pendiente (sin cotizaciones), En cotización, Concretada (todas finales y ≥ 1 adjudicada), Desestimada (`desest`).
 - Cotización (HU-14): «Cotizar» / «Nueva cotización» desde el detalle de la solicitud (solo EC y solicitud abierta). Datos generales: moneda (no se cambia después), valor del dólar (propuesto por la API o vacío), validez en días hábiles (parámetro 7), observaciones; a la vista los datos y documentos de la solicitud y el aviso si no tiene pedido ni documentación. Crea `COT-123-n` en **Borrador** con el usuario como responsable (`sol.ultN` asegura que un número eliminado no se reutiliza). Borrador: ítems con acumulado y desglose, «Editar datos generales» (moneda bloqueada), eliminar ítem, «Eliminar borrador» (si es el único, la solicitud vuelve a Pendiente), «Salir». **Emitir**: requiere ≥ 1 ítem y condición de pago; resumen con «Volver a los ítems», «Condiciones comerciales» y «Confirmar emisión»; registra fecha de cotización = hoy y vencimiento = hoy + validez en días hábiles (lunes a viernes, feriados cuentan) → **Cotizado**.
-- Ítem (HU-14.1), 10 pasos: tipo (solo pieza individual) y archivos de la solicitud; pieza (por plano + revisión, comparando sin mayúsculas/espacios/guiones y solo en la fábrica de la solicitud: existente con cantidad de cotizaciones **emitidas**, revisión nueva, variante nueva con diferencia obligatoria, o sin plano con código `OXY-0001` correlativo por fábrica); cantidad y plazo (enteros > 0); material (uno, obligatorio, precio por kg o por metro en caño/cilindro hueco); procesos propios (costo hora propuesto del catálogo en la moneda, editable solo para la cotización); tercerizados; pintura; repuestos; costos y confirmar. La consulta obligatoria de tercerizaciones es una confirmación (modal) al pasar de Repuestos a Costos: «Sí, falta cargar» vuelve a Tercerizados; también se pide si se intenta ir a Costos o confirmar sin haberla respondido. Altas en línea de material, proveedor y tipo de proceso. Al editar, tipo y pieza bloqueados y aviso al cambiar la cantidad. Eliminar un ítem elimina la pieza si no figura en otro ítem.
+- Ítem (HU-14.1), 7 pasos visibles (internamente `PASOS` sigue separando tipo, pieza y cantidad): tipo (solo pieza individual) y archivos de la solicitud; pieza (por plano + revisión, comparando sin mayúsculas/espacios/guiones y solo en la fábrica de la solicitud: existente con cantidad de cotizaciones **emitidas**, revisión nueva, variante nueva con diferencia obligatoria, o sin plano con código `OXY-0001` correlativo por fábrica); cantidad y plazo (enteros > 0); material (uno, obligatorio, precio por kg o por metro en caño/cilindro hueco); procesos propios (costo hora propuesto del catálogo en la moneda, editable solo para la cotización); tercerizados; pintura; repuestos; costos y confirmar. La consulta obligatoria de tercerizaciones es una confirmación (modal) al pasar de Repuestos a Costos: «Sí, falta cargar» vuelve a Tercerizados; también se pide si se intenta ir a Costos o confirmar sin haberla respondido. Altas en línea de material, proveedor y tipo de proceso. Al editar, tipo y pieza bloqueados y aviso al cambiar la cantidad. Eliminar un ítem elimina la pieza si no figura en otro ítem.
 - Cálculo (`costosItem`, `precioDe`, `calcCot`): costo total = lote (material + tercerizados + insumo de pintura) + cantidad × por unidad (procesos + pintado + repuestos); precio unitario = costo ÷ cantidad a 2 decimales; total = unitario × cantidad. Con condiciones: primero descuento general, después el del ítem; precio final = suma de totales; seña = final × %.
 - Condiciones (HU-14.3): condición de pago sugerida de la fábrica (obligatoria), descuento general y por ítem con motivo obligatorio, seña; porcentajes > 0 y < 100 (0,01 a 99,99); vista previa en vivo; se registran al confirmar el resumen. No disponibles sin ítems.
 - Consultar cotizaciones (HU-15): menú Cotizaciones (ERP y EC). Filtros: cliente, fábrica, N.º de plano o código interno (parcial), estado, responsable, descripción (buscador), fecha de solicitud desde/hasta (inclusive; rango invertido → error y sin búsqueda). Orden: fecha de solicitud descendente. Detalle en solo lectura con desglose por ítem; «Retomar» solo en Borrador, solo EC y solo desde el detalle de la cotización (en el detalle de la solicitud cada cotización tiene únicamente «Ver»). El resumen azul de la cotización tiene solo «Emitir cotización»; la confirmación de emisión tiene «Volver» y «Confirmar emisión».
@@ -92,9 +130,12 @@ Datos de ejemplo del Sprint 3: solicitudes COT-114 a COT-123 (Pendiente: 123, 12
 
 ## Etiqueta "A futuro" (se ve, todavía no funciona)
 
-WhatsApp y Observaciones del encargado, "+ Nuevo rubro" dentro de la fábrica, Modificar y Dar de baja usuario (CU-06, CU-08), ítems Conjunto y Reparación (CU-14.2), Modificar una cotización emitida (CU-18), Generar y enviar informe (CU-20, CU-21), Registrar orden de compra (CU-23) y Desestimar solicitud (CU-62). Historial de cotizaciones de una pieza y cotizar a partir de una anterior (CU-16, CU-17) no se muestran.
+Modificar y Dar de baja usuario (CU-06, CU-08), ítems Conjunto y Reparación (CU-14.2), Modificar una cotización emitida (CU-18), Generar y enviar informe (CU-20, CU-21), Registrar orden de compra (CU-23) y Desestimar solicitud (CU-62). Historial de cotizaciones de una pieza y cotizar a partir de una anterior (CU-16, CU-17) no se muestran.
 
 ## Estilo
+
+Desde la versión 3.3 los colores, tipografía y medidas salen del `styles.css` de la app (variables `--rp-*`). Lo de abajo queda como referencia.
+
 
 Montserrat. Marino `#172645` (menú, títulos), botón `#0f3483`, acento `#3b5998`, suave `#eef1f7`, texto `#555b66`, fondo `#fcfcfc`, peligro `#b3261e`, verde `#1f7a45`/`#e6f4ec`. Títulos en mayúsculas 800 con línea de 50×3px. Menú lateral azul con muesca en el ítem activo, colapsable y agrupado. Íconos de trazo 20×20 en `IC` (solicitud, cotización `IC.cot`, material, tipo de proceso, empleado, usuario, rol, archivos por tipo). Fotos del taller en `assets/`.
 
@@ -106,6 +147,5 @@ Cotización: Borrador (ámbar), Cotizado (azul), Vencido (gris), Adjudicado y Ad
 
 - Desplegables: todos los `<select>` (y los combos `input[data-dl]` con `<datalist>`) usan la lista propia del prototipo (`selMontar`, `selAbrir`, `comboAbrir`): fondo blanco, fila marcada con franja azul, ✓ en la opción elegida, teclado (Enter/espacio abre, flechas, Escape). El texto de ayuda de un select («Elegí…») es una opción oculta. Estilo del campo cerrado en el `<style>` del encabezado.
 - Modales: alto máximo con scroll propio y fondo fijo mientras están abiertos (`componentDidUpdate` bloquea el scroll del documento). El botón de cancelar acepta `onCancel`.
-- «+ Nuevo cliente»: elección en dos tarjetas (tipo de campo `seg`): Cliente nuevo / Encargado nuevo de una fábrica existente.
 - Pantallas con resumen a la derecha (cotizar, cotización, ítem, condiciones): el resumen baja debajo del contenido cuando no hay ancho; los campos de la carga del ítem pasan a una columna.
 - «Cancelar» es siempre el botón secundario gris claro; el rojo queda para confirmar acciones destructivas (Eliminar, Dar de baja, Descartar).
