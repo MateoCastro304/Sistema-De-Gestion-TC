@@ -41,6 +41,16 @@ Diferencias entre documentos, o entre un documento y el código, que todavía no
 | DOC-38 | Confirmación de una subida: el contrato encola los derivados y la implementación no | Abierta: pendiente en DTC-245 y del ADR de P-09; fuera de HU-13 |
 | DOC-39 | Otras diferencias de HU-13 con el contrato y las reglas | Abierta: a–d decididas, pendientes en la documentación normativa; e–f sin decisión |
 | DOC-40 | Número de la solicitud antes de registrarla: prototipo frente al contrato | Abierta |
+| DOC-41 | Consulta de órdenes de trabajo: las dos matrices de permisos frente a DTC-7 y el prototipo V4.0 | Decidida en el contrato (D-114) |
+| DOC-42 | Estados en que se genera el informe: RN31 frente a DTC-8 y el prototipo V4.0 | Decidida en el contrato (D-108) |
+| DOC-43 | Número de la orden de compra informal: RN33 frente al prototipo V4.0 | Decidida en el contrato (D-111) |
+| DOC-44 | Forma del desvío de costo: RN40 frente al prototipo V4.0 | Abierta (punto abierto P-11 del contrato) |
+| DOC-45 | Columnas de la consulta de cotizaciones: DTC-3 frente al prototipo V4.0 | Decidida en el contrato (D-120) |
+| DOC-46 | Archivos para el Jefe de Taller: D-88 del contrato V3 frente a `07-matriz-rbac.md` | Decidida en el contrato (D-110) |
+| DOC-47 | Hoja de ruta desde el historial de la pieza: DTC-4 frente al prototipo V4.0 | Decidida en el contrato (D-104, a futuro) |
+| DOC-48 | «Modificar» la solicitud: DTC-252 frente al alcance del Sprint 4 y el prototipo V4.0 | Decidida en el contrato (D-119) |
+| DOC-49 | Información económica de la orden de trabajo: `07-matriz-rbac.md` §2.2 frente al prototipo V4.0 | Decidida en el contrato (D-115) |
+| DOC-50 | Historias del Sprint 4 solo en Jira: faltan en `docs/dominio/historias-de-usuario/` | Abierta |
 
 > Las «decididas en el contrato» tienen una decisión del [contrato vigente](../api-contract/), pero los documentos de origen (historias, reglas, prototipo) todavía dicen otra cosa. Se borran cuando esos documentos se alinean.
 
@@ -290,3 +300,63 @@ Detectadas en la [auditoría DevOps](devops/auditoria-devops.md) (Anexo F.5 y AU
 `.claude/CLAUDE.md` (líneas 3-5) presenta como parte del sistema un «servicio auxiliar de PDF en Python» y S3. No hay ningún archivo Python en el repositorio, y el almacenamiento solo existe en desarrollo (SeaweedFS). Los dos están planificados ([ADR-004](../decisiones/004-generate-pdf.md), [ADR-009](../decisiones/009-deploy-infrastructure.md)).
 
 **A resolver:** marcarlos como planificados en el `CLAUDE.md` (AUD-19, ítem 18).
+
+## Sprint 4 (contrato V4)
+
+Detectadas al escribir [API_CONTRACT_SPRINT_4.md](../api-contract/API_CONTRACT_SPRINT_4.md) (14/12/2026), cotejando las tareas del sprint «DTC Sprint 4» de Jira con el prototipo V4.0 y `docs/dominio/`. Las marcadas «decidida» tienen una decisión del contrato; los documentos de origen no se modificaron.
+
+### DOC-41 · Consulta de órdenes de trabajo
+
+[`07-matriz-rbac.md`](../dominio/07-matriz-rbac.md), línea 51, y la [matriz de permisos](../dominio/Matriz%20de%20permisos.md), línea 66, dan CU-19 solo al Jefe de Taller. DTC-7 (escenario 12) y el prototipo V4.0 (menú «Taller») la dan al Jefe de Taller y al Encargado de Recepción. El contrato sigue a la historia y al prototipo (D-114).
+
+**Propuesta:** sumar el ERP a CU-19 en las dos matrices.
+
+### DOC-42 · Estados en que se genera el informe
+
+[RN31](../dominio/02-reglas-de-negocio.md), línea 364, admite «Generar o enviar informe» solo en `Cotizado`. DTC-8 (escenario 14) solo lo prohíbe en `Borrador`, y el prototipo V4.0 ofrece «Generar informe» en cualquier cotización emitida (también vencida o adjudicada). El contrato sigue al prototipo (D-108).
+
+**Propuesta:** en RN31, «Generar informe: cualquier estado salvo `Borrador`; enviar informe: `Cotizado`» (o confirmar con el Product Owner que solo se genera en `Cotizado`).
+
+### DOC-43 · Número de la orden de compra informal
+
+[RN33](../dominio/02-reglas-de-negocio.md), línea 387, dice que en una orden de compra informal el número y el documento son opcionales y que, **si no tiene número**, se asigna la referencia `OCI-COT-123-1`. El prototipo V4.0 no pide número en la informal: siempre usa la referencia interna, y el documento es opcional. DTC-10 (escenario 13) describe la informal «sin número ni documento». El contrato sigue al prototipo: la informal no lleva número (D-111).
+
+**Propuesta:** en RN33, «la orden informal no tiene número: se identifica con la referencia interna».
+
+### DOC-44 · Forma del desvío de costo
+
+[RN40](../dominio/02-reglas-de-negocio.md), líneas 446 a 455, define el desvío económico como un **importe** (real menos cotizado). El historial de la pieza del prototipo V4.0 lo muestra como **porcentaje** («+12,5 %»). El contrato lo devuelve en `null` hasta que exista CU-30 y deja la forma abierta (P-11, D-118).
+
+### DOC-45 · Columnas de la consulta de cotizaciones
+
+DTC-3 (escenario 1) pide mostrar moneda y precio final en el listado; el prototipo V4.0 («Legibilidad», 14/12/2026) los sacó de la tabla y los deja en el detalle. La API los sigue devolviendo (D-120): es una decisión de la pantalla.
+
+**Propuesta:** confirmar con el Product Owner qué columnas lleva el listado y ajustar la historia o el prototipo.
+
+### DOC-46 · Archivos para el Jefe de Taller
+
+El [contrato del Sprint 3](../api-contract/API_CONTRACT_SPRINT_3.md) (D-88, línea 6457, y §3.15, línea 5411) da la lectura de archivos solo a `ERP` y `EC`. [`07-matriz-rbac.md`](../dominio/07-matriz-rbac.md), línea 66, da al Jefe de Taller «Ver o descargar planos y diseños 3D», y el detalle de la orden de trabajo del prototipo V4.0 tiene «Plano y archivos». El contrato V4 suma al `JT` para los archivos vinculados a una orden de trabajo (D-110).
+
+### DOC-47 · Hoja de ruta desde el historial de la pieza
+
+DTC-4 (escenario 8) ofrece «acceder a la hoja de ruta» de una cotización que generó una orden de trabajo. El prototipo V4.0 muestra el botón «Hoja de ruta» como «a futuro»: la hoja de ruta se genera con CU-27 y se registra con CU-30, que no son del sprint. El contrato informa `workOrderId` en el historial y deja la hoja de ruta para cuando exista (D-104).
+
+**Propuesta:** mover el escenario 8 de DTC-4 al sprint de CU-27 / CU-30, o aclarar en la historia que en el Sprint 4 solo se indica si hubo orden de trabajo.
+
+### DOC-48 · «Modificar» la solicitud
+
+DTC-252 (escenario 13) ofrece al ERP «modificar» la solicitud. Modificarla o reasignarla es CU-68, que no está en el sprint; el prototipo V4.0 muestra la acción como «A futuro». El contrato no tiene `PATCH /quotation-requests` (D-119).
+
+**Propuesta:** aclarar en DTC-252 que la acción se habilita con CU-68.
+
+### DOC-49 · Información económica de la orden de trabajo
+
+[`07-matriz-rbac.md`](../dominio/07-matriz-rbac.md) §2.2 deja ver al Jefe de Taller el precio del material y el costo de tercerizados, insumo de pintura y repuestos (nivel (b) de RN42). DTC-7 (escenario 11) dice que el JT no ve «precios, descuentos, costos hora ni precio pactado», y el prototipo V4.0 no muestra ningún importe en la orden de trabajo. El contrato no le da a la OT ningún importe, para ningún rol (D-115); los costos reales de compras y contrataciones llegan con CU-25 y CU-63.
+
+**Propuesta:** revisar §2.2 de la matriz cuando se definan CU-25 y CU-63.
+
+### DOC-50 · Historias del Sprint 4 solo en Jira
+
+Las historias del sprint «DTC Sprint 4» (DTC-3, 4, 5, 7, 8, 10, 15, 20, 230, 231 y 252) no están en `docs/dominio/historias-de-usuario/`: sus criterios están solo en la descripción de cada tarea de Jira, que el contrato V4 usó como fuente (D-98). CLAUDE.md pide cotejar la HU de `docs/` con Jira al arrancar cada una.
+
+**A resolver:** cargar las historias en `docs/dominio/historias-de-usuario/sprint4/` antes de implementarlas.
