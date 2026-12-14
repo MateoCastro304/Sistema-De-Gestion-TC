@@ -2568,7 +2568,8 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .filters { display: flex; flex-direction: column; gap: 16px; }
 .filters__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .filters__title { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--rp-acento); }
-.filters__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 16px 20px; align-items: start; }
+.filters__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 16px 20px; align-items: end; }
+.filters__grid .form-field__label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .filters__toggle { display: inline-flex; align-items: center; gap: 10px; }
 .stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px; }
 @media (max-width: 900px) { .stat-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .stat-card { padding: 14px 16px; } .stat-card__value { font-size: 28px; } }
@@ -2625,6 +2626,14 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .report-sheet__obs { margin: 0; padding: 12px 14px; background: #f5f6f9; border-radius: 4px; }
 .report-sheet__foot { padding-top: 14px; border-top: 1px solid #e1e5ec; color: #8a909c; font-size: 11px; }
 @media (max-width: 900px) { .report-sheet { padding: 24px 18px; } .report-sheet__head { grid-template-columns: minmax(0, 1fr); } .report-sheet__doc { align-items: flex-start; text-align: left; } .report-sheet__client { grid-template-columns: minmax(0, 1fr); } }
+.item-grid--plano { grid-template-columns: minmax(0, 260px) minmax(0, 160px) auto; justify-content: start; align-items: end; }
+.item-grid__action { display: flex; align-items: flex-end; }
+.item-history-btn { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; min-height: 48px; }
+.item-history-btn svg { width: 18px; height: 18px; flex-shrink: 0; }
+.item-history-hint { display: block; margin-top: -6px; font-size: 14px; font-weight: 600; color: var(--rp-azul); }
+.item-filter-row .item-history-btn { flex-shrink: 0; }
+.item-part-locked-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+@media (max-width: 900px) { .item-grid--plano { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .item-grid--plano .item-grid__action { grid-column: 1 / -1; } .item-grid--plano .item-history-btn { width: 100%; justify-content: center; } }
 .item-history { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 14px 16px; border-radius: var(--rp-r-tarjeta); background: var(--rp-suave); }
 .item-history__text { display: flex; flex-direction: column; gap: 3px; }
 .item-history__title { font-size: 15px; font-weight: 800; color: var(--rp-navy); }
@@ -2653,6 +2662,117 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .history-list__what strong { color: var(--rp-navy); }
 .history-list__note { grid-column: 2; font-size: 13.5px; color: var(--rp-texto-sec); }
 @media (max-width: 900px) { .history-list__item { grid-template-columns: minmax(0, 1fr); } .history-list__note { grid-column: 1; } }
+/* Sprint 4 · lectura: en Solicitudes, Cotizaciones y Órdenes de trabajo el texto
+   secundario era muy claro y chico. Más tamaño y gris más oscuro (contraste AA). */
+.main--legible { --rp-texto: #1d2330; --rp-texto-sec: #3a404b; }
+.main--legible .table__td, .main--legible .table__cell { font-size: 15.5px; color: #14181f; }
+.main--legible .table__th { font-size: 12.5px; }
+.main--legible .table__cell--mono { font-size: 15px; color: #14181f; }
+.main--legible .table__cell--vacio { color: #6b7280; }
+.main--legible .cell-stack__sub, .main--legible .cell-stack__sub .cell-icon__text { font-size: 14px; color: #262b35; }
+.main--legible .filters__title { font-size: 13px; }
+.main--legible .field__label, .main--legible .request-summary__label { font-size: 12.5px; color: #3a404b; }
+.main--legible .card--dark .field__label, .main--legible .card--dark .request-summary__label { color: #b4bfd6; }
+.main--legible .field__value { font-size: 16.5px; }
+.main--legible .field__value--muted { color: #3a404b; }
+.main--legible .quotation-item__detail, .main--legible .quotation-item__part-name { font-size: 15px; color: #1d2330; }
+.main--legible .quotation-item__discount { font-size: 12.5px; }
+.main--legible .request-docs__name { font-size: 15px; }
+.main--legible .request-docs__meta { font-size: 13.5px; color: #3a404b; }
+.main--legible .request-docs--dark .request-docs__meta { color: #b4bfd6; }
+.main--legible .history-list__item { font-size: 15.5px; color: #14181f; }
+.main--legible .history-list__when { color: #262b35; }
+.main--legible .history-list__note { font-size: 14.5px; color: #262b35; }
+.main--legible .form-field__hint, .main--legible .card__subtitle, .main--legible .item-muted { font-size: 14.5px; color: #262b35; }
+.main--legible .status-badge, .main--legible .badge { font-size: 12.5px; }
+.main--legible .stat-card__label { font-size: 13px; color: #3a404b; }
+.main--legible .pagination__summary { font-size: 15px; color: #3a404b; }
+.main--legible .page-header__subtitle { font-size: 16.5px; color: #e6e9f0; }
+.main--legible .quotation-summary__expiry, .main--legible .card--dark .request-summary__row span { color: #dfe4ee; }
+.main--legible .link-btn { font-size: 14px; }
+.detail-aside .history-list__item { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.detail-aside .history-list__note { grid-column: 1; }
+.main--legible .form-field__label { font-size: 13.5px; }
+.main--legible .quotation-item__total, .main--legible .quotation-item__acum, .main--legible .table__td > b { white-space: nowrap; }
+.main--legible .table__th, .main--legible .table__td { padding-left: 16px; padding-right: 16px; }
+.main--legible .table__cell--desc { min-width: 220px; max-width: 360px; font-size: 16px; font-weight: 700; color: var(--rp-navy); line-height: 1.4; -webkit-line-clamp: 2; }
+/* Listados de Solicitudes, Cotizaciones y Órdenes de trabajo: formato de la versión anterior del
+   prototipo (N.º en azul fuerte, cliente en negrita, descripción destacada, estado en color, botón Ver). */
+.main.main--lista .table__th { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: #172645; background: #f5f6f9; padding: 15px 18px; }
+.main.main--lista .table__td { padding: 16px 18px; vertical-align: middle; font-size: 14.5px; color: #172645; }
+.main.main--lista .table__row { cursor: pointer; }
+.main.main--lista .table__row > td { transition: background .2s ease, box-shadow .2s ease; }
+.main.main--lista .table__row:hover > td { background: #f6f8fc; }
+.main.main--lista .table__row:hover > td:first-child { box-shadow: inset 4px 0 0 #3b5998; }
+.main.main--lista .table__td > b, .main.main--lista .table__td > b.table__cell--mono { font-family: inherit; font-size: 15px; font-weight: 800; color: #0f3483; white-space: nowrap; }
+.main.main--lista .cell-stack > :first-child { font-size: 15px; font-weight: 700; color: #172645; }
+.main.main--lista .cell-stack__sub, .main.main--lista .cell-stack__sub .cell-icon__text { font-size: 13px; font-weight: 600; color: #6b7280; }
+.main.main--lista .cell-stack__sub svg { color: #3b5998; }
+.main.main--lista .table__cell--desc { min-width: 260px; max-width: 520px; font-size: 15.5px; font-weight: 600; line-height: 1.5; color: #172645; -webkit-line-clamp: 3; }
+.main.main--lista .table__cell--fecha { font-size: 14px; font-weight: 500; color: #3a404b; white-space: nowrap; }
+.main.main--lista .table__cell--persona { font-size: 14px; font-weight: 600; color: #172645; white-space: nowrap; }
+.main.main--lista .status-badge { font-size: 11.5px; padding: 5px 10px; border-radius: 4px; letter-spacing: .06em; }
+.main.main--lista .table__ver { border: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border-radius: 6px; background: #eef1f7; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; color: #0f3483; transition: background .2s ease, color .2s ease; }
+.main.main--lista .table__ver:hover { background: #0f3483; color: #fff; }
+/* Componente de un conjunto: se carga adentro del paso «Componentes», en un recuadro propio. */
+.item-comp-no, .item-comp-no > .item-comp__body { display: contents; }
+.item-comp { border: 2px solid #3b5998; border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 6px 20px rgba(15,52,131,.08); }
+.item-comp__head { display: flex; gap: 16px; align-items: flex-start; padding: 20px 22px; background: #eef2fa; border-bottom: 1px solid #d3dcee; }
+.item-comp__icon { flex-shrink: 0; width: 44px; height: 44px; border-radius: 8px; display: grid; place-items: center; background: #0f3483; color: #fff; }
+.item-comp__icon svg { width: 24px; height: 24px; }
+.item-comp__text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.item-comp__kicker { font-size: 11.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #3b5998; }
+.item-comp__title { margin: 0; font-size: 19px; font-weight: 800; color: #0f3483; line-height: 1.3; }
+.item-comp__ruta { font-size: 13.5px; font-weight: 600; color: #3a404b; }
+.item-comp__help { margin: 4px 0 0; font-size: 14.5px; color: #262b35; line-height: 1.5; }
+.item-comp__ya { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.item-comp__ya-tit { font-size: 13px; font-weight: 700; color: #3a404b; margin-right: 2px; }
+.item-comp__chip { font-size: 12.5px; font-weight: 600; color: #172645; background: #fff; border: 1px solid #c9d1e0; border-radius: 999px; padding: 3px 10px; }
+.item-steps--comp { margin: 0; padding: 0 22px; background: #fff; border-bottom: 1px solid #dfe3ea; overflow-y: hidden; scrollbar-width: none; }
+.item-steps--comp::-webkit-scrollbar { display: none; }
+.item-steps--comp .item-steps__list { gap: 0 4px; flex-wrap: wrap; min-width: 0; }
+/* Pasos del componente como pestañas (subrayado azul), distintos de los pasos del ítem de arriba */
+.item-steps--comp .item-steps__step, .item-steps--comp .item-steps__step--reached, .item-steps--comp .item-steps__step--current {
+  background: transparent; border: none; border-radius: 0; box-shadow: none; padding: 15px 13px 12px; margin-bottom: 0;
+  border-bottom: 3px solid transparent; font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #6b7280; }
+.item-steps--comp .item-steps__step--reached { color: #262b35; }
+.item-steps--comp .item-steps__step:hover { color: #0f3483; border-bottom-color: #c9d1e0; }
+.item-steps--comp .item-steps__step--current, .item-steps--comp .item-steps__step--current:hover { color: #0f3483; font-weight: 800; border-bottom-color: #0f3483; }
+.item-steps--comp .item-steps__number { background: transparent; border: 1.5px solid currentColor; color: inherit; width: 22px; height: 22px; min-width: 22px; font-size: 12px; }
+.item-steps--comp .item-steps__step--current .item-steps__number { background: #0f3483; border-color: #0f3483; color: #fff; }
+.item-comp > .item-comp__body { padding: 20px 22px 22px; display: flex; flex-direction: column; gap: 22px; }
+.item-card > .item-comp { margin-top: 4px; }
+@media (max-width: 900px) { .item-comp__head { padding: 16px; } .item-comp__icon { display: none; } .item-steps--comp { padding: 12px 16px 8px; } .item-comp > .item-comp__body { padding: 16px; } }
+/* Ítem basado en una cotización anterior (CU-17): aviso destacado y marca en cada paso de costos. */
+.item-base-banner { display: flex; align-items: flex-start; gap: 16px; padding: 18px 20px; border-radius: 10px; background: #eaf6ef; border: 2px solid #1f7a45; border-left-width: 8px; }
+.item-base-banner__icon { flex-shrink: 0; width: 44px; height: 44px; border-radius: 8px; display: grid; place-items: center; background: #1f7a45; color: #fff; }
+.item-base-banner__icon svg { width: 24px; height: 24px; }
+.item-base-banner__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.item-base-banner__kicker { font-size: 11.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #1f7a45; }
+.item-base-banner__title { font-size: 19px; font-weight: 800; color: #12462a; line-height: 1.3; }
+.item-base-banner__text p { margin: 2px 0 0; font-size: 15px; line-height: 1.5; color: #1d2330; }
+.item-base-banner__text p.item-base-banner__lote { font-weight: 700; color: #7a5a12; }
+.item-base-banner__quitar { flex-shrink: 0; align-self: center; }
+.item-step-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.item-base-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: #1f7a45; color: #fff; font-size: 12.5px; font-weight: 700; letter-spacing: .04em; }
+.item-base-chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #bfe8cf; }
+.history-actions .link-btn, .history-futuro { white-space: nowrap; }
+.history-ver, .history-futuro { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 6px; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.history-ver { border: none; background: #eef1f7; color: #0f3483; cursor: pointer; transition: background .2s ease, color .2s ease; }
+.history-ver:hover { background: #0f3483; color: #fff; }
+.history-futuro { border: 1.5px dashed #c3c9d6; background: transparent; color: #8a909c; cursor: not-allowed; }
+@media (max-width: 900px) { .item-base-banner { flex-wrap: wrap; padding: 14px 16px; } .item-base-banner__icon { display: none; } .item-base-banner__quitar { width: 100%; } }
+/* Desglose de un ítem abierto en el detalle de la cotización (antes heredaba colores de la tarjeta oscura y no se leía). */
+.item-desglose { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 6px; max-width: 560px; }
+.item-desglose__arch { margin: 0; font-size: 15px; color: #1d2330; }
+.item-desglose__tit { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #3b5998; margin-top: 4px; }
+.item-desglose__rows { display: flex; flex-direction: column; border: 1px solid #e1e6f0; border-radius: 8px; overflow: hidden; background: #fbfcfe; }
+.item-desglose__row { display: flex; justify-content: space-between; gap: 16px; padding: 10px 16px; font-size: 15px; color: #262b35; border-top: 1px solid #eef0f4; }
+.item-desglose__row:first-child { border-top: none; }
+.item-desglose__row strong { color: #14181f; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.item-desglose__row--sep { border-top: 1.5px solid #c9d1e0; font-weight: 700; }
+.item-desglose__row--total { background: #eef2fa; font-weight: 800; }
+.item-desglose__row--total span, .item-desglose__row--total strong { color: #0f3483; font-size: 16px; }
 </style>
 </helmet>
 
@@ -2772,7 +2892,7 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
   </aside>
   <sc-if value="{{ drawer }}"><button type="button" class="app__backdrop" aria-label="Cerrar el menú" onClick="{{ cerrarDrawer }}"></button></sc-if>
 
-  <div class="main">
+  <div class="{{ mainCls }}">
     <header class="topbar">
       <nav class="topbar__breadcrumb" aria-label="Estás en">
         <sc-for list="{{ crumbs }}" as="c" hint-placeholder-count="2"><sc-if value="{{ c.sep }}"><span aria-hidden="true">/</span></sc-if><sc-if value="{{ c.link }}"><a class="topbar__breadcrumb-link" onClick="{{ c.go }}" style="cursor:pointer">{{ c.label }}</a></sc-if><sc-if value="{{ c.texto }}"><span class="{{ c.cls }}">{{ c.label }}</span></sc-if></sc-for>
@@ -2833,7 +2953,7 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
         <div class="filters__grid">
           <div class="form-field"><label class="form-field__label">Cliente</label><select class="select__trigger form-field__select" value="{{ fc.cli }}" onChange="{{ fc.h.cli }}"><option value="">Todos los encargados</option><sc-for list="{{ fc.cliOpts }}" as="o" hint-placeholder-count="3"><option value="{{ o.v }}">{{ o.l }}</option></sc-for></select></div>
           <div class="form-field"><label class="form-field__label">Fábrica</label><select class="select__trigger form-field__select" value="{{ fc.fab }}" onChange="{{ fc.h.fab }}"><option value="">Todas las fábricas</option><sc-for list="{{ fc.fabOpts }}" as="o" hint-placeholder-count="3"><option value="{{ o.v }}">{{ o.l }}</option></sc-for></select></div>
-          <div class="form-field"><label class="form-field__label">N.º de plano o código interno</label><input class="form-field__input" type="search" value="{{ fc.plano }}" onChange="{{ fc.h.plano }}" placeholder="Ej: P-450 u OXY-0001"></div>
+          <div class="form-field"><label class="form-field__label">Plano o código</label><input class="form-field__input" type="search" value="{{ fc.plano }}" onChange="{{ fc.h.plano }}" placeholder="Ej: P-450" title="N.º de plano o código interno de la pieza"></div>
           <div class="form-field"><label class="form-field__label">Estado</label><select class="select__trigger form-field__select" value="{{ fc.est }}" onChange="{{ fc.h.est }}"><option value="">Todos los estados</option><sc-for list="{{ fc.estOpts }}" as="o" hint-placeholder-count="3"><option value="{{ o.v }}">{{ o.l }}</option></sc-for></select></div>
           <div class="form-field"><label class="form-field__label">Responsable</label><select class="select__trigger form-field__select" value="{{ fc.resp }}" onChange="{{ fc.h.resp }}"><option value="">Todos los responsables</option><sc-for list="{{ fc.respOpts }}" as="o" hint-placeholder-count="3"><option value="{{ o.v }}">{{ o.l }}</option></sc-for></select></div>
           <div class="form-field"><label class="form-field__label">Solicitud desde</label><input class="form-field__input" type="date" value="{{ fc.desde }}" onChange="{{ fc.h.desde }}" aria-invalid="{{ fc.rangoMal }}"></div>
@@ -2892,7 +3012,7 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
             <sc-if value="{{ p.badges }}"><span class="table__cell--tipos"><sc-for list="{{ p.items }}" as="x" hint-placeholder-count="1"><span class="{{ x.cls }}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ x.icon }}"></path></svg>{{ x.t }}</span></sc-for></span></sc-if>
             <sc-if value="{{ p.badge }}"><span class="{{ p.cls }}"><sc-if value="{{ p.icon }}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ p.icon }}"></path></svg></sc-if>{{ p.t }}</span></sc-if>
             <sc-if value="{{ p.pill }}"><span class="{{ p.cls }}">{{ p.t }}</span></sc-if>
-            <sc-if value="{{ p.ver }}"><a class="link-btn" onClick="{{ p.go }}" style="cursor:pointer">{{ p.t }}</a></sc-if>
+            <sc-if value="{{ p.ver }}"><a class="link-btn table__ver" onClick="{{ p.go }}" style="cursor:pointer">{{ p.t }}</a></sc-if>
             <sc-if value="{{ p.trash }}"><button type="button" class="btn-trash" title="{{ p.label }}" aria-label="{{ p.label }}" onClick="{{ p.go }}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="19" height="19" aria-hidden="true" style="overflow:visible"><g class="lid"><path d="M3 5.6h14"></path><path d="M7.8 5.6V4.3a1.3 1.3 0 0 1 1.3-1.3h1.8a1.3 1.3 0 0 1 1.3 1.3v1.3"></path></g><path d="M5.1 5.6h9.8l-.7 9.6a1.6 1.6 0 0 1-1.6 1.5H7.4a1.6 1.6 0 0 1-1.6-1.5z"></path><path d="M8.4 8.8v4.6M11.6 8.8v4.6"></path></svg></button></sc-if>
             <sc-if value="{{ p.edit }}"><button type="button" class="row-action row-action--edit" aria-label="{{ p.label }}" title="Editar" onClick="{{ p.go }}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3.5l3 3L7 16H4v-3zM11.5 5.5l3 3"></path></svg></button></sc-if>
             <sc-if value="{{ p.react }}"><button type="button" class="btn btn--outline btn--sm" onClick="{{ p.go }}">Reactivar</button></sc-if>
@@ -2933,7 +3053,7 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
                   <sc-if value="{{ p.span }}"><span class="{{ p.cls }}" title="{{ p.title }}">{{ p.t }}</span></sc-if>
                   <sc-if value="{{ p.stackFab }}"><span class="cell-stack"><span>{{ p.t }}</span><span class="cell-icon cell-stack__sub"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ p.icon }}"></path></svg><span class="cell-icon__text">{{ p.sub }}</span></span></span></sc-if>
                   <sc-if value="{{ p.badge }}"><span class="{{ p.cls }}">{{ p.t }}</span></sc-if>
-                  <sc-if value="{{ p.ver }}"><a class="link-btn" onClick="{{ p.go }}" style="cursor:pointer">{{ p.t }}</a></sc-if>
+                  <sc-if value="{{ p.ver }}"><a class="link-btn table__ver" onClick="{{ p.go }}" style="cursor:pointer">{{ p.t }}</a></sc-if>
                   </sc-for>
                 </sc-raw-td>
                 </sc-for>
@@ -3218,7 +3338,7 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
             <sc-raw-td class="table__td"><span class="table__cell--mono">{{ x.dolar }}</span></sc-raw-td>
             <sc-raw-td class="table__td"><span class="{{ x.desvioCls }}" title="{{ x.desvioT }}">{{ x.desvio }}</span></sc-raw-td>
             <sc-raw-td class="table__td"><span class="{{ x.obsCls }}">{{ x.obs }}</span></sc-raw-td>
-            <sc-raw-td class="table__td"><span class="history-actions"><a class="link-btn" onClick="{{ x.ver }}" style="cursor:pointer">Ver detalle</a><sc-if value="{{ x.hayRuta }}"><a class="link-btn" onClick="{{ x.ruta }}" style="cursor:pointer">Hoja de ruta</a></sc-if><sc-if value="{{ x.puedeBase }}"><button type="button" class="btn btn--primary" onClick="{{ x.base }}">Usar como base</button></sc-if></span></sc-raw-td>
+            <sc-raw-td class="table__td"><span class="history-actions"><button type="button" class="history-ver" onClick="{{ x.ver }}" title="Ver el detalle de la cotización">Ver</button><sc-if value="{{ x.hayRuta }}"><button type="button" class="history-futuro" onClick="{{ x.ruta }}" title="Hoja de ruta: se incorpora más adelante">Hoja de ruta</button></sc-if><sc-if value="{{ x.puedeBase }}"><button type="button" class="btn btn--primary" onClick="{{ x.base }}">Usar como base</button></sc-if></span></sc-raw-td>
           </sc-raw-tr></sc-for></sc-raw-tbody>
         </sc-raw-table></div></div>
         </sc-if>
@@ -3363,8 +3483,11 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
               <sc-for list="{{ it.comps }}" as="cc" hint-placeholder-count="0"><sc-raw-tr class="table__row table__row--sub"><sc-raw-td class="table__td"></sc-raw-td><sc-raw-td class="table__td"><div class="quotation-item"><span class="quotation-item__part">{{ cc.pieza }}</span><span class="quotation-item__detail">{{ cc.desc }} · sin precio propio</span></div></sc-raw-td><sc-raw-td class="table__td"><span class="quotation-item__quantity">{{ cc.cant }}</span></sc-raw-td><sc-raw-td class="table__td" colSpan="4"></sc-raw-td></sc-raw-tr></sc-for>
               <sc-if value="{{ it.abierto }}">
               <sc-raw-tr class="table__row"><sc-raw-td class="table__td" colSpan="7">
-                <p class="field__value field__value--muted"><strong>Archivos:</strong> {{ it.archTxt }}</p>
-                <div class="request-summary__rows"><sc-for list="{{ it.ds.gruposCon }}" as="g" hint-placeholder-count="2"><div class="request-summary__row"><span>{{ g.t }}</span><strong>{{ g.tot }}</strong></div></sc-for><div class="request-summary__row"><span>Costo total</span><strong>{{ it.ds.total }}</strong></div><div class="request-summary__row"><span>Precio unitario</span><strong>{{ it.unit }}</strong></div><div class="request-summary__row"><span>Precio total</span><strong>{{ it.total }}</strong></div></div>
+                <div class="item-desglose">
+                <p class="item-desglose__arch"><strong>Archivos:</strong> {{ it.archTxt }}</p>
+                <span class="item-desglose__tit">Desglose del ítem</span>
+                <div class="item-desglose__rows"><sc-for list="{{ it.ds.gruposCon }}" as="g" hint-placeholder-count="2"><div class="item-desglose__row"><span>{{ g.t }}</span><strong>{{ g.tot }}</strong></div></sc-for><div class="item-desglose__row item-desglose__row--sep"><span>Costo total</span><strong>{{ it.ds.total }}</strong></div><div class="item-desglose__row"><span>Precio unitario</span><strong>{{ it.unit }}</strong></div><div class="item-desglose__row item-desglose__row--total"><span>Precio total</span><strong>{{ it.total }}</strong></div></div>
+                </div>
               </sc-raw-td></sc-raw-tr>
               </sc-if>
               </sc-for>
@@ -3448,7 +3571,7 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
       </div>
       <nav class="item-steps" aria-label="Pasos del ítem">
         <div class="item-steps__list">
-          <sc-for list="{{ it.pasos }}" as="p" hint-placeholder-count="7"><button type="button" class="{{ p.cls }}" onClick="{{ p.go }}"><span class="item-steps__number">{{ p.n }}</span>{{ p.label }}</button></sc-for>
+          <sc-for list="{{ it.pasosTop }}" as="p" hint-placeholder-count="7"><button type="button" class="{{ p.cls }}" onClick="{{ p.go }}"><span class="item-steps__number">{{ p.n }}</span>{{ p.label }}</button></sc-for>
         </div>
       </nav>
       <sc-if value="{{ it.planoArriba }}"><section class="item-drawing" aria-label="Plano del ítem">
@@ -3459,8 +3582,21 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
       <div class="item-layout">
 
             <section class="item-card">
-            <span class="item-step-caption">{{ it.pasoTxt }}</span>
-            <sc-if value="{{ it.base.hay }}"><div class="form-notice item-base" role="status"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 9v5M10 6.5v.01M10 2.5a7.5 7.5 0 1 1 0 15a7.5 7.5 0 1 1 0-15"></path></svg><div><p>{{ it.base.txt }}</p><sc-if value="{{ it.base.hayLote }}"><p>{{ it.base.lote }}</p></sc-if></div><button type="button" class="link-btn" onClick="{{ it.base.quitar }}">Quitar la base</button></div></sc-if>
+            <sc-if value="{{ it.compCtx.hay }}"><span class="item-step-caption">{{ it.pasoTop }}</span></sc-if>
+            <div class="{{ it.frameCls }}">
+            <sc-if value="{{ it.compCtx.hay }}"><div class="item-comp__head">
+              <span class="item-comp__icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.6 17 6v8l-7 3.4L3 14V6zM3 6l7 3.4L17 6M10 9.4v8"></path></svg></span>
+              <div class="item-comp__text"><span class="item-comp__kicker">{{ it.compCtx.kicker }}</span><h3 class="item-comp__title">{{ it.compCtx.titulo }}</h3><span class="item-comp__ruta">{{ it.compCtx.ruta }}</span><p class="item-comp__help">{{ it.compCtx.txt }}</p>
+              <sc-if value="{{ it.compCtx.yaHay }}"><div class="item-comp__ya"><span class="item-comp__ya-tit">{{ it.compCtx.yaTit }}</span><sc-for list="{{ it.compCtx.ya }}" as="y" hint-placeholder-count="2"><span class="item-comp__chip">{{ y.t }}</span></sc-for></div></sc-if></div>
+            </div>
+            <nav class="item-steps item-steps--comp" aria-label="Pasos del componente"><div class="item-steps__list"><sc-for list="{{ it.pasos }}" as="p" hint-placeholder-count="7"><button type="button" class="{{ p.cls }}" onClick="{{ p.go }}"><span class="item-steps__number">{{ p.n }}</span>{{ p.label }}</button></sc-for></div></nav></sc-if>
+            <div class="item-comp__body">
+            <div class="item-step-head"><span class="item-step-caption">{{ it.pasoTxt }}</span><sc-if value="{{ it.base.hayChip }}"><span class="item-base-chip">{{ it.base.chip }}</span></sc-if></div>
+            <sc-if value="{{ it.base.hay }}"><div class="item-base-banner" role="status">
+              <span class="item-base-banner__icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5h8.5V12M12.5 3.5 4 12M3.5 8v8.5H12"></path></svg></span>
+              <div class="item-base-banner__text"><span class="item-base-banner__kicker">Ítem basado en una cotización anterior</span><strong class="item-base-banner__title">{{ it.base.tit }}</strong><p>{{ it.base.txt }}</p><sc-if value="{{ it.base.hayLote }}"><p class="item-base-banner__lote">{{ it.base.lote }}</p></sc-if></div>
+              <button type="button" class="btn btn--secondary item-base-banner__quitar" onClick="{{ it.base.quitar }}">Quitar la base</button>
+            </div></sc-if>
             <sc-if value="{{ it.base.hayMon }}"><p class="notice-warn" role="alert"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 18 17H2zM10 8.5v3.5M10 14.6v.01"></path></svg><span>{{ it.base.mon }}</span></p></sc-if>
             <sc-if value="{{ it.base.hayBajas }}"><div class="notice-warn" role="alert"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 18 17H2zM10 8.5v3.5M10 14.6v.01"></path></svg><span>La base usa datos que ya no están en el catálogo: elegí otros antes de confirmar el ítem.<ul><sc-for list="{{ it.base.bajas }}" as="b" hint-placeholder-count="1"><li>{{ b.t }}</li></sc-for></ul></span></div></sc-if>
 
@@ -3477,12 +3613,13 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
             <sc-if value="{{ it.p1 }}">
               <div class="item-section-title"><h3>Pieza</h3><span class="item-section-title__text">{{ it.pz.tituloTxt }}</span></div>
               <sc-if value="{{ it.pz.lock }}">
-              <div class="item-part-locked"><span class="item-part-locked__title">{{ it.pz.lockTitulo }}</span><span class="item-part-locked__name">{{ it.pz.lockNombre }}</span><span class="item-locked"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 9V6.5a4.5 4.5 0 0 1 9 0V9M4.5 9h11v8h-11z"></path></svg>La pieza vinculada no se puede modificar.</span></div>
+              <div class="item-part-locked-row"><div class="item-part-locked"><span class="item-part-locked__title">{{ it.pz.lockTitulo }}</span><span class="item-part-locked__name">{{ it.pz.lockNombre }}</span><span class="item-locked"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 9V6.5a4.5 4.5 0 0 1 9 0V9M4.5 9h11v8h-11z"></path></svg>La pieza vinculada no se puede modificar.</span></div><button type="button" class="btn btn--primary item-history-btn" disabled="{{ it.antec.dis }}" title="{{ it.antec.tip }}" onClick="{{ it.antec.ir }}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10a6.5 6.5 0 1 0 1.9-4.6M3.5 3.5v3.2h3.2M10 6.5V10l2.5 1.6"></path></svg>Consultar historial</button></div>
               </sc-if>
               <sc-if value="{{ it.pz.libre }}">
               <span class="segmented"><button type="button" class="{{ it.pz.segConCls }}" aria-pressed="{{ it.pz.conPlano }}" onClick="{{ it.pz.irCon }}">Con número de plano</button><button type="button" class="{{ it.pz.segSinCls }}" aria-pressed="{{ it.pz.sinPlano }}" onClick="{{ it.pz.irSin }}">Sin número de plano</button></span>
               <sc-if value="{{ it.pz.conPlano }}">
-                <div class="item-grid"><sc-for list="{{ it.pz.planoC }}" as="c" hint-placeholder-count="2"><div class="{{ c.ffCls }}"><span class="form-field__label-row"><label class="form-field__label">{{ c.label }}</label><sc-if value="{{ c.req }}"><span class="form-field__required" aria-hidden="true">*</span></sc-if><sc-if value="{{ c.hayNota }}"><span class="form-field__optional">{{ c.nota }}</span></sc-if></span><sc-if value="{{ c.esText }}"><input class="form-field__input" autoComplete="off" value="{{ c.value }}" onChange="{{ c.onChange }}" placeholder="{{ c.ph }}" aria-invalid="{{ c.hayErr }}"></sc-if><sc-if value="{{ c.esArea }}"><textarea class="form-field__textarea" rows="3" value="{{ c.value }}" onChange="{{ c.onChange }}" placeholder="{{ c.ph }}" aria-invalid="{{ c.hayErr }}"></textarea></sc-if><sc-if value="{{ c.errFin }}"><span class="form-field__error">{{ c.err }}</span></sc-if><sc-if value="{{ c.sinErrAyuda }}"><span class="form-field__hint">{{ c.ayuda }}</span></sc-if></div></sc-for></div>
+                <div class="item-grid item-grid--plano"><sc-for list="{{ it.pz.planoC }}" as="c" hint-placeholder-count="2"><div class="{{ c.ffCls }}"><span class="form-field__label-row"><label class="form-field__label">{{ c.label }}</label><sc-if value="{{ c.req }}"><span class="form-field__required" aria-hidden="true">*</span></sc-if><sc-if value="{{ c.hayNota }}"><span class="form-field__optional">{{ c.nota }}</span></sc-if></span><sc-if value="{{ c.esText }}"><input class="form-field__input" autoComplete="off" value="{{ c.value }}" onChange="{{ c.onChange }}" placeholder="{{ c.ph }}" aria-invalid="{{ c.hayErr }}"></sc-if><sc-if value="{{ c.esArea }}"><textarea class="form-field__textarea" rows="3" value="{{ c.value }}" onChange="{{ c.onChange }}" placeholder="{{ c.ph }}" aria-invalid="{{ c.hayErr }}"></textarea></sc-if><sc-if value="{{ c.errFin }}"><span class="form-field__error">{{ c.err }}</span></sc-if><sc-if value="{{ c.sinErrAyuda }}"><span class="form-field__hint">{{ c.ayuda }}</span></sc-if></div></sc-for><div class="item-grid__action"><button type="button" class="btn btn--primary item-history-btn" disabled="{{ it.antec.dis }}" title="{{ it.antec.tip }}" onClick="{{ it.antec.ir }}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10a6.5 6.5 0 1 0 1.9-4.6M3.5 3.5v3.2h3.2M10 6.5V10l2.5 1.6"></path></svg>Consultar historial</button></div></div>
+                <sc-if value="{{ it.antec.hint }}"><span class="item-history-hint">{{ it.antec.txt }}</span></sc-if>
                 <sc-if value="{{ it.pz.vacio }}"><span class="item-muted">Ingresá el número de plano para buscar la pieza.</span></sc-if>
                 <sc-if value="{{ it.pz.exacta }}">
                   <div class="form-notice"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 9v5M10 6.2v.01M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0"></path></svg><p>{{ it.pz.exactaTxt }}</p></div>
@@ -3501,7 +3638,8 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
                 <sc-if value="{{ it.pz.noHaySinPlano }}"><span class="item-muted">{{ it.pz.noHayTxt }}</span><div><button type="button" class="{{ it.pz.spNuevaCls }}" aria-pressed="{{ it.pz.esSpNueva }}" onClick="{{ it.pz.irSpNueva }}">{{ it.pz.spNueva.lbl }}</button></div></sc-if>
                 <sc-if value="{{ it.pz.haySinPlano }}">
                   <label class="item-label" for="item-part-filter">{{ it.pz.spLabel }}</label>
-                  <div class="item-filter-row"><input id="item-part-filter" class="{{ it.pz.spInCls }}" autoComplete="off" placeholder="Elegí o escribí el código o el nombre, por ejemplo: OXY-0001" value="{{ it.pz.spQ }}" onChange="{{ it.pz.setQ }}"><button type="button" class="{{ it.pz.spNuevaCls }}" aria-pressed="{{ it.pz.esSpNueva }}" onClick="{{ it.pz.irSpNueva }}">{{ it.pz.spNueva.lbl }}</button></div>
+                  <div class="item-filter-row"><input id="item-part-filter" class="{{ it.pz.spInCls }}" autoComplete="off" placeholder="Elegí o escribí el código o el nombre, por ejemplo: OXY-0001" value="{{ it.pz.spQ }}" onChange="{{ it.pz.setQ }}"><button type="button" class="{{ it.pz.spNuevaCls }}" aria-pressed="{{ it.pz.esSpNueva }}" onClick="{{ it.pz.irSpNueva }}">{{ it.pz.spNueva.lbl }}</button><button type="button" class="btn btn--primary item-history-btn" disabled="{{ it.antec.dis }}" title="{{ it.antec.tip }}" onClick="{{ it.antec.ir }}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10a6.5 6.5 0 1 0 1.9-4.6M3.5 3.5v3.2h3.2M10 6.5V10l2.5 1.6"></path></svg>Consultar historial</button></div>
+                  <sc-if value="{{ it.antec.hint }}"><span class="item-history-hint">{{ it.antec.txt }}</span></sc-if>
                   <sc-if value="{{ it.pz.haySug }}"><ul class="item-suggestions" aria-label="{{ it.pz.spAria }}"><sc-for list="{{ it.pz.sug }}" as="o" hint-placeholder-count="2"><li><button type="button" class="item-suggestions__option" onClick="{{ o.elegir }}">{{ o.l }}</button></li></sc-for></ul></sc-if>
                   <sc-if value="{{ it.pz.sinSug }}"><span class="item-muted">No hay piezas sin plano con ese código o nombre. Si es una pieza nueva, usá «Nueva pieza sin plano».</span></sc-if>
                   <sc-if value="{{ it.pz.haySpSel }}"><span class="item-chosen"><span class="item-chosen__icon" aria-hidden="true">✓</span>{{ it.pz.spSelTxt }}</span></sc-if>
@@ -3511,7 +3649,6 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
               <sc-if value="{{ it.pz.verNombre }}"><sc-for list="{{ it.pz.nombreC }}" as="c" hint-placeholder-count="1"><div class="{{ c.ffCls }}"><span class="form-field__label-row"><label class="form-field__label">{{ c.label }}</label><sc-if value="{{ c.req }}"><span class="form-field__required" aria-hidden="true">*</span></sc-if><sc-if value="{{ c.hayNota }}"><span class="form-field__optional">{{ c.nota }}</span></sc-if></span><sc-if value="{{ c.esText }}"><input class="form-field__input" autoComplete="off" value="{{ c.value }}" onChange="{{ c.onChange }}" placeholder="{{ c.ph }}" aria-invalid="{{ c.hayErr }}"></sc-if><sc-if value="{{ c.esArea }}"><textarea class="form-field__textarea" rows="3" value="{{ c.value }}" onChange="{{ c.onChange }}" placeholder="{{ c.ph }}" aria-invalid="{{ c.hayErr }}"></textarea></sc-if><sc-if value="{{ c.errFin }}"><span class="form-field__error">{{ c.err }}</span></sc-if><sc-if value="{{ c.sinErrAyuda }}"><span class="form-field__hint">{{ c.ayuda }}</span></sc-if></div></sc-for></sc-if>
               <sc-if value="{{ it.pz.hayPzErr }}"><span class="item-error" role="alert"><span class="item-error__icon" aria-hidden="true">!</span>{{ it.pz.pzErr }}</span></sc-if>
               </sc-if>
-              <sc-if value="{{ it.antec.ver }}"><div class="item-history"><div class="item-history__text"><span class="item-history__title">Cotizaciones anteriores de {{ it.antec.lbl }}</span><span class="item-history__meta">{{ it.antec.txt }}</span></div><button type="button" class="btn btn--secondary" onClick="{{ it.antec.ir }}">Consultar historial</button></div></sc-if>
             </sc-if>
 
             <sc-if value="{{ it.p2 }}">
@@ -3650,17 +3787,19 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
             </sc-if>
 
             <div class="item-nav">
-              <button type="button" class="btn btn--secondary" onClick="{{ it.cancelar }}">Cancelar</button>
+              <button type="button" class="btn btn--secondary" onClick="{{ it.cancelar }}">{{ it.cancelLbl }}</button>
               <span class="item-nav__right">
                 <sc-if value="{{ it.hayAnt }}"><button type="button" class="btn btn--secondary" onClick="{{ it.ant }}">Anterior</button></sc-if>
                 <sc-if value="{{ it.haySig }}"><button type="button" class="btn btn--primary" onClick="{{ it.sig }}">Siguiente</button></sc-if>
                 <sc-if value="{{ it.esUlt }}"><button type="button" class="btn btn--primary" onClick="{{ it.confirmar }}">{{ it.confLbl }}</button></sc-if>
               </span>
             </div>
+            </div>
+            </div>
             </section>
           <sc-if value="{{ it.verCol }}"><div class="item-side">
             <sc-if value="{{ it.verRes }}"><aside class="item-cost-card" aria-label="Costo del ítem">
-              <div class="item-section-title"><h3>Costo del ítem</h3></div>
+              <div class="item-section-title"><h3>{{ it.costoTit }}</h3></div>
               <dl class="item-cost-card__list">
                 <div class="item-cost-card__row"><dt>Costos de lote</dt><dd>{{ it.res.lote }}</dd></div>
                 <div class="item-cost-card__row"><dt>Costo por unidad</dt><dd>{{ it.res.unidad }}</dd></div>
@@ -3673,7 +3812,7 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
               <span class="item-cost-card__note">Costo total = lote + cantidad × por unidad.</span>
             </aside></sc-if>
             <section class="item-drawing" aria-label="Plano del ítem">
-              <div class="item-drawing__head"><span class="item-drawing__title">Plano del ítem</span><span class="item-drawing__part">{{ it.plano.pieza }}</span></div>
+              <div class="item-drawing__head"><span class="item-drawing__title">{{ it.planoTit }}</span><span class="item-drawing__part">{{ it.plano.pieza }}</span></div>
               <sc-if value="{{ it.plano.hay }}"><ul class="item-drawing__files"><sc-for list="{{ it.plano.files }}" as="pf" hint-placeholder-count="2"><li><button type="button" class="item-drawing__file item-drawing__file--open" onClick="{{ pf.ver }}" title="{{ pf.verTit }}"><span class="{{ pf.thumbCls }}"><img class="file-thumb__img" src="{{ pf.thumb }}" alt=""><span class="file-thumb__label">{{ pf.tipo }}</span></span><span class="item-drawing__text"><span class="item-drawing__name">{{ pf.nombre }}</span><span class="item-drawing__meta">{{ pf.meta }}</span><span class="item-drawing__open"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5v-4h4M16.5 7.5v-4h-4M3.5 12.5v4h4M16.5 12.5v4h-4"></path></svg>Ver en grande</span></span></button></li></sc-for></ul></sc-if>
               <sc-if value="{{ it.plano.sin }}"><div class="item-drawing__empty"><span>{{ it.plano.sinTxt }}</span></div></sc-if>
             </section>
@@ -6752,32 +6891,34 @@ class Component extends DCLogic {
     if (P === 'usuarios') tb = { cols: '170px minmax(0,1.2fr) minmax(0,1.7fr) 130px 190px 100px', head: hd(['Nombre de usuario', 'Empleado', 'Roles', 'Estado', 'Último acceso', '']),
       rows: vis.map((u, i) => { const e = empId(u.empId), k = estUsuK(u), ult = this.ultimoAcceso(d, u.id), ver = () => this.verDet('usu', u.id), tono = k === 'INACTIVE' ? 'neutral' : 'azul';
         return fila(i, [cel(X.nombre(u.nombre, EIC.usuario, tono)), cel(X.txt((e.nombre || '—') + ' ' + (e.apellido || ''))), cel(X.txt(u.roles.map(r => ROL[r].nombre).join(', '))), cel(X.badge({ ACTIVE: 'Activo', BLOCKED: 'Bloqueado', INACTIVE: 'Inactivo' }[k], { ACTIVE: 'verde', BLOCKED: 'peligro', INACTIVE: 'neutral' }[k])), cel(X.txt(ult ? fechaHoraLarga(ult) : 'Nunca ingresó')), cel(X.ver(ver), 'table__cell--center table__cell--acciones')], 'table__row--' + tono, ver); }) };
-    if (P === 'ordenes') tb = { cards: false, head: hd(['Orden de trabajo', 'Cotización de origen', 'Descripción del trabajo', 'Cant.', 'Estado', 'Entrega pactada', '']),
+    if (P === 'ordenes') tb = { cards: false, head: hd(['N.º', 'Cotización', 'Descripción', 'Cant.', 'Estado', 'Entrega pactada', '']),
       rows: vis.map(o => { const c = cotDe(o.cotId) || {}, dem = o.demorada && !OT_CERRADAS.includes(o.estado), atraso = dem ? diasEntre(o.entrega, HOY_ISO) : 0, ver = () => this.verOT(o.id, { t: 'ordenes' });
         return { click: ver, cells: [
-          { parts: [X.b(o.nro, 'table__cell--mono')] }, { parts: [{ span: true, cls: 'table__cell--mono', t: c.id ? nroCot(c) : '—', title: '' }] },
-          { parts: [{ span: true, cls: 'table__cell--clamp', t: o.desc, title: o.desc }] }, { parts: [{ span: true, cls: '', t: String(o.cant), title: '' }] },
+          { parts: [X.b(o.nro, 'table__cell--mono')] }, { parts: [{ span: true, cls: 'table__cell--persona', t: c.id ? nroCot(c) : '—', title: '' }] },
+          { parts: [{ span: true, cls: 'table__cell--clamp table__cell--desc', t: o.desc, title: o.desc }] }, { parts: [{ span: true, cls: 'table__cell--persona', t: String(o.cant), title: '' }] },
           { parts: [{ badge: true, t: EST_OT[o.estado].l, cls: 'status-badge status-badge--' + EST_OT[o.estado].tono }].concat(dem ? [{ badge: true, t: 'Demorada · ' + (atraso === 1 ? '1 día' : atraso + ' días'), cls: 'status-badge status-badge--peligro' }] : []) },
-          { parts: [{ span: true, cls: 'table__cell--mono', t: isoAFecha(o.entrega), title: '' }] }, { parts: [{ ver: true, t: 'Ver', go: e => { if (e && e.stopPropagation) e.stopPropagation(); ver(); } }] }] }; }) };
-    if (P === 'cotizaciones') tb = { cards: false, head: hd(['Cotización', 'Fecha de solicitud', 'Cliente', 'Estado', 'Responsable', 'Moneda', 'Precio final', 'Vencimiento']),
-      rows: vis.map(c => { const so = solDe(c.solId), e = encDe(so.encId), f = fabDe(e.fabricaId), K = calcCot(c);
+          { parts: [{ span: true, cls: 'table__cell--fecha', t: isoAFecha(o.entrega), title: '' }] }, { parts: [{ ver: true, t: 'Ver', go: e => { if (e && e.stopPropagation) e.stopPropagation(); ver(); } }] }] }; }) };
+    if (P === 'cotizaciones') tb = { cards: false, head: hd(['N.º', 'Cliente', 'Descripción', 'Responsable', 'Vencimiento', 'Estado', 'Fecha', '']),
+      rows: vis.map(c => { const so = solDe(c.solId), e = encDe(so.encId), f = fabDe(e.fabricaId);
         return { click: () => this.irCot(c.id, 'ver', 'cotizaciones'), cells: [
-          { parts: [X.b(nroCot(c), 'table__cell--mono')] }, { parts: [{ span: true, cls: 'table__cell--mono', t: isoAFecha(so.fecha), title: '' }] },
+          { parts: [X.b(nroCot(c), 'table__cell--mono')] },
           { parts: [{ stackFab: true, t: (e.nombre || '') + ' ' + (e.apellido || ''), sub: f.nombre || '—', icon: EIC.fabrica }] },
-          { parts: [{ badge: true, t: EST_COT[c.estado].l, cls: 'badge badge--' + ({ Borrador: 'ambar', Cotizado: 'azul', Vencido: 'neutral', Adjudicado: 'verde', AdjudicadoParcial: 'verde' }[c.estado] || 'neutral') }] },
-          { parts: [{ span: true, cls: '', t: usrN(c.respId), title: '' }] }, { parts: [{ span: true, cls: 'table__cell--mono', t: c.moneda, title: '' }] },
-          { parts: [c.items.length ? X.b(fmtMon(c.moneda, K.final), '') : { span: true, cls: 'table__cell--vacio', t: 'Sin ítems', title: '' }] },
-          { parts: [c.fechaVto ? { span: true, cls: 'table__cell--mono', t: isoAFecha(c.fechaVto), title: '' } : { span: true, cls: 'table__cell--vacio', t: '—', title: '' }] }] }; }) };
-    if (P === 'solicitudes') tb = { cards: false, head: hd(['Solicitud', 'Fecha', 'Cliente', 'N.º de pedido', 'Descripción', 'Adjuntos', 'Asignada a', 'Estado']),
-      rows: vis.map((x, i) => { const e = encDe(x.encId), f = fabDe(e.fabricaId), k = estadoSol(x, d.cot), A = x.arch || {};
-        const adj = GRUPOS.filter(g => (A[g.k] || []).length).map(g => g.titulo + ': ' + (A[g.k].length === 1 ? '1 archivo' : A[g.k].length + ' archivos')).join(' · ') || 'Sin archivos';
+          { parts: [{ span: true, cls: 'table__cell--clamp table__cell--desc', t: so.desc, title: so.desc }] },
+          { parts: [{ span: true, cls: 'table__cell--persona', t: usrN(c.respId), title: '' }] },
+          { parts: [c.fechaVto ? { span: true, cls: 'table__cell--fecha', t: isoAFecha(c.fechaVto), title: '' } : { span: true, cls: 'table__cell--vacio', t: '—', title: '' }] },
+          { parts: [{ badge: true, t: EST_COT[c.estado].l, cls: 'status-badge status-badge--' + ({ Borrador: 'ambar', Cotizado: 'azul', Vencido: 'neutral', Adjudicado: 'verde', AdjudicadoParcial: 'verde' }[c.estado] || 'neutral') }] },
+          { parts: [{ span: true, cls: 'table__cell--fecha', t: isoAFecha(so.fecha), title: '' }] },
+          { parts: [{ ver: true, t: 'Ver', go: e => { if (e && e.stopPropagation) e.stopPropagation(); this.irCot(c.id, 'ver', 'cotizaciones'); } }] }] }; }) };
+    if (P === 'solicitudes') tb = { cards: false, head: hd(['N.º', 'Cliente', 'Descripción', 'Asignada a', 'Estado', 'Fecha', '']),
+      rows: vis.map((x, i) => { const e = encDe(x.encId), f = fabDe(e.fabricaId), k = estadoSol(x, d.cot);
         return { click: () => this.verDet('sol', x.id), cells: [
-          { parts: [X.b(nroSol(x.id), 'table__cell--mono')] }, { parts: [{ span: true, cls: 'table__cell--mono', t: isoAFecha(x.fecha), title: '' }] },
+          { parts: [X.b(nroSol(x.id), 'table__cell--mono')] },
           { parts: [{ stackFab: true, t: (e.nombre || '') + ' ' + (e.apellido || ''), sub: f.nombre || '—', icon: EIC.fabrica }] },
-          { parts: [x.pedido ? { span: true, cls: '', t: x.pedido, title: '' } : { span: true, cls: 'table__cell--vacio', t: '—', title: '' }] },
-          { parts: [{ span: true, cls: 'table__cell--clamp', t: x.desc, title: x.desc }] }, { parts: [{ span: true, cls: '', t: adj, title: '' }] },
-          { parts: [{ span: true, cls: '', t: usrN(x.ecId), title: '' }] },
-          { parts: [{ badge: true, t: EST_SOL[k].l, cls: 'badge badge--' + { Pendiente: 'ambar', EnCotizacion: 'azul', Concretada: 'verde', Desestimada: 'neutral' }[k] }].concat(esEC && k === 'EnCotizacion' && vencidaHace(x, d.cot) > AVISO_VENCIDAS_DIAS ? [{ badge: true, t: 'Ofertas vencidas', cls: 'badge badge--peligro' }] : []) }] }; }) };
+          { parts: [{ span: true, cls: 'table__cell--clamp table__cell--desc', t: x.desc, title: x.desc }] },
+          { parts: [{ span: true, cls: 'table__cell--persona', t: usrN(x.ecId), title: '' }] },
+          { parts: [{ badge: true, t: EST_SOL[k].l, cls: 'status-badge status-badge--' + { Pendiente: 'ambar', EnCotizacion: 'azul', Concretada: 'verde', Desestimada: 'neutral' }[k] }].concat(esEC && k === 'EnCotizacion' && vencidaHace(x, d.cot) > AVISO_VENCIDAS_DIAS ? [{ badge: true, t: 'Ofertas vencidas', cls: 'status-badge status-badge--peligro' }] : []) },
+          { parts: [{ span: true, cls: 'table__cell--fecha', t: isoAFecha(x.fecha), title: '' }] },
+          { parts: [{ ver: true, t: 'Ver', go: e => { if (e && e.stopPropagation) e.stopPropagation(); this.verDet('sol', x.id); } }] }] }; }) };
 
     const cards = !movil || !esL ? [] : vis.map(x => {
       const c = { hayBotones: true, hayBadge: false, badge: '', badgeFg: '#6b7280', badgeBg: '#f1f2f4', rad: '6px', ibg: '#172645', ifg: '#ffffff', chips: [], linea: '', inactivo: false, op: 1, sh: '0 4px 16px rgba(23,38,69,.07)', verLabel: 'Ver', puedeBorrar: false, puedeReact: false, click: null, mark: '', boxBg: '#fff', boxBd: '#c3c9d6' };
@@ -7184,7 +7325,7 @@ class Component extends DCLogic {
             return { fecha: isoAFecha(x.c.fechaCot), nro: nroCot(x.c), est: EST_COT[x.c.estado].l, adj: x.it.adj ? 'Adjudicado' : 'No adjudicado', adjCls: 'status-badge status-badge--' + (x.it.adj ? 'verde' : 'neutral'),
               dolar: fmtARS(x.c.dolar), precio: kx ? fmtMon(x.c.moneda, kx.con.unit) + ' c/u · ' + x.it.cant + ' u.' : '—', desvio: fin ? (o.desvio > 0 ? '+' : '') + fmtPct(o.desvio) : 'Sin desvío', desvioCls: fin ? 'table__cell--mono' : 'table__cell--vacio', desvioT: fin ? 'Trabajo finalizado con desvío de costo' : 'El trabajo no se realizó o no está finalizado',
               obs: x.c.obs || '—', obsCls: x.c.obs ? '' : 'table__cell--vacio',
-              ver: () => this.irCot(x.c.id, 'ver', { t: 'hist' }), hayRuta: !!o, ruta: () => o && this.modalHojaRuta(o), puedeBase: conItem, base: () => this.usarBase(x.c.id, x.it.id) }; }) }))
+              ver: () => this.irCot(x.c.id, 'ver', { t: 'hist' }), hayRuta: !!o, ruta: () => this.aviso('La hoja de ruta todavía no está disponible: se incorpora más adelante.', 'info'), puedeBase: conItem, base: () => this.usarBase(x.c.id, x.it.id) }; }) }))
       };
     }
 
@@ -7235,10 +7376,26 @@ class Component extends DCLogic {
       const provC = (tipo, set) => ({ k: 'provId', label: 'Proveedor', req: true, tipo: 'select', phSel: 'Elegí el proveedor', opciones: provOpts(tipo), link: { label: '+ Nuevo proveedor', go: () => this.modalProvRapido(tipo, id => set('provId', id)) } });
       const num = this.itemDeForm(f); if (I.parent) num.cant = this.itEf(I);
       const k = costosItem(num), cant = num.cant, unit = cant ? r2(k.total / cant) : 0, esComp = !!I.parent, conj = f.tipo !== 'Pieza individual';
-      const ORD = this.itOrden(f), LBL9 = i => i === 0 ? (esComp ? 'Tipo, pieza y cantidad por conjunto' : 'Tipo, pieza y cantidad') : i === 9 ? 'Componentes' : PASOS[i];
+      const ORD = this.itOrden(f), LBL9 = i => i === 0 ? (esComp ? 'Pieza y cantidad por conjunto' : 'Tipo, pieza y cantidad') : i === 9 ? 'Componentes' : PASOS[i];
       const vp = x => Math.max(0, ORD.indexOf(x <= 2 ? 0 : x)), PL = ORD.map(LBL9);
       const pasos = ORD.map((i, j) => { const l = PL[j], on = j === vp(I.paso), vis = i <= I.max || (i === 9 && I.max >= 3); return { n: String(j + 1), label: l, go: () => this.itIr(i), cls: 'item-steps__step' + (on ? ' item-steps__step--current' : vis ? ' item-steps__step--reached' : ''), bg: on ? '#0f3483' : vis ? '#ffffff' : '#f5f6f9', fg: on ? '#ffffff' : vis ? '#172645' : '#9aa1ad', bd: on ? '#0f3483' : vis ? '#c9d1e0' : '#eceef3', nbg: on ? '#ffffff' : vis ? '#e8edf8' : '#eceef3', nfg: on ? '#0f3483' : vis ? '#0f3483' : '#9aa1ad', cur: 'pointer' }; });
       const opt = on => ({ ...box(on), bd: on ? '#0f3483' : '#e1e5ec', bg: on ? '#eef2fa' : '#ffffff' });
+      // Componente de un conjunto: la barra de arriba sigue siendo la del ítem (paso «Componentes»)
+      // y los pasos del componente se cargan adentro de ese paso, en un recuadro propio.
+      const cadena = []; for (let q = I; q.parent; q = q.parent.I) cadena.unshift(q.parent.I);
+      const raiz = cadena.length ? cadena[0] : I;
+      const pasosTop = !esComp ? pasos : (() => { const O = this.itOrden(raiz.f); return O.map((i, j) => { const on = i === 9, vis = i <= raiz.max || i === 9;
+        return { n: String(j + 1), label: i === 0 ? 'Tipo, pieza y cantidad' : i === 9 ? 'Componentes' : PASOS[i], go: on ? () => {} : () => this.aviso('Terminá o cancelá el componente para volver a los otros pasos del ' + (raiz.f.tipo === 'Reparación' ? 'trabajo de reparación' : 'conjunto') + '.', 'info'), cls: 'item-steps__step' + (on ? ' item-steps__step--current' : vis ? ' item-steps__step--reached' : '') }; }); })();
+      const padre = esComp ? I.parent.I : null;
+      const compCtx = !esComp ? { hay: false } : {
+        hay: true,
+        kicker: (I.itemId ? 'Editando componente' : 'Nuevo componente') + (cadena.length > 1 ? ' · nivel ' + cadena.length : ''),
+        titulo: (I.itemId ? 'Componente de ' : 'Agregando un componente a ') + '«' + (padre.f.desc || (padre.f.tipo === 'Reparación' ? 'la reparación' : 'el conjunto')) + '»',
+        ruta: cadena.map(q => q.f.desc || 'Conjunto').concat([tr(f.desc) || (I.itemId ? 'componente' : 'nuevo componente')]).join('  ›  '),
+        txt: 'Cargá la pieza, la cantidad por conjunto y sus costos (material, procesos, tercerizados…) en estos pasos. Cuando lo agregues, volvés a la lista de componentes.',
+        yaHay: (padre.f.comps || []).length > 0,
+        ya: (padre.f.comps || []).filter((x, j) => j !== I.parent.idx).map(x => ({ t: x.desc + ' · ' + x.porConj + ' por conjunto' })),
+        yaTit: 'Ya en el conjunto:' };
       // paso 1: tipo y archivos
       const tipos = TIPOS_ITEM.map(t => { const on = f.tipo === t; return { label: t, futuro: false, cls: 'item-types__type' + (on ? ' item-types__type--selected' : ''), bg: on ? '#0f3483' : '#ffffff', fg: on ? '#ffffff' : '#8a909c', bd: on ? '#0f3483' : '#e1e5ec',
         go: edit || on ? () => {} : () => { if (t === 'Pieza individual' && (f.comps || []).length) { this.aviso('El ítem tiene componentes: quitalos antes de cambiar a «Pieza individual».', 'info'); return; } setF('tipo', t); } }; });
@@ -7288,9 +7445,9 @@ class Component extends DCLogic {
       // CU-16: acceso al historial desde la carga del ítem (número de plano o código interno)
       const antQ = edit ? (pzE ? (pzE.plano || pzE.codigo) : '') : P0.conPlano ? tr(P0.plano) : spSel ? spSel.codigo : '';
       const antN = antQ ? this.antecedentes(d, fb.id, normPlano(antQ)).reduce((a, g) => a + g.cots.length, 0) : 0;
-      const antv = { ver: !!antQ, lbl: antQ, txt: antN ? (antN === 1 ? '1 cotización emitida' : antN + ' cotizaciones emitidas') + ' en ' + (fb.nombre || '—') + ', con todas sus revisiones y variantes. Podés usar una como base.' : 'No hay cotizaciones emitidas de ese plano en ' + (fb.nombre || '—') + '.', ir: () => this.abrirHistorial(antQ, antQ) };
+      const antv = { ver: !!antQ, dis: !antQ, hint: !!antQ, tip: antQ ? 'Ver las cotizaciones anteriores de ' + antQ + ' en ' + (fb.nombre || '—') : P0.conPlano ? 'Escribí el número de plano para consultar su historial' : 'Elegí una pieza para consultar su historial', lbl: antQ, txt: antN ? 'Historial: ' + (antN === 1 ? '1 cotización emitida' : antN + ' cotizaciones emitidas') + ' de ' + antQ + ' en ' + (fb.nombre || '—') + ', con todas sus revisiones y variantes. Podés usar una como base.' : 'Historial: todavía no hay cotizaciones emitidas de ' + antQ + ' en ' + (fb.nombre || '—') + '.', ir: () => this.abrirHistorial(antQ, antQ) };
       const B = f.base || null;
-      const basev = { hay: !!B, txt: B ? 'Ítem basado en ' + B.nro + ' (ítem ' + B.n + ', ' + B.pieza + '). Se copiaron material, procesos propios, tercerizados, pintura y repuestos tal como se cotizaron: revisá los importes antes de confirmar. La cantidad y el plazo no se copian.' : '',
+      const basev = { hay: !!B, tit: B ? 'Usando como base ' + B.nro + ' · ítem ' + B.n + ' · ' + B.pieza : '', chip: B ? 'Precargado de ' + B.nro : '', hayChip: !!B && I.paso >= 3, txt: B ? 'Se copiaron material, procesos propios, tercerizados, pintura y repuestos tal como se cotizaron: revisá los importes antes de confirmar. La cantidad y el plazo no se copian.' : '',
         hayLote: !!B && I.paso >= 3, lote: B ? 'La base era para ' + B.cant + (B.cant === 1 ? ' unidad' : ' unidades') + ': revisá los costos de lote (material, tercerizados e insumo de pintura).' : '',
         hayMon: !!(B && B.otraMon), mon: B && B.otraMon ? 'La base está en ' + (B.moneda === 'USD' ? 'dólares' : 'pesos') + ' (dólar de la base: ' + fmtARS(B.dolar) + ') y esta cotización en ' + (mon === 'USD' ? 'dólares' : 'pesos') + '. Los importes no están convertidos: convertilos con el valor del dólar de la cotización (' + fmtARS(c.dolar) + ').' : '',
         hayBajas: !!(B && B.bajas.length), bajas: B ? B.bajas.map(x => ({ t: x })) : [], quitar: () => { const v = this.itIni(null); this.setIt(F => ({ ...omit(F, 'base'), tipo: edit ? F.tipo : 'Pieza individual', comps: [], mat: v.mat, procs: [], terc: [], pint: null, rep: [] })); this.aviso('Se quitó la base: el ítem sigue sin datos precargados.', 'info'); } };
@@ -7365,9 +7522,10 @@ class Component extends DCLogic {
         campos: mk1([{ k: 'desc', label: 'Descripción', req: true, ph: 'Ej: Rodamiento 6205 2RS' }, provC('Repuesto', set), { k: 'cant', label: 'Cantidad por unidad', req: true, tipo: 'money', prefijo: '', sufijo: 'por pieza', ph: '1' }, { k: 'precio', label: 'Precio unitario', req: true, tipo: 'money', prefijo: sim, sufijo: 'c/u', ph: '0,00' }], x, set, er['r' + j] || {}).map(cc => ({ ...cc, span: 'auto', hayLink: false })) }; });
       const dsNum = { ...num, cant: cant || 0, mat: num.mat || null };
       itv = {
-        titulo: esComp ? (edit ? 'Editar componente' : 'Nuevo componente') : edit ? 'Editar ítem' : 'Nuevo ítem', sub: (esComp ? 'Componente de «' + (I.parent.I.f.desc || 'el conjunto') + '» · ' : '') + nroCot(c) + ' · ' + (fb.nombre || '—') + ' · ' + (mon === 'USD' ? 'Dólares' : 'Pesos'), volverLabel: esComp ? (I.parent.I.f.desc || 'Conjunto') : nroCot(c), volver: () => this.itCancelar(),
-        cv, p9c: I.paso === 9, antec: antv, base: basev, cantTit: esComp ? 'Cantidad por conjunto' : 'Cantidad y plazo', confLbl: esComp ? 'Confirmar componente' : 'Confirmar ítem', hayCompsRes: (f.comps || []).length > 0, compsRes: fm(k.compsT),
-        pasos, paso: I.paso, pasoTxt: 'Paso ' + (vp(I.paso) + 1) + ' de ' + PL.length + ' · ' + PL[vp(I.paso)],
+        titulo: esComp ? (raiz.itemId ? 'Editar ítem' : 'Nuevo ítem') : edit ? 'Editar ítem' : 'Nuevo ítem', sub: (esComp ? (raiz.f.desc || raiz.f.tipo) + ' · ' : '') + nroCot(c) + ' · ' + (fb.nombre || '—') + ' · ' + (mon === 'USD' ? 'Dólares' : 'Pesos'), volverLabel: esComp ? 'Volver a los componentes' : nroCot(c), volver: () => this.itCancelar(),
+        costoTit: esComp ? 'Costo del componente' : 'Costo del ítem', planoTit: esComp ? 'Plano del componente' : 'Plano del ítem', pasosTop, compCtx, frameCls: esComp ? 'item-comp' : 'item-comp-no', cancelLbl: esComp ? 'Cancelar componente' : 'Cancelar',
+        cv, p9c: I.paso === 9, antec: antv, base: basev, cantTit: esComp ? 'Cantidad por conjunto' : 'Cantidad y plazo', confLbl: esComp ? (edit ? 'Guardar componente' : 'Agregar al conjunto') : 'Confirmar ítem', hayCompsRes: (f.comps || []).length > 0, compsRes: fm(k.compsT),
+        pasos, paso: I.paso, pasoTxt: (esComp ? 'Componente · paso ' : 'Paso ') + (vp(I.paso) + 1) + ' de ' + PL.length + ' · ' + PL[vp(I.paso)], pasoTop: esComp ? 'Paso ' + (this.itOrden(raiz.f).indexOf(9) + 1) + ' de ' + this.itOrden(raiz.f).length + ' · Componentes' : '',
         p0: I.paso <= 2, p1: I.paso <= 2, p2: I.paso <= 2, p3: I.paso === 3, p4: I.paso === 4, p5: I.paso === 5, p6: I.paso === 6, p7: I.paso === 7, p8: I.paso === 8, p9: I.paso === 9,
         plano: this.itPlano(I, f, so, edit ? this.pzLabel(pzE) : (P0.conPlano && tr(P0.plano) ? 'N.º ' + tr(P0.plano) + (tr(P0.rev) ? ' rev. ' + tr(P0.rev) : '') : '')),
         tipos, tipoLock: edit, tipoLibre: !edit, tipoAyuda: f.tipo === 'Conjunto' ? 'Un conjunto se cotiza con sus componentes, en cualquier nivel. Después de esta pantalla cargás los componentes.' : f.tipo === 'Reparación' ? 'Una reparación se cotiza como un conjunto: con sus componentes, y el material es opcional.' : '', hayTipoAyuda: conj, archs, hayArchs: archs.length > 0, sinArchs: !archs.length, archTxt: f.archIds.length ? (f.archIds.length === 1 ? '1 archivo vinculado' : f.archIds.length + ' archivos vinculados') + '. El ítem no tiene archivo principal.' : 'Ningún archivo vinculado todavía (es opcional).',
@@ -7384,7 +7542,7 @@ class Component extends DCLogic {
         preg: { si: () => this.itPreg(true), no: () => this.itPreg(false), noOn: f.preg === 'no', ...opt(f.preg === 'no'), hayErr: !!er.preg, err: er.preg || '' },
         ds: this.desglose(dsNum, mon, d),
         res: { lote: fm(k.lote), unidad: fm(k.unidad), cant: cant ? (cant === 1 ? '1 unidad' : cant + ' unidades') : '—', total: fm(k.total), unit: fm(unit), totalP: fm(r2(unit * cant)) },
-        verRes: (I.paso >= 3 && I.paso <= 7) || I.paso === 9, verCol: I.paso >= 3, planoArriba: I.paso <= 2, hayAnt: I.paso > 0, ant: () => this.itAnt(), haySig: I.paso !== 8, sig: () => this.itSig(), esUlt: I.paso === 8, confirmar: () => this.itConfirmar(), cancelar: () => this.itCancelar(),
+        verRes: (I.paso >= 3 && I.paso <= 7) || I.paso === 9, verCol: I.paso >= 3, planoArriba: I.paso <= 2 && !esComp, hayAnt: I.paso > 0, ant: () => this.itAnt(), haySig: I.paso !== 8, sig: () => this.itSig(), esUlt: I.paso === 8, confirmar: () => this.itConfirmar(), cancelar: () => this.itCancelar(),
         cols: movil ? 'minmax(0,1fr)' : 'minmax(0,2fr) minmax(0,1fr)', fcols: movil ? 'minmax(0,1fr)' : 'repeat(2,minmax(0,1fr))'
       };
     }
@@ -7527,6 +7685,7 @@ class Component extends DCLogic {
       est, skel: [{ a: '65%', b: '80%', c: '55%' }, { a: '50%', b: '70%', c: '60%' }, { a: '72%', b: '60%', c: '45%' }, { a: '58%', b: '75%', c: '65%' }],
 
       // Sprint 2: listados nuevos
+      mainCls: 'main' + (['solicitudes', 'cotizaciones', 'ordenes'].includes(P) ? ' main--lista' : '') + (['solicitudes', 'cotizaciones', 'ordenes', 'cotizacion', 'oc', 'ot', 'historial'].includes(P) || (P === 'detalle' && s.det && s.det.t === 'sol') ? ' main--legible' : ''),
       esSol: P === 'solicitudes', esMat: P === 'materiales', esTp: P === 'tipos', esEmp: P === 'empleados', esUsu: P === 'usuarios',
       solRows, matRows, tpRows, empRows, usuRows, cotRows, esCotL: false, esCotF: P === 'cotizaciones', fc: fcv, icCot: IC.cot,
       fMat: s.fMat, setFMat: e => { const v = e.target.value; this.setState(st => ({ fMat: v, pag: { ...st.pag, materiales: 1 } })); },
