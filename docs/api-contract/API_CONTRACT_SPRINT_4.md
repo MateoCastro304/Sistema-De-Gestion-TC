@@ -12,6 +12,7 @@ con `docs/api-contract/openapi/`, manda este documento.
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Versión          | Sprint 4                                                                                                                                              |
 | Fecha            | 14/12/2026                                                                                                                                            |
+| Revisión         | 15/12/2026: D-123 a D-126, de la revisión del contrato (archivos de los componentes en la OT, `PATCH` de componentes, `delayed=false` e historial de un borrador eliminado) |
 | Sprint           | DTC Sprint 4 (Jira, proyecto DTC)                                                                                                                     |
 | Versión anterior | `docs/api-contract/API_CONTRACT_SPRINT_3.md` (05/12/2026), incluida completa en esta                                                                  |
 | Fuente de verdad | `docs/prototipo/Castro Torneria - Prototipo (un solo archivo) V4.0.html`                                                                              |
@@ -167,7 +168,7 @@ los del Sprint 3, en el historial de la sección 7.
 (D-65).
 
 ⁴ El Jefe de Taller, solo los archivos vinculados al ítem de una orden de
-trabajo (D-110).
+trabajo o a sus componentes (D-110, D-123).
 
 En total, **72 endpoints**: 22 del Sprint 1, 18 del Sprint 2, 24 del Sprint 3
 (el contrato del Sprint 3 decía 25, pero su tabla tiene 24) y **8 nuevos del
@@ -3551,7 +3552,8 @@ de estado de la solicitud y los de **sus cotizaciones** (creación, emisión,
 vencimiento, adjudicación), porque así lo muestra el detalle de la solicitud.
 Cada elemento suma `quotationCode`: `null` si el cambio es de la solicitud, o el
 número de la cotización (`COT-120-1`). Los cambios de un borrador que después se
-eliminó no aparecen: su eliminación queda en `dismissal.deletedQuotationCodes`.
+eliminó, a mano o al desestimar, no aparecen: se eliminan con él (D-126). Si se
+eliminó al desestimar, su número queda en `dismissal.deletedQuotationCodes`.
 
 **Sobre los archivos:** se suben, se procesan, se ven y se descargan como se
 describe en [3.15](#315-archivos-files). El original se guarda en S3 tal como
@@ -3996,6 +3998,8 @@ puede reintentar; escenario 10)
 
 - Se **eliminan los borradores** de la solicitud, con sus ítems (escenario 2),
   igual que con [`DELETE /quotations/{quotationId}`](#delete-quotationsquotationid).
+  Sus entradas del historial se eliminan con ellos (D-126): sus números quedan en
+  `dismissal.deletedQuotationCodes`.
 - Se eliminan las **piezas que solo existían por los ítems** de esos borradores;
   las que figuran en ítems de otras cotizaciones se conservan (RN47; escenario 3).
   Los archivos de una pieza eliminada quedan sin pieza.
@@ -4763,8 +4767,9 @@ Elimina un borrador (CU-14, A10; HU-14, escenarios 16 a 18 y 24).
   (escenario 16); si no, sigue en `IN_QUOTATION` (escenario 17), salvo que todas
   las que quedan estén en un estado final con alguna adjudicada: entonces pasa a
   `CONCLUDED` (Sprint 4, transición T5).
-- El historial de la cotización se va con ella; el de la solicitud registra su
-  propio cambio de estado, si lo hay.
+- El historial de la cotización se va con ella, y sus entradas dejan de aparecer
+  en el historial de la solicitud (D-126); el de la solicitud registra su propio
+  cambio de estado, si lo hay.
 
 La confirmación ("¿Seguro que querés eliminar el borrador COT-123-1? Se eliminan
 también sus ítems y el número no se vuelve a usar.") es del cliente (escenario
@@ -6013,13 +6018,18 @@ En las listas de partidas de costo (`ownProcesses`, `outsourcedProcesses`,
 - **los números no se reutilizan**: el siguiente es el último asignado más uno,
   aunque esa partida ya no exista.
 
-En `components` (Sprint 4, D-107), cada elemento es la representación **completa**
-del componente, con sus propias partidas y sus propios `components`:
+En `components` (Sprint 4, D-107 y D-124), la lista dice **qué componentes
+quedan**, y cada componente se modifica con **la misma regla que el ítem**: solo
+cambia lo que llega.
 
-- un elemento **con `id`** (el de un componente de ese mismo nivel) lo
-  reemplaza con lo que llega: sus partidas se tratan como las del ítem (por
-  número) y sus `components`, con esta misma regla. Su `type` y su `part` **no
-  cambian** (no se envían);
+- un elemento **con `id`** (el de un componente de ese mismo nivel) **modifica**
+  ese componente con la tabla de arriba: un campo que no llega no cambia
+  (`description`, `quantityPerAssembly`, `material`, `painting`, `documentIds`);
+  las partidas que llegan son la lista completa de su tipo (por número), y sus
+  `components`, si llegan, siguen esta misma regla. Un elemento con solo el `id`
+  deja el componente como está. Su `type` y su `part` **no cambian**: si llegan,
+  `400 VALIDATION_ERROR` con `details` sobre esa ruta
+  (`components[0].type`);
 - un elemento **sin `id`** es un componente nuevo, con la forma del alta
   (`type`, `part` con su `mode`, `quantityPerAssembly`…);
 - un componente que existía y **no figura** se elimina **con todos sus
@@ -6060,6 +6070,25 @@ rectificado; el resto del ítem no cambia:
 Resultado: el proceso 1 queda con 2 h, el 2 se elimina y el rectificado se crea
 con el número **3** (el 2 no se reutiliza). Material, tercerizados, pintura,
 repuestos, cantidad y archivos quedan como estaban.
+
+**Ejemplo con componentes** (CU-14.2, escenario 8). El reductor (`id` 61) tiene
+los componentes Eje (`id` 62, 2 por conjunto) y Carcasa (`id` 63). El EC cambia
+el Eje a 3 por conjunto; la Carcasa y el resto del ítem no cambian:
+
+```json
+{
+	"components": [
+		{ "id": 62, "quantityPerAssembly": 3 },
+		{ "id": 63 }
+	]
+}
+```
+
+Resultado: el Eje pasa a 3 por conjunto y se recalculan su cantidad efectiva (9)
+y la de sus subcomponentes, sin tocar sus costos de lote; su material, sus
+procesos, sus archivos y sus subcomponentes quedan como estaban. La Carcasa no
+cambia. Si la lista no trajera `{ "id": 63 }`, la Carcasa se eliminaría con sus
+subcomponentes (escenario 9).
 
 **Lo que resuelve el cliente, no la API**
 
@@ -6446,10 +6475,11 @@ solicitud ([3.11](#311-solicitudes-de-cotización)) y de cada ítem
 **Las URLs firmadas se piden cada vez y nunca se guardan en el cliente** (D-84):
 cada respuesta trae URLs nuevas.
 
-**Quién accede (D-88, D-110):** los archivos los ven y los descargan los
+**Quién accede (D-88, D-110, D-123):** los archivos los ven y los descargan los
 usuarios con acceso a las solicitudes y cotizaciones (`ERP` o `EC`). Desde el
 Sprint 4, el **Jefe de Taller** (`JT`) ve y descarga los archivos vinculados al
-ítem de una orden de trabajo (los `documents` de
+ítem de una orden de trabajo **y a sus componentes, en todos los niveles** (los
+`documents` de
 [`GET /work-orders/{workOrderId}`](#get-work-ordersworkorderid)), porque los
 necesita para fabricar (`07-matriz-rbac.md`, "Ver o descargar planos y diseños
 3D"). Para cualquier otro usuario, o para el `JT` con un archivo que no es de una
@@ -6621,7 +6651,7 @@ coincide con el declarado o supera los 50 MB. El archivo se descarta.
 Obtiene un archivo con su estado y su miniatura. Lo usa el cliente para
 consultar periódicamente un archivo en `PROCESSING`.
 
-**Rol requerido:** `ERP` o `EC`; `JT` para los archivos de una orden de trabajo (D-110).
+**Rol requerido:** `ERP` o `EC`; `JT` para los archivos de una orden de trabajo (D-110, D-123).
 
 **`200 OK`** con el recurso archivo · **`400`** `INVALID_PATH_PARAMETER` ·
 **`401`** · **`403`** · **`404`** `FILE_NOT_FOUND` (también si la subida nunca se
@@ -6633,7 +6663,7 @@ confirmó).
 
 Devuelve la vista web del archivo, para la ventana "Ver en grande".
 
-**Rol requerido:** `ERP` o `EC`; `JT` para los archivos de una orden de trabajo (D-110).
+**Rol requerido:** `ERP` o `EC`; `JT` para los archivos de una orden de trabajo (D-110, D-123).
 
 **Respuestas**
 
@@ -6672,7 +6702,7 @@ Devuelve la vista web del archivo, para la ventana "Ver en grande".
 
 Devuelve el PDF imprimible de un modelo 3D, con sus vistas estándar.
 
-**Rol requerido:** `ERP` o `EC`; `JT` para los archivos de una orden de trabajo (D-110).
+**Rol requerido:** `ERP` o `EC`; `JT` para los archivos de una orden de trabajo (D-110, D-123).
 
 **`200 OK`**: `{ fileId, url, expiresAt }`, con una URL firmada del PDF que vence
 en 1 hora.
@@ -6688,7 +6718,7 @@ en 1 hora.
 Devuelve la URL para descargar el **archivo original**, tal como se subió
 (RNF17). Disponible en cualquier `status`, también en `NO_PREVIEW`.
 
-**Rol requerido:** `ERP` o `EC`; `JT` para los archivos de una orden de trabajo (D-110).
+**Rol requerido:** `ERP` o `EC`; `JT` para los archivos de una orden de trabajo (D-110, D-123).
 
 **Efectos:** **cada pedido queda registrado** en la auditoría de descargas, con
 el usuario, el archivo y la fecha y hora (D-89). El registro no se expone por la
@@ -7177,7 +7207,7 @@ El detalle ([`GET /work-orders/{workOrderId}`](#get-work-ordersworkorderid)) sum
 | `componentCount`     | Integer           |  No  | Cantidad de componentes del ítem, en todos los niveles. `0` en una pieza individual                              |
 | `deliveryDays`       | Integer           |  No  | "Plazo cotizado", en días hábiles                                                                                |
 | `plannedSteps`       | Object[]          |  No  | El **plan cotizado**, sin importes (D-115). Ver abajo                                                            |
-| `documents`          | Object[]          |  No  | Los archivos vinculados al ítem ([recurso archivo](#el-recurso-archivo)): "Plano y archivos"                     |
+| `documents`          | Object[]          |  No  | Los archivos vinculados al ítem y a sus componentes, en todos los niveles ([recurso archivo](#el-recurso-archivo) con `componentPath`): "Plano y archivos". Ver abajo (D-123) |
 | `cancellationReason` | String \| `null`  |  Sí  | Motivo de la cancelación (CU-24, posterior). `null` en el Sprint 4                                               |
 | `history`            | Object[]          |  No  | Cambios de estado ([historial de estados](#historial-de-estados)), del más antiguo al más reciente              |
 
@@ -7214,6 +7244,21 @@ construcción (CU-27) y se registra al finalizar (CU-30), en sprints posteriores
 | `unit`         | `MeasureUnit` \| `null` | Sí | Unidad del material; `null` en el resto                                                   |
 | `supplier`     | Object \| `null`  |  Sí  | Proveedor cotizado (`id`, `legalName`) del material, el tercerizado, la pintura o el repuesto; `null` en un proceso propio |
 
+**Los archivos (`documents`, D-123):** los vinculados al ítem y a cada uno de sus
+componentes, en todos los niveles, porque el taller fabrica cada componente con
+su propio plano. Cada elemento es el [recurso archivo](#el-recurso-archivo) con
+un campo más:
+
+| Campo           | Tipo     | Nulo | Descripción                                                                                                      |
+| --------------- | -------- | :--: | ---------------------------------------------------------------------------------------------------------------- |
+| `componentPath` | String[] |  No  | Descripciones de los componentes desde el ítem (`["Caja", "Tapa"]`), como en `plannedSteps`; vacía si el archivo está vinculado al ítem |
+
+Van primero los del ítem y después los de cada componente, en el mismo orden que
+`plannedSteps`. Un archivo vinculado en más de un nivel (un componente puede
+vincular los mismos archivos que el conjunto; CU-14.2, escenario 2) aparece una
+vez por cada vínculo, con su `componentPath`. El `JT` puede ver y descargar
+cualquiera de ellos ([3.15](#315-archivos-files)).
+
 ---
 
 #### `GET /work-orders`
@@ -7229,11 +7274,13 @@ Consulta las órdenes de trabajo (CU-19).
 | `page`    | Integer           |    No     | `1`               | Mayor o igual a `1`            | Número de página                                                                                                                    |
 | `limit`   | Integer           |    No     | `20`              | Entre `1` y `100`              | Cantidad máxima de elementos por página                                                                                             |
 | `status`  | `WorkOrderStatus` |    No     | -                 | Estado válido                  | "Estado" (escenario 2). **Sin `status`, la lista excluye `INVOICED` y `CANCELLED`** (escenario 1); con `status` en uno de esos dos, los trae (escenario 3) |
-| `delayed` | Boolean           |    No     | -                 | `true` o `false`               | `true`: solo las demoradas que están en uno de los cuatro estados abiertos ("Demorados")                                            |
+| `delayed` | Boolean           |    No     | -                 | `true` o `false`               | `true`: solo las demoradas que están en uno de los cuatro estados abiertos ("Demorados"). `false`: las que no cuentan como demoradas: sin la marca, o con la marca en un estado que no es abierto (por ejemplo, una `FINISHED` que se entregó tarde). Sin `delayed`, todas (D-125) |
 | `search`  | String            |    No     | -                 | Hasta 120 caracteres           | "Descripción": la descripción del trabajo **contiene** el texto, sin distinguir mayúsculas ni acentos (escenario 4)                 |
 | `order`   | String            |    No     | `desc`            | `desc` o `asc`                 | Por alta de la orden (y, a igual alta, por número): `desc`, de la más reciente a la más antigua; `asc`, al revés (escenario 7)      |
 
-Los filtros se combinan (escenario 5).
+Los filtros se combinan (escenario 5). `delayed` se combina también con la
+exclusión de `INVOICED` y `CANCELLED` cuando no llega `status`: `delayed=true` y
+`delayed=false` reparten entre sí la lista que se vería sin `delayed`.
 
 **Cómo lo usa el prototipo**
 
@@ -7316,8 +7363,10 @@ Obtiene una orden de trabajo con su plan cotizado, sus archivos y su historial
   descripción del trabajo), el aviso de demora ("La fecha de entrega pactada
   (lunes 21/12/2026) ya pasó: el trabajo lleva 2 días de atraso. Sigue En
   construcción hasta que se registre su finalización.", escenario 8), "Hoja de
-  ruta" con `plannedSteps`, "Plano y archivos" con `documents` (ver, descargar e
-  imprimir, [3.15](#315-archivos-files)) e "Historial". El prototipo dibuja en
+  ruta" con `plannedSteps`, "Plano y archivos" con `documents`, agrupados por
+  `componentPath` (ver, descargar e imprimir, [3.15](#315-archivos-files)) e
+  "Historial". El prototipo V4.0 muestra solo los archivos del ítem; los de los
+  componentes los suma el contrato (D-123). El prototipo dibuja en
   la hoja de ruta un estado por paso ("Hecho", "En curso"): es una simulación de
   CU-27 y CU-30; la API no lo informa en el Sprint 4.
 - **Acciones según el estado** (escenario 10): las del Sprint 5 aparecen como "A
@@ -7358,7 +7407,10 @@ Obtiene una orden de trabajo con su plan cotizado, sus archivos y su historial
 		{ "position": 4, "kind": "MATERIAL", "componentPath": ["Carcasa"], "name": "Fundición gris FG 20", "description": "Pieza fundida", "hoursPerUnit": null, "quantity": 30, "unit": "KG", "supplier": { "id": 11, "legalName": "Fundición Córdoba" } },
 		{ "position": 5, "kind": "OWN_PROCESS", "componentPath": ["Carcasa"], "name": "Fresado", "description": "Fresado de asientos", "hoursPerUnit": 1, "quantity": null, "unit": null, "supplier": null }
 	],
-	"documents": [],
+	"documents": [
+		{ "id": "6b1f2c3d-0a41-4d7e-9a52-1c3e5f7a9b02", "type": "DRAWING", "category": "TWO_D", "fileName": "RED-100 rev A Reductor.pdf", "extension": "pdf", "sizeBytes": 845312, "status": "READY", "thumbnailUrl": "https://<bucket>.s3.amazonaws.com/files/6b1f2c3d-…/thumbnail.png?X-Amz-Expires=3600&X-Amz-Signature=…", "hasPrintable": false, "partId": 20, "componentPath": [] },
+		{ "id": "a7c3e9f1-2b64-4d08-8e15-7f2a9c4b6d30", "type": "DRAWING", "category": "TWO_D", "fileName": "P-210 Eje.dwg", "extension": "dwg", "sizeBytes": 412160, "status": "READY", "thumbnailUrl": "https://<bucket>.s3.amazonaws.com/files/a7c3e9f1-…/thumbnail.png?X-Amz-Expires=3600&X-Amz-Signature=…", "hasPrintable": false, "partId": 21, "componentPath": ["Eje"] }
+	],
 	"cancellationReason": null,
 	"history": [
 		{ "at": "2026-12-14T13:20:00.000Z", "from": null, "to": "PENDING_MATERIAL_PURCHASE", "actor": "USER", "user": { "id": 2, "firstName": "Mónica", "lastName": "Ríos" }, "reason": null }
@@ -7687,6 +7739,15 @@ Las modificaciones de un borrador no se registran (RN32); el historial de
 modificaciones de una cotización emitida es de CU-18. Las solicitudes y
 cotizaciones registradas antes del Sprint 4 traen solo lo que se pueda
 reconstruir al migrar (P-13).
+
+**Borrador eliminado (D-126).** Un borrador que se elimina, con
+[`DELETE /quotations/{quotationId}`](#delete-quotationsquotationid) o al
+desestimar la solicitud, deja de existir **con su historial**: su creación en
+`DRAFT` deja de aparecer también en el historial de la solicitud. La solicitud
+conserva sus propios cambios de estado (la vuelta a `PENDING`, el paso a
+`DISMISSED`), y la desestimación deja los números de los borradores eliminados en
+`dismissal.deletedQuotationCodes`. Es la única excepción a que el historial no se
+modifica (RN49; DOC-51).
 
 ### Procesos programados
 
@@ -8056,11 +8117,11 @@ Además, dos **procesos programados** sin endpoint: el vencimiento de ofertas
 | `POST /quotation-requests`                          | -                                                         | La respuesta suma `history` y `expiredOffersWarning`                                                                                         | No (suma) | D-101        |
 | `GET /quotations/{quotationId}`                     | Sin historial ni adjudicación                             | Suma `history` y `purchaseOrder`; cada ítem suma `components`, `awarded`, `agreedUnitPrice`, `agreedTotalPrice` y `workOrder`; `costs` suma `ownCost` y `componentsCost`; `material` y los proveedores suman `active` | No (suma) | D-101, D-105, D-106, D-111 |
 | `POST /quotations/{quotationId}/items`              | Solo `SINGLE_PART`; `material` obligatorio                | `ASSEMBLY` y `REPAIR` con `components` recursivos; `material` opcional en conjuntos y reparaciones                                          | No (suma) | D-106        |
-| `PATCH /quotations/{quotationId}/items/{itemId}`    | Sin componentes                                           | Suma `components` (lista completa); `material: null` en un conjunto o una reparación                                                         | No (suma) | D-107        |
+| `PATCH /quotations/{quotationId}/items/{itemId}`    | Sin componentes                                           | Suma `components` (lista completa; cada componente con `id` se modifica como el ítem: lo que no llega no cambia); `material: null` en un conjunto o una reparación | No (suma) | D-107, D-124 |
 | `DELETE /quotations/{quotationId}/items/{itemId}`   | Elimina el ítem                                           | Elimina también sus componentes y las piezas que solo existían por ellos                                                                     | No        | D-106        |
 | `DELETE /factories/{factoryId}`                     | Bloqueada solo por cotizaciones sin estado final          | También por órdenes de trabajo en curso                                                                                                      | No        | D-122        |
 | `DELETE /quotations/{quotationId}`                  | La solicitud vuelve a `PENDING` o sigue `IN_QUOTATION`    | También puede pasar a `CONCLUDED` si lo que queda está en estados finales con alguna adjudicada                                              | No        | T5           |
-| `GET /files/{fileId}` y sus subrutas                | `ERP` o `EC`                                              | También `JT`, para los archivos de una orden de trabajo                                                                                      | No (suma) | D-110        |
+| `GET /files/{fileId}` y sus subrutas                | `ERP` o `EC`                                              | También `JT`, para los archivos de una orden de trabajo y de sus componentes                                                                 | No (suma) | D-110, D-123 |
 | `QuotationStatus`, `QuotationRequestStatus`         | Solo se llegaba a `DRAFT`, `QUOTED`, `PENDING` e `IN_QUOTATION` | Se llega a `EXPIRED`, `AWARDED`, `PARTIALLY_AWARDED`, `CONCLUDED` y `DISMISSED`                                                       | No        | -            |
 
 Ningún cuerpo de petición del Sprint 3 deja de ser válido.
@@ -8401,6 +8462,10 @@ Sprint 4; se conservan tal cual. Cuando una decisión reemplaza a una anterior, 
 | D-120 | `GET /quotations` sigue devolviendo `currency` y `finalPrice`, aunque el listado del prototipo V4.0 ya no los muestre | CU-15 escenario 1 los pide; las columnas son decisión del cliente |
 | D-121 | El EC ve los datos del encargado cliente en el detalle de la solicitud (`manager`); no accede a la ficha del encargado | CU-67 escenario 16 y el prototipo ("Ver encargado" solo para el ERP) |
 | D-122 | La baja de una fábrica se rechaza también con órdenes de trabajo en curso (`FACTORY_HAS_ACTIVE_WORK_ORDERS`, o `FACTORY_HAS_ACTIVE_QUOTATIONS` con las dos listas si también hay cotizaciones) | HU-61 escenario 2 y D-69, que dejaban el bloqueo para cuando existieran las órdenes de trabajo. La advertencia por órdenes entregadas sin facturar (escenario 3) espera a CU-31 |
+| D-123 | El detalle de la OT trae en `documents` los archivos del ítem y de todos sus componentes, en todos los niveles, cada uno con `componentPath`; un archivo vinculado en varios niveles aparece una vez por vínculo. El `JT` lee todos esos archivos (`/files/*`). Amplía D-110 | Definido por el equipo (15/12/2026), en la revisión del contrato: el taller fabrica cada componente con su plano. El prototipo V4.0 muestra solo los archivos del ítem |
+| D-124 | En el `PATCH` de un ítem, cada componente de `components` que llega con `id` se modifica con la regla del ítem (D-95): lo que no llega no cambia y las listas que llegan son completas. La lista `components` sigue diciendo qué componentes quedan: el que falta se elimina con sus subcomponentes. Reemplaza "con `id` se reemplaza el componente" de D-107 | Definido por el equipo (15/12/2026), en la revisión del contrato: una sola regla para el ítem y sus componentes. CU-14.2, escenarios 7 a 9 |
+| D-125 | `GET /work-orders?delayed=false` devuelve las OT que no cuentan como demoradas: sin la marca, o con la marca en un estado que no es abierto. Es el complemento de `delayed=true` | Definido por el equipo (15/12/2026), en la revisión del contrato. Ninguna OT queda fuera de los dos filtros |
+| D-126 | Un borrador eliminado (a mano o al desestimar) se lleva su historial, también del historial de la solicitud. La solicitud conserva sus propios cambios de estado y la desestimación, los números en `deletedQuotationCodes` | Definido por el equipo (15/12/2026), en la revisión del contrato. Sigue a C3 de `06-maquinas-de-estado.md` (el borrador "deja de existir"). RN49 dice que el historial no se modifica (inconsistencia registrada, DOC-51) |
 
 ### 8.2 Puntos abiertos
 
@@ -8455,6 +8520,10 @@ versión:
   guardar", "Simular › Control diario apagado" y la fecha fija del 20/11/2026.
   Son de la demostración, no funciones del sistema.
 
+Al revés, el contrato suma algo que el prototipo V4.0 no muestra: en el detalle
+de la orden de trabajo, "Plano y archivos" trae también los archivos de los
+componentes (D-123); el prototipo muestra solo los del ítem.
+
 Lo que el contrato del Sprint 3 dejaba afuera y este incorpora: desestimar una
 solicitud (CU-62), conjuntos y reparaciones (CU-14.2), el historial de una pieza
 y cotizar a partir de una anterior (CU-16 y CU-17), el informe (CU-20), la orden
@@ -8502,7 +8571,8 @@ diarios (CU-22 y CU-29).
   tests verifican que no existan claves de precio en `/work-orders`, ni para el
   `JT` ni para el `ERP` (`07-matriz-rbac.md` §2.2).
 - **Lectura de archivos del `JT`:** el acceso a `/files` depende de que el
-  archivo esté vinculado a un ítem con orden de trabajo.
+  archivo esté vinculado a un ítem con orden de trabajo o a uno de sus
+  componentes, en cualquier nivel (D-123).
 - **Fábricas:** la baja se bloquea también por órdenes de trabajo en curso
   (D-122).
 
@@ -8668,15 +8738,15 @@ incorporar la autenticación a la vez.
 | DTC-5   | 17       | Precarga del cliente desde `GET /quotations/{quotationId}`; `active` en el material y los proveedores del ítem                                 |
 | DTC-8   | 20       | `POST /quotations/{quotationId}/report` con el nivel de detalle y URL firmada                                                                  |
 | DTC-10  | 23       | Documento de la orden de compra y `POST …/purchase-order`: adjudicación total o parcial, precio pactado y órdenes de trabajo                    |
-| DTC-7   | 19       | `GET /work-orders` con filtros e indicadores; `GET /work-orders/{workOrderId}` sin datos económicos                                            |
+| DTC-7   | 19       | `GET /work-orders` con filtros e indicadores; `GET /work-orders/{workOrderId}` sin datos económicos, con los archivos del ítem y de sus componentes |
 | DTC-20  | 22       | Control diario de vencimiento, con historial y cierre de la solicitud                                                                          |
 | DTC-15  | 29       | Control diario de trabajos demorados (`delayed`)                                                                                               |
 | DTC-3   | 15       | Sin cambios de forma en la consulta; el detalle suma historial y adjudicación                                                                  |
-| DTC-245 | 13, 14.1 | `JT` en `/files`; documento de orden de compra (`PURCHASE_ORDER`; XLSX como `OTHER`)                                                           |
+| DTC-245 | 13, 14.1 | `JT` en `/files` (archivos del ítem de una OT y de sus componentes); documento de orden de compra (`PURCHASE_ORDER`; XLSX como `OTHER`)                                                           |
 
 En números: **72 endpoints** (8 nuevos del Sprint 4), 19 enumerados (5 nuevos),
 68 filas en el catálogo de códigos de error (8 nuevas; `FACTORY_HAS_ACTIVE_MANAGERS`
-ya no se usa), ningún código HTTP nuevo, 122 decisiones (D-98 a D-122 nuevas) y
+ya no se usa), ningún código HTTP nuevo, 126 decisiones (D-98 a D-126 nuevas) y
 16 puntos abiertos (P-11 a P-16 nuevos).
 
 ### Resumen del Sprint 3 (historial)

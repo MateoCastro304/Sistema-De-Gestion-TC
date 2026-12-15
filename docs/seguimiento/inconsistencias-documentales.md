@@ -51,6 +51,8 @@ Diferencias entre documentos, o entre un documento y el código, que todavía no
 | DOC-48 | «Modificar» la solicitud: DTC-252 frente al alcance del Sprint 4 y el prototipo V4.0 | Decidida en el contrato (D-119) |
 | DOC-49 | Información económica de la orden de trabajo: `07-matriz-rbac.md` §2.2 frente al prototipo V4.0 | Decidida en el contrato (D-115) |
 | DOC-50 | Historias del Sprint 4 solo en Jira: faltan en `docs/dominio/historias-de-usuario/` | Abierta |
+| DOC-51 | Historial de un borrador eliminado: RN49 frente a D-126 | Decidida en el contrato (D-126) |
+| DOC-52 | Archivos para el Jefe de Taller: DTC-245 en Jira frente al contrato V4 | Abierta |
 
 > Las «decididas en el contrato» tienen una decisión del [contrato vigente](../api-contract/), pero los documentos de origen (historias, reglas, prototipo) todavía dicen otra cosa. Se borran cuando esos documentos se alinean.
 
@@ -360,3 +362,15 @@ DTC-252 (escenario 13) ofrece al ERP «modificar» la solicitud. Modificarla o r
 Las historias del sprint «DTC Sprint 4» (DTC-3, 4, 5, 7, 8, 10, 15, 20, 230, 231 y 252) no están en `docs/dominio/historias-de-usuario/`: sus criterios están solo en la descripción de cada tarea de Jira, que el contrato V4 usó como fuente (D-98). CLAUDE.md pide cotejar la HU de `docs/` con Jira al arrancar cada una.
 
 **A resolver:** cargar las historias en `docs/dominio/historias-de-usuario/sprint4/` antes de implementarlas.
+
+### DOC-51 · Historial de un borrador eliminado
+
+[RN49](../dominio/02-reglas-de-negocio.md), línea 392, dice que el historial de estados «no puede modificarse». La transición C3 de [`06-maquinas-de-estado.md`](../dominio/06-maquinas-de-estado.md), línea 45, dice que el borrador eliminado «deja de existir», y el contrato V4 decide que se lleva su historial, también del historial de la solicitud, tanto al eliminarlo a mano como al desestimar la solicitud (D-126, 15/12/2026). La solicitud conserva sus propios cambios de estado y la desestimación guarda los números de los borradores eliminados (`deletedQuotationCodes`).
+
+**Propuesta:** en RN49, «salvo el de un borrador eliminado, que deja de existir con él (C3)».
+
+### DOC-52 · Archivos para el Jefe de Taller en DTC-245
+
+La descripción de DTC-245 en Jira sigue citando el contrato del Sprint 3: su escenario 16 da los archivos solo al Encargado de Recepción y al Encargado de Cotización, y su «Fuera de alcance» dice que el Jefe de Taller no accede a los archivos «en este sprint». El contrato V4 le da al `JT` los archivos vinculados al ítem de una orden de trabajo (D-110) y a sus componentes, en todos los niveles (D-123).
+
+**Propuesta:** actualizar DTC-245 en Jira: el escenario 16 con la excepción del `JT` para los archivos de sus órdenes de trabajo (ítem y componentes), la referencia al contrato vigente y el «Fuera de alcance».
