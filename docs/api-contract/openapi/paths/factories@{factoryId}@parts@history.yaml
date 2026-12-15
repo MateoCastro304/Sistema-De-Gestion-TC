@@ -1,0 +1,34 @@
+parameters:
+  - $ref: '../components/parameters/FactoryId.yaml'
+get:
+  summary: Historial de cotizaciones de un plano
+  description: 'Rol: `EC`. Piezas del plano con sus cotizaciones emitidas.'
+  operationId: getPartHistory
+  tags: [Ítems y piezas]
+  parameters:
+    - name: drawing
+      in: query
+      required: true
+      description: Número de plano o código interno, completo.
+      schema:
+        type: string
+        maxLength: 60
+  responses:
+    '200':
+      description: Piezas con su historial.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/PartHistory.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`FACTORY_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

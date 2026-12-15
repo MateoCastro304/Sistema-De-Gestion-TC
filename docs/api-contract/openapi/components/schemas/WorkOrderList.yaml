@@ -1,0 +1,22 @@
+allOf:
+  - $ref: './PageMeta.yaml'
+  - type: object
+    required: [items, summary]
+    properties:
+      items:
+        type: array
+        items:
+          $ref: './WorkOrder.yaml'
+      summary:
+        type: object
+        description: Indicadores sobre todas las órdenes, sin los filtros.
+        required: [pendingMaterialPurchase, pendingConstruction, inConstruction, delayed]
+        properties:
+          pendingMaterialPurchase:
+            type: integer
+          pendingConstruction:
+            type: integer
+          inConstruction:
+            type: integer
+          delayed:
+            type: integer

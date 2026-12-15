@@ -1,0 +1,26 @@
+type: object
+description: Cambio de estado. `from` y `to` usan el enumerado de la entidad.
+required: [at, from, to, actor, user, reason]
+properties:
+  at:
+    type: string
+    format: date-time
+  from:
+    type: string
+    nullable: true
+  to:
+    type: string
+  actor:
+    $ref: './HistoryActor.yaml'
+  user:
+    type: object
+    nullable: true
+    allOf:
+      - $ref: './PersonSummary.yaml'
+  reason:
+    type: string
+    nullable: true
+  quotationCode:
+    type: string
+    nullable: true
+    description: Solo en el historial de la solicitud. `null` si el cambio es de la solicitud.

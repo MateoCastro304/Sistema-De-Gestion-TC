@@ -1,0 +1,45 @@
+type: object
+description: Componente nuevo (con `type`, `part` y `quantityPerAssembly`) o existente (con `id`, solo lo que cambia).
+properties:
+  id:
+    type: integer
+    description: Solo en `PATCH`, para modificar un componente existente.
+  type:
+    $ref: './ItemType.yaml'
+  part:
+    $ref: './QuotationItemCreate.yaml#/allOf/0/properties/part'
+  description:
+    type: string
+    maxLength: 300
+  quantityPerAssembly:
+    type: integer
+    minimum: 1
+    maximum: 1000000
+  documentIds:
+    $ref: './ItemDocumentIds.yaml'
+  material:
+    type: object
+    nullable: true
+    allOf:
+      - $ref: './ItemMaterialInput.yaml'
+  ownProcesses:
+    type: array
+    items:
+      $ref: './ItemOwnProcessInput.yaml'
+  outsourcedProcesses:
+    type: array
+    items:
+      $ref: './ItemOutsourcedProcessInput.yaml'
+  painting:
+    type: object
+    nullable: true
+    allOf:
+      - $ref: './ItemPaintingInput.yaml'
+  spareParts:
+    type: array
+    items:
+      $ref: './ItemSparePartInput.yaml'
+  components:
+    type: array
+    items:
+      $ref: './QuotationComponentInput.yaml'

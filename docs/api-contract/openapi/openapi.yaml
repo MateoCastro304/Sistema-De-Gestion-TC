@@ -2,11 +2,11 @@ openapi: 3.0.3
 
 info:
   title: Torneria Castro API
-  version: 0.3.0
+  version: 0.4.0
   description: |
-    Resumen del contrato de la API de **Castro Tornería S.R.L.** al cierre del Sprint 3.
+    Resumen del contrato de la API de **Castro Tornería S.R.L.** al cierre del Sprint 4.
 
-    > **Fuente de verdad:** `docs/api-contract/API_CONTRACT_SPRINT_3.md`. Ante
+    > **Fuente de verdad:** `docs/api-contract/API_CONTRACT_SPRINT_4.md`. Ante
     > cualquier diferencia, manda el `.md`, que tiene además las reglas de negocio.
 
     **Autenticación:** todo salvo `/auth/login`, `/auth/refresh`, `/auth/logout` y
@@ -69,6 +69,10 @@ tags:
     description: Ítems de la cotización y piezas de las fábricas (§3.13).
   - name: Condiciones comerciales
     description: Condición de pago, descuentos y seña (§3.14).
+  - name: Órdenes de compra
+    description: Adjudicación de una cotización (§3.16).
+  - name: Órdenes de trabajo
+    description: Consulta de órdenes de trabajo (§3.17).
 
 paths:
   /auth/login:
@@ -117,23 +121,19 @@ paths:
     $ref: './paths/factories.yaml'
   /factories/{factoryId}:
     $ref: './paths/factories@{factoryId}.yaml'
-  /factories/{factoryId}/deactivate:
-    $ref: './paths/factories@{factoryId}@deactivate.yaml'
   /managers:
     $ref: './paths/managers.yaml'
   /factories/{factoryId}/managers:
     $ref: './paths/factories@{factoryId}@managers.yaml'
   /factories/{factoryId}/managers/{managerId}:
     $ref: './paths/factories@{factoryId}@managers@{managerId}.yaml'
-  /factories/{factoryId}/managers/{managerId}/deactivate:
-    $ref: './paths/factories@{factoryId}@managers@{managerId}@deactivate.yaml'
-  /factories/{factoryId}/managers/{managerId}/restore:
-    $ref: './paths/factories@{factoryId}@managers@{managerId}@restore.yaml'
 
   /quotation-requests:
     $ref: './paths/quotation-requests.yaml'
   /quotation-requests/{requestId}:
     $ref: './paths/quotation-requests@{requestId}.yaml'
+  /quotation-requests/{requestId}/dismissal:
+    $ref: './paths/quotation-requests@{requestId}@dismissal.yaml'
   /quotation-assignees:
     $ref: './paths/quotation-assignees.yaml'
   /quotation-requests/{requestId}/documents:
@@ -155,18 +155,33 @@ paths:
     $ref: './paths/quotations@{quotationId}.yaml'
   /quotations/{quotationId}/issue:
     $ref: './paths/quotations@{quotationId}@issue.yaml'
+  /quotations/{quotationId}/report:
+    $ref: './paths/quotations@{quotationId}@report.yaml'
   /quotation-responsibles:
     $ref: './paths/quotation-responsibles.yaml'
   /factories/{factoryId}/parts:
     $ref: './paths/factories@{factoryId}@parts.yaml'
   /factories/{factoryId}/parts/without-drawing:
     $ref: './paths/factories@{factoryId}@parts@without-drawing.yaml'
+  /factories/{factoryId}/parts/history:
+    $ref: './paths/factories@{factoryId}@parts@history.yaml'
   /quotations/{quotationId}/items:
     $ref: './paths/quotations@{quotationId}@items.yaml'
   /quotations/{quotationId}/items/{itemId}:
     $ref: './paths/quotations@{quotationId}@items@{itemId}.yaml'
   /quotations/{quotationId}/commercial-conditions:
     $ref: './paths/quotations@{quotationId}@commercial-conditions.yaml'
+  /quotations/{quotationId}/purchase-order-documents:
+    $ref: './paths/quotations@{quotationId}@purchase-order-documents.yaml'
+  /quotations/{quotationId}/purchase-order-documents/{fileId}/confirm:
+    $ref: './paths/quotations@{quotationId}@purchase-order-documents@{fileId}@confirm.yaml'
+  /quotations/{quotationId}/purchase-order:
+    $ref: './paths/quotations@{quotationId}@purchase-order.yaml'
+
+  /work-orders:
+    $ref: './paths/work-orders.yaml'
+  /work-orders/{workOrderId}:
+    $ref: './paths/work-orders@{workOrderId}.yaml'
 
 components:
   securitySchemes:

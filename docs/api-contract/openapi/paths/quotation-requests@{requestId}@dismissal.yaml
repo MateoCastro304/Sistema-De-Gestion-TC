@@ -1,0 +1,38 @@
+parameters:
+  - $ref: '../components/parameters/RequestId.yaml'
+post:
+  summary: Desestimar solicitud
+  description: 'Rol: `EC`. Elimina sus borradores y la pasa a `DISMISSED`.'
+  operationId: dismissQuotationRequest
+  tags: [Solicitudes]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/QuotationDismissalRequest.yaml'
+  responses:
+    '200':
+      description: La solicitud desestimada.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/QuotationRequest.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`QUOTATION_REQUEST_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`QUOTATION_REQUEST_NOT_DISMISSABLE` (con `blockingQuotations`) o `QUOTATION_REQUEST_CLOSED`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

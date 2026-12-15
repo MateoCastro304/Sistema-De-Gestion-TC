@@ -1,6 +1,6 @@
 type: object
 description: Datos del ítem. Los importes van en la moneda de la cotización.
-required: [description, quantity, deliveryDays, material]
+required: [description, quantity, deliveryDays]
 properties:
   description:
     type: string
@@ -17,7 +17,11 @@ properties:
   documentIds:
     $ref: './ItemDocumentIds.yaml'
   material:
-    $ref: './ItemMaterialInput.yaml'
+    type: object
+    nullable: true
+    description: Obligatorio en una pieza individual; opcional en un conjunto o una reparación.
+    allOf:
+      - $ref: './ItemMaterialInput.yaml'
   ownProcesses:
     type: array
     items:
@@ -35,3 +39,8 @@ properties:
     type: array
     items:
       $ref: './ItemSparePartInput.yaml'
+  components:
+    type: array
+    description: Obligatorios (al menos uno) en `ASSEMBLY` y `REPAIR`.
+    items:
+      $ref: './QuotationComponentInput.yaml'

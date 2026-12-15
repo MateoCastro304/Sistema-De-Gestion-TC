@@ -1,5 +1,5 @@
 type: object
-required: [id, number, code, status, requestDate, customerReference, description, manager, factory, assignee, documents, quotations, dismissal, createdAt]
+required: [id, number, code, status, requestDate, customerReference, description, manager, factory, assignee, documents, quotations, dismissal, expiredOffersWarning, history, createdAt]
 properties:
   id:
     type: integer
@@ -93,15 +93,26 @@ properties:
   dismissal:
     type: object
     nullable: true
-    description: Siempre `null` en el Sprint 3.
+    description: Solo en `DISMISSED`.
+    required: [at, reason, by, deletedQuotationCodes]
     properties:
-      date:
+      at:
         type: string
-        format: date
+        format: date-time
       reason:
         type: string
       by:
         $ref: './PersonSummary.yaml'
+      deletedQuotationCodes:
+        type: array
+        items:
+          type: string
+  expiredOffersWarning:
+    type: boolean
+  history:
+    type: array
+    items:
+      $ref: './HistoryEntry.yaml'
   createdAt:
     type: string
     format: date-time

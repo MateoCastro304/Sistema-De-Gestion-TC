@@ -1,0 +1,37 @@
+get:
+  summary: Consultar órdenes de trabajo
+  description: 'Rol: `JT` o `ERP`. Sin `status`, excluye `INVOICED` y `CANCELLED`.'
+  operationId: listWorkOrders
+  tags: [Órdenes de trabajo]
+  parameters:
+    - $ref: '../components/parameters/Page.yaml'
+    - $ref: '../components/parameters/Limit.yaml'
+    - name: status
+      in: query
+      schema:
+        $ref: '../components/schemas/WorkOrderStatus.yaml'
+    - name: delayed
+      in: query
+      schema:
+        type: boolean
+    - $ref: '../components/parameters/Search.yaml'
+    - name: order
+      in: query
+      description: Por alta de la orden.
+      schema:
+        type: string
+        enum: [desc, asc]
+        default: desc
+  responses:
+    '200':
+      description: Página de órdenes, con indicadores.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/WorkOrderList.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'

@@ -1,0 +1,54 @@
+type: object
+required: [items]
+properties:
+  items:
+    type: array
+    items:
+      type: object
+      required: [part, quotations]
+      properties:
+        part:
+          $ref: './Part.yaml'
+        quotations:
+          type: array
+          description: Cotizaciones emitidas, de la más reciente a la más antigua.
+          items:
+            type: object
+            required: [quotationId, quotationCode, quotationStatus, quotedAt, currency, exchangeRate, itemId, itemPosition, isComponent, quantity, unitPrice, awarded, costDeviation, notes, workOrderId]
+            properties:
+              quotationId:
+                type: integer
+              quotationCode:
+                type: string
+              quotationStatus:
+                $ref: './QuotationStatus.yaml'
+              quotedAt:
+                type: string
+                format: date
+              currency:
+                $ref: './Currency.yaml'
+              exchangeRate:
+                type: number
+              itemId:
+                type: integer
+              itemPosition:
+                type: integer
+              isComponent:
+                type: boolean
+              quantity:
+                type: integer
+              unitPrice:
+                type: number
+                nullable: true
+              awarded:
+                type: boolean
+              costDeviation:
+                type: number
+                nullable: true
+                description: Siempre `null` por ahora.
+              notes:
+                type: string
+                nullable: true
+              workOrderId:
+                type: integer
+                nullable: true

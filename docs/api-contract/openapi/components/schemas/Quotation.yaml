@@ -1,5 +1,5 @@
 type: object
-required: [id, code, sequence, status, request, responsible, currency, exchangeRate, validityDays, notes, createdAt, quotedAt, expiresAt, projectedExpiresAt, items, commercialConditions, totals]
+required: [id, code, sequence, status, request, responsible, currency, exchangeRate, validityDays, notes, createdAt, quotedAt, expiresAt, projectedExpiresAt, items, commercialConditions, purchaseOrder, history, totals]
 properties:
   id:
     type: integer
@@ -74,6 +74,16 @@ properties:
       $ref: './QuotationItem.yaml'
   commercialConditions:
     $ref: './CommercialConditions.yaml'
+  purchaseOrder:
+    type: object
+    nullable: true
+    description: Solo en `AWARDED` y `PARTIALLY_AWARDED`.
+    allOf:
+      - $ref: './PurchaseOrder.yaml'
+  history:
+    type: array
+    items:
+      $ref: './HistoryEntry.yaml'
   totals:
     type: object
     required: [subtotal, generalDiscountAmount, itemDiscountsAmount, discountTotal, finalPrice, downPaymentAmount]

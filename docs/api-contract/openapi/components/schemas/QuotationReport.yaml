@@ -1,0 +1,11 @@
+type: object
+required: [fileName, url, expiresAt]
+properties:
+  fileName:
+    type: string
+  url:
+    type: string
+    description: URL firmada del PDF (1 hora).
+  expiresAt:
+    type: string
+    format: date-time

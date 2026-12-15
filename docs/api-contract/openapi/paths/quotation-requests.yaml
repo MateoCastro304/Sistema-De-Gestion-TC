@@ -30,13 +30,19 @@ post:
             $ref: '../components/schemas/Error.yaml'
 get:
   summary: Consultar solicitudes
-  description: 'Rol: `ERP` o `EC`. Por número, descendente.'
+  description: 'Rol: `ERP` o `EC`. Por fecha de solicitud y número, descendente.'
   operationId: listQuotationRequests
   tags: [Solicitudes]
   parameters:
     - $ref: '../components/parameters/Page.yaml'
     - $ref: '../components/parameters/Limit.yaml'
     - $ref: '../components/parameters/Search.yaml'
+    - name: assigneeId
+      in: query
+      description: Solo las asignadas a ese Encargado de Cotización.
+      schema:
+        type: integer
+        minimum: 1
   responses:
     '200':
       description: Página de solicitudes.

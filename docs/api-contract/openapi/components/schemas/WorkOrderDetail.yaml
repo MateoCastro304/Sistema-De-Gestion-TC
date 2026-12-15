@@ -1,0 +1,65 @@
+allOf:
+  - $ref: './WorkOrder.yaml'
+  - type: object
+    required: [itemType, componentCount, deliveryDays, plannedSteps, documents, cancellationReason, history]
+    properties:
+      itemType:
+        $ref: './ItemType.yaml'
+      componentCount:
+        type: integer
+      deliveryDays:
+        type: integer
+      plannedSteps:
+        type: array
+        items:
+          type: object
+          required: [position, kind, componentPath, name]
+          properties:
+            position:
+              type: integer
+            kind:
+              type: string
+              enum: [MATERIAL, OWN_PROCESS, OUTSOURCED_PROCESS, PAINTING, SPARE_PART]
+            componentPath:
+              type: array
+              items:
+                type: string
+            name:
+              type: string
+            description:
+              type: string
+              nullable: true
+            hoursPerUnit:
+              type: number
+              nullable: true
+            quantity:
+              type: number
+              nullable: true
+            unit:
+              type: string
+              nullable: true
+              enum: [KG, M]
+            supplier:
+              type: object
+              nullable: true
+              allOf:
+                - $ref: './SupplierRef.yaml'
+      documents:
+        type: array
+        items:
+          allOf:
+            - $ref: './File.yaml'
+            - type: object
+              required: [componentPath]
+              properties:
+                componentPath:
+                  type: array
+                  items:
+                    type: string
+      cancellationReason:
+        type: string
+        nullable: true
+      history:
+        type: array
+        items:
+          $ref: './HistoryEntry.yaml'

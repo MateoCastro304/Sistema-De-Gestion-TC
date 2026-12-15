@@ -1,6 +1,7 @@
 type: string
 description: |
-  Grupo del archivo en la solicitud. `REQUEST_PDF`: pdf (como máximo uno por solicitud).
+  Tipo del archivo. `REQUEST_PDF`: pdf (como máximo uno por solicitud).
   `DRAWING`: pdf, dwg, dxf. `PATTERN_PHOTO`: jpg, jpeg, png.
   `MODEL_3D`: step, stp, iges, igs, sldprt, stl, obj.
-enum: [REQUEST_PDF, DRAWING, PATTERN_PHOTO, MODEL_3D]
+  `PURCHASE_ORDER`: documento de una orden de compra (pdf, xlsx, jpg, jpeg, png).
+enum: [REQUEST_PDF, DRAWING, PATTERN_PHOTO, MODEL_3D, PURCHASE_ORDER]
