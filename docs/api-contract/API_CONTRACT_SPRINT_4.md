@@ -16,7 +16,7 @@ con `docs/api-contract/openapi/`, manda este documento.
 | Sprint           | DTC Sprint 4 (Jira, proyecto DTC)                                                                                                                     |
 | Versión anterior | `docs/api-contract/API_CONTRACT_SPRINT_3.md` (05/12/2026), incluida completa en esta                                                                  |
 | Fuente de verdad | `docs/prototipo/Castro Torneria - Prototipo (un solo archivo) V4.0.html`                                                                              |
-| Criterios        | La descripción de cada tarea del sprint en Jira (14/12/2026): las historias del Sprint 4 todavía no están en `docs/dominio/historias-de-usuario/`      |
+| Criterios        | La descripción de cada tarea del sprint en Jira (14/12/2026). Desde el 15/12/2026, las historias del Sprint 4 están en `docs/dominio/historias-de-usuario/sprint4/` (DTC-3, en `sprint3/`) |
 | Relacionado      | `docs/dominio/02-reglas-de-negocio.md`, `06-maquinas-de-estado.md`, `07-matriz-rbac.md`, `docs/dominio/Matriz de permisos.md` y el resto de `docs/dominio/` |
 | Sprint 1         | Endpoints descriptos a partir de los tests de integración del backend (`backend/test/`), que reflejan lo implementado                                 |
 
@@ -8588,9 +8588,10 @@ diarios (CU-22 y CU-29).
 
 **Documentación**
 
-- **Historias:** cargar las del Sprint 4 en
-  `docs/dominio/historias-de-usuario/sprint4/` (hoy los criterios están solo en
-  Jira).
+- **Historias:** las del Sprint 4 están en
+  `docs/dominio/historias-de-usuario/sprint4/` (cargadas el 15/12/2026, copia de
+  la descripción de cada tarea de Jira). DTC-3 sigue en
+  `sprint3/hu-15-consultar-cotizaciones.md`, sin cambios.
 - **Inconsistencias:** registradas en
   `docs/seguimiento/inconsistencias-documentales.md`.
 - **Glosario:** `WorkOrder`, `PurchaseOrder`, `quantityPerAssembly`,

@@ -50,7 +50,6 @@ Diferencias entre documentos, o entre un documento y el código, que todavía no
 | DOC-47 | Hoja de ruta desde el historial de la pieza: DTC-4 frente al prototipo V4.0 | Decidida en el contrato (D-104, a futuro) |
 | DOC-48 | «Modificar» la solicitud: DTC-252 frente al alcance del Sprint 4 y el prototipo V4.0 | Decidida en el contrato (D-119) |
 | DOC-49 | Información económica de la orden de trabajo: `07-matriz-rbac.md` §2.2 frente al prototipo V4.0 | Decidida en el contrato (D-115) |
-| DOC-50 | Historias del Sprint 4 solo en Jira: faltan en `docs/dominio/historias-de-usuario/` | Abierta |
 | DOC-51 | Historial de un borrador eliminado: RN49 frente a D-126 | Decidida en el contrato (D-126) |
 | DOC-52 | Archivos para el Jefe de Taller: DTC-245 en Jira frente al contrato V4 | Abierta |
 
@@ -356,12 +355,6 @@ DTC-252 (escenario 13) ofrece al ERP «modificar» la solicitud. Modificarla o r
 [`07-matriz-rbac.md`](../dominio/07-matriz-rbac.md) §2.2 deja ver al Jefe de Taller el precio del material y el costo de tercerizados, insumo de pintura y repuestos (nivel (b) de RN42). DTC-7 (escenario 11) dice que el JT no ve «precios, descuentos, costos hora ni precio pactado», y el prototipo V4.0 no muestra ningún importe en la orden de trabajo. El contrato no le da a la OT ningún importe, para ningún rol (D-115); los costos reales de compras y contrataciones llegan con CU-25 y CU-63.
 
 **Propuesta:** revisar §2.2 de la matriz cuando se definan CU-25 y CU-63.
-
-### DOC-50 · Historias del Sprint 4 solo en Jira
-
-Las historias del sprint «DTC Sprint 4» (DTC-3, 4, 5, 7, 8, 10, 15, 20, 230, 231 y 252) no están en `docs/dominio/historias-de-usuario/`: sus criterios están solo en la descripción de cada tarea de Jira, que el contrato V4 usó como fuente (D-98). CLAUDE.md pide cotejar la HU de `docs/` con Jira al arrancar cada una.
-
-**A resolver:** cargar las historias en `docs/dominio/historias-de-usuario/sprint4/` antes de implementarlas.
 
 ### DOC-51 · Historial de un borrador eliminado
 
