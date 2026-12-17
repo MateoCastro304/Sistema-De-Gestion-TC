@@ -358,7 +358,7 @@ DTC-252 (escenario 13) ofrece al ERP «modificar» la solicitud. Modificarla o r
 
 ### DOC-51 · Historial de un borrador eliminado
 
-[RN49](../dominio/02-reglas-de-negocio.md), línea 392, dice que el historial de estados «no puede modificarse». La transición C3 de [`06-maquinas-de-estado.md`](../dominio/06-maquinas-de-estado.md), línea 45, dice que el borrador eliminado «deja de existir», y el contrato V4 decide que se lleva su historial, también del historial de la solicitud, tanto al eliminarlo a mano como al desestimar la solicitud (D-126, 15/12/2026). La solicitud conserva sus propios cambios de estado y la desestimación guarda los números de los borradores eliminados (`deletedQuotationCodes`).
+[RN49](../dominio/02-reglas-de-negocio.md), línea 392, dice que el historial de estados «no puede modificarse». La transición C3 de [`06-maquinas-de-estado.md`](../dominio/06-maquinas-de-estado.md), línea 45, dice que el borrador eliminado «deja de existir», y el contrato V4 decide que se lleva su historial, también del historial de la solicitud, tanto al eliminarlo a mano como al desestimar la solicitud (D-126, 15/12/2026). La solicitud conserva sus propios cambios de estado; no queda registro de los números de los borradores eliminados (D-127, 17/12/2026).
 
 **Propuesta:** en RN49, «salvo el de un borrador eliminado, que deja de existir con él (C3)».
 

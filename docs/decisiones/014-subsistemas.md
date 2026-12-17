@@ -31,8 +31,8 @@ Los archivos (pedido en PDF, planos, fotos de la pieza patrón, modelos 3D) se g
 | `technical-catalog` | [Catálogos técnicos](../funcionalidades/catalogos-tecnicos.md) | Material, TipoProceso (con su historial de precio), cotización del dólar y parámetros del negocio (RNF15: validez de la oferta, % de seña) | Materiales y tipos de proceso implementados; el resto, contratado en el Sprint 2 y sin implementar |
 | `identity` | [Usuarios y empleados](../funcionalidades/usuarios-y-empleados.md) | Usuario, Rol, Sesión, RefreshToken, Empleado | Contratado en el Sprint 2, sin implementar |
 | `supplier` | Proveedores | Proveedor | Implementado |
-| `quoting` | [Solicitudes y cotizaciones](../funcionalidades/cotizaciones.md) | SolicitudCotizacion, Cotizacion, ItemCotizacion (Composite), Descuento, HistorialCambio, ProcesoPlanificado, Repuesto | En implementación: ítems de cotización (CU-14.1) |
-| `work-orders` | [Órdenes de trabajo](../funcionalidades/ordenes-de-trabajo.md) | OrdenDeTrabajo, EjecucionProceso, Remito, Factura | Propuesto |
+| `quoting` | [Solicitudes y cotizaciones](../funcionalidades/cotizaciones.md) | SolicitudCotizacion, Cotizacion, ItemCotizacion (Composite), OrdenDeCompra, Descuento, HistorialCambio, ProcesoPlanificado, Repuesto | En implementación: ítems de cotización (CU-14.1) |
+| `work-orders` | [Órdenes de trabajo](../funcionalidades/ordenes-de-trabajo.md) | OrdenDeTrabajo (con su historial de estados), EjecucionProceso, Remito, Factura | Propuesto |
 | `reporting` | [Reportes](../funcionalidades/reportes.md) | Ninguno: solo modelos de lectura | Propuesto |
 | `files` | Transversal; sin funcionalidad propia | Archivo (tabla `file`) y su almacenamiento en S3 | Implementado para la documentación de las solicitudes (CU-13, CU-14.1): subida en dos pasos, confirmación, limpieza programada, asociación con una pieza y miniaturas firmadas. Sin generación de vistas previas ni descarga |
 
@@ -52,8 +52,8 @@ Cada subsistema escribe solo en sus tablas. Las claves foráneas entre tablas de
 | `supplier` | `supplier` |
 | `technical-catalog` | `material`, `process_type`, `process_type_price_history`, `exchange_rate` |
 | `identity` | `employee`, `app_user`, `role`, `permission`, `role_permission`, `user_role`, `user_session`, `refresh_token`, `login_attempt` |
-| `quoting` | `quote_request`, `quote`, `quote_item`, `quoted_material`, `quoted_own_process`, `quoted_outsourced_process`, `quoted_painting`, `quoted_spare_part`, `quoted_item_file` y las tablas de descuento e historial que se creen |
-| `work-orders` | Las tablas de orden de trabajo, ejecución, remito y factura que se creen |
+| `quoting` | `quote_request`, `quote`, `quote_item`, `quoted_material`, `quoted_own_process`, `quoted_outsourced_process`, `quoted_painting`, `quoted_spare_part`, `quoted_item_file`, `purchase_order`, `quote_document`, `quote_request_status_change`, `quote_status_change` y las demás tablas de cotización que se creen |
+| `work-orders` | `work_order`, `work_order_status_change` y las tablas de ejecución, remito y factura que se creen |
 | `files` | `file` |
 | `reporting` | Ninguna |
 
@@ -104,5 +104,5 @@ Cada subsistema escribe solo en sus tablas. Las claves foráneas entre tablas de
 
 - [Arquitectura del backend](../arquitectura/backend.md) y [ADR-013](013-arquitectura-interna-backend.md).
 - **`supplier` queda como subsistema propio** (decisión del equipo, 2026-12-07): muchos subsistemas dependen de los proveedores y su granularidad es la de los demás. Cancela [A-05](../seguimiento/pendientes-actuales.md#a-05--p2--mover-supplier-a-technical-catalog).
-- **Frontera entre `quoting` y `work-orders`.** La orden de trabajo referencia ItemCotizacion, CompraDeMaterial y ProcesoPlanificado, y la Pieza se usa en las dos áreas. Falta definir qué subsistema es dueño de cada tabla: [DA-01](../arquitectura/backend.md#decisiones-pendientes).
+- **Frontera entre `quoting` y `work-orders`** (decisión del equipo, 2026-12-17). La orden de compra (`purchase_order`) es de `quoting`: se registra en la misma transacción que cambia el estado de la cotización y fija los precios pactados de sus ítems. La orden de trabajo y su historial (`work_order`, `work_order_status_change`) son de `work-orders`. `work_order.quote_item_id` es una clave foránea hacia `quote_item` (`RESTRICT`) y `work-orders` nunca escribe tablas de `quoting`. El historial de estados es una tabla por entidad, cada una del subsistema dueño de esa entidad: `quote_request_status_change` y `quote_status_change` de `quoting`, `work_order_status_change` de `work-orders` ([cambios de la base del Sprint 4](../database/cambios-bdd-sprint4.md#10-subsistemas-y-adr)). La consulta de OT (CU-19) pide los datos de la cotización, la pieza y el cliente a `quoting` por un puerto de `work-orders` y su adaptador anticorrupción, sin copiarlos en la OT; los dos subsistemas pasan a depender uno del otro. Lo que sigue abierto (compra de material, ejecución, remito y factura, y cómo se resuelve ese ciclo entre módulos) queda en [DA-01](../arquitectura/backend.md#decisiones-pendientes).
 - **Creación de la orden de trabajo al adjudicar un ítem** ([RN33](../dominio/02-reglas-de-negocio.md), transición C8 de la [máquina de estados](../dominio/06-maquinas-de-estado.md)): [DA-02](../arquitectura/backend.md#decisiones-pendientes).

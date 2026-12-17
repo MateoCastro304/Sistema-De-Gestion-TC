@@ -273,6 +273,7 @@ No se usan eventos de dominio. Si en el futuro un mismo hecho tiene varios efect
 | `quoting` | `identity` | Listar los Encargados de Cotización asignables; nombre del asignado a la solicitud y del responsable de la cotización | CU-13, CU-14.1 |
 | `quoting` | `work-orders` | Crear la OT de cada ítem adjudicado | RN33, C8 ([DA-02](#decisiones-pendientes)) |
 | `quoting`, `work-orders` | `files` | Registrar los archivos de solicitudes, piezas, cotizaciones y órdenes; hoy `quoting` registra, confirma y lista la documentación de las solicitudes, y asocia archivos a la pieza del ítem y los describe | [ADR-014](../decisiones/014-subsistemas.md#subsistema-files) |
+| `work-orders` | `quoting` | Datos del ítem adjudicado, su cotización, su pieza y su cliente, plan cotizado y archivos, para consultar las OT | CU-19, CU-29 ([DA-01](#decisiones-pendientes)) |
 | `work-orders` | `identity` | Validar el empleado responsable de una ejecución propia | Modelo §2.5 |
 | `work-orders` | `technical-catalog`, `supplier` | Proveedor y tipo de proceso reales | RN40 |
 
@@ -286,6 +287,7 @@ graph TD
     quoting --> identity
     quoting --> workorders[work-orders]
     quoting --> files
+    workorders --> quoting
     workorders --> identity
     workorders --> catalog
     workorders --> files
@@ -478,7 +480,7 @@ El estado de cada decisión está en el encabezado de su ADR, y no se repite ac�
 
 | ID | Tema | Qué falta decidir |
 | --- | --- | --- |
-| DA-01 | Frontera entre `quoting` y `work-orders` | La OT referencia ItemCotizacion, CompraDeMaterial y ProcesoPlanificado, y la Pieza se usa en ambas áreas. Falta decidir qué subsistema es dueño de cada tabla antes del Sprint 3 |
+| DA-01 | Frontera entre `quoting` y `work-orders` | Decidido en [ADR-014](../decisiones/014-subsistemas.md#referencias-y-pendientes): `purchase_order` es de `quoting`; `work_order` y su historial de estados son de `work-orders`, con una FK a `quote_item`. Falta: **(1)** resolver las consecuencias de cómo lee `work-orders` los datos de la cotización. La consulta de OT (CU-19) muestra la descripción, la cantidad, el código de la cotización, el plan cotizado, los archivos del ítem y sus componentes, y la fábrica, el encargado y la pieza. Decisión del equipo (2026-12-17): `work-orders` los pide a `quoting` por un puerto, con su adaptador en `infrastructure/acl/` que invoca un caso de uso exportado de `quoting`, y la OT no guarda copia. Con eso los dos subsistemas dependen uno del otro (la otra dirección es crear la OT al adjudicar, DA-02). Falta definir cómo se resuelve ese ciclo entre sus módulos de NestJS, que `fronteras.mjs` lo admita, y cómo se filtra y pagina el listado de OT por datos de la cotización (descripción, cliente, fábrica), por ejemplo pidiendo a `quoting` los ids de ítem que cumplen el filtro. **(2)** El dueño de CompraDeMaterial, EjecucionProceso, Remito y Factura, cuando se diseñen. **(3)** El dueño de `part`: ADR-014 y el código lo asignan a `customers`; [BD3-05](../database/cambios-bdd-sprint3.md#2-decisiones-del-equipo) dice `quoting` |
 | DA-02 | Creación de la OT al adjudicar (RN33, C8) | Puerto síncrono o evento en el mismo proceso. La recomendación es síncrono, porque C8 es atómica |
 | DA-03 | Convenciones transversales de la API | Nombres de filtros (`name`, `nameContains`, `search`), activos por defecto, límite de página (100 en el contrato, 1000 en `openapi.yaml`), versionado y `restore`. La baja con `DELETE` ya está decidida |
 | DA-04 | Autenticación y RBAC | Dónde viven los guards, cómo se verifica la sesión en cada pedido y en qué capa se ocultan los campos que JT no ve |

@@ -94,7 +94,7 @@ properties:
     type: object
     nullable: true
     description: Solo en `DISMISSED`.
-    required: [at, reason, by, deletedQuotationCodes]
+    required: [at, reason, by]
     properties:
       at:
         type: string
@@ -103,10 +103,6 @@ properties:
         type: string
       by:
         $ref: './PersonSummary.yaml'
-      deletedQuotationCodes:
-        type: array
-        items:
-          type: string
   expiredOffersWarning:
     type: boolean
   history:

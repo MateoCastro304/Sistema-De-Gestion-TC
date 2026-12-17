@@ -12,7 +12,7 @@ con `docs/api-contract/openapi/`, manda este documento.
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Versión          | Sprint 4                                                                                                                                              |
 | Fecha            | 14/12/2026                                                                                                                                            |
-| Revisión         | 15/12/2026: D-123 a D-126, de la revisión del contrato (archivos de los componentes en la OT, `PATCH` de componentes, `delayed=false` e historial de un borrador eliminado) |
+| Revisión         | 15/12/2026: D-123 a D-126, de la revisión del contrato (archivos de los componentes en la OT, `PATCH` de componentes, `delayed=false` e historial de un borrador eliminado); 17/12/2026: D-127, `dismissal` sin `deletedQuotationCodes` |
 | Sprint           | DTC Sprint 4 (Jira, proyecto DTC)                                                                                                                     |
 | Versión anterior | `docs/api-contract/API_CONTRACT_SPRINT_3.md` (05/12/2026), incluida completa en esta                                                                  |
 | Fuente de verdad | `docs/prototipo/Castro Torneria - Prototipo (un solo archivo) V4.0.html`                                                                              |
@@ -3524,12 +3524,13 @@ desestimación. Las transiciones están en
 `dismissal` (Sprint 4), solo en `DISMISSED` (CU-67, escenario 15; CU-62,
 escenario 1):
 
-| Campo                    | Tipo              | Descripción                                                                       |
-| ------------------------ | ----------------- | --------------------------------------------------------------------------------- |
-| `at`                     | String (ISO 8601) | Fecha y hora de la desestimación                                                  |
-| `reason`                 | String            | "Motivo"                                                                          |
-| `by`                     | Object            | El Encargado de Cotización que la desestimó: `id`, `firstName` y `lastName`       |
-| `deletedQuotationCodes`  | String[]          | Los borradores que se eliminaron al desestimarla (`["COT-123-1"]`); puede estar vacía |
+| Campo    | Tipo              | Descripción                                                                 |
+| -------- | ----------------- | --------------------------------------------------------------------------- |
+| `at`     | String (ISO 8601) | Fecha y hora de la desestimación                                            |
+| `reason` | String            | "Motivo"                                                                    |
+| `by`     | Object            | El Encargado de Cotización que la desestimó: `id`, `firstName` y `lastName` |
+
+No guarda qué borradores se eliminaron al desestimarla (D-127).
 
 El prototipo lo muestra en el aviso del detalle: "Solicitud desestimada el
 20/11/2026 a las 11:40 por Federico Paz. Motivo: El cliente canceló el pedido.
@@ -3552,8 +3553,8 @@ de estado de la solicitud y los de **sus cotizaciones** (creación, emisión,
 vencimiento, adjudicación), porque así lo muestra el detalle de la solicitud.
 Cada elemento suma `quotationCode`: `null` si el cambio es de la solicitud, o el
 número de la cotización (`COT-120-1`). Los cambios de un borrador que después se
-eliminó, a mano o al desestimar, no aparecen: se eliminan con él (D-126). Si se
-eliminó al desestimar, su número queda en `dismissal.deletedQuotationCodes`.
+eliminó, a mano o al desestimar, no aparecen: se eliminan con él (D-126), y no
+queda registro de su número (D-127).
 
 **Sobre los archivos:** se suben, se procesan, se ven y se descargan como se
 describe en [3.15](#315-archivos-files). El original se guarda en S3 tal como
@@ -3921,8 +3922,7 @@ desestimada (CU-62, escenario 2):
 	"dismissal": {
 		"at": "2026-11-20T14:40:00.000Z",
 		"reason": "El cliente canceló el pedido",
-		"by": { "id": 3, "firstName": "Federico", "lastName": "Paz" },
-		"deletedQuotationCodes": ["COT-115-1"]
+		"by": { "id": 3, "firstName": "Federico", "lastName": "Paz" }
 	},
 	"expiredOffersWarning": false,
 	"history": [
@@ -3998,8 +3998,8 @@ puede reintentar; escenario 10)
 
 - Se **eliminan los borradores** de la solicitud, con sus ítems (escenario 2),
   igual que con [`DELETE /quotations/{quotationId}`](#delete-quotationsquotationid).
-  Sus entradas del historial se eliminan con ellos (D-126): sus números quedan en
-  `dismissal.deletedQuotationCodes`.
+  Sus entradas del historial se eliminan con ellos (D-126) y no queda registro
+  de sus números (D-127).
 - Se eliminan las **piezas que solo existían por los ítems** de esos borradores;
   las que figuran en ítems de otras cotizaciones se conservan (RN47; escenario 3).
   Los archivos de una pieza eliminada quedan sin pieza.
@@ -7745,8 +7745,8 @@ reconstruir al migrar (P-13).
 desestimar la solicitud, deja de existir **con su historial**: su creación en
 `DRAFT` deja de aparecer también en el historial de la solicitud. La solicitud
 conserva sus propios cambios de estado (la vuelta a `PENDING`, el paso a
-`DISMISSED`), y la desestimación deja los números de los borradores eliminados en
-`dismissal.deletedQuotationCodes`. Es la única excepción a que el historial no se
+`DISMISSED`); no queda registro de los números de los borradores eliminados
+(D-127). Es la única excepción a que el historial no se
 modifica (RN49; DOC-51).
 
 ### Procesos programados
@@ -8113,7 +8113,7 @@ Además, dos **procesos programados** sin endpoint: el vencimiento de ofertas
 | Endpoint                                            | Antes (Sprint 3)                                          | Desde el Sprint 4                                                                                                                            |  ¿Rompe?  | Decisión     |
 | --------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | :-------: | ------------ |
 | `GET /quotation-requests`                           | Solo `search`; orden por número                           | Suma `assigneeId`; cada elemento suma `expiredOffersWarning`; orden por fecha de solicitud y número                                          | No (suma) | D-99, D-100  |
-| `GET /quotation-requests/{requestId}`               | `dismissal` siempre `null` (`date`, `reason`, `by`)       | `dismissal` con `at`, `reason`, `by` y `deletedQuotationCodes`; suma `history` y `expiredOffersWarning`                                     | No        | D-101, D-103 |
+| `GET /quotation-requests/{requestId}`               | `dismissal` siempre `null` (`date`, `reason`, `by`)       | `dismissal` con `at`, `reason` y `by`; suma `history` y `expiredOffersWarning`                                                              | No        | D-101, D-103, D-127 |
 | `POST /quotation-requests`                          | -                                                         | La respuesta suma `history` y `expiredOffersWarning`                                                                                         | No (suma) | D-101        |
 | `GET /quotations/{quotationId}`                     | Sin historial ni adjudicación                             | Suma `history` y `purchaseOrder`; cada ítem suma `components`, `awarded`, `agreedUnitPrice`, `agreedTotalPrice` y `workOrder`; `costs` suma `ownCost` y `componentsCost`; `material` y los proveedores suman `active` | No (suma) | D-101, D-105, D-106, D-111 |
 | `POST /quotations/{quotationId}/items`              | Solo `SINGLE_PART`; `material` obligatorio                | `ASSEMBLY` y `REPAIR` con `components` recursivos; `material` opcional en conjuntos y reparaciones                                          | No (suma) | D-106        |
@@ -8466,6 +8466,7 @@ Sprint 4; se conservan tal cual. Cuando una decisión reemplaza a una anterior, 
 | D-124 | En el `PATCH` de un ítem, cada componente de `components` que llega con `id` se modifica con la regla del ítem (D-95): lo que no llega no cambia y las listas que llegan son completas. La lista `components` sigue diciendo qué componentes quedan: el que falta se elimina con sus subcomponentes. Reemplaza "con `id` se reemplaza el componente" de D-107 | Definido por el equipo (15/12/2026), en la revisión del contrato: una sola regla para el ítem y sus componentes. CU-14.2, escenarios 7 a 9 |
 | D-125 | `GET /work-orders?delayed=false` devuelve las OT que no cuentan como demoradas: sin la marca, o con la marca en un estado que no es abierto. Es el complemento de `delayed=true` | Definido por el equipo (15/12/2026), en la revisión del contrato. Ninguna OT queda fuera de los dos filtros |
 | D-126 | Un borrador eliminado (a mano o al desestimar) se lleva su historial, también del historial de la solicitud. La solicitud conserva sus propios cambios de estado y la desestimación, los números en `deletedQuotationCodes` | Definido por el equipo (15/12/2026), en la revisión del contrato. Sigue a C3 de `06-maquinas-de-estado.md` (el borrador "deja de existir"). RN49 dice que el historial no se modifica (inconsistencia registrada, DOC-51) |
+| D-127 | `dismissal` no trae `deletedQuotationCodes`: no se guarda qué borradores se eliminaron al desestimar. Modifica D-103 y D-126 | Definido por el equipo (17/12/2026): obligaba a sumar tablas a la base para un dato que no hace falta. El prototipo V4.0 lo muestra en la entrada "Desestimada" del historial (ver 8.3) |
 
 ### 8.2 Puntos abiertos
 
@@ -8512,6 +8513,9 @@ versión:
 - **Empleados:** "Editar" y "Dar de baja" en el detalle (CU-46 y CU-48).
 - **Usuarios:** "Modificar" y "Dar de baja", marcados "A futuro" (CU-06 y
   CU-08).
+- **Detalle de la solicitud:** en la entrada "Desestimada" del historial, "Se
+  eliminaron los borradores …" después del motivo (D-127). El aviso que sigue a
+  desestimar puede nombrarlos, porque la pantalla los conoce antes de confirmar.
 - **Visor 3D del prototipo:** dibuja un modelo de ejemplo según el nombre del
   archivo y genera los planos en el navegador. En el sistema real, las vistas
   las prepara el backend ([3.15](#315-archivos-files)).
@@ -8747,7 +8751,7 @@ incorporar la autenticación a la vez.
 
 En números: **72 endpoints** (8 nuevos del Sprint 4), 19 enumerados (5 nuevos),
 68 filas en el catálogo de códigos de error (8 nuevas; `FACTORY_HAS_ACTIVE_MANAGERS`
-ya no se usa), ningún código HTTP nuevo, 126 decisiones (D-98 a D-126 nuevas) y
+ya no se usa), ningún código HTTP nuevo, 127 decisiones (D-98 a D-127 nuevas) y
 16 puntos abiertos (P-11 a P-16 nuevos).
 
 ### Resumen del Sprint 3 (historial)
