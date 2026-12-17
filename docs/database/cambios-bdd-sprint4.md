@@ -2,7 +2,7 @@
 
 | Campo      | Valor                                                                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Estado     | **Propuesta** (17/12/2026). No está aplicado en `schema.prisma`. Pendiente de aprobación del equipo y de los ADR de §10 |
+| Estado     | Aplicado en `schema.prisma` (17/12/2026). **Migración pendiente de crear y aplicar** (§11); el SQL a mano de §7.2, §7.4 y el índice de §6.4 va en ella. ADR de §10 pendientes |
 | Fuentes    | [API Contract Sprint 4](../api-contract/API_CONTRACT_SPRINT_4.md) (§7, §8.1 D-98 a D-126, §8.2 P-11 a P-16, §8.4), [reglas de negocio](../dominio/02-reglas-de-negocio.md), [máquinas de estado](../dominio/06-maquinas-de-estado.md), historias de `docs/dominio/historias-de-usuario/sprint4/` y `backend/prisma/schema.prisma` |
 | Base       | [Cambios del Sprint 3](cambios-bdd-sprint3.md): sus criterios y convenciones se mantienen                                                    |
 | Diagrama   | [DER Sprint 4](der-sprint-4.md)                                                                                                             |
@@ -142,7 +142,9 @@ Dueño: `work-orders`.
 
 - FK opcional `(quote_id, parent_item_id) → (quote_id, id)`, con
   `UNIQUE (quote_id, id)`: un hijo no puede colgar de un ítem de otra cotización.
-  Si el equipo prefiere no sumar el `UNIQUE`, esa regla pasa al dominio.
+  **No está en `schema.prisma`**: la FK compuesta con una columna nullable
+  complica las acciones referenciales de Prisma. Hoy `parent_item_id` es una FK
+  simple y que el padre sea de la misma cotización lo valida el dominio.
 - `CHECK` de coherencia raíz / componente (§7.2).
 - Índice `(parent_item_id)` (recorrido del árbol) y `(quote_id, description_key)` si
   la búsqueda por descripción lo necesita.

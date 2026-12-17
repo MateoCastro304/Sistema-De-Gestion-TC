@@ -6,7 +6,7 @@ se relacionan. El diseño y sus motivos están en
 en el [DER Sprint 3](der-sprint-3.md), y las de los Sprints 1 y 2, en el
 [DER Sprint 1 y 2](der-sprint-1-2.md).
 
-**Estado: propuesta.** Todavía no está aplicado en `schema.prisma`.
+**Estado:** aplicado en `schema.prisma` (17/12/2026); la migración está pendiente.
 
 ```mermaid
 erDiagram

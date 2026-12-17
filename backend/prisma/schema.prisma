@@ -1,6 +1,7 @@
-// Schema de la base (Sprints 1 a 3).
+// Schema de la base (Sprints 1 a 4).
 // Diseño: docs/database/cambios-bdd-sprint2.md, docs/database/der-sprint-1-2.md,
-// docs/database/cambios-bdd-sprint3.md y docs/database/der-sprint-3.md
+// docs/database/cambios-bdd-sprint3.md, docs/database/der-sprint-3.md,
+// docs/database/cambios-bdd-sprint4.md y docs/database/der-sprint-4.md
 //
 // Lo que Prisma no expresa vive en migraciones escritas a mano. Prisma no lo ve
 // al calcular el diff: no lo propone para borrar, pero tampoco lo recrea solo.
@@ -9,6 +10,7 @@
 //      supplier_cuit_active_key, supplier_legal_name_active_key,
 //      category_name_lower_key, refresh_token_session_active_key,
 //      file_request_pdf_key
+//  - Indices parciales no unicos: work_order_delay_check_idx (Sprint 4).
 //  - Todos los CHECK (ck_*).
 //  - Si una migracion generada trae un DROP INDEX de alguno, quitarlo a mano.
 //
@@ -49,6 +51,10 @@ enum DocumentType {
   DRAWING
   PATTERN_PHOTO
   MODEL_3D
+  /// Documento de la orden de compra de una cotizacion (CU-23, Sprint 4)
+  PURCHASE_ORDER
+  /// PDF de la cotizacion que genera POST .../report (CU-20, Sprint 4)
+  QUOTE_DOCUMENT
 
   @@map("document_type_enum")
 }
@@ -84,27 +90,37 @@ enum SessionEndReason {
   @@map("session_end_reason_enum")
 }
 
-/// Area a la que pertenece un estado (ADR-016). WORK_ORDERS se suma con las ordenes de trabajo.
+/// Area a la que pertenece un estado (ADR-016).
 enum StatusScope {
   QUOTE_REQUEST
   QUOTE
   PREVIEW
+  /// Ordenes de trabajo (Sprint 4)
+  WORK_ORDER
 
   @@map("status_scope_enum")
 }
 
 /// Estado de una entidad como dato (ADR-016). Las filas las carga el seed minimo (prisma/seed/minimal.sql) y cada subsistema
 /// escribe las de su `scope`. El codigo las busca por (scope, name), nunca por id.
-/// Que una columna use un estado de su scope lo valida la entidad: no hay FK compuesta.
+/// Que una columna use un estado de su scope lo valida la aplicacion (la entidad y la API): no hay FK compuesta.
+/// Tambien vale para las columnas from/to de los historiales de estado (BD4-11).
 model Status {
   id    Int         @id @default(autoincrement())
   /// Mismo codigo que informa la API (DRAFT, READY, ...).
   name  String      @db.VarChar(40)
   scope StatusScope
 
-  quoteRequests QuoteRequest[]
-  quotes        Quote[]
-  previewFiles  File[]
+  quoteRequests           QuoteRequest[]
+  quotes                  Quote[]
+  previewFiles            File[]
+  workOrders              WorkOrder[]
+  quoteRequestChangesFrom QuoteRequestStatusChange[] @relation("QuoteRequestStatusChangeFrom")
+  quoteRequestChangesTo   QuoteRequestStatusChange[] @relation("QuoteRequestStatusChangeTo")
+  quoteChangesFrom        QuoteStatusChange[]        @relation("QuoteStatusChangeFrom")
+  quoteChangesTo          QuoteStatusChange[]        @relation("QuoteStatusChangeTo")
+  workOrderChangesFrom    WorkOrderStatusChange[]    @relation("WorkOrderStatusChangeFrom")
+  workOrderChangesTo      WorkOrderStatusChange[]    @relation("WorkOrderStatusChangeTo")
 
   @@unique([scope, name])
   @@map("status")
@@ -118,7 +134,15 @@ enum Currency {
   @@map("currency_enum")
 }
 
-/// Tipo de item (RN10). En el Sprint 3 solo se usa SINGLE_PART.
+/// Tipo de orden de compra (CU-23, D-111). FORMAL lleva numero y documento; INFORMAL (WhatsApp) no lleva numero.
+enum PurchaseOrderType {
+  FORMAL
+  INFORMAL
+
+  @@map("purchase_order_type_enum")
+}
+
+/// Tipo de item (RN10). Desde el Sprint 4 tambien ASSEMBLY y REPAIR, con componentes.
 enum ItemType {
   SINGLE_PART
   ASSEMBLY
@@ -194,6 +218,10 @@ model File {
   previewStatus Status           @relation(fields: [previewStatusId], references: [id], onDelete: Restrict)
   downloads     FileDownload[]
   usedBy        QuotedItemFile[]
+  /// Si es el documento de una orden de compra (Sprint 4).
+  purchaseOrder PurchaseOrder?
+  /// Si es el PDF de una cotizacion (Sprint 4).
+  quoteDocument QuoteDocument?
 
   /// Documentacion de una solicitud.
   @@index([entityType, entityId])
@@ -357,32 +385,30 @@ model Supplier {
 /// `last_quote_sequence` es el contador de numeros de orden de sus cotizaciones:
 /// un borrador eliminado no libera su numero (RN04, cambios-bdd-sprint3 §5).
 model QuoteRequest {
-  id                Int       @id @default(autoincrement())
-  number            Int       @unique
+  id                Int      @id @default(autoincrement())
+  number            Int      @unique
   /// Estado de la solicitud (scope QUOTE_REQUEST; RN45). Lo cambian los metodos de la entidad.
-  statusId          Int       @map("status_id")
-  managerCustomerId Int       @map("manager_customer_id")
-  managerFactoryId  Int       @map("manager_factory_id")
-  assignedUserId    Int       @map("assigned_user_id")
-  requestDate       DateTime  @map("request_date") @db.Date
-  customerReference String?   @map("customer_reference") @db.VarChar(60)
-  description       String    @db.VarChar(1000)
+  statusId          Int      @map("status_id")
+  managerCustomerId Int      @map("manager_customer_id")
+  managerFactoryId  Int      @map("manager_factory_id")
+  assignedUserId    Int      @map("assigned_user_id")
+  requestDate       DateTime @map("request_date") @db.Date
+  customerReference String?  @map("customer_reference") @db.VarChar(60)
+  description       String   @db.VarChar(1000)
   /// Descripcion normalizada por la aplicacion, para `search`.
-  descriptionKey    String    @map("description_key") @db.VarChar(1000)
-  lastQuoteSequence Int       @default(0) @map("last_quote_sequence")
-  dismissedAt       DateTime? @map("dismissed_at") @db.Date
-  dismissalReason   String?   @map("dismissal_reason") @db.VarChar(500)
-  dismissedByUserId Int?      @map("dismissed_by_user_id")
-  createdByUserId   Int       @map("created_by_user_id")
-  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  descriptionKey    String   @map("description_key") @db.VarChar(1000)
+  lastQuoteSequence Int      @default(0) @map("last_quote_sequence")
+  createdByUserId   Int      @map("created_by_user_id")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  customer    Customer @relation(fields: [managerFactoryId, managerCustomerId], references: [factoryId, id])
-  assignedTo  User     @relation("QuoteRequestAssignedTo", fields: [assignedUserId], references: [id], onDelete: Restrict)
-  dismissedBy User?    @relation("QuoteRequestDismissedBy", fields: [dismissedByUserId], references: [id], onDelete: Restrict)
-  createdBy   User     @relation("QuoteRequestCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
-  status      Status   @relation(fields: [statusId], references: [id], onDelete: Restrict)
-  quotes      Quote[]
+  customer      Customer                   @relation(fields: [managerFactoryId, managerCustomerId], references: [factoryId, id])
+  assignedTo    User                       @relation("QuoteRequestAssignedTo", fields: [assignedUserId], references: [id], onDelete: Restrict)
+  createdBy     User                       @relation("QuoteRequestCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  status        Status                     @relation(fields: [statusId], references: [id], onDelete: Restrict)
+  quotes        Quote[]
+  /// Historial de estados (RN49). La desestimacion (fecha, motivo y quien) es la fila que pasa a DISMISSED (BD4-06).
+  statusChanges QuoteRequestStatusChange[]
 
   @@index([managerFactoryId, managerCustomerId])
   @@index([statusId])
@@ -458,22 +484,45 @@ model Quote {
   createdAt                 DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                 DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  quoteRequest QuoteRequest @relation(fields: [quoteRequestId], references: [id], onDelete: Restrict)
-  responsible  User         @relation("QuoteResponsible", fields: [responsibleUserId], references: [id], onDelete: Restrict)
-  status       Status       @relation(fields: [statusId], references: [id], onDelete: Restrict)
-  items        QuoteItem[]
+  quoteRequest  QuoteRequest        @relation(fields: [quoteRequestId], references: [id], onDelete: Restrict)
+  responsible   User                @relation("QuoteResponsible", fields: [responsibleUserId], references: [id], onDelete: Restrict)
+  status        Status              @relation(fields: [statusId], references: [id], onDelete: Restrict)
+  items         QuoteItem[]
+  /// Orden de compra que la adjudica (0..1, RN33).
+  purchaseOrder PurchaseOrder?
+  /// PDF generados con POST .../report (CU-20).
+  documents     QuoteDocument[]
+  /// Historial de estados (RN49). Se borra con el borrador (D-126).
+  statusChanges QuoteStatusChange[]
 
   @@unique([quoteRequestId, sequence])
   @@index([responsibleUserId])
-  @@index([statusId])
+  /// Control diario de vencimiento (CU-22) y filtros por estado.
+  @@index([statusId, expiresAt])
+  /// Cierre de la solicitud (T5): estados de las cotizaciones de una solicitud.
+  @@index([quoteRequestId, statusId])
   @@map("quote")
 }
 
-/// Item de una cotizacion (CU-14.1, RN09 a RN25, RN47). Subsistema `quoting`.
+/// Item de una cotizacion (CU-14.1, CU-14.2, RN09 a RN25, RN46, RN47). Subsistema `quoting`.
 ///
 /// Tiene un material, 0..* procesos propios, 0..* tercerizados, 0..1 pintura y
 /// 0..* repuestos, cada uno en su tabla `quoted_*`, y los archivos que uso en
 /// `quoted_item_file`. El `position` del contrato es el orden por `id`.
+///
+/// Composite (Sprint 4, BD4-01): un conjunto o una reparacion contiene componentes,
+/// que son items hijos (`parent_item_id`), sin limite de profundidad. Un item de
+/// primer nivel (`parent_item_id` NULL) es el unico que tiene plazo, descuento,
+/// precios al cliente y precio pactado; un componente no (CHECK
+/// ck_quote_item_root_or_component). Que el padre sea de la misma cotizacion, que la
+/// cantidad efectiva de un componente (cantidad por conjunto x la efectiva de su
+/// padre, RN46) y su `own_cost` coincidan, y que solo un item de primer nivel se
+/// adjudique o tenga OT, lo valida el dominio.
+///
+/// `quantity`: en un item de primer nivel son las unidades pedidas; en un
+/// componente, la cantidad por conjunto (BD4-02). La cantidad efectiva no se guarda.
+/// `agreed_unit_price`: precio pactado (RN34). Se escribe una sola vez, al registrar la
+/// orden de compra; NULL = no adjudicado. `awarded` lo resuelve la aplicacion (BD4-03).
 ///
 /// Contadores `last_*_id`: los procesos propios, los tercerizados y los repuestos
 /// se numeran dentro del item (PK (quote_item_id, id)) y el numero NO se
@@ -487,22 +536,34 @@ model Quote {
 model QuoteItem {
   id                      Int      @id @default(autoincrement())
   quoteId                 Int      @map("quote_id")
+  /// Item que lo contiene. NULL en un item de primer nivel.
+  parentItemId            Int?     @map("parent_item_id")
   itemType                ItemType @map("item_type")
   partId                  Int      @map("part_id")
   description             String   @db.VarChar(300)
+  /// Descripcion normalizada por la aplicacion, para buscar OT por descripcion (CU-19).
+  descriptionKey          String   @map("description_key") @db.VarChar(300)
   quantity                Int
-  deliveryDays            Int      @map("delivery_days")
+  /// Solo primer nivel (plazo del item, en dias habiles).
+  deliveryDays            Int?     @map("delivery_days")
   discountPercentage      Decimal? @map("discount_percentage") @db.Decimal(5, 2)
   discountReason          String?  @map("discount_reason") @db.VarChar(200)
   batchCost               Decimal  @map("batch_cost") @db.Decimal(12, 2)
   unitCost                Decimal  @map("unit_cost") @db.Decimal(12, 2)
+  /// Costo propio: batch_cost + q x unit_cost, con q la cantidad efectiva del nodo.
+  ownCost                 Decimal  @map("own_cost") @db.Decimal(12, 2)
+  /// Suma del total_cost de sus hijos directos. 0 sin componentes.
+  componentsCost          Decimal  @default(0) @map("components_cost") @db.Decimal(12, 2)
   totalCost               Decimal  @map("total_cost") @db.Decimal(12, 2)
-  generalDiscountAmount   Decimal  @map("general_discount_amount") @db.Decimal(12, 2)
-  itemDiscountAmount      Decimal  @map("item_discount_amount") @db.Decimal(12, 2)
-  grossUnitPrice          Decimal  @map("gross_unit_price") @db.Decimal(12, 2)
-  grossTotalPrice         Decimal  @map("gross_total_price") @db.Decimal(12, 2)
-  unitPrice               Decimal  @map("unit_price") @db.Decimal(12, 2)
-  totalPrice              Decimal  @map("total_price") @db.Decimal(12, 2)
+  /// Descuentos y precios al cliente: solo primer nivel (NULL en un componente).
+  generalDiscountAmount   Decimal? @map("general_discount_amount") @db.Decimal(12, 2)
+  itemDiscountAmount      Decimal? @map("item_discount_amount") @db.Decimal(12, 2)
+  grossUnitPrice          Decimal? @map("gross_unit_price") @db.Decimal(12, 2)
+  grossTotalPrice         Decimal? @map("gross_total_price") @db.Decimal(12, 2)
+  unitPrice               Decimal? @map("unit_price") @db.Decimal(12, 2)
+  totalPrice              Decimal? @map("total_price") @db.Decimal(12, 2)
+  /// Precio pactado por unidad (RN34). Solo primer nivel; NULL = no adjudicado.
+  agreedUnitPrice         Decimal? @map("agreed_unit_price") @db.Decimal(12, 2)
   /// Ultimo numero asignado a un proceso propio del item. Nunca baja.
   lastOwnProcessId        Int      @default(0) @map("last_own_process_id")
   /// Ultimo numero asignado a un proceso tercerizado del item. Nunca baja.
@@ -513,6 +574,8 @@ model QuoteItem {
   updatedAt               DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   quote               Quote                     @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  parent              QuoteItem?                @relation("QuoteItemComponents", fields: [parentItemId], references: [id], onDelete: Cascade)
+  components          QuoteItem[]               @relation("QuoteItemComponents")
   part                Part                      @relation(fields: [partId], references: [id], onDelete: Restrict)
   material            QuotedMaterial?
   ownProcesses        QuotedOwnProcess[]
@@ -520,9 +583,15 @@ model QuoteItem {
   painting            QuotedPainting?
   spareParts          QuotedSparePart[]
   files               QuotedItemFile[]
+  /// Orden de trabajo del item (solo primer nivel adjudicado).
+  workOrder           WorkOrder?
 
   @@index([quoteId])
   @@index([partId])
+  /// Recorrido del arbol de componentes.
+  @@index([parentItemId])
+  /// Busqueda por descripcion dentro de una cotizacion.
+  @@index([quoteId, descriptionKey])
   @@map("quote_item")
 }
 
@@ -631,6 +700,149 @@ model QuotedItemFile {
   @@map("quoted_item_file")
 }
 
+/// Orden de compra de una cotizacion (CU-23, RN33, RN34). Subsistema `quoting` (BD4-04).
+///
+/// Registrarla adjudica la cotizacion: en la misma transaccion se fijan los
+/// `agreed_unit_price` de los items adjudicados, cambia el estado de la cotizacion
+/// (con su historial) y se crean las OT. Una por cotizacion (`quote_id` UNIQUE).
+/// FORMAL exige numero y documento; INFORMAL no lleva numero (CHECK
+/// ck_purchase_order_type). No se guardan `reference` (OCI-COT-n-m) ni `total_amount`:
+/// se calculan. Los datos de la orden no se modifican despues.
+model PurchaseOrder {
+  id                 Int               @id @default(autoincrement())
+  quoteId            Int               @unique @map("quote_id")
+  type               PurchaseOrderType
+  /// "N.º de orden de compra". Solo FORMAL.
+  number             String?           @db.VarChar(60)
+  date               DateTime          @db.Date
+  /// Documento subido y confirmado. FORMAL lo exige. RESTRICT protege al archivo de la limpieza de subidas sin confirmar.
+  documentFileId     String?           @unique @map("document_file_id") @db.Uuid
+  notes              String?           @db.VarChar(1000)
+  registeredByUserId Int               @map("registered_by_user_id")
+  registeredAt       DateTime          @default(now()) @map("registered_at") @db.Timestamptz(6)
+
+  quote        Quote @relation(fields: [quoteId], references: [id], onDelete: Restrict)
+  document     File? @relation(fields: [documentFileId], references: [id], onDelete: Restrict)
+  registeredBy User  @relation("PurchaseOrderRegisteredBy", fields: [registeredByUserId], references: [id], onDelete: Restrict)
+
+  @@map("purchase_order")
+}
+
+/// PDF de una cotizacion generado con POST .../report (CU-20) y usado por el envio (CU-21).
+/// Subsistema `quoting` (BD4-10). El archivo es un `file` de tipo QUOTE_DOCUMENT. El PDF se genera y se sube a S3 antes
+/// de la transaccion corta que inserta el `file` y esta fila.
+model QuoteDocument {
+  id                Int      @id @default(autoincrement())
+  quoteId           Int      @map("quote_id")
+  fileId            String   @unique @map("file_id") @db.Uuid
+  /// Opcion de detalle de componentes con la que se genero (ReportComponents).
+  componentsDetail  String   @map("components_detail") @db.VarChar(20)
+  /// Opcion de detalle de descuentos con la que se genero (ReportDiscounts).
+  discountsDetail   String   @map("discounts_detail") @db.VarChar(20)
+  generatedByUserId Int      @map("generated_by_user_id")
+  generatedAt       DateTime @default(now()) @map("generated_at") @db.Timestamptz(6)
+
+  quote       Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  file        File  @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  generatedBy User  @relation("QuoteDocumentGeneratedBy", fields: [generatedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([quoteId])
+  @@map("quote_document")
+}
+
+/// Historial de estados de una solicitud (RN49, BD4-05). Solo INSERT. Subsistema `quoting`.
+/// `from_status_id` NULL en el alta. `changed_by_user_id` NULL = el sistema (vencimiento, cierre automatico).
+/// La desestimacion (BD4-06) es la fila con `to_status_id` = DISMISSED.
+model QuoteRequestStatusChange {
+  id              Int      @id @default(autoincrement())
+  quoteRequestId  Int      @map("quote_request_id")
+  fromStatusId    Int?     @map("from_status_id")
+  toStatusId      Int      @map("to_status_id")
+  changedByUserId Int?     @map("changed_by_user_id")
+  reason          String?  @db.VarChar(500)
+  changedAt       DateTime @default(now()) @map("changed_at") @db.Timestamptz(6)
+
+  quoteRequest QuoteRequest @relation(fields: [quoteRequestId], references: [id], onDelete: Restrict)
+  fromStatus   Status?      @relation("QuoteRequestStatusChangeFrom", fields: [fromStatusId], references: [id], onDelete: Restrict)
+  toStatus     Status       @relation("QuoteRequestStatusChangeTo", fields: [toStatusId], references: [id], onDelete: Restrict)
+  changedBy    User?        @relation("QuoteRequestStatusChangedBy", fields: [changedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([quoteRequestId, changedAt])
+  @@map("quote_request_status_change")
+}
+
+/// Historial de estados de una cotizacion (RN49, BD4-05). Solo INSERT. Subsistema `quoting`.
+/// ON DELETE CASCADE: el historial de un borrador se elimina con el borrador (D-126).
+model QuoteStatusChange {
+  id              Int      @id @default(autoincrement())
+  quoteId         Int      @map("quote_id")
+  fromStatusId    Int?     @map("from_status_id")
+  toStatusId      Int      @map("to_status_id")
+  changedByUserId Int?     @map("changed_by_user_id")
+  reason          String?  @db.VarChar(500)
+  changedAt       DateTime @default(now()) @map("changed_at") @db.Timestamptz(6)
+
+  quote      Quote   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  fromStatus Status? @relation("QuoteStatusChangeFrom", fields: [fromStatusId], references: [id], onDelete: Restrict)
+  toStatus   Status  @relation("QuoteStatusChangeTo", fields: [toStatusId], references: [id], onDelete: Restrict)
+  changedBy  User?   @relation("QuoteStatusChangedBy", fields: [changedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([quoteId, changedAt])
+  @@map("quote_status_change")
+}
+
+// =============================================
+// Work Orders
+// =============================================
+
+/// Orden de trabajo de un item adjudicado (CU-23, CU-19, CU-29). Subsistema `work-orders` (BD4-12).
+///
+/// `id` es el numero de la OT: el codigo `OT-0031` lo arma la API (D-113, BD4-08). Se
+/// crea en la misma transaccion que la orden de compra. No se guardan `code`, `delayed`
+/// (es `delayed_at IS NOT NULL`), `cancellation_reason` (queda en `reason` del
+/// historial) ni `description` y `quantity` (se leen del item, inmutable una vez
+/// adjudicado, por un puerto de `quoting`). Que `quote_item_id` sea un item de primer
+/// nivel lo valida el dominio.
+/// El control diario de demora (CU-29) usa el indice parcial `work_order_delay_check_idx`
+/// ((agreed_delivery_date) WHERE delayed_at IS NULL), escrito a mano.
+model WorkOrder {
+  id                 Int       @id @default(autoincrement())
+  quoteItemId        Int       @unique @map("quote_item_id")
+  /// Estado de la OT (scope WORK_ORDER).
+  statusId           Int       @map("status_id")
+  /// Fecha de la orden de compra + plazo del item en dias habiles. Se congela al crearla (RN38).
+  agreedDeliveryDate DateTime  @map("agreed_delivery_date") @db.Date
+  /// Cuando se marco como demorada. NULL = no demorada. Ortogonal al estado.
+  delayedAt          DateTime? @map("delayed_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  quoteItem     QuoteItem               @relation(fields: [quoteItemId], references: [id], onDelete: Restrict)
+  status        Status                  @relation(fields: [statusId], references: [id], onDelete: Restrict)
+  statusChanges WorkOrderStatusChange[]
+
+  @@index([statusId])
+  @@map("work_order")
+}
+
+/// Historial de estados de una orden de trabajo (RN49, BD4-05). Solo INSERT. Subsistema `work-orders`.
+model WorkOrderStatusChange {
+  id              Int      @id @default(autoincrement())
+  workOrderId     Int      @map("work_order_id")
+  fromStatusId    Int?     @map("from_status_id")
+  toStatusId      Int      @map("to_status_id")
+  changedByUserId Int?     @map("changed_by_user_id")
+  reason          String?  @db.VarChar(500)
+  changedAt       DateTime @default(now()) @map("changed_at") @db.Timestamptz(6)
+
+  workOrder  WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Restrict)
+  fromStatus Status?   @relation("WorkOrderStatusChangeFrom", fields: [fromStatusId], references: [id], onDelete: Restrict)
+  toStatus   Status    @relation("WorkOrderStatusChangeTo", fields: [toStatusId], references: [id], onDelete: Restrict)
+  changedBy  User?     @relation("WorkOrderStatusChangedBy", fields: [changedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([workOrderId, changedAt])
+  @@map("work_order_status_change")
+}
+
 // =============================================
 // Staff & Access
 // =============================================
@@ -698,13 +910,18 @@ model User {
   deactivatedFactories Factory[]  @relation("FactoryDeactivatedBy")
   deactivatedManagers  Customer[] @relation("CustomerDeactivatedBy")
 
-  assignedQuoteRequests  QuoteRequest[] @relation("QuoteRequestAssignedTo")
-  dismissedQuoteRequests QuoteRequest[] @relation("QuoteRequestDismissedBy")
-  createdQuoteRequests   QuoteRequest[] @relation("QuoteRequestCreatedBy")
-  responsibleQuotes      Quote[]        @relation("QuoteResponsible")
-  createdParts           Part[]         @relation("PartCreatedBy")
-  uploadedFiles          File[]         @relation("FileUploadedBy")
-  fileDownloads          FileDownload[]
+  assignedQuoteRequests QuoteRequest[] @relation("QuoteRequestAssignedTo")
+  createdQuoteRequests  QuoteRequest[] @relation("QuoteRequestCreatedBy")
+  responsibleQuotes     Quote[]        @relation("QuoteResponsible")
+  createdParts          Part[]         @relation("PartCreatedBy")
+  uploadedFiles         File[]         @relation("FileUploadedBy")
+  fileDownloads         FileDownload[]
+
+  registeredPurchaseOrders PurchaseOrder[]            @relation("PurchaseOrderRegisteredBy")
+  generatedQuoteDocuments  QuoteDocument[]            @relation("QuoteDocumentGeneratedBy")
+  quoteRequestChanges      QuoteRequestStatusChange[] @relation("QuoteRequestStatusChangedBy")
+  quoteChanges             QuoteStatusChange[]        @relation("QuoteStatusChangedBy")
+  workOrderChanges         WorkOrderStatusChange[]    @relation("WorkOrderStatusChangedBy")
 
   @@map("app_user")
 }
