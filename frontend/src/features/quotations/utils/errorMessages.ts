@@ -86,3 +86,66 @@ export function isItemWithoutCost(error: unknown): boolean {
 export function isIssueBlocked(error: unknown): boolean {
   return isApiError(error) && (error.code === 'QUOTATION_WITHOUT_ITEMS' || error.code === 'PAYMENT_TERMS_REQUIRED')
 }
+
+// ── Orden de compra (CU-23) ─────────────────────────────────────────────
+
+/** El aviso cuando el registro falla sin un motivo que mostrar (prototipo, `fallaSim`). */
+export const PURCHASE_ORDER_FAILED = 'No se pudo registrar la orden de compra. No se guardó ningún cambio: intentá de nuevo.'
+
+/** La oferta venció (`409 QUOTATION_EXPIRED`): se muestra el diálogo "La cotización está vencida". */
+export function isQuotationExpired(error: unknown): boolean {
+  return isApiError(error) && error.code === 'QUOTATION_EXPIRED'
+}
+
+/** La cotización ya no está en Cotizado (`409 QUOTATION_NOT_QUOTED`), por ejemplo porque otro registró la orden. */
+export function isQuotationNotQuoted(error: unknown): boolean {
+  return isApiError(error) && error.code === 'QUOTATION_NOT_QUOTED'
+}
+
+/** El campo del formulario de la orden de compra donde va un error de la API. */
+/** `items` es el error de la selección ("Tiene que adjudicarse al menos un ítem"). */
+export type PurchaseOrderField = 'number' | 'date' | 'document' | 'notes' | 'items' | `items.${number}.price`
+
+/** Un error de la API ubicado en un campo del formulario de la orden de compra. */
+export interface PurchaseOrderFieldError {
+  field: PurchaseOrderField
+  message: string
+}
+
+/**
+ * Los `details` de un `400` del registro, en el campo del formulario.
+ * `items[i]` es el i-ésimo ítem enviado (solo los tildados), no el i-ésimo
+ * de la cotización: `sentItemIds` dice cuál es. `items[i].itemId` no tiene
+ * campo en la pantalla: va junto a la selección.
+ */
+export function purchaseOrderFieldErrors(
+  error: unknown,
+  sentItemIds: number[],
+  formItemIds: number[],
+): PurchaseOrderFieldError[] {
+  if (!isApiError(error)) return []
+  return error.details.flatMap((detail): PurchaseOrderFieldError[] => {
+    if (detail.field === 'number' || detail.field === 'date' || detail.field === 'notes') {
+      return [{ field: detail.field, message: detail.message }]
+    }
+    if (detail.field === 'documentId') return [{ field: 'document', message: detail.message }]
+    if (detail.field === 'items') return [{ field: 'items', message: detail.message }]
+    const match = /^items\[(\d+)\]\.(itemId|agreedUnitPrice)$/.exec(detail.field)
+    if (!match) return []
+    const index = formItemIds.indexOf(sentItemIds[Number(match[1])] ?? -1)
+    if (match[2] === 'itemId' || index === -1) return [{ field: 'items', message: detail.message }]
+    return [{ field: `items.${index}.price`, message: detail.message }]
+  })
+}
+
+/**
+ * Por qué no se pudo adjuntar el documento, como la subida de la solicitud:
+ * en un `400` el texto está en `details` (formato y tamaño ya nombran el
+ * archivo); si el mensaje no lo nombra, se le antepone «archivo».
+ */
+export function documentUploadMessage(fileName: string, error: unknown): string {
+  const message = isApiError(error)
+    ? (error.details[0]?.message ?? error.message)
+    : 'Ocurrió un error inesperado en la aplicación.'
+  return message.includes(fileName) ? message : `«${fileName}»: ${message}`
+}

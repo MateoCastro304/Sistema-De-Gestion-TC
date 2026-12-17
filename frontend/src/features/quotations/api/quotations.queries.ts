@@ -1,17 +1,29 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { partKeys } from '@/features/parts'
 import { requestKeys } from '@/features/requests'
-import type { CommercialConditionsInput, ItemCreate, ItemUpdate, Quotation, QuotationUpdate } from '../types/quotation'
+import type {
+  CommercialConditionsInput,
+  ItemCreate,
+  ItemUpdate,
+  PurchaseOrderCreate,
+  PurchaseOrderDocument,
+  Quotation,
+  QuotationUpdate,
+} from '../types/quotation'
 import {
+  confirmPurchaseOrderDocument,
   createItem,
   createQuotation,
   deleteItem,
   deleteQuotation,
   getQuotation,
   issueQuotation,
+  registerPurchaseOrder,
+  requestPurchaseOrderDocumentUpload,
   saveCommercialConditions,
   updateItem,
   updateQuotation,
+  uploadPurchaseOrderDocumentContent,
 } from './quotations.api'
 import { quotationKeys } from './quotations.keys'
 
@@ -132,6 +144,44 @@ export function useIssueQuotation(id: number) {
     onSuccess: (quotation) => {
       queryClient.setQueryData(quotationKeys.detail(id), quotation)
       void queryClient.invalidateQueries({ queryKey: requestKeys.detail(quotation.request.id) })
+    },
+  })
+}
+
+/**
+ * Sube el documento de la orden de compra en los tres pasos del contrato
+ * (§3.16): lo registra, sube el contenido a la URL firmada y lo confirma.
+ * Devuelve el archivo, cuyo `id` viaja como `documentId` al registrar.
+ */
+async function uploadPurchaseOrderDocument(id: number, file: File): Promise<PurchaseOrderDocument> {
+  const ticket = await requestPurchaseOrderDocumentUpload(id, {
+    fileName: file.name,
+    mimeType: file.type || 'application/octet-stream',
+    sizeBytes: file.size,
+  })
+  await uploadPurchaseOrderDocumentContent(ticket, file)
+  return confirmPurchaseOrderDocument(id, ticket.file.id)
+}
+
+/** Adjuntar el documento de la orden de compra (CU-23). No cambia la cotización. */
+export function useUploadPurchaseOrderDocument(id: number) {
+  return useMutation({
+    mutationFn: (file: File) => uploadPurchaseOrderDocument(id, file),
+  })
+}
+
+/**
+ * Registrar la orden de compra (CU-23). La respuesta es la cotización
+ * completa; la solicitud se vuelve a pedir, porque puede pasar a Concluida y
+ * su listado muestra el estado.
+ */
+export function useRegisterPurchaseOrder(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: PurchaseOrderCreate) => registerPurchaseOrder(id, input),
+    onSuccess: (quotation) => {
+      queryClient.setQueryData(quotationKeys.detail(id), quotation)
+      void queryClient.invalidateQueries({ queryKey: requestKeys.all })
     },
   })
 }

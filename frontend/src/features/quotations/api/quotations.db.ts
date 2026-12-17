@@ -11,11 +11,16 @@ import type {
   OwnProcess,
   Painting,
   Part,
+  PurchaseOrder,
+  PurchaseOrderDocument,
+  PurchaseOrderType,
   Quotation,
+  QuotationComponent,
   QuotationItem,
   QuotationStatus,
   QuotationTotals,
   SparePart,
+  WorkOrderSummary,
 } from '../types/quotation'
 
 /**
@@ -25,12 +30,29 @@ import type {
  * precios", D-71). Se resetea al recargar la página.
  *
  * Cambios respecto de la semilla del prototipo: COT-121-1 trae la condición
- * de pago de su fábrica, para poder emitir un borrador (HU-14), y COT-113-1 y
- * COT-112-1 son borradores para cargar las condiciones comerciales (HU-14.3).
+ * de pago de su fábrica, para poder emitir un borrador (HU-14), COT-113-1 y
+ * COT-112-1 son borradores para cargar las condiciones comerciales (HU-14.3) y
+ * COT-108-1 a COT-111-1 (y COT-110-2) son Cotizadas para registrar la orden de
+ * compra (HU-23), con fechas relativas a hoy porque los E2E no fijan el reloj.
  */
+
+/**
+ * Un componente de un conjunto (Sprint 4). Solo lo que necesita la orden de
+ * compra: la pieza, la cantidad por conjunto y las partidas que suman al costo
+ * del conjunto. La carga de componentes es de HU-14.2.
+ */
+export interface ComponentRow {
+  id: number
+  part: Part
+  description: string
+  quantityPerAssembly: number
+  material: Omit<ItemMaterial, 'cost'>
+  ownProcesses: Omit<OwnProcess, 'costPerUnit'>[]
+}
 
 export interface ItemRow {
   id: number
+  type: 'SINGLE_PART' | 'ASSEMBLY'
   part: Part
   description: string
   quantity: number
@@ -48,6 +70,12 @@ export interface ItemRow {
    */
   lastComponentIds: { ownProcesses: number; outsourcedProcesses: number; spareParts: number }
   discount: Discount | null
+  /** Vacía en una pieza individual. */
+  components: ComponentRow[]
+  /** Adjudicación (§3.16): `null` antes de la orden de compra. */
+  awarded: boolean | null
+  agreedUnitPrice: number | null
+  workOrder: WorkOrderSummary | null
 }
 
 export interface QuotationRow {
@@ -65,6 +93,8 @@ export interface QuotationRow {
   expiresAt: string | null
   items: ItemRow[]
   commercialConditions: CommercialConditions | null
+  /** Solo en `AWARDED` y `PARTIALLY_AWARDED`. */
+  purchaseOrder: PurchaseOrder | null
 }
 
 // ── Fechas ─────────────────────────────────────────────────────────────
@@ -82,6 +112,18 @@ export function addBusinessDays(date: string, days: number): string {
     current.setUTCDate(current.getUTCDate() + 1)
     const weekday = current.getUTCDay()
     if (weekday !== 0 && weekday !== 6) added++
+  }
+  return current.toISOString().slice(0, 10)
+}
+
+/** `date` − `days` días hábiles: para armar la semilla con fechas relativas a hoy. */
+function subtractBusinessDays(date: string, days: number): string {
+  const current = new Date(`${date}T12:00:00.000Z`)
+  let removed = 0
+  while (removed < days) {
+    current.setUTCDate(current.getUTCDate() - 1)
+    const weekday = current.getUTCDay()
+    if (weekday !== 0 && weekday !== 6) removed++
   }
   return current.toISOString().slice(0, 10)
 }
@@ -117,8 +159,33 @@ export function itemTotalCost(row: Parameters<typeof costItem>[0]): number {
   return costItem(row).totalCost
 }
 
+/**
+ * El costo total de los componentes de un conjunto: cada uno con su cantidad
+ * efectiva (`quantityPerAssembly ×` la cantidad del conjunto, RN46).
+ */
+function componentsCost(row: Pick<ItemRow, 'quantity' | 'components'>): number {
+  return r2(
+    sum(
+      row.components.map(
+        (c) =>
+          costItem({
+            quantity: c.quantityPerAssembly * row.quantity,
+            material: c.material,
+            ownProcesses: c.ownProcesses,
+            outsourcedProcesses: [],
+            painting: null,
+            spareParts: [],
+          }).totalCost,
+      ),
+    ),
+  )
+}
+
 function priceItem(row: ItemRow, generalDiscount: Discount | null) {
-  const { materialCost, ownProcesses, spareParts, painting, batchCost, unitCost, totalCost } = costItem(row)
+  const own = costItem(row)
+  const { materialCost, ownProcesses, spareParts, painting, batchCost, unitCost } = own
+  // Un conjunto suma el costo de sus componentes (§3.13, "Conjuntos y reparaciones").
+  const totalCost = r2(own.totalCost + componentsCost(row))
 
   const withGeneral = generalDiscount ? r2(totalCost * (1 - generalDiscount.percentage / 100)) : totalCost
   const withItem = row.discount ? r2(withGeneral * (1 - row.discount.percentage / 100)) : withGeneral
@@ -158,12 +225,17 @@ function toItem(row: ItemRow, position: number, quotation: QuotationRow, withBre
   const base = {
     id: row.id,
     position,
-    type: 'SINGLE_PART' as const,
+    type: row.type,
     part: { ...row.part, otherItemCount: otherItemCount(row) },
     description: row.description,
     quantity: row.quantity,
     deliveryDays: row.deliveryDays,
     documents,
+    components: row.components.map((c, index) => toComponent(c, index + 1, row.quantity)),
+    awarded: row.awarded,
+    agreedUnitPrice: row.agreedUnitPrice,
+    agreedTotalPrice: row.agreedUnitPrice === null ? null : r2(row.agreedUnitPrice * row.quantity),
+    workOrder: row.workOrder,
   }
   // Para el Encargado de Recepción el desglose no viaja (D-65).
   if (!withBreakdown) return { ...base, ...prices }
@@ -176,6 +248,24 @@ function toItem(row: ItemRow, position: number, quotation: QuotationRow, withBre
     spareParts: priced.spareParts,
     costs: priced.costs,
     ...prices,
+  }
+}
+
+/**
+ * Un componente, con los campos que viajan para los dos roles. El desglose de
+ * costos de cada componente (para el `EC`) es de HU-14.2.
+ */
+function toComponent(row: ComponentRow, position: number, assemblyQuantity: number): QuotationComponent {
+  return {
+    id: row.id,
+    position,
+    type: 'SINGLE_PART',
+    part: { ...row.part, otherItemCount: 0 },
+    description: row.description,
+    quantityPerAssembly: row.quantityPerAssembly,
+    effectiveQuantity: row.quantityPerAssembly * assemblyQuantity,
+    documents: [],
+    components: [],
   }
 }
 
@@ -242,10 +332,11 @@ const item = (
   deliveryDays: number,
   itemMaterial: ItemRow['material'],
   ownProcesses: ItemRow['ownProcesses'],
-  extra: Partial<Pick<ItemRow, 'documentNames' | 'outsourcedProcesses'>> = {},
+  extra: Partial<Pick<ItemRow, 'documentNames' | 'outsourcedProcesses' | 'type' | 'components'>> = {},
 ): ItemRow => {
   const row: ItemRow = {
     id: itemSeq++,
+    type: 'SINGLE_PART',
     part: toPart(part),
     description,
     quantity,
@@ -258,6 +349,10 @@ const item = (
     spareParts: [],
     lastComponentIds: { ownProcesses: 0, outsourcedProcesses: 0, spareParts: 0 },
     discount: null,
+    components: [],
+    awarded: null,
+    agreedUnitPrice: null,
+    workOrder: null,
     ...extra,
   }
   row.lastComponentIds = {
@@ -267,6 +362,22 @@ const item = (
   }
   return row
 }
+
+/** Un componente de un conjunto de la semilla. Comparte la numeración de los ítems. */
+const component = (
+  part: (typeof PARTS)[keyof typeof PARTS],
+  description: string,
+  quantityPerAssembly: number,
+  componentMaterial: ComponentRow['material'],
+  ownProcesses: ComponentRow['ownProcesses'],
+): ComponentRow => ({
+  id: itemSeq++,
+  part: toPart(part),
+  description,
+  quantityPerAssembly,
+  material: componentMaterial,
+  ownProcesses,
+})
 
 const conditions = (
   paymentTerms: string,
@@ -302,7 +413,19 @@ const quotation = (
   expiresAt: quotedAt ? addBusinessDays(quotedAt, validityDays) : null,
   items,
   commercialConditions,
+  purchaseOrder: null,
 })
+
+// Fechas de las Cotizadas de HU-23, relativas a hoy (los E2E no fijan el reloj).
+const TODAY = todayInCordoba()
+/** Emitida hace 3 días hábiles: con 10 de validez, vigente. */
+const RECENTLY_QUOTED = subtractBusinessDays(TODAY, 3)
+const RECENTLY_CREATED = subtractBusinessDays(TODAY, 5)
+
+/** COT-108-1: vence hoy, así que todavía admite la orden de compra (§3.16, "Cuándo se admite"). */
+const expiringToday = (row: QuotationRow): QuotationRow => ({ ...row, expiresAt: TODAY })
+
+const MRIOS = 2
 
 export const quotationsDb = {
   quotations: [
@@ -378,9 +501,159 @@ export const quotationsDb = {
         material(2, 'Acero', '1045', 'Planchuela', SUPPLIERS.hierrosFerreyra, 25, 2800),
         [process(1, PROCESS_TYPES.cnc, 'Mecanizado', 4, 2500)]),
     ]),
+    // HU-23, escenario 1: única cotización de COT-111. Ítem 1: 1 × 87.300,00,
+    // plazo 10 días hábiles (12 × 5.000 + 10,5 h × 2.600). Ítem 2: 4 × 12.125,00,
+    // plazo 5 días hábiles (10 × 3.000 + 4 × 1,85 h × 2.500). Total 135.800,00.
+    quotation(111, 1, 'QUOTED', DCASTRO, 'ARS', 1385.5, 10, RECENTLY_CREATED, RECENTLY_QUOTED, [
+      item(PARTS.edaPl1201, 'Buje de transportador', 1, 10,
+        material(2, 'Acero', '1045', 'Barra redonda', SUPPLIERS.hierrosFerreyra, 12, 5000),
+        [process(1, PROCESS_TYPES.cnc, 'Torneado y roscado', 10.5, 2600)]),
+      item(PARTS.edaPl1202, 'Eje de transportador', 4, 5,
+        material(2, 'Acero', '1045', 'Barra redonda', SUPPLIERS.hierrosFerreyra, 10, 3000),
+        [process(1, PROCESS_TYPES.cnc, 'Torneado', 1.85, 2500)]),
+    ], conditions('30 días fecha factura')),
+    // HU-23, escenarios 5 y 19: tres ítems, y otra Cotizada vigente de la misma solicitud.
+    quotation(110, 1, 'QUOTED', DCASTRO, 'ARS', 1385.5, 10, RECENTLY_CREATED, RECENTLY_QUOTED, [
+      // 10 × 1.000 + 2 × (2 h × 2.500) = 20.000 → 10.000,00 c/u
+      item(PARTS.lsi0001, 'Buje de envasadora', 2, 10,
+        material(8, 'Bronce', 'SAE 62', 'Barra redonda', SUPPLIERS.abrasivosNorte, 10, 1000),
+        [process(1, PROCESS_TYPES.manual, 'Torneado', 2, 2500)]),
+      // 5 × 2.000 + 1 × (4 h × 2.500) = 20.000
+      item(PARTS.lsi0002, 'Eje de envasadora', 1, 15,
+        material(2, 'Acero', '1045', 'Barra redonda', SUPPLIERS.hierrosFerreyra, 5, 2000),
+        [process(1, PROCESS_TYPES.cnc, 'Torneado CNC', 4, 2500)]),
+      // 3 × 1.000 + 3 × (1 h × 3.000) = 12.000 → 4.000,00 c/u
+      item(PARTS.lsi0003, 'Tapa de envasadora', 3, 5,
+        material(6, 'Aluminio', '6061', 'Planchuela', SUPPLIERS.insumosLitoral, 3, 1000),
+        [process(1, PROCESS_TYPES.milling, 'Fresado', 1, 3000)]),
+    ], conditions('30 días fecha factura')),
+    quotation(110, 2, 'QUOTED', DCASTRO, 'ARS', 1385.5, 10, RECENTLY_CREATED, RECENTLY_QUOTED, [
+      item(PARTS.lsi0003, 'Tapa de envasadora con junta', 5, 5,
+        material(6, 'Aluminio', '6061', 'Planchuela', SUPPLIERS.insumosLitoral, 5, 1000),
+        [process(1, PROCESS_TYPES.milling, 'Fresado', 1, 3000)]),
+    ], conditions('30 días fecha factura')),
+    // HU-23, escenario 6: un conjunto con dos componentes. Propio 2 × 1.000 + 2 h × 2.000;
+    // Eje 2 por conjunto (4 × 1.000 + 2 × 1 h × 2.000); Carcasa 1 por conjunto
+    // (10 × 500 + 1,5 h × 2.000). Total 6.000 + 8.000 + 8.000 = 22.000.
+    quotation(109, 1, 'QUOTED', FPAZ, 'ARS', 1385.5, 10, RECENTLY_CREATED, RECENTLY_QUOTED, [
+      item(PARTS.agp0001, 'Reductor de cinta completo', 1, 20,
+        material(2, 'Acero', '1045', 'Planchuela', SUPPLIERS.hierrosFerreyra, 2, 1000),
+        [process(1, PROCESS_TYPES.manual, 'Ensamblaje', 2, 2000)],
+        {
+          type: 'ASSEMBLY',
+          components: [
+            component(PARTS.agp0002, 'Eje', 2,
+              material(2, 'Acero', '1045', 'Barra redonda', SUPPLIERS.hierrosFerreyra, 4, 1000),
+              [process(1, PROCESS_TYPES.cnc, 'Torneado', 1, 2000)]),
+            component(PARTS.agp0003, 'Carcasa', 1,
+              material(2, 'Acero', '1045', 'Chapa', SUPPLIERS.hierrosFerreyra, 10, 500),
+              [process(1, PROCESS_TYPES.milling, 'Fresado de asientos', 1.5, 2000)]),
+          ],
+        }),
+    ], conditions('Transferencia a 45 días')),
+    // HU-23: vence hoy. 12 × 1.000 + 6 × (1 h × 2.000) = 24.000 → 4.000,00 c/u
+    expiringToday(
+      quotation(108, 1, 'QUOTED', FPAZ, 'ARS', 1385.5, 7, subtractBusinessDays(TODAY, 9), subtractBusinessDays(TODAY, 7), [
+        item(PARTS.mtv0001, 'Platina de anclaje', 6, 10,
+          material(2, 'Acero', '1045', 'Planchuela', SUPPLIERS.hierrosFerreyra, 12, 1000),
+          [process(1, PROCESS_TYPES.cnc, 'Mecanizado', 1, 2000)]),
+      ], conditions('Contado')),
+    ),
   ] as QuotationRow[],
   nextId: quotationSeq,
   nextItemId: itemSeq,
+  /** Número de la próxima orden de trabajo (`OT-0001`, D-113): correlativo global. */
+  nextWorkOrderNumber: 1,
+}
+
+// ── Orden de compra (§3.16) ────────────────────────────────────────────
+
+/** Lo que registra una orden de compra: el cuerpo de la API ya validado, el documento y quién. */
+export interface PurchaseOrderRegistration {
+  type: PurchaseOrderType
+  number: string | null
+  date: string
+  document: PurchaseOrderDocument | null
+  notes: string | null
+  items: { itemId: number; agreedUnitPrice: number }[]
+  userId: number
+  registeredAt: string
+}
+
+/** El precio unitario cotizado del ítem, descuentos incluidos: el que precarga el precio pactado. */
+export function quotedUnitPrice(row: QuotationRow, it: ItemRow): number {
+  return priceItem(it, row.commercialConditions?.generalDiscount ?? null).unitPrice
+}
+
+/** El ítem o alguno de sus componentes tiene material cotizado (RN37). */
+function hasQuotedMaterial(it: ItemRow): boolean {
+  return it.material.quantity > 0 || it.components.some((c) => c.material.quantity > 0)
+}
+
+/**
+ * Registra la orden de compra: adjudica cada ítem de primer nivel (o lo deja
+ * sin adjudicar), crea una orden de trabajo por ítem adjudicado y pasa la
+ * cotización a `AWARDED` o `PARTIALLY_AWARDED`. El estado de la solicitud se
+ * calcula solo (RN45). El historial de la cotización es de HU-15.
+ */
+export function registerPurchaseOrder(row: QuotationRow, registration: PurchaseOrderRegistration): void {
+  const prices = new Map(registration.items.map((i) => [i.itemId, i.agreedUnitPrice]))
+  for (const it of row.items) {
+    const agreed = prices.get(it.id)
+    if (agreed === undefined) {
+      it.awarded = false
+      it.agreedUnitPrice = null
+      it.workOrder = null
+      continue
+    }
+    const number = quotationsDb.nextWorkOrderNumber++
+    it.awarded = true
+    it.agreedUnitPrice = agreed
+    it.workOrder = {
+      id: number,
+      code: `OT-${String(number).padStart(4, '0')}`,
+      status: hasQuotedMaterial(it) ? 'PENDING_MATERIAL_PURCHASE' : 'PENDING_CONSTRUCTION',
+      delayed: false,
+      // Fecha de la orden + plazo del ítem en días hábiles (RN38).
+      agreedDeliveryDate: addBusinessDays(registration.date, it.deliveryDays),
+    }
+  }
+  row.status = row.items.every((it) => it.awarded) ? 'AWARDED' : 'PARTIALLY_AWARDED'
+  const awardedItems = row.items.filter((it) => it.awarded)
+  row.purchaseOrder = {
+    type: registration.type,
+    number: registration.number,
+    reference: registration.type === 'FORMAL' ? (registration.number ?? '') : `OCI-${quotationCode(row)}`,
+    date: registration.date,
+    document: registration.document,
+    notes: registration.notes,
+    totalAmount: r2(sum(awardedItems.map((it) => r2((it.agreedUnitPrice ?? 0) * it.quantity)))),
+    registeredAt: registration.registeredAt,
+    registeredBy: personName(registration.userId),
+  }
+}
+
+// Las adjudicadas de la semilla del prototipo, con su orden de compra
+// informal: COT-119-1 con todos sus ítems y COT-118-1 solo con el primero.
+for (const [id, date, onlyFirst] of [
+  [4, '2026-10-26', false],
+  [5, '2026-10-20', true],
+] as const) {
+  const row = findQuotationRow(id)!
+  const items = (onlyFirst ? row.items.slice(0, 1) : row.items).map((it) => ({
+    itemId: it.id,
+    agreedUnitPrice: quotedUnitPrice(row, it),
+  }))
+  registerPurchaseOrder(row, {
+    type: 'INFORMAL',
+    number: null,
+    date,
+    document: null,
+    notes: null,
+    items,
+    userId: MRIOS,
+    registeredAt: `${date}T15:00:00.000Z`,
+  })
 }
 
 // Los archivos de los ítems de la semilla son de la pieza de su ítem (§3.15,
@@ -485,6 +758,7 @@ export function toQuotation(row: QuotationRow, withBreakdown: boolean): Quotatio
     items,
     commercialConditions: row.commercialConditions,
     totals: totalsOf(items, row.commercialConditions),
+    purchaseOrder: row.purchaseOrder,
   }
 }
 

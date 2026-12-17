@@ -171,12 +171,21 @@ const MODULE_PATHS: Record<AppModule, string> = {
   // El alta va antes que el listado: `canOpen` toma la primera URL que coincide.
   requestsCreate: '/solicitudes/nueva',
   quotationRequests: '/solicitudes',
+  // La orden de compra va antes que las cotizaciones por lo mismo (solo ERP).
+  purchaseOrders: '/cotizaciones/:id/orden-de-compra',
   quotations: '/cotizaciones',
   quoting: '/cotizar',
 }
 
+/**
+ * La URL está en `base` o debajo. Un segmento `:nombre` de `base` coincide con
+ * cualquier segmento (por ejemplo, el id de `/cotizaciones/:id/orden-de-compra`).
+ */
 function isUnder(pathname: string, base: string): boolean {
-  return pathname === base || pathname.startsWith(base + '/')
+  const path = pathname.split('/')
+  const pattern = base.split('/')
+  if (path.length < pattern.length) return false
+  return pattern.every((segment, i) => (segment.startsWith(':') ? path[i] !== '' : segment === path[i]))
 }
 
 /** Las tarjetas del panel que permiten esos roles. */

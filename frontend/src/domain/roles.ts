@@ -72,6 +72,9 @@ export const MODULE_ROLES = {
   quotations: ['ERP', 'EC'],
   /** Crear, modificar, eliminar y emitir cotizaciones (escritura de `/quotations`). */
   quoting: ['EC'],
+  // Sprint 4: la orden de compra la registra solo el ERP (contrato vigente, §3.16).
+  /** Registrar la orden de compra de una cotización y subir su documento. */
+  purchaseOrders: ['ERP'],
 } as const satisfies Record<string, readonly Rol[]>;
 
 export type AppModule = keyof typeof MODULE_ROLES;

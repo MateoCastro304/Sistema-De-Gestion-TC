@@ -86,6 +86,12 @@ function breadcrumb(pathname: string, title: string | null, allowed: boolean): C
       : { label: 'Solicitudes', to: '/solicitudes' }
     return [{ label: 'Cotizaciones' }, section, ...(title ? [{ label: title }] : [])]
   }
+  // La orden de compra de una cotización (CU-23) va bajo Cotizaciones, como
+  // la carga del borrador. El último tramo ("COT-x · Orden de compra") lo
+  // publica la pantalla.
+  if (/^\/cotizaciones\/[^/]+\/orden-de-compra$/.test(pathname)) {
+    return [{ label: 'Cotizaciones' }, { label: 'Cotizaciones', to: '/cotizaciones' }, ...(title ? [{ label: title }] : [])]
+  }
 
   // Un listado que cuelga del menú directo: COTIZACIONES / SOLICITUDES, y
   // su alta SOLICITUDES / REGISTRAR, como el prototipo.

@@ -24,8 +24,9 @@ npx playwright install chromium   # una sola vez por máquina
 | `npm run test:e2e:sprint1` | Sólo el Sprint 1                                                  |
 | `npm run test:e2e:sprint2` | Sólo el Sprint 2                                                  |
 | `npm run test:e2e:sprint3` | Sólo el Sprint 3                                                  |
+| `npm run test:e2e:sprint4` | Sólo el Sprint 4                                                  |
 
-Los sprints cerrados (hoy el 1 y el 2) **tienen que estar siempre en verde**. Los
+Los sprints cerrados (hoy del 1 al 3) **tienen que estar siempre en verde**. Los
 tests de una historia en curso nacen en rojo y pasan a verde con su pantalla.
 | `npm run test:e2e:ui`      | Modo interactivo de Playwright (ver, pausar, repetir cada test)   |
 | `npm run test:e2e:report`  | Abre el último reporte HTML                                       |
@@ -83,7 +84,7 @@ Los tests siguen la misma estructura de `src/features/`: un archivo por feature.
 
 ```
 frontend/
-├── playwright.config.ts           # proyectos sprint-1 / sprint-2 / sprint-3, build con mocks (vite preview)
+├── playwright.config.ts           # proyectos sprint-1 a sprint-4, build con mocks (vite preview)
 ├── tsconfig.e2e.json              # TypeScript de los tests (lo chequea `npm run build`)
 └── e2e/
     ├── support/                   # lo compartido por todos los tests
@@ -105,7 +106,8 @@ frontend/
     └── quotations/
         ├── quotations/quotations.e2e.spec.ts      # Sprint 3: registrar cotización
         ├── items/items.e2e.spec.ts                # Sprint 3: registrar ítem de cotización
-        └── commercial-conditions/commercial-conditions.e2e.spec.ts # Sprint 3: condiciones comerciales
+        ├── commercial-conditions/commercial-conditions.e2e.spec.ts # Sprint 3: condiciones comerciales
+        └── purchase-order/purchase-order.e2e.spec.ts # Sprint 4: registrar orden de compra
     └── files/
         └── previews/previews.e2e.spec.ts          # Sprint 3: miniaturas, visores, descarga e impresión (DTC-245)
 ```
@@ -204,6 +206,12 @@ y cada feature se dio por terminada al llevar su archivo a verde.
 | Archivos | `files/previews/previews.e2e.spec.ts` | DTC-245 (task de CU-13 y CU-14.1) | 12 tests. Archivo procesando (indicador, no abre, se habilita solo), PDF, DWG (cambio de hoja), STEP (visor 3D con "Restablecer vista") e imagen (acercar) listos, sin vista previa (solo "Descargar original"), la descarga del DWG baja el original, imprimir un 3D con y sin PDF imprimible y un plano 2D (con `window.print` reemplazado por el test), la URL firmada no se reutiliza, y "Ver en grande" desde "Plano del ítem". Escenarios sin test, en `.claude/plans/DTC-245/tests-front.md` |
 | Fábricas | `catalogs/customers/factories.e2e.spec.ts` | CU-58 a CU-61 (DTC-248) | 19 tests. Alta con el código en minúsculas y sin CUIT, dirección ni condición de pago; código con otro formato, obligatorios, código, CUIT y nombre ya usados, código de una dada de baja, formato del CUIT; reactivación con el CUIT de una dada de baja y código que no coincide; listado de activas con código, "Incluir dadas de baja", búsqueda por nombre, código y CUIT y filtro por rubro; detalle de una dada de baja, sin condición de pago e inexistente; edición con el código bloqueado y el CUIT borrado, agregado o ajeno; baja con motivo, en cascada con sus encargados, cancelar, y bloqueada por cotizaciones en curso |
 | Encargados | `catalogs/customers/customers.e2e.spec.ts` | CU-01, CU-02 y CU-04 (DTC-248) | 4 tests. Listado de activos con su fábrica y búsqueda por apellido, mail o fábrica; baja; encargado de una fábrica dada de baja sin reactivar; las fábricas dadas de baja no se ofrecen en el alta |
+
+### Sprint 4
+
+| Feature      | Archivo                                       | Casos de uso | Qué cubre |
+| ------------ | --------------------------------------------- | ------------ | --------- |
+| Orden de compra | `quotations/purchase-order/purchase-order.e2e.spec.ts` | CU-23 (DTC-10) | 36 tests. Orden formal (número y documento obligatorios) e informal (referencia `OCI-`, documento opcional), fecha propuesta y fuera de rango, todos o algunos ítems (Adjudicada / Parcialmente adjudicada), ninguno tildado, precio pactado ajustado con observaciones obligatorias, conjunto con sus componentes, entrega pactada en días hábiles que cambia con la fecha, total del resumen, topes de 60 y 1000 caracteres, documento con formato o tamaño no admitidos conservando lo cargado, confirmación y aviso con las OT creadas, cotización que vence hoy, ya vencida (diálogo "Entendido") y que no está en Cotizado, falla de la API sin perder lo cargado, cancelar con y sin cambios, y acceso denegado (un test por rol sin `ERP`). Las fechas son relativas a hoy: el reloj no se fija. Escenarios sin test, en `.claude/plans/HU-23/tests-front.md` |
 
 - Cada test que falla se reintenta una vez, también fuera de CI (`retries: 1` en
   `playwright.config.ts`): Chrome corta los pedidos en curso cuando Windows avisa

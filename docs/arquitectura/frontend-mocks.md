@@ -347,6 +347,41 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   condición de pago y del motivo, el `409` de las condiciones): son propios, en el
   estilo del contrato.
 
+### Orden de compra (Sprint 4)
+
+- **Endpoints (§3.16):** `POST /quotations/{id}/purchase-order-documents`, el
+  `PUT` al almacenamiento ficticio (`https://mock-storage.local/purchase-orders/…`,
+  aparte del de la solicitud), `…/confirm` y `POST /quotations/{id}/purchase-order`.
+  Solo el `ERP` (`MODULE_ROLES.purchaseOrders`). Un XLSX confirmado queda
+  `NO_PREVIEW`; un PDF o una imagen, `PROCESSING`.
+- **Orden de los errores del registro:** el contrato no lo fija. El mock valida el
+  cuerpo, después que la cotización exista, lo que depende de ella (fecha entre la
+  emisión y hoy, ítems de primer nivel sin repetir, documento confirmado de esa
+  cotización, observaciones si un precio difiere del cotizado) y al final que la
+  admita: `409 QUOTATION_NOT_QUOTED` si no está en Cotizado y
+  `409 QUOTATION_EXPIRED` si su vencimiento ya pasó (el día del vencimiento
+  todavía se admite).
+- **Lo que registra** (`registerPurchaseOrder` de `quotations.db.ts`, que usan la
+  semilla y el handler): marca cada ítem adjudicado o no, guarda el precio pactado,
+  crea una OT por ítem adjudicado con el número correlativo global (`OT-0001`…),
+  en `PENDING_MATERIAL_PURCHASE` si el ítem o un componente tiene material y si no
+  en `PENDING_CONSTRUCTION`, con la entrega pactada en días hábiles desde la fecha
+  de la orden; pasa la cotización a `AWARDED` o `PARTIALLY_AWARDED`. El historial
+  de la cotización es de HU-15.
+- **Falla del registro:** con la clave `castro-mock-purchase-order-failure` en
+  `localStorage`, `POST …/purchase-order` responde `500` y no cambia nada (lo
+  usan los tests E2E).
+- **Semilla:** COT-119-1 y COT-118-1 ya tienen su orden informal (OT-0001 en
+  adelante). Para HU-23 se agregaron las solicitudes COT-108 a COT-111, sus piezas
+  (Lácteos Sierras, Agro Pampa y dos de EDASA con plano) y cotizaciones Cotizadas
+  con fechas relativas a hoy, porque los E2E no fijan el reloj: 10 = COT-111-1
+  (dos ítems, total 135.800,00), 11 y 12 = COT-110-1 y COT-110-2 (tres ítems y otra
+  Cotizada de la misma solicitud), 13 = COT-109-1 (un conjunto con dos
+  componentes) y 14 = COT-108-1 (vence hoy). COT-120-1 es la Cotizada ya vencida.
+- **Conjuntos:** los ítems de la semilla pueden tener componentes
+  (`ComponentRow`); su costo se suma al del conjunto. Cargar conjuntos es de
+  HU-14.2: el alta de ítem sigue creando piezas sueltas.
+
 ### Lo que no está mockeado
 
 - Los tiempos reales de la sesión (15 minutos, 30 minutos, 7 días) y la
