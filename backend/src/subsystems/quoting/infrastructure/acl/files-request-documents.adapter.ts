@@ -9,11 +9,20 @@ import {
   RequestDocument,
   RequestDocuments,
 } from '../../core/domain/ports/request-documents.port';
+import type { DocumentType } from '../../core/domain/value-objects/document-type';
 
 /** La documentación de una solicitud son los archivos de `files` que le pertenecen. */
 @Injectable()
 export class FilesRequestDocumentsAdapter extends RequestDocuments {
   private static readonly OWNER_TYPE = 'QUOTE_REQUEST';
+
+  /** Los tipos de documento que admite una solicitud; `files` guarda además los de otras entidades (Sprint 4). */
+  private static readonly REQUEST_DOCUMENT_TYPES: readonly string[] = [
+    'REQUEST_PDF',
+    'DRAWING',
+    'PATTERN_PHOTO',
+    'MODEL_3D',
+  ] satisfies DocumentType[];
 
   constructor(
     private readonly registerFileUpload: RegisterFileUpload,
@@ -57,7 +66,15 @@ export class FilesRequestDocumentsAdapter extends RequestDocuments {
   }
 
   private toDocument(file: OwnedFileView): RequestDocument {
-    const { entityId, ...data } = file;
-    return { ...data, requestId: entityId };
+    const { entityId, type, ...data } = file;
+    return { ...data, type: this.requestDocumentType(type), requestId: entityId };
+  }
+
+  /** Un archivo de una solicitud con otro tipo es un dato corrupto: no se oculta, se informa. */
+  private requestDocumentType(type: string): DocumentType {
+    if (!FilesRequestDocumentsAdapter.REQUEST_DOCUMENT_TYPES.includes(type)) {
+      throw new Error(`Una solicitud no admite documentos de tipo ${type}`);
+    }
+    return type as DocumentType;
   }
 }

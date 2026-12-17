@@ -1,4 +1,5 @@
 import { Prisma } from '../../../../../generated/prisma/client';
+import { TextKey } from '../../../../../shared/domain/text-key';
 import { Quotation, QuotationStatus } from '../../../core/domain/entities/quotation.entity';
 import { GeneralData } from '../../../core/domain/value-objects/quotation-general-data.vo';
 import { ItemPricing, QuoteItem } from '../../../core/domain/entities/quote-item.entity';
@@ -61,7 +62,8 @@ export class QuotationPrismaMapper {
       partId: row.partId,
       description: row.description,
       quantity: row.quantity,
-      deliveryDays: row.deliveryDays,
+      // Solo los ítems de primer nivel tienen plazo, y el dominio solo maneja esos (ck_quote_item_root_or_component).
+      deliveryDays: row.deliveryDays!,
       documentIds: row.files.map((file) => file.fileId),
       material: {
         materialId: material.materialId,
@@ -120,12 +122,16 @@ export class QuotationPrismaMapper {
       itemType: 'SINGLE_PART' as const,
       partId: item.getPartId(),
       description: item.getDescription(),
+      descriptionKey: TextKey.create(item.getDescription()).getValue(),
       quantity: item.getQuantity(),
       deliveryDays: item.getDeliveryDays(),
       discountPercentage: discount?.percentage ?? null,
       discountReason: discount?.reason ?? null,
       batchCost: pricing.batchCost,
       unitCost: pricing.unitCost,
+      // Un ítem de una sola pieza no tiene componentes: su costo propio es su costo total (ck_quote_item_root_own_cost).
+      // Con ensambles, `ItemPricing` tendrá que traer el costo propio aparte.
+      ownCost: pricing.totalCost,
       totalCost: pricing.totalCost,
       generalDiscountAmount: pricing.generalDiscountAmount,
       itemDiscountAmount: pricing.itemDiscountAmount,

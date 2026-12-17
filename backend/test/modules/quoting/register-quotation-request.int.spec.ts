@@ -152,7 +152,6 @@ describe('Registro de solicitudes de cotización', () => {
         requestDate: new Date('2026-11-19'),
         customerReference: '4512',
         description: body.description,
-        dismissedAt: null,
       });
       expect(await getPrisma().quote.count()).toBe(0);
     });

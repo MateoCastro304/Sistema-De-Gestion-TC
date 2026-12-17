@@ -8,7 +8,12 @@ export type FileOwner = {
   entityId: number;
 };
 
-export type FileDocumentType = 'REQUEST_PDF' | 'DRAWING' | 'PATTERN_PHOTO' | 'MODEL_3D';
+/**
+ * Tipo de documento del archivo; espeja `document_type_enum`. `PURCHASE_ORDER` (documento de la orden de compra) y
+ * `QUOTE_DOCUMENT` (PDF de la cotización) se suman en el Sprint 4.
+ */
+export type FileDocumentType =
+  'REQUEST_PDF' | 'DRAWING' | 'PATTERN_PHOTO' | 'MODEL_3D' | 'PURCHASE_ORDER' | 'QUOTE_DOCUMENT';
 
 export type FilePreviewStatus = 'PROCESSING' | 'READY' | 'NO_PREVIEW';
 

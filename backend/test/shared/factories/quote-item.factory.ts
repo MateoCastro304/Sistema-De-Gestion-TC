@@ -1,4 +1,5 @@
 import { SupplierType } from '../../../src/generated/prisma/enums';
+import { TextKey } from '../../../src/shared/domain/text-key';
 import { getPrisma } from '../harness/test-app';
 import { createMaterial, TEST_MATERIAL_PREFIX } from './material.factory';
 import { aPartBody } from './part.factory';
@@ -156,16 +157,20 @@ export async function createQuoteItem(overrides: QuoteItemOverrides) {
   const unitPrice = Math.round((totalCost / quantity) * 100) / 100;
   const totalPrice = Math.round(unitPrice * quantity * 100) / 100;
 
+  const description = overrides.description ?? 'Ítem de prueba';
+
   const item = await prisma.quoteItem.create({
     data: {
       quoteId: overrides.quoteId,
       itemType: 'SINGLE_PART',
       partId: overrides.partId,
-      description: overrides.description ?? 'Ítem de prueba',
+      description,
+      descriptionKey: TextKey.create(description).getValue(),
       quantity,
       deliveryDays: 10,
       batchCost: 10000,
       unitCost: 1000,
+      ownCost: totalCost,
       totalCost,
       generalDiscountAmount: 0,
       itemDiscountAmount: 0,
