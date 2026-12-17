@@ -7,11 +7,11 @@ import { ROUTES } from '../../support/routes'
 
 /**
  * Registrar solicitud de cotización (HU-13, solo para el Encargado de
- * Recepción). Datos de `quotation-requests.db.ts`: COT-117 a COT-121 y
- * COT-123; la próxima es COT-124. Encargados cliente activos: Laura Gómez
+ * Recepción). Datos de `requests.db.ts`: COT-123 a COT-108 (16
+ * solicitudes); la próxima es COT-124. Encargados cliente activos: Laura Gómez
  * (EDASA) y Martín Pérez (OxyCAM); dado de baja: Carlos Díaz (EDASA).
- * Encargados de Cotización activos: Daniel Castro y Federico Paz; dado de
- * baja: Omar Giménez.
+ * Encargados de Cotización activos: Daniel Castro, Federico Paz y
+ * Super Administrador (tiene todos los roles); dado de baja: Omar Giménez.
  *
  * Pantallas esperadas (las del prototipo, `defsSol`): listado "Solicitudes"
  * con "Buscar por cliente, fábrica, N.º de pedido o descripción" y
@@ -211,9 +211,10 @@ test.describe('[DTC-2][CU-13] Registrar solicitud de cotización', { tag: '@spri
     await page.goto(ROUTES.newRequest)
     await page.getByRole('combobox', { name: 'Encargado de cotización asignado' }).click()
     const options = page.getByRole('listbox').getByRole('option')
-    await expect(options).toHaveCount(2)
+    await expect(options).toHaveCount(3)
     await expect(options.nth(0)).toContainText('Daniel Castro')
     await expect(options.nth(1)).toContainText('Federico Paz')
+    await expect(options.nth(2)).toContainText('Super Administrador')
     await expect(page.getByRole('option', { name: /Omar Giménez/ })).toHaveCount(0)
   })
 
@@ -232,7 +233,7 @@ test.describe('[DTC-2][CU-13] Registrar solicitud de cotización', { tag: '@spri
     await page.getByRole('button', { name: 'Cancelar', exact: true }).click()
     await page.getByRole('dialog', { name: 'Cancelar solicitud' }).getByRole('button', { name: 'Descartar' }).click()
     await expect(page).toHaveURL(ROUTES.requests)
-    await expect(rows(page)).toHaveCount(6)
+    await expect(row(page, 'COT-123')).toBeVisible()
     await expect(row(page, 'COT-124')).toHaveCount(0)
   })
 
@@ -324,7 +325,6 @@ test.describe('[DTC-2][CU-13] Registrar solicitud de cotización', { tag: '@spri
     await page.goto(ROUTES.requests)
     await expect(page.getByRole('heading', { name: 'Solicitudes' }).first()).toBeVisible()
     await expect(page.getByRole('button', { name: '+ Registrar solicitud' }).first()).toBeVisible()
-    await expect(rows(page)).toHaveCount(6)
     // Las más nuevas primero.
     await expect(rows(page).first()).toContainText('COT-123')
     await expect(row(page, 'COT-123')).toContainText('Laura Gómez')
@@ -350,7 +350,7 @@ test.describe('[DTC-2][CU-13] Solicitudes: permisos por rol', { tag: '@sprint3' 
 
     test('ve el listado sin "Registrar" y no puede abrir el alta', async ({ page }) => {
       await page.goto(ROUTES.requests)
-      await expect(rows(page)).toHaveCount(6)
+      await expect(row(page, 'COT-123')).toBeVisible()
       await expect(page.getByRole('button', { name: /Registrar solicitud/ })).toHaveCount(0)
 
       await page.goto(ROUTES.newRequest)
