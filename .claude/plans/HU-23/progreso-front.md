@@ -57,7 +57,7 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 ## Pendientes
 
 
-- Avisar (no es de esta HU): 4 E2E de HU-13 en `e2e/requests/quotation-requests` (líneas 210, 220, 323 y 351) ya fallan sin los cambios de HU-23: esperan 6 solicitudes y 2 encargados de cotización, y la semilla de `develop` tiene 12 y 3.
+- ✅ Resuelto en `fix/DTC-2-request-e2e-seed-frontend`: 4 E2E de HU-13 en `e2e/requests/quotation-requests` (líneas 210, 220, 323 y 351) ya fallan sin los cambios de HU-23: esperan 6 solicitudes y 2 encargados de cotización, y la semilla de `develop` tiene 12 y 3.
 
 ## Bitácora
 
@@ -79,3 +79,4 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-17 — Paso 8b hecho: pruebas-frontend.md con el spec en el árbol y la sección Sprint 4 (cotejada con los títulos de los 36 tests). Segunda vuelta del revisor-front.
 - 2026-12-17 — Paso 8: segunda vuelta del revisor-front, "lista para cerrar". Verificación rápida con los E2E de la feature en verde.
 - 2026-12-17 — Paso 9: HU cerrada. tests-front.md con conteo real (70 filas: 36 E2E, 28 sin test, 6 ya cubiertos). Sigue, fuera de la HU, el arreglo de los 4 E2E de HU-13 (decisión del desarrollador).
+- 2026-12-17 — Pendiente resuelto: los 4 E2E de HU-13 se arreglaron en `fix/DTC-2-request-e2e-seed-frontend` (ver la bitácora de HU-13). Suite completa 292/292.
