@@ -1,8 +1,13 @@
 import { http } from '@/shared/api/http'
+import { uploadToSignedUrl } from '@/shared/api/signedUpload'
 import type {
   CommercialConditionsInput,
   ItemCreate,
   ItemUpdate,
+  PurchaseOrderCreate,
+  PurchaseOrderDocument,
+  PurchaseOrderDocumentInput,
+  PurchaseOrderUploadTicket,
   Quotation,
   QuotationCreate,
   QuotationUpdate,
@@ -64,5 +69,41 @@ export async function deleteItem(id: number, itemId: number): Promise<void> {
 /** Emite un borrador: pasa a Cotizado (CU-14, pasos 13 a 15). */
 export async function issueQuotation(id: number): Promise<Quotation> {
   const { data } = await http.post<Quotation>(`${QUOTATIONS}/${id}/issue`)
+  return data
+}
+
+/**
+ * Primer paso de la subida del documento de la orden de compra (§3.16):
+ * registra el archivo y devuelve la URL firmada. Rechaza un formato o un
+ * tamaño no admitidos con `400`, y una cotización que no admite la orden con `409`.
+ */
+export async function requestPurchaseOrderDocumentUpload(
+  id: number,
+  input: PurchaseOrderDocumentInput,
+): Promise<PurchaseOrderUploadTicket> {
+  const { data } = await http.post<PurchaseOrderUploadTicket>(`${QUOTATIONS}/${id}/purchase-order-documents`, input)
+  return data
+}
+
+/** Segundo paso: el contenido va directo a la URL firmada. */
+export async function uploadPurchaseOrderDocumentContent(ticket: PurchaseOrderUploadTicket, file: Blob): Promise<void> {
+  await uploadToSignedUrl(ticket.upload, file)
+}
+
+/** Último paso: confirma que el contenido ya está subido. */
+export async function confirmPurchaseOrderDocument(id: number, fileId: string): Promise<PurchaseOrderDocument> {
+  const { data } = await http.post<PurchaseOrderDocument>(
+    `${QUOTATIONS}/${id}/purchase-order-documents/${fileId}/confirm`,
+  )
+  return data
+}
+
+/**
+ * Registra la orden de compra (CU-23): adjudica los ítems, crea una orden de
+ * trabajo por cada uno y pasa la cotización a Adjudicado o Adjudicado parcial.
+ * Responde la cotización completa.
+ */
+export async function registerPurchaseOrder(id: number, input: PurchaseOrderCreate): Promise<Quotation> {
+  const { data } = await http.post<Quotation>(`${QUOTATIONS}/${id}/purchase-order`, input)
   return data
 }

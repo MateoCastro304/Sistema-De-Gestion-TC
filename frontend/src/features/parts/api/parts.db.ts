@@ -9,8 +9,8 @@ import type { Part } from '@/features/quotations/types/quotation'
  * al recargar la página.
  *
  * Cambios respecto de la semilla del prototipo: la variante de P-450 rev. B
- * (HU-14.1, escenario 5) y las piezas de EDASA y de Metalúrgica Tecnovial de
- * los borradores de HU-14.3.
+ * (HU-14.1, escenario 5), las piezas de EDASA y de Metalúrgica Tecnovial de
+ * los borradores de HU-14.3 y las de Lácteos Sierras y Agro Pampa de HU-23.
  */
 
 export interface PartRow extends Part {
@@ -21,6 +21,8 @@ export interface PartRow extends Part {
 const OXY = '2'
 const EDA = '1'
 const MTV = '5'
+const AGP = '3'
+const LSI = '4'
 
 const part = (
   id: number,
@@ -44,11 +46,22 @@ export const PARTS = {
   // No está en el prototipo: una variante de P-450 rev. B, para que la
   // búsqueda devuelva la pieza y su variante juntas (escenario 5).
   p450BThreaded: part(10, OXY, 'P-450', 'B', 'Brida ciega 4" roscada', { variant: 'Con agujero roscado central' }),
+  // No están en el prototipo: piezas de las cotizaciones Cotizadas de HU-23,
+  // de fábricas sin otras piezas para no cambiar los conteos de HU-14.1.
+  lsi0001: part(11, LSI, null, null, 'Buje de envasadora', { internalCode: 'LSI-0001' }),
+  lsi0002: part(12, LSI, null, null, 'Eje de envasadora', { internalCode: 'LSI-0002' }),
+  lsi0003: part(13, LSI, null, null, 'Tapa de envasadora', { internalCode: 'LSI-0003' }),
+  agp0001: part(14, AGP, null, null, 'Reductor de cinta', { internalCode: 'AGP-0001' }),
+  agp0002: part(15, AGP, null, null, 'Eje de reductor', { internalCode: 'AGP-0002' }),
+  agp0003: part(16, AGP, null, null, 'Carcasa de reductor', { internalCode: 'AGP-0003' }),
+  // Con plano: una pieza sin plano de EDASA cambiaría el próximo código EDA-0001 (HU-14.1).
+  edaPl1201: part(17, EDA, 'EDA-PL-1201', null, 'Buje de transportador'),
+  edaPl1202: part(18, EDA, 'EDA-PL-1202', null, 'Eje de transportador'),
 } satisfies Record<string, PartRow>
 
 export const partsDb = {
   parts: Object.values(PARTS),
-  nextId: 11,
+  nextId: 19,
   /**
    * De qué pieza es cada archivo (`fileId` → `partId`), con la regla de
    * "Archivo y pieza" (§3.15): un archivo vinculado a un ítem pasa a ser de la

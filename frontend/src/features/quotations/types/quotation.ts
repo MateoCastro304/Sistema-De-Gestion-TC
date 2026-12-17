@@ -2,14 +2,14 @@ import type { ItemPart, Part } from '@/features/parts'
 import type { PersonName, QuotationRequestStatus, RequestDocument } from '@/features/requests'
 
 /**
- * Cotización (CU-14 Registrar), con la forma del contrato del Sprint 3
- * (§3.12 a §3.14). Los importes los calcula el backend: la pantalla los
- * muestra tal como llegan.
+ * Cotización (CU-14 Registrar), con la forma del contrato vigente (§3.12 a
+ * §3.14), y su orden de compra (CU-23, §3.16). Los importes los calcula el
+ * backend: la pantalla los muestra tal como llegan.
  */
 
 export type { PersonName }
 
-/** `QuotationStatus`. En este sprint solo se llega a `DRAFT` y `QUOTED`. */
+/** `QuotationStatus`. La orden de compra la lleva a `AWARDED` o `PARTIALLY_AWARDED` (CU-23). */
 export type QuotationStatus = 'DRAFT' | 'QUOTED' | 'EXPIRED' | 'AWARDED' | 'PARTIALLY_AWARDED'
 
 /** `Currency`: se elige al crearla y no cambia (RN28). */
@@ -110,6 +110,83 @@ export interface QuotationItem {
   grossTotalPrice: number
   unitPrice: number
   totalPrice: number
+  /** Componentes de un conjunto o una reparación (Sprint 4). Vacía en una pieza individual. */
+  components: QuotationComponent[]
+  /** `true` si la orden de compra lo incluyó, `false` si no; `null` antes de la orden (§3.16). */
+  awarded: boolean | null
+  /** "Precio pactado" por unidad: fijo desde la adjudicación (RN34). `null` si no está adjudicado. */
+  agreedUnitPrice: number | null
+  /** `agreedUnitPrice × quantity`. `null` si no está adjudicado. */
+  agreedTotalPrice: number | null
+  /** Su orden de trabajo; `null` si no está adjudicado. */
+  workOrder: WorkOrderSummary | null
+}
+
+/**
+ * Un componente de un conjunto (§3.13, Sprint 4), con los campos que viajan
+ * para los dos roles. El desglose de costos de cada componente es de HU-14.2.
+ */
+export interface QuotationComponent {
+  id: number
+  position: number
+  type: 'SINGLE_PART' | 'ASSEMBLY' | 'REPAIR'
+  part: ItemPart
+  description: string
+  /** "Cantidad por conjunto". */
+  quantityPerAssembly: number
+  /** "Cantidad efectiva": `quantityPerAssembly ×` la cantidad del que lo contiene (RN46). */
+  effectiveQuantity: number
+  documents: RequestDocument[]
+  components: QuotationComponent[]
+}
+
+/** `WorkOrderStatus` (§2). En el Sprint 4 una OT nace en uno de los dos primeros y no avanza. */
+export type WorkOrderStatus =
+  | 'PENDING_MATERIAL_PURCHASE'
+  | 'MATERIAL_ORDERED'
+  | 'PENDING_CONSTRUCTION'
+  | 'IN_CONSTRUCTION'
+  | 'FINISHED'
+  | 'DELIVERED'
+  | 'INVOICED'
+  | 'CANCELLED'
+
+/** La orden de trabajo de un ítem adjudicado, como viene en la cotización (§3.16). */
+export interface WorkOrderSummary {
+  id: number
+  /** `OT-0051` (D-113). */
+  code: string
+  status: WorkOrderStatus
+  delayed: boolean
+  /** "Entrega pactada", `AAAA-MM-DD`. */
+  agreedDeliveryDate: string
+}
+
+/** `PurchaseOrderType` (§2). */
+export type PurchaseOrderType = 'FORMAL' | 'INFORMAL'
+
+/** El documento de una orden de compra: recurso archivo con `type` `PURCHASE_ORDER`; un XLSX es `OTHER`. */
+export type PurchaseOrderDocument = Omit<RequestDocument, 'type' | 'category'> & {
+  type: 'PURCHASE_ORDER'
+  category: RequestDocument['category'] | 'OTHER'
+}
+
+/** La orden de compra de una cotización adjudicada (§3.16). */
+export interface PurchaseOrder {
+  type: PurchaseOrderType
+  /** El del cliente; `null` en una informal. */
+  number: string | null
+  /** Lo que se muestra como número: `number` en una formal, `OCI-COT-123-1` en una informal. */
+  reference: string
+  /** `AAAA-MM-DD`. */
+  date: string
+  document: PurchaseOrderDocument | null
+  /** "Observaciones": la justificación de los precios ajustados. */
+  notes: string | null
+  /** "Total pactado". */
+  totalAmount: number
+  registeredAt: string
+  registeredBy: PersonName
 }
 
 export interface CommercialConditions {
@@ -167,6 +244,40 @@ export interface Quotation {
   items: QuotationItem[]
   commercialConditions: CommercialConditions | null
   totals: QuotationTotals
+  /** Solo en `AWARDED` y `PARTIALLY_AWARDED` (§3.16); `null` en los demás estados. */
+  purchaseOrder: PurchaseOrder | null
+}
+
+/** Cuerpo de `POST /quotations/{quotationId}/purchase-order-documents` (§3.16). */
+export interface PurchaseOrderDocumentInput {
+  fileName: string
+  mimeType: string
+  sizeBytes: number
+}
+
+/** Respuesta del pedido de subida: el archivo y la URL firmada (§3.15). */
+export interface PurchaseOrderUploadTicket {
+  file: PurchaseOrderDocument
+  upload: {
+    method: 'PUT'
+    url: string
+    headers: Record<string, string>
+    expiresAt: string
+  }
+}
+
+/** Cuerpo de `POST /quotations/{quotationId}/purchase-order` (§3.16). */
+export interface PurchaseOrderCreate {
+  type: PurchaseOrderType
+  /** Obligatorio en `FORMAL`; `null` en `INFORMAL` (D-111). */
+  number: string | null
+  date: string
+  /** Obligatorio en `FORMAL`; opcional en `INFORMAL`. */
+  documentId: string | null
+  /** Obligatorias si algún precio pactado difiere del cotizado. */
+  notes: string | null
+  /** Los ítems adjudicados, al menos uno. */
+  items: { itemId: number; agreedUnitPrice: number }[]
 }
 
 /** Cuerpo de `POST /quotations`. */

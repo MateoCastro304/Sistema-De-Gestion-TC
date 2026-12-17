@@ -15,7 +15,17 @@ import {
   type PartRow,
 } from '@/features/parts/api/parts.db'
 import { findRequestRow } from '@/features/requests/api/requests.db'
-import type { CommercialConditionsInput, Discount, Part, QuotationCreate, QuotationUpdate } from '../types/quotation'
+import type {
+  CommercialConditionsInput,
+  Discount,
+  Part,
+  PurchaseOrderCreate,
+  PurchaseOrderDocument,
+  PurchaseOrderDocumentInput,
+  PurchaseOrderUploadTicket,
+  QuotationCreate,
+  QuotationUpdate,
+} from '../types/quotation'
 import {
   addBusinessDays,
   findQuotationRow,
@@ -24,6 +34,8 @@ import {
   partInUse,
   quotationCode,
   quotationsDb,
+  quotedUnitPrice,
+  registerPurchaseOrder,
   requestStatus,
   todayInCordoba,
   toQuotation,
@@ -35,7 +47,9 @@ import {
  * MSW handlers de cotizaciones (CU-14 Registrar), según el contrato del
  * Sprint 3 (§3.12): crear, ver, modificar los datos generales, eliminar un
  * borrador y emitirlo. Las condiciones comerciales (CU-14.3, §3.14) y el alta,
- * la modificación y la baja de ítems (CU-14.1, §3.13). El listado
+ * la modificación y la baja de ítems (CU-14.1, §3.13). La orden de compra
+ * (CU-23, §3.16): pedido de subida del documento, su `PUT` al almacenamiento,
+ * la confirmación y el registro, solo para el `ERP`. El listado
  * (`GET /quotations`) y los responsables son de HU-15.
  *
  * Lectura: `ERP` o `EC`. Escritura: `EC`, sobre cualquier borrador, sea o no
@@ -765,6 +779,12 @@ const itemHandlers = [
         spareParts: lists.spareParts.length,
       },
       discount: null,
+      // La carga de conjuntos y reparaciones es de HU-14.2.
+      type: 'SINGLE_PART',
+      components: [],
+      awarded: null,
+      agreedUnitPrice: null,
+      workOrder: null,
     }
     row.items.push(it)
     linkDocuments(row, it)
@@ -869,8 +889,289 @@ function paintingBody(it: ItemRow): Body {
   return { paintType, supplierId: paintSupplier.id, liters, pricePerLiter, hoursPerUnit, hourlyRate }
 }
 
+// ── Orden de compra (CU-23, §3.16) ─────────────────────────────────────
+
+const PURCHASE_ORDER_ROLES = MODULE_ROLES.purchaseOrders
+
+/** Host ficticio de las URLs firmadas de subida (el mismo que usa la solicitud). */
+const MOCK_STORAGE = 'https://mock-storage.local'
+
+/**
+ * Sólo para los tests E2E (HU-23, escenario 22): con esta clave en
+ * `localStorage`, `POST …/purchase-order` responde `500`, como si fallara el
+ * registro de la orden, las OT o el cambio de estado. No cambia nada.
+ */
+export const MOCK_PURCHASE_ORDER_FAILURE_KEY = 'castro-mock-purchase-order-failure'
+
+const PURCHASE_ORDER_EXTENSIONS = ['pdf', 'xlsx', 'jpg', 'jpeg', 'png']
+const MAX_DOCUMENT_BYTES = 50 * 1024 * 1024
+const MAX_PURCHASE_ORDER_NUMBER = 60
+const MAX_PURCHASE_ORDER_NOTES = 1000
+
+/** Mensajes del contrato (§3.16). Los marcados "(mock)" no están en el contrato (duda 7 del analista). */
+const PO_MESSAGES = {
+  numberMissing: 'Ingresá el número de la orden de compra',
+  numberOnInformal: 'Una orden de compra informal no lleva número: se identifica con su referencia interna',
+  documentMissing: 'Adjuntá el documento de la orden de compra',
+  documentInvalid: 'El documento no se subió o no es de esta cotización: adjuntalo de nuevo',
+  dateMissing: 'Ingresá la fecha de la orden de compra',
+  itemsMissing: 'Tiene que adjudicarse al menos un ítem',
+  itemInvalid: 'El ítem no es de esta cotización',
+  priceInvalid: 'Tiene que ser un número mayor a 0 (hasta dos decimales)',
+  notesMissing: 'Ajustaste un precio: las observaciones son obligatorias para justificarlo',
+  notQuoted: 'La cotización no está en Cotizado: no admite una orden de compra.',
+  generic: 'Los datos enviados no son válidos.', // (mock)
+  fileNameMissing: 'Ingresá el nombre del archivo', // (mock, como la solicitud)
+  mimeTypeMissing: 'Ingresá el tipo del archivo', // (mock, como la solicitud)
+  sizeMissing: 'Ingresá el tamaño del archivo', // (mock, como la solicitud)
+}
+
+/** `AAAA-MM-DD` → `dd/mm/aaaa`, como lo escriben los mensajes del contrato. */
+const ddmmyyyy = (date: string) => date.split('-').reverse().join('/')
+
+/** Megabytes con un decimal y coma: "62,4". */
+const megabytes = (bytes: number) => (bytes / (1024 * 1024)).toFixed(1).replace('.', ',')
+
+const extensionOfName = (fileName: string) => (fileName.includes('.') ? fileName.split('.').pop()!.toLowerCase() : '')
+
+const isIsoDate = (value: unknown): value is string => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value)
+}
+
+/** Documentos pedidos con `POST …/purchase-order-documents`, por id, hasta que una orden los usa. */
+const purchaseOrderUploads = new Map<
+  string,
+  { quotationId: number; file: PurchaseOrderDocument; uploadedBytes: number | null; confirmed: boolean }
+>()
+
+/** Sesión del ERP, id de la ruta y que la cotización exista. */
+function findForPurchaseOrder(request: Request, rawId: unknown): QuotationRow | Response {
+  const caller = authorize(request, PURCHASE_ORDER_ROLES)
+  if (caller instanceof Response) return caller
+  const id = readId(request, rawId)
+  if (id instanceof Response) return id
+  return findQuotationRow(id) ?? notFound(request)
+}
+
+/** `409` si la cotización no admite la orden: no está Cotizada, o su oferta ya venció (D-117). */
+function notAwardable(request: Request, row: QuotationRow): Response | null {
+  if (row.status !== 'QUOTED') return apiError(request, 409, PO_MESSAGES.notQuoted, { code: 'QUOTATION_NOT_QUOTED' })
+  if (row.expiresAt && row.expiresAt < todayInCordoba()) {
+    return apiError(
+      request,
+      409,
+      `La oferta de ${quotationCode(row)} venció el ${ddmmyyyy(row.expiresAt)} y no puede adjudicarse. Si el cliente sigue interesado, el Encargado de Cotización puede recotizarla.`,
+      { code: 'QUOTATION_EXPIRED' },
+    )
+  }
+  return null
+}
+
+function validateDocumentRequest(body: Partial<PurchaseOrderDocumentInput>): FieldError[] {
+  const fileName = typeof body.fileName === 'string' ? body.fileName.trim() : ''
+  if (!fileName) return [{ field: 'fileName', message: PO_MESSAGES.fileNameMissing }]
+  if (typeof body.mimeType !== 'string' || !body.mimeType.trim()) {
+    return [{ field: 'mimeType', message: PO_MESSAGES.mimeTypeMissing }]
+  }
+  if (typeof body.sizeBytes !== 'number') return [{ field: 'sizeBytes', message: PO_MESSAGES.sizeMissing }]
+  if (fileName.length > 255) return [{ field: 'fileName', message: PO_MESSAGES.generic }]
+  if (!PURCHASE_ORDER_EXTENSIONS.includes(extensionOfName(fileName))) {
+    return [{ field: 'fileName', message: `«${fileName}» no es un formato admitido: subí un PDF, XLSX, JPG o PNG.` }]
+  }
+  if (body.sizeBytes <= 0) return [{ field: 'sizeBytes', message: PO_MESSAGES.generic }]
+  if (body.sizeBytes > MAX_DOCUMENT_BYTES) {
+    return [{ field: 'sizeBytes', message: `«${fileName}» pesa ${megabytes(body.sizeBytes)} MB: el máximo es 50 MB.` }]
+  }
+  return []
+}
+
+/** Lo que se valida sin mirar la cotización (§3.16, `400`). */
+function validatePurchaseOrderBody(body: Partial<PurchaseOrderCreate>): FieldError[] {
+  const errors: FieldError[] = []
+  const formal = body.type === 'FORMAL'
+  if (body.type !== 'FORMAL' && body.type !== 'INFORMAL') errors.push({ field: 'type', message: PO_MESSAGES.generic })
+
+  const number = typeof body.number === 'string' ? body.number.trim() : body.number
+  if (formal && !number) errors.push({ field: 'number', message: PO_MESSAGES.numberMissing })
+  else if (body.type === 'INFORMAL' && number) errors.push({ field: 'number', message: PO_MESSAGES.numberOnInformal })
+  else if (typeof number === 'string' && number.length > MAX_PURCHASE_ORDER_NUMBER) {
+    errors.push({ field: 'number', message: PO_MESSAGES.generic })
+  }
+
+  if (isMissing(body.date)) errors.push({ field: 'date', message: PO_MESSAGES.dateMissing })
+  else if (!isIsoDate(body.date)) errors.push({ field: 'date', message: PO_MESSAGES.generic })
+
+  if (formal && isMissing(body.documentId)) errors.push({ field: 'documentId', message: PO_MESSAGES.documentMissing })
+
+  if (typeof body.notes === 'string' && body.notes.trim().length > MAX_PURCHASE_ORDER_NOTES) {
+    errors.push({ field: 'notes', message: PO_MESSAGES.generic })
+  }
+
+  if (!Array.isArray(body.items)) errors.push({ field: 'items', message: PO_MESSAGES.generic })
+  else if (body.items.length === 0) errors.push({ field: 'items', message: PO_MESSAGES.itemsMissing })
+  else {
+    body.items.forEach((it, index) => {
+      // Mayor a 0 y con hasta dos decimales (escenario 11).
+      if (!isValidRate(it.agreedUnitPrice)) {
+        errors.push({ field: `items[${index}].agreedUnitPrice`, message: PO_MESSAGES.priceInvalid })
+      }
+    })
+  }
+  return errors
+}
+
+/** Lo que se valida contra la cotización: fecha, ítems, documento y observaciones. */
+function validatePurchaseOrderAgainst(body: PurchaseOrderCreate, row: QuotationRow): FieldError[] {
+  const errors: FieldError[] = []
+  const quotedAt = row.quotedAt ?? ''
+  if (body.date < quotedAt || body.date > todayInCordoba()) {
+    errors.push({
+      field: 'date',
+      message: `La fecha es inválida: tiene que estar entre el ${ddmmyyyy(quotedAt)} (emisión de la cotización) y hoy`,
+    })
+  }
+
+  // Solo ítems de primer nivel de esta cotización, sin repetir (escenario 6). El error va en la repetición.
+  const seen = new Set<number>()
+  let adjusted = false
+  body.items.forEach(({ itemId, agreedUnitPrice }, index) => {
+    const it = row.items.find((candidate) => candidate.id === itemId)
+    if (!it || seen.has(itemId)) {
+      errors.push({ field: `items[${index}].itemId`, message: PO_MESSAGES.itemInvalid })
+    } else if (agreedUnitPrice !== quotedUnitPrice(row, it)) {
+      adjusted = true
+    }
+    seen.add(itemId)
+  })
+
+  if (body.documentId) {
+    const upload = purchaseOrderUploads.get(body.documentId)
+    if (!upload || upload.quotationId !== row.id || !upload.confirmed) {
+      errors.push({ field: 'documentId', message: PO_MESSAGES.documentInvalid })
+    }
+  }
+
+  if (adjusted && blank(body.notes)) errors.push({ field: 'notes', message: PO_MESSAGES.notesMissing })
+  return errors
+}
+
+const purchaseOrderHandlers = [
+  http.post('/api/quotations/:quotationId/purchase-order-documents', async ({ request, params }) => {
+    const row = findForPurchaseOrder(request, params.quotationId)
+    if (row instanceof Response) return row
+
+    const body = (await request.json()) as Partial<PurchaseOrderDocumentInput>
+    const errors = validateDocumentRequest(body)
+    if (errors.length > 0) return validationError(request, errors)
+    const conflict = notAwardable(request, row)
+    if (conflict) return conflict
+
+    const fileName = (body.fileName as string).trim()
+    const extension = extensionOfName(fileName)
+    const file: PurchaseOrderDocument = {
+      id: crypto.randomUUID(),
+      type: 'PURCHASE_ORDER',
+      category: extension === 'pdf' ? 'TWO_D' : extension === 'xlsx' ? 'OTHER' : 'IMAGE',
+      fileName,
+      extension,
+      sizeBytes: body.sizeBytes as number,
+      status: 'PROCESSING',
+      thumbnailUrl: null,
+      hasPrintable: false,
+      partId: null,
+    }
+    purchaseOrderUploads.set(file.id, { quotationId: row.id, file, uploadedBytes: null, confirmed: false })
+    const ticket: PurchaseOrderUploadTicket = {
+      file,
+      upload: {
+        method: 'PUT',
+        url: `${MOCK_STORAGE}/purchase-orders/${file.id}/original`,
+        headers: { 'Content-Type': (body.mimeType as string).trim() },
+        expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+      },
+    }
+    return HttpResponse.json(ticket, { status: 201 })
+  }),
+
+  // El almacenamiento: recibe el original con la URL firmada (sin sesión).
+  http.put(`${MOCK_STORAGE}/purchase-orders/:fileId/original`, async ({ request, params }) => {
+    const upload = purchaseOrderUploads.get(String(params.fileId))
+    if (!upload) return new HttpResponse(null, { status: 403 })
+    upload.uploadedBytes = (await request.arrayBuffer()).byteLength
+    return new HttpResponse(null, { status: 200 })
+  }),
+
+  // Confirmar dos veces responde el estado actual. Un XLSX no tiene vista previa.
+  http.post('/api/quotations/:quotationId/purchase-order-documents/:fileId/confirm', ({ request, params }) => {
+    const row = findForPurchaseOrder(request, params.quotationId)
+    if (row instanceof Response) return row
+
+    const fileId = String(params.fileId)
+    const upload = purchaseOrderUploads.get(fileId)
+    if (!upload || upload.quotationId !== row.id) {
+      return apiError(request, 404, 'No encontramos el archivo.', { code: 'FILE_NOT_FOUND' })
+    }
+    if (upload.confirmed) return HttpResponse.json(upload.file)
+    if (upload.uploadedBytes === null) {
+      return apiError(request, 409, 'El archivo todavía no se subió.', { code: 'FILE_NOT_UPLOADED' })
+    }
+    if (upload.uploadedBytes !== upload.file.sizeBytes || upload.uploadedBytes > MAX_DOCUMENT_BYTES) {
+      purchaseOrderUploads.delete(fileId)
+      return apiError(request, 422, 'El archivo subido no tiene el tamaño declarado.', { code: 'FILE_SIZE_MISMATCH' })
+    }
+    upload.confirmed = true
+    if (upload.file.extension === 'xlsx') upload.file.status = 'NO_PREVIEW'
+    return HttpResponse.json(upload.file)
+  }),
+
+  // El contrato no fija qué error gana si coinciden varios (duda 10 del
+  // analista): el mock valida el cuerpo, después que la cotización exista, lo
+  // que depende de ella (fecha, ítems, documento, observaciones) y al final
+  // que admita la orden (`409`).
+  http.post('/api/quotations/:quotationId/purchase-order', async ({ request, params }) => {
+    const caller = authorize(request, PURCHASE_ORDER_ROLES)
+    if (caller instanceof Response) return caller
+    const id = readId(request, params.quotationId)
+    if (id instanceof Response) return id
+
+    const body = (await request.json()) as Partial<PurchaseOrderCreate>
+    const errors = validatePurchaseOrderBody(body)
+    if (errors.length > 0) return validationError(request, errors)
+
+    const row = findQuotationRow(id)
+    if (!row) return notFound(request)
+    const valid = body as PurchaseOrderCreate
+    const rowErrors = validatePurchaseOrderAgainst(valid, row)
+    if (rowErrors.length > 0) return validationError(request, rowErrors)
+    const conflict = notAwardable(request, row)
+    if (conflict) return conflict
+
+    // Escenario 22: la transacción falla y no cambia nada.
+    if (localStorage.getItem(MOCK_PURCHASE_ORDER_FAILURE_KEY) !== null) {
+      return apiError(request, 500, 'Ocurrió un error inesperado.', { code: 'INTERNAL_SERVER_ERROR' })
+    }
+
+    const document = valid.documentId ? purchaseOrderUploads.get(valid.documentId)!.file : null
+    if (valid.documentId) purchaseOrderUploads.delete(valid.documentId)
+    registerPurchaseOrder(row, {
+      type: valid.type,
+      number: valid.type === 'FORMAL' ? (valid.number as string).trim() : null,
+      date: valid.date,
+      document,
+      notes: cleanNotes(valid.notes),
+      items: valid.items,
+      userId: caller.userId,
+      registeredAt: new Date().toISOString(),
+    })
+    return HttpResponse.json(toQuotation(row, seesBreakdown(caller)), { status: 201 })
+  }),
+]
+
 export const quotationHandlers = [
   ...itemHandlers,
+  ...purchaseOrderHandlers,
   http.post('/api/quotations', async ({ request }) => {
     const caller = authorize(request, WRITE_ROLES)
     if (caller instanceof Response) return caller
@@ -905,6 +1206,7 @@ export const quotationHandlers = [
       expiresAt: null,
       items: [],
       commercialConditions: null,
+      purchaseOrder: null,
     }
     quotationsDb.quotations.push(row)
     return HttpResponse.json(toQuotation(row, true), { status: 201 })

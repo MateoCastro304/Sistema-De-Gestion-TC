@@ -79,7 +79,7 @@ Los roles del sistema son **exactamente seis**, los del enumerado `Role` del con
 | Código | Rol                       | Qué opera                                                        |
 | ------ | ------------------------- | ---------------------------------------------------------------- |
 | `JT`   | Jefe de Taller            | Todavía ningún módulo                                            |
-| `ERP`  | Encargado de Recepción    | Encargados, fábricas y rubros                                    |
+| `ERP`  | Encargado de Recepción    | Encargados, fábricas y rubros, y registrar la orden de compra de una cotización (módulo `purchaseOrders`) |
 | `EC`   | Encargado de Cotización   | Lo del Administrativo Técnico (lo hereda, D-12) y cotizar (`/cotizar`, módulo `quoting`) |
 | `ER`   | Encargado de Reportes     | Todavía ningún módulo                                            |
 | `AT`   | Administrativo Técnico    | Proveedores, materiales y tipos de proceso                       |
@@ -150,9 +150,10 @@ Para sumar un catálogo nuevo a un panel, alcanza con agregar una entrada en `it
 | `/catalogos/materiales`                | `MaterialsPage` (el alta es una ventana del listado, sin ruta propia) |
 | `/catalogos/tipos-de-proceso`          | `ProcessTypesPage`, `nuevo`, `:id` |
 | `/cotizar`                             | `:requestId` → `NewQuotationPage` (datos generales de una cotización nueva), `borrador/:id` → `QuotationDraftPage` (carga del borrador), `borrador/:id/condiciones` → `CommercialConditionsPage` (condiciones comerciales; se entra con "Cargar/Editar condiciones" del borrador), `borrador/:id/items/nuevo` y `borrador/:id/items/:itemId` → `ItemPage` (alta y modificación de un ítem; se entra con "+ Agregar ítem" y con el lápiz de la fila). Solo `EC`. Sin entrada en el menú: se llega desde la solicitud (HU-13) y desde el detalle de la cotización (HU-15) |
+| `/cotizaciones/:id/orden-de-compra`   | `PurchaseOrderPage` (registrar la orden de compra, CU-23). Solo `ERP` (módulo `purchaseOrders`). Al terminar vuelve al detalle `/cotizaciones/:id`, que es de HU-15; su miga de pan es la de la cotización (Cotizaciones / Cotizaciones / "COT-x · Orden de compra") |
 | `*`                                    | `NotFoundPage` (sin foto, el texto centrado) |
 
-Salvo `/ingresar`, todas cuelgan de un único `AppLayout`, así el menú no se vuelve a crear al cambiar de sección. Los guards de `app/router/guards.tsx` las protegen: sin sesión llevan al ingreso (`RequireSession`) y una pantalla que no permiten los roles muestra "Acceso denegado" (`RequireAccess`, con `canOpen()` de `catalogs/panels`). Cómo funciona la sesión está en [`src/features/auth/README.md`](../../frontend/src/features/auth/README.md).
+Salvo `/ingresar`, todas cuelgan de un único `AppLayout`, así el menú no se vuelve a crear al cambiar de sección. Los guards de `app/router/guards.tsx` las protegen: sin sesión llevan al ingreso (`RequireSession`) y una pantalla que no permiten los roles muestra "Acceso denegado" (`RequireAccess`, con `canOpen()` de `catalogs/panels`). `canOpen()` busca la URL en `MODULE_PATHS`, de la más específica a la más general; un segmento `:id` de esas URLs coincide con cualquier valor (por ejemplo, `/cotizaciones/:id/orden-de-compra` es del módulo `purchaseOrders` y va antes que `/cotizaciones`). Cómo funciona la sesión está en [`src/features/auth/README.md`](../../frontend/src/features/auth/README.md).
 
 Las URLs que usan los tests están en `frontend/e2e/support/routes.ts` (ver [pruebas-frontend.md](../testing/pruebas-frontend.md)): una ruta nueva se agrega ahí y en el router.
 

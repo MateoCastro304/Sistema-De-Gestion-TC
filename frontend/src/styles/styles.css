@@ -2450,3 +2450,16 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 @media (max-width: 720px) {
   .file-viewer__footer .btn { flex: 1 1 auto; }
 }
+
+/* Orden de compra (CU-23), como el prototipo V4.0: los ítems sin tildar se
+   apagan menos el casillero (celda por celda: `Table` no pinta clases por fila), y el campo de archivo queda adentro del botón
+   "Adjuntar documento" (sigue en el orden de tabulación). */
+.oc-items__cell--off { opacity: .5; }
+.oc-items .quotation-item__total { white-space: nowrap; }
+.oc-price { min-width: 150px; }
+.oc-price .form-field { gap: 4px; }
+.oc-items .table__td, .oc-items .table__th { padding-left: 14px; padding-right: 14px; }
+.oc-items .quotation-item { min-width: 190px; }
+.oc-file { position: relative; align-self: flex-start; cursor: pointer; }
+.oc-file__input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.issue-summary + .form-notice { margin-top: 18px; }

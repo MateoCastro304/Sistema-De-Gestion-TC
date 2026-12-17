@@ -29,7 +29,13 @@ import { UsersPage, NewUserPage, UserDetailPage } from '@/features/catalogs/user
 import { CategoriesPage } from '@/features/catalogs/categories'
 import { PanelPage } from '@/features/catalogs/panels'
 import { QuotationRequestsPage, NewQuotationRequestPage } from '@/features/requests'
-import { CommercialConditionsPage, ItemPage, NewQuotationPage, QuotationDraftPage } from '@/features/quotations'
+import {
+  CommercialConditionsPage,
+  ItemPage,
+  NewQuotationPage,
+  PurchaseOrderPage,
+  QuotationDraftPage,
+} from '@/features/quotations'
 
 export const router = createBrowserRouter([
   // Ingreso (CU-53): fuera del layout, sin menú.
@@ -147,6 +153,13 @@ export const router = createBrowserRouter([
                       { path: 'borrador/:id/items/:itemId', element: <ItemPage /> },
                       { path: ':requestId', element: <NewQuotationPage /> },
                     ],
+                  },
+                  {
+                    // Registrar la orden de compra de una cotización (CU-23, DTC-10). Solo el ERP
+                    // (módulo `purchaseOrders`). El detalle /cotizaciones/:id, adonde vuelve al
+                    // terminar, es de HU-15: hasta entonces responde "no existe".
+                    path: '/cotizaciones/:id/orden-de-compra',
+                    element: <PurchaseOrderPage />,
                   },
                   // Cualquier otra URL.
                   { path: '*', element: <NotFoundPage /> },

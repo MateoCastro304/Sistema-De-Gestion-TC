@@ -4,7 +4,8 @@ import type { DocumentType, FileCategory, PersonName, QuotationRequest, RequestD
 
 /**
  * Tabla de solicitudes de cotización del mock (semilla del prototipo,
- * `semilla().sol`: COT-114 a COT-123, más COT-112 y COT-113 para HU-14.3). La lee también el mock de
+ * `semilla().sol`: COT-114 a COT-123, más COT-112 y COT-113 para HU-14.3 y COT-108 a COT-111 para
+ * HU-23). La lee también el mock de
  * cotizaciones: la cotización muestra su solicitud y le asigna el número de
  * orden.
  *
@@ -205,6 +206,24 @@ export const requestsDb = {
     request(112, '2026-11-03', MANAGERS.gustavo, FACTORIES.tecnovial, '',
       'Separadores mecanizados para el chasis de una zaranda.',
       [], '08:50', FPAZ, 1),
+    // No están en el prototipo: cotizaciones Cotizadas para registrar la orden
+    // de compra (HU-23), sin tocar las que usan los tests de otras historias.
+    // COT-111: una sola cotización, con los ítems del escenario 1.
+    request(111, '2026-11-02', MANAGERS.sofia, FACTORIES.edasa, '4485',
+      'Eje y separadores para el transportador de cajas.',
+      [], '10:30', DCASTRO, 1),
+    // COT-110: dos cotizaciones Cotizadas (escenarios 5 y 19).
+    request(110, '2026-10-30', MANAGERS.valeria, FACTORIES.lacteos, 'LS-2271',
+      'Tres repuestos para la envasadora: buje, eje y tapa.',
+      [], '11:45', DCASTRO, 2),
+    // COT-109: un conjunto con dos componentes (escenario 6).
+    request(109, '2026-10-29', MANAGERS.ricardo, FACTORIES.agroPampa, '',
+      'Reductor completo para la cinta de la tolva.',
+      [], '09:05', FPAZ, 1),
+    // COT-108: la oferta vence hoy (contrato §3.16, "Cuándo se admite").
+    request(108, '2026-10-28', MANAGERS.gustavo, FACTORIES.tecnovial, '',
+      'Platinas de anclaje para la base de una zaranda.',
+      [], '16:10', FPAZ, 1),
   ] as RequestRow[],
 }
 

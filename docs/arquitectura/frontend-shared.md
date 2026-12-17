@@ -27,6 +27,7 @@ shared/
 | Saber qué tipo de error devolvió la API                      | `isApiError()` + `error.isConflict`, `isNotFound`, etc. | `@/shared/api/ApiError` |
 | Tipar una respuesta paginada `{ items, total, page, limit }` | `Page<T>`                             | `@/shared/api/pagination`               |
 | El tamaño de página por defecto (20)                         | `DEFAULT_PAGE_SIZE`                   | `@/shared/api/pagination`               |
+| Subir el contenido de un archivo a la URL firmada que dio la API | `uploadToSignedUrl()`, `SignedUpload` | `@/shared/api/signedUpload`             |
 | Paginar en el navegador una lista que ya tenés entera        | `usePagedList()`                      | `@/shared/hooks/usePagedList`           |
 | Los controles de página debajo de una tabla                  | `<Pagination />`                      | `@/shared/components/ui`                |
 | Un listado                                                   | `<Table />` (`variant="cards"` en el rediseño) | `@/shared/components/ui`       |
@@ -145,6 +146,15 @@ Es el cliente de React Query de toda la app (lo monta `app/providers/QueryProvid
     100,
   )
   ```
+
+### Subida a una URL firmada (`shared/api/signedUpload.ts`)
+
+Los archivos se suben en tres pasos (contrato vigente, §3.15 y §3.16): la feature pide la subida a la API, sube el contenido a la URL firmada que le devolvió y lo confirma. El segundo paso es igual para todos:
+
+- `SignedUpload`: el `upload` de la respuesta (`method`, `url`, `headers`, `expiresAt`).
+- `uploadToSignedUrl(upload, file)`: hace el `PUT` con los headers que dio la API, sin cookies ni `Authorization` (es una URL absoluta) y sin el límite de 15 s de `http`, porque un archivo de 50 MB tarda más.
+
+Lo usan la documentación de la solicitud y el documento de la orden de compra.
 
 ---
 

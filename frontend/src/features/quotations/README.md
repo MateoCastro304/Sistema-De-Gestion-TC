@@ -1,4 +1,4 @@
-# Cotizaciones: registrar cotización (DTC-1 · CU-14), ítems (DTC-228 · CU-14.1) y condiciones comerciales (DTC-229 · CU-14.3)
+# Cotizaciones: registrar cotización (DTC-1 · CU-14), ítems (DTC-228 · CU-14.1), condiciones comerciales (DTC-229 · CU-14.3) y orden de compra (DTC-10 · CU-23)
 
 El Encargado de Cotización (`EC`) arma una cotización a partir de una solicitud: carga los datos generales, la deja en Borrador, la retoma las veces que haga falta y la emite. La fuente de verdad es el contrato vigente (`docs/api-contract/API_CONTRACT_SPRINT_<n>.md` con el `<n>` más alto), en la sección de cotizaciones. Sobre el borrador se cargan los ítems (HU-14.1): cada uno con su pieza, material, procesos, pintura y repuestos, en una carga guiada por pasos. También las condiciones comerciales (HU-14.3): condición de pago, descuento general, descuentos por ítem y seña. El listado y el detalle de solo lectura con "Retomar" (HU-15) son de otra historia.
 
@@ -13,6 +13,8 @@ Rutas, solo para `EC` (módulo `quoting` de `MODULE_ROLES`). No tienen entrada e
 | `/cotizar/borrador/:id/condiciones` | `CommercialConditionsPage`: las condiciones comerciales del borrador. Sin borrador con ítems, vuelve a la cotización |
 
 "Cancelar", "Salir" y "Eliminar borrador" vuelven al detalle de la solicitud, `/solicitudes/:id`, que es de HU-13.
+
+La orden de compra (HU-23) es del Encargado de Recepción (`ERP`, módulo `purchaseOrders`): `/cotizaciones/:id/orden-de-compra` → `PurchaseOrderPage`. Se llega desde el detalle de la cotización (HU-15) y vuelve a él, `/cotizaciones/:id`; mientras tanto, por URL.
 
 ## Datos generales (CU-14, pasos 1 a 7)
 
@@ -66,6 +68,22 @@ La carga sigue el prototipo 3.2: una sola pantalla con la barra de pasos, la tar
 | Cancelar | Sin cambios vuelve al borrador; con cambios, "Salir sin guardar" ("Seguir acá" / "Salir sin guardar") | `CommercialConditionsPage.tsx` |
 | Rechazos | Un `400` va a su campo (`itemDiscounts[i]` es el i-ésimo descuento enviado); `409` y `422` como aviso | `toFormField` en el schema, `utils/errorMessages.ts` |
 
+## Orden de compra (CU-23)
+
+La pantalla sigue el prototipo V4.0 (`oc`): las tarjetas "Orden de compra" e "Ítems a adjudicar" y el costado "Resumen".
+
+| Qué | Cómo | Dónde |
+| --- | --- | --- |
+| Entrada | Solo una cotización en Cotizado: si no, vuelve a su detalle. Si su vencimiento ya pasó (aunque el control diario no la marcó), "La cotización está vencida" y "Entendido" vuelve al detalle | `pages/PurchaseOrderPage.tsx`, `components/ExpiredQuotationModal.tsx`, `utils/purchaseOrder.ts` |
+| Orden | Formal (número y documento obligatorios) o informal (sin número, con la referencia `OCI-COT-x` y el documento opcional); fecha de hoy propuesta, entre la emisión y hoy | `components/PurchaseOrderFields.tsx` |
+| Documento | Se sube apenas se elige, en los tres pasos del contrato (`uploadToSignedUrl` de `shared/api`); un formato o un tamaño no admitidos se avisan en el campo y lo demás queda cargado. "Quitar" lo saca | `PurchaseOrderFields.tsx`, `api/quotations.queries.ts` (`useUploadPurchaseOrderDocument`) |
+| Ítems | Los de primer nivel, todos tildados, con el precio pactado precargado con el cotizado; un conjunto dice cuántos componentes lleva. Total y entrega pactada (fecha de la orden + plazo en días hábiles) por ítem; el ítem sin tildar se apaga | `components/PurchaseOrderItems.tsx` |
+| Observaciones | Obligatorias si un precio pactado difiere del cotizado, con la nota de que el ajuste no cambia la cotización | `PurchaseOrderItems.tsx`, `schemas/purchase-order.schema.ts` |
+| Validación | Los mensajes de `validarOC` y del contrato; con errores, "Revisá los datos marcados: la orden de compra no se registró." (o el de la selección, si no hay ítems tildados) | `purchase-order.schema.ts` |
+| Confirmar | El resumen (orden, fecha, ítems, total, estado al que pasa y el aviso de que la orden es única); recién ahí `POST …/purchase-order`, el aviso con las OT creadas y al detalle | `components/ConfirmPurchaseOrderModal.tsx`, `PurchaseOrderPage.tsx` |
+| Cancelar | Sin cambios va al detalle; con cambios, "Salir sin registrar" ("Seguir cargando" / "Salir") | `components/LeavePurchaseOrderModal.tsx` |
+| Rechazos | `409 QUOTATION_EXPIRED`: el diálogo de vencida; `409 QUOTATION_NOT_QUOTED`: su mensaje; un `400` va a su campo (`items[i]` es el i-ésimo ítem enviado); otra falla: "No se pudo registrar la orden de compra. No se guardó ningún cambio: intentá de nuevo." con los datos cargados | `utils/errorMessages.ts` |
+
 ## Tests
 
 | Archivo | Tests | Plan |
@@ -73,6 +91,7 @@ La carga sigue el prototipo 3.2: una sola pantalla con la barra de pasos, la tar
 | `e2e/quotations/quotations/quotations.e2e.spec.ts` | 29, `@sprint3` | `.claude/plans/HU-14/tests-front.md` |
 | `e2e/quotations/commercial-conditions/commercial-conditions.e2e.spec.ts` | 24, `@sprint3` | `.claude/plans/HU-14.3/tests-front.md` |
 | `e2e/quotations/items/items.e2e.spec.ts` | 41, `@sprint3` | `.claude/plans/HU-14.1/tests-front.md` |
+| `e2e/quotations/purchase-order/purchase-order.e2e.spec.ts` | 36, `@sprint4` | `.claude/plans/HU-23/tests-front.md` |
 
 Cada plan dice qué escenario cubre cada test y cuáles no tienen test (son de la API o de otra historia).
 
@@ -80,8 +99,8 @@ Cada plan dice qué escenario cubre cada test y cuáles no tienen test (son de l
 
 | Archivo | Para qué sirve |
 | --- | --- |
-| `types/quotation.ts` | `Quotation`, sus ítems, condiciones y totales, `QuotationCreate`, `QuotationUpdate`, `CommercialConditionsInput`, `ItemCreate` e `ItemUpdate` |
-| `api/quotations.api.ts` | Crear, consultar, modificar, eliminar, emitir, registrar las condiciones comerciales y agregar, modificar y eliminar ítems |
+| `types/quotation.ts` | `Quotation`, sus ítems (con componentes, adjudicación y OT), condiciones, totales y orden de compra, `QuotationCreate`, `QuotationUpdate`, `CommercialConditionsInput`, `ItemCreate`, `ItemUpdate` y los cuerpos de la orden de compra |
+| `api/quotations.api.ts` | Crear, consultar, modificar, eliminar, emitir, registrar las condiciones comerciales, agregar, modificar y eliminar ítems, y subir el documento y registrar la orden de compra |
 | `api/quotations.keys.ts`, `api/quotations.queries.ts` | Claves y hooks de TanStack Query; cada cambio refresca la solicitud, porque su estado depende de sus cotizaciones |
 | `api/quotations.db.ts`, `api/quotations.mocks.ts` | Mocks (ver `docs/arquitectura/frontend-mocks.md`) |
 | `schemas/general-data.schema.ts` | Validación y paso del formulario al cuerpo de la API |
@@ -97,3 +116,6 @@ Cada plan dice qué escenario cubre cada test y cuáles no tienen test (son de l
 | `pages/ItemPage.tsx` | La carga del ítem: pasos, validación, confirmar, cancelar y errores |
 | `components/Item*.tsx`, `OptionCard.tsx`, `Quick*Modal.tsx`, `DeleteItemModal.tsx` | Las piezas de la carga y la baja de un ítem (ver la tabla de Ítems) |
 | `components/usePartLookup.ts`, `useItemCatalogs.ts` | Qué encontró la búsqueda de la pieza; los proveedores y tipos de proceso, pedidos de antemano |
+| `schemas/purchase-order.schema.ts` | El formulario de la orden de compra: valores iniciales, validación, cuerpo del `POST` |
+| `utils/purchaseOrder.ts` | Días hábiles, entrega pactada, referencia `OCI-`, vencimiento, conteo de componentes y el aviso de registro |
+| `pages/PurchaseOrderPage.tsx`, `components/PurchaseOrder*.tsx`, `ConfirmPurchaseOrderModal.tsx`, `ExpiredQuotationModal.tsx`, `LeavePurchaseOrderModal.tsx` | La orden de compra (ver la tabla de Orden de compra) |
