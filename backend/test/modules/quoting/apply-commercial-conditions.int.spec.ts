@@ -124,6 +124,7 @@ describe('PUT /quotations/:quotationId/commercial-conditions', () => {
       data: {
         batchCost: totalCost,
         unitCost: 0,
+        ownCost: totalCost,
         totalCost,
         grossUnitPrice: unitPrice,
         grossTotalPrice: totalCost,
