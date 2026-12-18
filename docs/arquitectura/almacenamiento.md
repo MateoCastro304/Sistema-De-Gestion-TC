@@ -240,5 +240,5 @@ responde `AccessDenied`.
   `PROCESSING`.
 - **Otros dueños de archivos.** Hoy solo `quoting` registra archivos, para la documentación de las solicitudes. El
   documento de la orden de compra (§3.16 del contrato vigente) todavía no está en el backend.
-- **Un ADR del almacenamiento** que fije el emulador local, los buckets, las credenciales y los vencimientos.
-  Pendiente en el [backlog de DevOps](../seguimiento/devops/backlog-devops.md) (AUD-43).
+- **La aprobación de las decisiones del almacenamiento.** El emulador local, los buckets, las credenciales y los
+  vencimientos están en [ADR-024](../decisiones/024-almacenamiento-de-objetos.md), todavía en estado Propuesta.

@@ -59,7 +59,7 @@ Cada subsistema escribe solo en sus tablas. Las claves foráneas entre tablas de
 
 ### Subsistema `files`
 
-- **Qué tiene.** Es dueño de la tabla `file` y de **un único puerto de almacenamiento**, `FileStoragePort`. La implementación de producción usa S3. En desarrollo se usa SeaweedFS, que expone la API de S3 (`make storage-up`), así que el mismo adaptador sirve para los dos entornos: [`storage.config.ts`](../../backend/src/config/storage.config.ts) configura el *endpoint* del backend, el *endpoint* público de las URL firmadas y dos contenedores: el de las subidas, cuyo contenido es temporal, y el de los archivos confirmados. Ningún otro subsistema usa el SDK de S3.
+- **Qué tiene.** Es dueño de la tabla `file` y de **un único puerto de almacenamiento**, `FileStoragePort`. La implementación de producción usa S3. En desarrollo se usa SeaweedFS, que expone la API de S3 (`make storage-up`), así que el mismo adaptador sirve para los dos entornos: [`storage.config.ts`](../../backend/src/config/storage.config.ts) configura el *endpoint* del backend, el *endpoint* público de las URL firmadas y dos contenedores: el de las subidas, cuyo contenido es temporal, y el de los archivos confirmados. Ningún otro subsistema usa el SDK de S3. El emulador, los buckets, las credenciales y los vencimientos están en [ADR-024](024-almacenamiento-de-objetos.md).
 - **Qué ofrece.** Casos de uso que exporta su módulo y que invoca el subsistema dueño de la entidad, por su adaptador anticorrupción. `files` no tiene endpoints HTTP propios.
 
   | Caso de uso | Qué hace |
