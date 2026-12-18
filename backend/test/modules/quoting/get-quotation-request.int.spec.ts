@@ -322,11 +322,51 @@ describe('Detalle de una solicitud de cotización', () => {
       const monica = { id: clerk.id, firstName: 'Mónica', lastName: 'Ríos' };
       const code = 'COT-115-1';
       expect(expectData(res, 200).history).toEqual([
-        { at: '2026-11-02T13:10:00.000Z', quotationCode: null, from: null, to: 'PENDING', actor: 'USER', user: monica, reason: null },
-        { at: '2026-11-03T13:00:00.000Z', quotationCode: null, from: 'PENDING', to: 'IN_QUOTATION', actor: 'USER', user: federico, reason: null },
-        { at: '2026-11-04T13:00:00.000Z', quotationCode: code, from: null, to: 'DRAFT', actor: 'USER', user: federico, reason: null },
-        { at: '2026-11-05T15:20:00.000Z', quotationCode: code, from: 'DRAFT', to: 'QUOTED', actor: 'USER', user: federico, reason: null },
-        { at: '2026-11-14T03:05:00.000Z', quotationCode: code, from: 'QUOTED', to: 'EXPIRED', actor: 'SYSTEM', user: null, reason: null },
+        {
+          at: '2026-11-02T13:10:00.000Z',
+          quotationCode: null,
+          from: null,
+          to: 'PENDING',
+          actor: 'USER',
+          user: monica,
+          reason: null,
+        },
+        {
+          at: '2026-11-03T13:00:00.000Z',
+          quotationCode: null,
+          from: 'PENDING',
+          to: 'IN_QUOTATION',
+          actor: 'USER',
+          user: federico,
+          reason: null,
+        },
+        {
+          at: '2026-11-04T13:00:00.000Z',
+          quotationCode: code,
+          from: null,
+          to: 'DRAFT',
+          actor: 'USER',
+          user: federico,
+          reason: null,
+        },
+        {
+          at: '2026-11-05T15:20:00.000Z',
+          quotationCode: code,
+          from: 'DRAFT',
+          to: 'QUOTED',
+          actor: 'USER',
+          user: federico,
+          reason: null,
+        },
+        {
+          at: '2026-11-14T03:05:00.000Z',
+          quotationCode: code,
+          from: 'QUOTED',
+          to: 'EXPIRED',
+          actor: 'SYSTEM',
+          user: null,
+          reason: null,
+        },
       ]);
     });
 
@@ -426,16 +466,25 @@ describe('Detalle de una solicitud de cotización', () => {
   describe('GET /quotation-requests/{requestId} (errores y permisos)', () => {
     it.each([
       ['999999', 404, 'Not Found', 'QUOTATION_REQUEST_NOT_FOUND', undefined],
-      ['abc', 400, 'Bad Request', 'INVALID_PATH_PARAMETER', [{ field: 'requestId', message: 'Debe ser un número entero válido.' }]],
-    ])('con el identificador %s responde %i y no cambia la base', async (requestId, status, errorName, code, details) => {
-      await aStoredRequest(1);
-      const before = await snapshotQuotingDb();
+      [
+        'abc',
+        400,
+        'Bad Request',
+        'INVALID_PATH_PARAMETER',
+        [{ field: 'requestId', message: 'Debe ser un número entero válido.' }],
+      ],
+    ])(
+      'con el identificador %s responde %i y no cambia la base',
+      async (requestId, status, errorName, code, details) => {
+        await aStoredRequest(1);
+        const before = await snapshotQuotingDb();
 
-      const res = await api.get(`/quotation-requests/${requestId}`);
+        const res = await api.get(`/quotation-requests/${requestId}`);
 
-      expectErrorCode(res, status, errorName, code, details);
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
+        expectErrorCode(res, status, errorName, code, details);
+        expect(await snapshotQuotingDb()).toEqual(before);
+      },
+    );
 
     it.each(ROLES_WITHOUT_ACCESS)('responde 403 con la sesión de %s', async (role) => {
       const { quotationRequest } = await aStoredRequest(4);

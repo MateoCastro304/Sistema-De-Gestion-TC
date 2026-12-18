@@ -325,7 +325,13 @@ describe('Consulta de solicitudes de cotización', () => {
     it.each([
       ['con un borrador', [['DRAFT', null]]],
       ['con una cotización vigente que vence hoy', [['QUOTED', '2026-11-20']]],
-      ['con una vencida y un borrador', [['EXPIRED', '2026-11-10'], ['DRAFT', null]]],
+      [
+        'con una vencida y un borrador',
+        [
+          ['EXPIRED', '2026-11-10'],
+          ['DRAFT', null],
+        ],
+      ],
       ['sin cotizaciones', []],
     ] as Array<[string, Array<[QuotationStatusName, string | null]>]>)('es false %s', async (_name, quotes) => {
       const id = await inQuotation(1, quotes);
