@@ -329,7 +329,7 @@ make dev-env
    - Mounts backend and frontend source code as volumes for hot reload
    - Uses development build target with `npm run start:dev` (backend) / `npm run dev` (frontend)
    - Creates persistent volume for database data
-   - Sets the frontend's dev-server variables directly in `environment` (`API_PROXY_TARGET=http://backend:3000`, `VITE_WATCH_POLLING=true`, `VITE_USE_MOCKS=${VITE_USE_MOCKS:-false}`: `false` unless `make frontend-up` exports `true`)
+   - Sets the frontend's dev-server variables directly in `environment` (`API_PROXY_TARGET=http://backend:3000`, `VITE_WATCH_POLLING=true`, `VITE_WATCH_INTERVAL=${VITE_WATCH_INTERVAL:-1000}`: the polling interval in ms, overridable in `.env.dev` (see `.env.example`), `VITE_USE_MOCKS=${VITE_USE_MOCKS:-false}`: `false` unless `make frontend-up` exports `true`)
    - Puts the optional services in the `storage` and `tools` profiles (see [Development Profiles and Roles](#development-profiles-and-roles))
    - Overrides `migrate` to the `development` target, and the backend's healthcheck (see [Health Checks](#health-checks))
 
