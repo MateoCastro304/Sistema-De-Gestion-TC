@@ -19,6 +19,7 @@ import { PrismaRequestHistoryReader } from './persistence/prisma/prisma-request-
 import { PrismaRequestOffersReader } from './persistence/prisma/prisma-request-offers.reader';
 import { QuotingModule } from './quoting.module';
 
+/** En lugar de `PrismaModule`: componer el módulo no necesita una base. */
 @Global()
 @Module({
   providers: [

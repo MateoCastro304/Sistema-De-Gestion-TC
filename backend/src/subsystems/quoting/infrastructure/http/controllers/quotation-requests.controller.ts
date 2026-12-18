@@ -11,6 +11,7 @@ import { QuoteRequestListResponse, QuoteRequestListResponseBody } from '../quote
 import { QuoteRequestDetailResponse, QuoteRequestDetailResponseBody } from '../quote-request-detail.response';
 import { QuoteRequestResponse, QuoteRequestResponseBody } from '../quote-request.response';
 
+/** Solicitudes de cotización (contrato §3.11). Registra el ERP; consultan el ERP y el EC. */
 @Controller('quotation-requests')
 export class QuotationRequestsController {
   constructor(
@@ -31,6 +32,7 @@ export class QuotationRequestsController {
       managerId: Number(body.managerId),
       createdByUserId: user.userId,
     });
+    // Nace sin documentación: se sube después.
     return QuoteRequestResponse.from({ ...registered, documents: [] });
   }
 

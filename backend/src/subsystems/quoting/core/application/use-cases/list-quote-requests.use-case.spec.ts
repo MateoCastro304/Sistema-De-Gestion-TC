@@ -46,7 +46,7 @@ describe('ListQuoteRequests', () => {
     useCase = new ListQuoteRequests(requests, assembler, documents, requesters, offers, new FixedClock());
   });
 
-  it('ordena por número descendente y cuenta los documentos por grupo', async () => {
+  it('ordena de la más reciente a la más antigua y cuenta los documentos por grupo', async () => {
     const page = await useCase.execute({ page: 1, limit: 20 });
 
     expect(page.items.map((item) => item.request.getId())).toEqual([2, 1]);

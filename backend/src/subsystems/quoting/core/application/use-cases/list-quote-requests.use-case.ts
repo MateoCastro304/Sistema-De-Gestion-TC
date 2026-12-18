@@ -9,10 +9,12 @@ import { RequesterDirectory } from '../../domain/ports/requester-directory.port'
 import type { DocumentType } from '../../domain/value-objects/document-type';
 import { QuoteRequestAssembler, QuoteRequestParties } from '../quote-request-assembler';
 
+/** Lo que pide el que lista: las coincidencias de encargado las resuelve el caso de uso. */
 export type ListQuoteRequestsInput = Omit<ListQuoteRequestsQuery, 'matchingRequesters'>;
 
 export type QuoteRequestSummary = QuoteRequestParties & {
   request: QuoteRequest;
+  /** Cantidad de documentos confirmados por grupo. */
   documentCounts: Record<DocumentType, number>;
   expiredOffersWarning: boolean;
 };

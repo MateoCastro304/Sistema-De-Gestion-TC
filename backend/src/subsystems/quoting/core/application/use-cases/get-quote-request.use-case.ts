@@ -10,6 +10,7 @@ import { RequestHistoryReader, RequestHistoryRecord } from '../../domain/ports/r
 import { StaffDirectory, StaffRef } from '../../domain/ports/staff-directory.port';
 import { QuoteRequestAssembler, QuoteRequestParties } from '../quote-request-assembler';
 
+/** El resumen de una cotización que muestra el detalle de su solicitud. */
 export type RequestQuotationSummary = {
   id: number;
   code: string;
@@ -17,6 +18,7 @@ export type RequestQuotationSummary = {
   responsible: StaffRef;
   itemCount: number;
   currency: string;
+  /** `null` si la cotización no tiene ítems. */
   finalPrice: number | null;
   expiresAt: string | null;
 };
@@ -116,6 +118,8 @@ export class GetQuoteRequest {
     if (!change || change.changedByUserId === null) {
       return null;
     }
+    // El contrato define `reason` como texto no nulo y el alta de la desestimación exige un motivo: una fila sin motivo es un dato
+    // inconsistente, y se devuelve `''` sin más.
     return { at: change.at, reason: change.reason ?? '', by: users.get(change.changedByUserId)! };
   }
 

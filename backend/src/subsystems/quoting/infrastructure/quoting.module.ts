@@ -61,6 +61,11 @@ import { QuotationAssigneesController } from './http/controllers/quotation-assig
 import { QuotationRequestDocumentsController } from './http/controllers/quotation-request-documents.controller';
 import { QuotationRequestsController } from './http/controllers/quotation-requests.controller';
 
+/**
+ * Solicitudes de cotización (CU-13) y cotizaciones: su alta, lectura, listado, modificación, baja y emisión (CU-14),
+ * sus ítems, sus condiciones comerciales y la búsqueda de las piezas de la fábrica (CU-14.1). Lo que necesita de otros
+ * subsistemas pasa por sus puertos, con un adaptador en `acl/` sobre los casos de uso que ellos exportan.
+ */
 @Module({
   imports: [CustomersModule, FilesModule, IdentityModule, SuppliersModule, TechnicalCatalogModule],
   controllers: [

@@ -12,6 +12,7 @@ import {
 import type { RequesterKey } from '../../../core/domain/ports/requester-directory.port';
 import { QuoteRequestPrismaMapper } from './quote-request-prisma.mapper';
 
+/** Solo lee y escribe `quote_request` (ADR-014). */
 @Injectable()
 export class PrismaQuoteRequestRepository extends QuoteRequestRepository {
   private static readonly NUMBER_INDEX = 'quote_request_number_key';
@@ -26,6 +27,11 @@ export class PrismaQuoteRequestRepository extends QuoteRequestRepository {
     super();
   }
 
+  /**
+   * El número es `MAX + 1` y la garantía es el índice único: si otra alta lo
+   * tomó, se reintenta (RN04). No se llama dentro de una transacción, que el
+   * conflicto abortaría.
+   */
   async add(request: QuoteRequest): Promise<QuoteRequest> {
     for (let attempt = 1; ; attempt++) {
       const client = this.clients.current();
@@ -51,6 +57,11 @@ export class PrismaQuoteRequestRepository extends QuoteRequestRepository {
     return row ? QuoteRequestPrismaMapper.toDomain(row) : null;
   }
 
+  /**
+   * `search` mira el código, el N.º de pedido y la descripción, sin distinguir
+   * mayúsculas ni acentos. El nombre del encargado y el de la fábrica son de
+   * `customers` y no se leen desde acá: llegan resueltos en `matchingRequesters`.
+   */
   async list({
     page,
     limit,
@@ -124,6 +135,7 @@ export class PrismaQuoteRequestRepository extends QuoteRequestRepository {
 
     const text = TextKey.create(search ?? '').getValue();
     if (text) {
+      // `%`, `_` y `\` se buscan como texto, no como comodines.
       const pattern = `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
       conditions.push(Prisma.sql`(
         'cot-' || r."number" LIKE ${pattern}
