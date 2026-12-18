@@ -27,6 +27,10 @@ export default defineConfig({
     // queda apagado porque gasta CPU sin necesidad.
     watch: {
       usePolling: process.env.VITE_WATCH_POLLING === 'true',
+      // Cada cuantos ms revisa los archivos cuando hay polling (por defecto 100,
+      // que en Docker sobre Windows gastaba ~50 % de CPU en reposo). Un cambio
+      // de codigo puede tardar hasta este tiempo en verse. Ver .env.example.
+      interval: Number(process.env.VITE_WATCH_INTERVAL ?? 1000),
       // Playwright guarda trazas y reportes (con archivos .html) en e2e/.results y
       // e2e/.report. Si Vite los vigila, cada .html nuevo recarga todas las páginas
       // abiertas y los E2E en paralelo fallan al azar con la pantalla en blanco.

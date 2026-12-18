@@ -9,12 +9,17 @@ services:
     volumes:
       - ../../backend:/app
       - /app/node_modules
+      # dist/ en un volumen anonimo, como node_modules: el bind mount de Windows
+      # cuesta ~1-5 ms por archivo y cargar dist/ por ahi tardaba ~30 s. Va con
+      # "deleteOutDir": false en nest-cli.json: Nest no puede borrar un punto de
+      # montaje (EBUSY).
+      - /app/dist
       - /var/run/docker.sock:/var/run/docker.sock
     command: npm run start:dev
     environment:
       - TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal
     # El contenedor esta "up" desde que arranca el shell, pero Nest tarda mucho
-    # mas en escuchar: compila TypeScript sobre el bind mount. Sin esto, quien
+    # mas en escuchar: compila TypeScript (SWC) y carga la app. Sin esto, quien
     # depende del backend (nginx, o el frontend por el proxy) le pega a un puerto
     # cerrado y devuelve 502, que se lee como un error del backend en vez de
     # como "todavia no termino de arrancar".
@@ -78,6 +83,9 @@ services:
       # Sin polling, en Windows y Mac los cambios de codigo no se ven
       # hasta reiniciar el contenedor.
       - VITE_WATCH_POLLING=true
+      # Cada cuantos ms revisa el polling (ver frontend/.env.example). Se puede
+      # cambiar exportando la variable antes de levantar el frontend.
+      - VITE_WATCH_INTERVAL=${VITE_WATCH_INTERVAL:-1000}
       # Por defecto (make dev-up) el backend esta: nunca responder con mocks,
       # aunque el .env.local de quien levanta los tenga prendidos.
       # "make frontend-up" lo exporta en true para trabajar sin backend.

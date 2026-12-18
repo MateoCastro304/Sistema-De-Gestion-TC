@@ -30,6 +30,43 @@ git ls-files --eol | grep w/crlf
 
 Si aparece alguno, con `git status` limpio, borralo y volvé a hacer `git checkout -- <archivo>`: git lo reescribe con LF. **Las migraciones de `backend/prisma/migrations/` no se tocan**: Prisma guarda un checksum de cada migración aplicada y cambiarles los finales de línea puede hacer que `make migrate-dev` las tome como modificadas. Prettier no las revisa, así que pueden quedar como están.
 
+### En Windows: memoria de WSL 2 (`.wslconfig`)
+
+Docker Desktop en Windows corre dentro de una máquina virtual de WSL 2. Esa VM reparte la memoria con el resto de Windows y se configura con un archivo **de tu usuario**, que no está en el repositorio: `%USERPROFILE%\.wslconfig` (por ejemplo `C:\Users\<tu-usuario>\.wslconfig`). Si no existe, WSL usa sus valores por defecto: hasta la mitad de la RAM de la máquina, y la memoria que la VM toma casi nunca se devuelve a Windows.
+
+Lo que pasa en la práctica: con los bind mounts del código (ver [sección 6](#6-flujo-de-desarrollo)), el kernel de la VM guarda en caché los nombres de archivo de todo lo que se lee, y esa caché se va llenando. Cuando la memoria libre de la VM llega casi a cero, leer un directorio puede fallar con `ENOMEM`, y el backend se cae al arrancar con un error como este:
+
+```text
+Error: ENOMEM: not enough memory, scandir 'src'
+```
+
+Para evitarlo, creá `%USERPROFILE%\.wslconfig` con:
+
+```ini
+[wsl2]
+memory=8GB
+
+[experimental]
+autoMemoryReclaim=gradual
+```
+
+- **`memory`** es el tope de RAM de la VM. 8 GB alcanza para todo el entorno de desarrollo. Ajustalo a lo que tu máquina pueda ceder: si a Windows le queda poca memoria libre, subir el tope empeora las cosas.
+- **`autoMemoryReclaim=gradual`** hace que WSL le devuelva a Windows la memoria de caché que la VM no usa, de a poco. Es lo que evita que la caché ocupe toda la VM. Necesita una versión reciente de WSL: comprobala con `wsl --version` y actualizala con `wsl --update`.
+
+Los cambios no se aplican solos. Cerrá Docker Desktop, apagá WSL y volvé a abrir Docker Desktop:
+
+```powershell
+wsl --shutdown
+```
+
+Esto **detiene todos los contenedores**; después, `make dev-up` los levanta de nuevo. Para mirar cuánta memoria libre le queda a la VM:
+
+```powershell
+docker run --rm node:22-alpine sh -c "grep -E 'MemTotal|MemFree|MemAvailable|^Slab' /proc/meminfo"
+```
+
+`Slab` es la caché del kernel. Si `MemFree` está cerca de cero y `Slab` ocupa varios GB, la VM está al límite. Solo aplica a Windows con el backend WSL 2 de Docker Desktop: en Linux y Mac no hace falta.
+
 ---
 
 ## 2. Inicio rápido
@@ -356,6 +393,25 @@ make env-reload     # las dos cosas
 
 Cambiar `POSTGRES_USER`, `POSTGRES_PASSWORD` o `POSTGRES_DB` no modifica una base que ya existe: usá `make db-reset`.
 
+### Polling de Vite: cómo ve el frontend los cambios de código
+
+Dentro de Docker, en Windows y Mac, el código del frontend llega al contenedor por un bind mount que **no avisa** cuando un archivo cambia: sin ese aviso, Vite no se entera de que guardaste y habría que reiniciar el contenedor para ver el cambio. Por eso el compose de desarrollo prende el **polling** (`VITE_WATCH_POLLING=true`): en vez de esperar el aviso, Vite recorre todos los archivos cada tanto y compara.
+
+El polling tiene un costo. Cada vuelta lee los metadatos de todo el árbol del frontend a través del bind mount, que es lento. Con el intervalo por defecto de Vite (100 ms) eso son 10 vueltas por segundo: el contenedor del frontend gastaba alrededor de **50 % de CPU aun sin tocar nada**, y mantenía ocupado el acceso a los archivos de Windows, que el backend usa por el mismo camino.
+
+El intervalo se controla con **`VITE_WATCH_INTERVAL`** (milisegundos entre vueltas):
+
+- **Por defecto es 1000** (1 s): se revisa 10 veces menos que con el valor de Vite, y un cambio de código aparece como mucho 1 s después de guardar, que casi no se nota.
+- **Bajalo** (500) si querés que los cambios se vean más rápido; **subilo** (2000–5000) si la máquina anda justa de CPU, sabiendo que cada cambio tarda hasta ese tiempo en verse.
+- Se cambia en `infrastructure/docker/.env.dev` (el comentario de `.env.example` lo explica). Después hay que **recrear** el contenedor del frontend con `make dev-up`: `make frontend-restart` y `make frontend-env` no releen el compose. No uses `make frontend-up` para esto, porque prende los mocks.
+- Fuera de Docker el polling está apagado y la variable no hace nada: ahí el sistema de archivos avisa los cambios y no cuesta CPU.
+
+Para ver cuánta CPU gasta el frontend en reposo:
+
+```bash
+docker stats --no-stream torneria-frontend-dev
+```
+
 ### Cambiaron las dependencias (`package-lock.json`)
 
 ```bash
@@ -489,6 +545,8 @@ Nunca incluyas este archivo en un commit del repositorio.
 | Error de Prisma porque no encuentra `schema.prisma` | Reconstruí la imagen del backend con `make backend-build` o `make dev-build` si la imagen Docker contiene una compilación desactualizada o incompleta. |
 | Los cambios de código no se reflejan en el backend | Confirmá que el montaje de enlace del backend esté activo en la configuración Compose de desarrollo. |
 | Los cambios de código no se reflejan en el frontend | Confirmá que el montaje de enlace del frontend y el servidor de desarrollo Vite se ejecuten correctamente dentro del contenedor del frontend. |
+| El contenedor del frontend gasta ~50 % de CPU sin hacer nada | Es el polling de Vite con un intervalo muy corto. Definí `VITE_WATCH_INTERVAL` (por defecto 1000 ms) en `.env.dev` y recreá el frontend con `make dev-up`. Ver [Polling de Vite](#polling-de-vite-cómo-ve-el-frontend-los-cambios-de-código). |
+| El backend se cae al arrancar con `ENOMEM: not enough memory, scandir 'src'` (Windows) | La VM de WSL 2 se quedó sin memoria libre porque la caché del kernel la ocupa. Configurá `%USERPROFILE%\.wslconfig` con `autoMemoryReclaim=gradual`, ejecutá `wsl --shutdown` y volvé a levantar con `make dev-up`. Ver [memoria de WSL 2](#en-windows-memoria-de-wsl-2-wslconfig). |
 | Los cambios de dependencias no se reflejan | `make deps` (o `make backend-deps` / `make frontend-deps`): reconstruyen la imagen y renuevan el volumen de `node_modules`. `make backend-build` solo no alcanza. |
 | Cambié `.env.dev` y el backend sigue con los valores viejos | `make backend-restart` no relee el archivo: usá `make backend-env`. |
 | `prisma generate` falla con `EACCES` en `src/generated/prisma` | El contenedor `migrate` sigue usando una imagen vieja de producción. Reconstruila con `make backend-deps` (o `make dev-build`). |
