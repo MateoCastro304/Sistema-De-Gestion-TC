@@ -6,11 +6,9 @@ import {
   QuoteRequestRepository,
 } from '../../../core/domain/ports/quote-request.repository';
 
-/** Fake para los tests unitarios. Guarda copias, como lo haría una base. */
 export class InMemoryQuoteRequestRepository extends QuoteRequestRepository {
   private readonly rows: QuoteRequestSnapshot[] = [];
   private readonly sequences = new Map<number, number>();
-  /** Las solicitudes que se leyeron con bloqueo, en orden, para que los specs lo comprueben. */
   readonly lockedReads: number[] = [];
 
   add(request: QuoteRequest): Promise<QuoteRequest> {
@@ -30,16 +28,11 @@ export class InMemoryQuoteRequestRepository extends QuoteRequestRepository {
     return Promise.resolve(QuoteRequest.reconstruct(row));
   }
 
-  /**
-   * Para preparar solicitudes en un estado que el alta no produce, con el último
-   * número de orden de cotización que entregaron.
-   */
   seed(snapshot: QuoteRequestSnapshot, lastSequence = 0): void {
     this.rows.push(snapshot);
     this.sequences.set(snapshot.id, lastSequence);
   }
 
-  /** El último número de orden de cotización entregado a la solicitud. */
   lastSequenceOf(requestId: number): number {
     return this.sequences.get(requestId) ?? 0;
   }
@@ -82,7 +75,8 @@ export class InMemoryQuoteRequestRepository extends QuoteRequestRepository {
             text.toLowerCase().includes(search),
           ) || requesters.some((key) => key.factoryId === row.factoryId && key.managerId === row.managerId),
       )
-      .sort((a, b) => b.number - a.number);
+      .filter((row) => query.assigneeId === undefined || row.assigneeId === query.assigneeId)
+      .sort((a, b) => b.details.getRequestDate().localeCompare(a.details.getRequestDate()) || b.number - a.number);
     const start = (query.page - 1) * query.limit;
 
     return Promise.resolve({

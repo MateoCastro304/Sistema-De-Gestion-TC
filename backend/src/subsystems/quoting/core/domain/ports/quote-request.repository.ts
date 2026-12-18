@@ -6,6 +6,8 @@ export type ListQuoteRequestsQuery = {
   limit: number;
   /** Código, encargado, fábrica, N.º de pedido o descripción. */
   search?: string;
+  /** Solo las solicitudes asignadas a ese usuario. Un usuario que no es Encargado de Cotización no tiene ninguna. */
+  assigneeId?: number;
   /** Encargados que coinciden con `search`: sus solicitudes también se incluyen. */
   matchingRequesters?: RequesterKey[];
 };
@@ -24,7 +26,7 @@ export abstract class QuoteRequestRepository {
 
   abstract findById(id: number): Promise<QuoteRequest | null>;
 
-  /** De la más reciente a la más antigua (por número, descendente). */
+  /** De la más reciente a la más antigua: por fecha de solicitud y, a igual fecha, por número, descendentes. */
   abstract list(query: ListQuoteRequestsQuery): Promise<QuoteRequestPage>;
 
   /**

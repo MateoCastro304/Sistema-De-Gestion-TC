@@ -26,9 +26,10 @@ import {
   RequesterKey,
   RequesterProfile,
 } from '../../../core/domain/ports/requester-directory.port';
+import { RequestHistoryReader, RequestHistoryRecord } from '../../../core/domain/ports/request-history-reader.port';
+import { RequestOffer, RequestOffersReader } from '../../../core/domain/ports/request-offers-reader.port';
 import { StaffDirectory, StaffRef } from '../../../core/domain/ports/staff-directory.port';
 
-/** Piezas en memoria. Registra lo que se pidió, para que los specs lo comprueben. */
 export class FakePartDirectory extends PartDirectory {
   readonly parts = new Map<number, PartRef & { factoryId: number }>();
   readonly deleted: number[] = [];
@@ -98,7 +99,6 @@ export class FakePartDirectory extends PartDirectory {
   }
 }
 
-/** Catálogo en memoria: lo que no se agregó no existe. */
 export class FakeCatalogDirectory extends CatalogDirectory {
   readonly materialRefs: MaterialRef[] = [];
   readonly processTypeRefs: ProcessTypeRef[] = [];
@@ -122,12 +122,10 @@ export class FakeCatalogDirectory extends CatalogDirectory {
   }
 }
 
-/** Archivos en memoria. Registra qué se asoció a qué pieza. */
 export class FakeItemDocuments extends ItemDocuments {
   readonly attached: { documentIds: string[]; quoteRequestId: number; partId: number }[] = [];
   /** Ids que no existen. */
   readonly missing = new Set<string>();
-  /** Error con el que falla `attach` (por ejemplo, un archivo que ya es de otra pieza). */
   attachError: Error | null = null;
 
   async assertExist(documentIds: string[]): Promise<void> {
@@ -149,7 +147,6 @@ export class FakeItemDocuments extends ItemDocuments {
   }
 }
 
-/** Reloj fijo: por omisión, hoy es el viernes 04/12/2026. */
 export class FakeClock extends ClockPort {
   constructor(private readonly date = '2026-12-04') {
     super();
@@ -197,7 +194,6 @@ export class FakeQuotationHeaderReader extends QuotationHeaderReader {
   }
 }
 
-/** Lista en memoria: devuelve lo que se cargó y registra con qué filtros y página se la consultó. */
 export class FakeQuotationListReader extends QuotationListReader {
   records: QuotationListRecord[] = [];
   total = 0;
@@ -218,7 +214,22 @@ export class FakeQuotationListReader extends QuotationListReader {
   }
 }
 
-/** Encargado y fábrica fijos del solicitante. */
+export class FakeRequestOffersReader extends RequestOffersReader {
+  offers: RequestOffer[] = [];
+
+  async ofRequests(requestIds: number[]): Promise<RequestOffer[]> {
+    return this.offers.filter((offer) => requestIds.includes(offer.requestId));
+  }
+}
+
+export class FakeRequestHistoryReader extends RequestHistoryReader {
+  readonly byRequest = new Map<number, RequestHistoryRecord[]>();
+
+  async ofRequest(requestId: number): Promise<RequestHistoryRecord[]> {
+    return this.byRequest.get(requestId) ?? [];
+  }
+}
+
 export class FakeRequesterDirectory extends RequesterDirectory {
   async find(): Promise<RequesterProfile | null> {
     return null;
@@ -237,7 +248,6 @@ export class FakeRequesterDirectory extends RequesterDirectory {
   }
 }
 
-/** Usuarios fijos: el 3 es el asignado y el 7, el responsable. */
 export class FakeStaffDirectory extends StaffDirectory {
   async user(userId: number): Promise<StaffRef> {
     return userId === 3
