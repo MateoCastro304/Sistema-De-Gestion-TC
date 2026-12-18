@@ -2014,7 +2014,13 @@ editar en menos de 5 s.
 - **Severidad:** MEDIUM
 - **Confianza:** alta
 - **Archivos:** `docs/decisiones/009-…`, `014-subsistemas.md:62-66`, `015-archivos-de-cotizacion.md`, `docs/arquitectura/backend.md` ("Archivos"), `docs/dominio/historias-de-usuario/sprint3/task-archivos-y-previsualizaciones.md`, `infrastructure/docker/README.md` (tabla de variables), `docs/SETUP.md`
-- **Estado:** verificado (búsqueda en toda la documentación y los ADRs)
+- **Estado:** **en curso desde el 2026-12-18**.
+  - **Guía:** resuelta, en [almacenamiento.md](../../arquitectura/almacenamiento.md), enlazada desde `backend.md`,
+    `SETUP.md` y `pruebas-backend.md`. El paso 2 de "Archivos" en `backend.md` ya coincidía con ADR-015.
+  - **ADR:** escrito como ADR-024 (rama `docs/storage-adr`), en estado Propuesta; falta que lo apruebe el equipo.
+  - **Sin documentar:** cómo simular la expiración en local, porque hoy solo se puede en los tests (`ageFile`).
+- **Verificación original:** búsqueda en toda la documentación y los ADRs. Lo que sigue describe el estado al
+  momento de la auditoría.
 
 **Son dos preguntas distintas y tienen respuestas distintas.**
 
