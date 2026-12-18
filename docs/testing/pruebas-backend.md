@@ -82,7 +82,7 @@ Cada test hace una **petición HTTP real** a la aplicación completa y verifica,
 | Pieza | Ubicación | Qué hace |
 | --- | --- | --- |
 | Base de datos | `test/shared/harness/global-setup.ts`, `global-teardown.ts` | Levanta un PostgreSQL 16 efímero con Testcontainers, **uno por corrida**, aplica las migraciones con `prisma migrate deploy` y corre el seed mínimo con `prisma db seed` (los estados de la tabla `status`) |
-| Aplicación | `test/shared/harness/test-app.ts` | `startTestApp([overrides])`, `stopTestApp()` y `getPrisma()`. Usa `AppModule` con `configureApp()`, la misma configuración HTTP que `main.ts`. Los `overrides` reemplazan el proveedor de un puerto que sale del proceso (por ejemplo, el almacenamiento S3 con `FILE_STORAGE_OVERRIDE`) |
+| Aplicación | `test/shared/harness/test-app.ts` | `startTestApp([overrides])`, `stopTestApp()` y `getPrisma()`. Usa `AppModule` con `configureApp()`, la misma configuración HTTP que `main.ts`. Los `overrides` reemplazan el proveedor de un puerto que sale del proceso (por ejemplo, el almacenamiento S3 con `FILE_STORAGE_OVERRIDE`; ver la [guía de almacenamiento](../arquitectura/almacenamiento.md#6-pruebas)) |
 | Contrato | `test/shared/contract/envelopes.ts` | `expectData`, `expectError` y `expectNoContent` con las reglas de `docs/api-contract/openapi/` |
 | Datos | `test/shared/factories/<entidad>.factory.ts` | `a<Entidad>Body()` arma el cuerpo de la petición con los nombres del contrato; `create<Entidad>()` guarda el estado previo con Prisma |
 
