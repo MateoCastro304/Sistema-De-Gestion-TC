@@ -136,7 +136,7 @@ No hace falta levantar todo siempre. Elegí el comando según lo que estés haci
 | Trabajando en el frontend **con mocks** | `make frontend-up` | Solo el frontend (sin backend ni base de datos) |
 | Trabajando en el frontend contra la API real, o en todo | `make dev-up` | Todo menos Adminer y Swagger |
 | Trabajando en el backend | `make backend-up` | PostgreSQL + migrate + backend (espera a que esté sano) |
-| En el backend, subiendo archivos | `make backend-up` y `make storage-up` | Suma SeaweedFS (S3 local) |
+| En el backend, subiendo archivos | `make backend-up` y `make storage-up` | Suma SeaweedFS (S3 local). Cómo usarlo y mirar los buckets: [guía de almacenamiento](arquitectura/almacenamiento.md) |
 | Necesitando Adminer o Swagger | `make tools-up` | Adminer (`:8080`) y Swagger UI (`:8081`) |
 | Probando el backup de la base | `make backup-up` | El cron de backup diario (no va con `storage-up`) |
 
