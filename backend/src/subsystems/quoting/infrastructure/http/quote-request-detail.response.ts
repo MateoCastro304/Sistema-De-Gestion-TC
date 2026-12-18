@@ -20,7 +20,6 @@ export type HistoryEntryBody = {
   reason: string | null;
 };
 
-
 export type QuoteRequestDetailResponseBody = Omit<QuoteRequestResponseBody, 'dismissal'> & {
   dismissal: DismissalBody | null;
   expiredOffersWarning: boolean;
