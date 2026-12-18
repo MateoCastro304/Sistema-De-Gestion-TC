@@ -16,7 +16,8 @@ const units = (quantity: number) => (quantity === 1 ? '1 unidad' : `${quantity} 
 
 /**
  * "Resumen de costos" (CU-14.1, paso 12): los cinco grupos con su tipo de
- * costo, el costo total y el precio unitario (`desglose` del prototipo).
+ * costo, los componentes si los hay (CU-14.2), el costo total y el precio
+ * unitario (`desglose` del prototipo).
  */
 export function ItemCostsStep({ costs, currency, hasPainting, counts }: ItemCostsStepProps) {
   const money = (value: number) => formatAmount(currency, value)
@@ -41,6 +42,16 @@ export function ItemCostsStep({ costs, currency, hasPainting, counts }: ItemCost
       total: `${money(costs.sparePartsTotal)} por unidad`,
       empty: counts.spareParts === 0,
     },
+    ...(costs.components.length > 0
+      ? [
+          {
+            title: 'Componentes',
+            kind: 'cantidad efectiva × costo de cada componente',
+            total: money(costs.componentsCost),
+            empty: false,
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -68,7 +79,8 @@ export function ItemCostsStep({ costs, currency, hasPainting, counts }: ItemCost
           <span className="item-cost-totals__label">Costo total</span>
           <span className="item-cost-totals__value">{money(costs.totalCost)}</span>
           <span className="item-cost-totals__formula">
-            {`lote ${money(costs.batchCost)} + ${costs.quantity} × ${money(costs.unitCost)} por unidad`}
+            {`lote ${money(costs.batchCost)} + ${costs.quantity} × ${money(costs.unitCost)} por unidad` +
+              (costs.components.length > 0 ? ` + componentes ${money(costs.componentsCost)}` : '')}
           </span>
         </div>
         <div className="item-cost-totals__box">

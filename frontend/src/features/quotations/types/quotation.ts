@@ -76,6 +76,23 @@ export interface SparePart {
   costPerUnit: number
 }
 
+/** `ItemType` (§2): desde el Sprint 4, también conjunto y reparación (CU-14.2). */
+export type ItemType = 'SINGLE_PART' | 'ASSEMBLY' | 'REPAIR'
+
+/**
+ * Los costos de un ítem o de un componente (§3.13, "Cálculo de costos y
+ * precios"). `ownCost` y `componentsCost` son del Sprint 4: un componente se
+ * calcula con su cantidad efectiva y su `totalCost` se suma al de quien lo
+ * contiene.
+ */
+export interface ItemCosts {
+  batchCost: number
+  unitCost: number
+  ownCost: number
+  componentsCost: number
+  totalCost: number
+}
+
 export interface Discount {
   percentage: number
   reason: string
@@ -89,7 +106,7 @@ export interface Discount {
 export interface QuotationItem {
   id: number
   position: number
-  type: 'SINGLE_PART' | 'ASSEMBLY' | 'REPAIR'
+  type: ItemType
   /** La pieza, con cuántos otros ítems la tienen (D-97). */
   part: ItemPart
   description: string
@@ -97,12 +114,13 @@ export interface QuotationItem {
   deliveryDays: number
   /** Archivos de la solicitud vinculados al ítem (recurso archivo, §3.15). */
   documents: RequestDocument[]
-  material?: ItemMaterial
+  /** Obligatorio en una pieza individual; `null` en un conjunto o una reparación sin material. */
+  material?: ItemMaterial | null
   ownProcesses?: OwnProcess[]
   outsourcedProcesses?: OutsourcedProcess[]
   painting?: Painting | null
   spareParts?: SparePart[]
-  costs?: { batchCost: number; unitCost: number; totalCost: number }
+  costs?: ItemCosts
   discount: Discount | null
   generalDiscountAmount: number
   itemDiscountAmount: number
@@ -123,13 +141,15 @@ export interface QuotationItem {
 }
 
 /**
- * Un componente de un conjunto (§3.13, Sprint 4), con los campos que viajan
- * para los dos roles. El desglose de costos de cada componente es de HU-14.2.
+ * Un componente de un conjunto o una reparación (§3.13, "Componentes de un
+ * conjunto"): un ítem hijo, sin cantidad ni plazo propios, sin precio ni
+ * descuento. Las partidas de costo y `costs` solo viajan para el Encargado de
+ * Cotización (D-65).
  */
 export interface QuotationComponent {
   id: number
   position: number
-  type: 'SINGLE_PART' | 'ASSEMBLY' | 'REPAIR'
+  type: ItemType
   part: ItemPart
   description: string
   /** "Cantidad por conjunto". */
@@ -137,7 +157,16 @@ export interface QuotationComponent {
   /** "Cantidad efectiva": `quantityPerAssembly ×` la cantidad del que lo contiene (RN46). */
   effectiveQuantity: number
   documents: RequestDocument[]
+  /** Obligatorio si el componente es una pieza individual. */
+  material?: ItemMaterial | null
+  ownProcesses?: OwnProcess[]
+  outsourcedProcesses?: OutsourcedProcess[]
+  painting?: Painting | null
+  spareParts?: SparePart[]
+  /** Sus propios componentes, si es un conjunto o una reparación. */
   components: QuotationComponent[]
+  /** Calculados con su `effectiveQuantity`. */
+  costs?: ItemCosts
 }
 
 /** `WorkOrderStatus` (§2). En el Sprint 4 una OT nace en uno de los dos primeros y no avanza. */
@@ -362,16 +391,12 @@ export interface SparePartInput {
   unitPrice: number
 }
 
-/** Cuerpo de `POST /quotations/{id}/items`. Solo `SINGLE_PART` en este sprint. */
-export interface ItemCreate {
-  type: 'SINGLE_PART'
-  part: PartInput
-  description: string
-  quantity: number
-  deliveryDays: number
+/** Las partidas de costo del alta, del ítem y de cada componente. */
+interface CostLinesInput {
   /** Archivos de la solicitud de esta cotización; quedan asociados a la pieza. */
   documentIds?: string[]
-  material: MaterialInput
+  /** Obligatorio en una pieza individual; opcional (o `null`) en un conjunto o una reparación. */
+  material?: MaterialInput | null
   ownProcesses?: OwnProcessInput[]
   outsourcedProcesses?: OutsourcedProcessInput[]
   painting?: PaintingInput | null
@@ -379,13 +404,51 @@ export interface ItemCreate {
 }
 
 /**
+ * Cuerpo de `POST /quotations/{id}/items`. Un conjunto o una reparación viaja
+ * con todos sus componentes, al menos uno (CU-14.2, D-106).
+ */
+export interface ItemCreate extends CostLinesInput {
+  type: ItemType
+  part: PartInput
+  description: string
+  quantity: number
+  deliveryDays: number
+  components?: ComponentCreate[]
+}
+
+/** Un componente nuevo: como el ítem, sin cantidad ni plazo y con la cantidad por conjunto. */
+export interface ComponentCreate extends CostLinesInput {
+  type: ItemType
+  part: PartInput
+  description: string
+  quantityPerAssembly: number
+  components?: ComponentCreate[]
+}
+
+/**
  * Cuerpo de `PATCH /quotations/{id}/items/{itemId}`: al menos un campo.
  * `type` y `part` no se modifican. Las listas son la lista completa que tiene
- * que quedar; `painting: null` quita la pintura.
+ * que quedar; `painting: null` quita la pintura y, en un conjunto o una
+ * reparación, `material: null` quita el material.
  */
 export type ItemUpdate = Partial<
   Pick<ItemCreate, 'description' | 'quantity' | 'deliveryDays' | 'documentIds' | 'ownProcesses' | 'outsourcedProcesses' | 'spareParts'>
 > & {
-  material?: Partial<MaterialInput>
+  material?: Partial<MaterialInput> | null
   painting?: Partial<PaintingInput> | null
+  components?: ComponentUpdate[]
 }
+
+/**
+ * Un elemento de `components` en el `PATCH` (D-107, D-124): con `id` modifica
+ * ese componente con las reglas del ítem (solo cambia lo que llega); sin `id`
+ * es uno nuevo, con la forma del alta. Los que no figuran se eliminan con sus
+ * subcomponentes.
+ */
+export type ComponentUpdate =
+  | ({ id: number } & Partial<Pick<ComponentCreate, 'description' | 'quantityPerAssembly' | 'documentIds' | 'ownProcesses' | 'outsourcedProcesses' | 'spareParts'>> & {
+      material?: Partial<MaterialInput> | null
+      painting?: Partial<PaintingInput> | null
+      components?: ComponentUpdate[]
+    })
+  | ComponentCreate

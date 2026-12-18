@@ -18,6 +18,7 @@ import { findRequestRow } from '@/features/requests/api/requests.db'
 import type {
   CommercialConditionsInput,
   Discount,
+  ItemType,
   Part,
   PurchaseOrderCreate,
   PurchaseOrderDocument,
@@ -29,8 +30,9 @@ import type {
 import {
   addBusinessDays,
   findQuotationRow,
-  itemTotalCost,
+  hasZeroCost,
   linkDocuments,
+  nodesOf,
   partInUse,
   quotationCode,
   quotationsDb,
@@ -39,15 +41,18 @@ import {
   requestStatus,
   todayInCordoba,
   toQuotation,
+  type ComponentRow,
   type ItemRow,
+  type NodeRow,
   type QuotationRow,
 } from './quotations.db'
 
 /**
- * MSW handlers de cotizaciones (CU-14 Registrar), según el contrato del
- * Sprint 3 (§3.12): crear, ver, modificar los datos generales, eliminar un
+ * MSW handlers de cotizaciones (CU-14 Registrar), según el
+ * contrato vigente (§3.12): crear, ver, modificar los datos generales, eliminar un
  * borrador y emitirlo. Las condiciones comerciales (CU-14.3, §3.14) y el alta,
- * la modificación y la baja de ítems (CU-14.1, §3.13). La orden de compra
+ * la modificación y la baja de ítems (CU-14.1, §3.13), también de conjuntos y
+ * reparaciones con sus componentes (CU-14.2). La orden de compra
  * (CU-23, §3.16): pedido de subida del documento, su `PUT` al almacenamiento,
  * la confirmación y el registro, solo para el `ERP`. El listado
  * (`GET /quotations`) y los responsables son de HU-15.
@@ -213,18 +218,24 @@ function findForWrite(request: Request, rawId: unknown): QuotationRow | Response
   return findQuotationRow(id) ?? notFound(request)
 }
 
-// ── Ítems (CU-14.1, §3.13) ─────────────────────────────────────────────
+// ── Ítems (CU-14.1, CU-14.2, §3.13) ───────────────────────────────────
 //
-// El orden de las validaciones es el del contrato ("Orden de las
-// validaciones" del alta, el PATCH y la baja). Los mensajes marcados "(mock)"
-// no están en el contrato; los demás son los del contrato o, para los campos
-// de los componentes que el contrato resume con "…", los del prototipo 3.2.
+// Orden de las validaciones: el del contrato para el PATCH y la baja; para el
+// alta, el mismo (DOC-53 a, decisión del desarrollador): forma (400) →
+// cotización (404, 409) → referencias (400) → pieza (409) → archivos (409) →
+// conjunto sin componentes (422) → costo 0 (422). Un componente es un ítem
+// hijo: se valida con las mismas reglas y sus errores llevan su ruta
+// (`components[1].components[0].material.unitPrice`). Los mensajes marcados
+// "(mock)" no están en el contrato; los demás son los del contrato o, para
+// los campos de las partidas que el contrato resume con "…", los del
+// prototipo.
 
 type Body = Record<string, unknown>
 
 const ITEM_MESSAGES = {
-  type: 'En este sprint solo se cotizan piezas individuales.',
+  type: 'Elegí el tipo de ítem',
   descriptionMissing: 'Ingresá la descripción del ítem',
+  componentDescriptionMissing: 'Ingresá la descripción del componente', // (prototipo)
   quantityMissing: 'Ingresá la cantidad',
   quantityInvalid: 'La cantidad tiene que ser un número entero mayor a 0',
   quantityTooBig: 'La cantidad puede ser de hasta 1.000.000', // (mock)
@@ -255,12 +266,20 @@ const ITEM_MESSAGES = {
   drawingExists: 'Ese plano ya existe con otra revisión: indicá si es una revisión nueva.',
   withoutCost: 'El ítem tiene que tener al menos un costo: el costo total da $ 0,00.',
   itemNotFound: 'No se encontró el ítem solicitado.', // (mock)
+  // CU-14.2 (Sprint 4).
+  singlePartComponents: 'Una pieza individual no tiene componentes',
+  quantityPerAssemblyInvalid: 'La cantidad por conjunto tiene que ser un número entero mayor a 0',
+  quantityPerAssemblyTooBig: 'La cantidad por conjunto puede ser de hasta 1.000.000', // (DOC-53 c)
+  // También para `deliveryDays` en un componente (DOC-53 f).
+  componentQuantity: 'Un componente no tiene cantidad ni plazo propios: indicá la cantidad por conjunto',
+  componentIdUnknown: 'El conjunto no tiene un componente con ese identificador.',
+  withoutComponents: 'Un conjunto o una reparación tiene que tener al menos un componente.',
 }
 
 const SUPPLIER_LABELS = { MATERIAL: 'Material', PROCESS: 'Tercerizado', PAINT: 'Pintura', REPLACEMENT: 'Repuesto' } as const
 type SupplierKind = keyof typeof SUPPLIER_LABELS
 
-const COMPONENT_ID_MESSAGES = {
+const LINE_ID_MESSAGES = {
   ownProcesses: 'El ítem no tiene un proceso propio con ese número.',
   outsourcedProcesses: 'El ítem no tiene un proceso tercerizado con ese número.', // (mock)
   spareParts: 'El ítem no tiene un repuesto con ese número.', // (mock)
@@ -270,8 +289,9 @@ const MAX_QUANTITY = 1_000_000
 const MAX_DELIVERY_DAYS = 365
 const PART_LIMITS = { drawingNumber: 60, revision: 20, variant: 500, name: 120 }
 const PART_MODES = ['EXISTING', 'NEW', 'NEW_REVISION', 'NEW_VARIANT', 'NEW_WITHOUT_DRAWING'] as const
+const ITEM_TYPES: ItemType[] = ['SINGLE_PART', 'ASSEMBLY', 'REPAIR']
 
-/** Un campo de un componente: cómo se valida y qué dice si falta. */
+/** Un campo de una partida de costo: cómo se valida y qué dice si falta. */
 interface FieldSpec {
   key: string
   kind: 'ref' | 'text' | 'amount' | 'unit'
@@ -285,7 +305,8 @@ const text = (key: string, missing: string, max: number): FieldSpec => ({ key, k
 const amount = (key: string, missing: string): FieldSpec => ({ key, kind: 'amount', missing })
 const supplier: FieldSpec = { key: 'supplierId', kind: 'ref', ref: 'supplier', missing: 'Elegí el proveedor' }
 
-const COMPONENTS = {
+/** Las partidas de costo (§3.13): material, procesos propios, tercerizados, pintura y repuestos. */
+const COST_LINES = {
   material: {
     supplierType: 'MATERIAL',
     fields: [
@@ -337,20 +358,25 @@ const COMPONENTS = {
   },
 } satisfies Record<string, { supplierType: SupplierKind | null; fields: FieldSpec[] }>
 
-type ComponentKey = keyof typeof COMPONENTS
+type LineKey = keyof typeof COST_LINES
 type ListKey = 'ownProcesses' | 'outsourcedProcesses' | 'spareParts'
 const LIST_KEYS: ListKey[] = ['ownProcesses', 'outsourcedProcesses', 'spareParts']
 
 const isObject = (value: unknown): value is Body => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isPositiveInt = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value > 0
 const tooLong = (max: number) => `Admite hasta ${max} caracteres` // (mock)
+const blankText = (value: unknown) => typeof value !== 'string' || value.trim() === ''
+const isAssembly = (type: unknown) => type === 'ASSEMBLY' || type === 'REPAIR'
+
+/** La ruta de un campo dentro de un ítem (`''`) o de un componente (`components[0]`). */
+const at = (prefix: string, field: string) => (prefix ? `${prefix}.${field}` : field)
 
 /**
- * Paso 3 del orden: la forma de un componente, sin mirar la base. Con
- * `partial`, solo los campos que llegan (material y pintura en el PATCH).
+ * La forma de una partida de costo, sin mirar la base. Con `partial`, solo los
+ * campos que llegan (material y pintura en el PATCH).
  */
-function checkComponentShape(key: ComponentKey, value: Body, prefix: string, partial: boolean, errors: FieldError[]) {
-  const { fields } = COMPONENTS[key]
+function checkLineShape(key: LineKey, value: Body, prefix: string, partial: boolean, errors: FieldError[]) {
+  const { fields } = COST_LINES[key]
   const allowed = new Set([...fields.map((f) => f.key), ...(LIST_KEYS.includes(key as ListKey) ? ['id'] : [])])
   for (const extra of Object.keys(value).filter((k) => !allowed.has(k))) {
     errors.push({ field: `${prefix}.${extra}`, message: ITEM_MESSAGES.unknownField })
@@ -375,9 +401,9 @@ function checkComponentShape(key: ComponentKey, value: Body, prefix: string, par
   if ('id' in value && !isPositiveInt(value.id)) errors.push({ field: `${prefix}.id`, message: ITEM_MESSAGES.unknownField })
 }
 
-/** Paso 6 del orden: que lo que nombra el componente exista (y el proveedor sea activo y del tipo). */
-function checkComponentRefs(key: ComponentKey, value: Body, prefix: string, errors: FieldError[]) {
-  const { fields, supplierType } = COMPONENTS[key]
+/** Que lo que nombra la partida exista (y el proveedor sea activo y del tipo). */
+function checkLineRefs(key: LineKey, value: Body, prefix: string, errors: FieldError[]) {
+  const { fields, supplierType } = COST_LINES[key]
   for (const spec of fields) {
     const raw = value[spec.key]
     if (spec.kind !== 'ref' || !isPositiveInt(raw)) continue
@@ -396,43 +422,47 @@ function checkComponentRefs(key: ComponentKey, value: Body, prefix: string, erro
   }
 }
 
-/** La forma de `part` en el alta (paso 3). */
-function checkPartShape(part: unknown, errors: FieldError[]) {
+/** La forma de `part` en el alta del ítem o de un componente. */
+function checkPartShape(part: unknown, prefix: string, errors: FieldError[]) {
   if (!isObject(part)) {
-    errors.push({ field: 'part', message: ITEM_MESSAGES.partMissing })
+    errors.push({ field: at(prefix, 'part'), message: ITEM_MESSAGES.partMissing })
     return
   }
   const mode = part.mode as (typeof PART_MODES)[number]
   if (!PART_MODES.includes(mode)) {
-    errors.push({ field: 'part.mode', message: ITEM_MESSAGES.partMode })
+    errors.push({ field: at(prefix, 'part.mode'), message: ITEM_MESSAGES.partMode })
     return
   }
   if (mode === 'EXISTING') {
-    if (!isPositiveInt(part.partId)) errors.push({ field: 'part.partId', message: ITEM_MESSAGES.partIdMissing })
+    if (!isPositiveInt(part.partId)) errors.push({ field: at(prefix, 'part.partId'), message: ITEM_MESSAGES.partIdMissing })
     return
   }
-  const blankText = (value: unknown) => typeof value !== 'string' || value.trim() === ''
-  if (blankText(part.name)) errors.push({ field: 'part.name', message: ITEM_MESSAGES.partName })
+  if (blankText(part.name)) errors.push({ field: at(prefix, 'part.name'), message: ITEM_MESSAGES.partName })
   if (mode !== 'NEW_WITHOUT_DRAWING' && blankText(part.drawingNumber)) {
-    errors.push({ field: 'part.drawingNumber', message: ITEM_MESSAGES.partDrawing })
+    errors.push({ field: at(prefix, 'part.drawingNumber'), message: ITEM_MESSAGES.partDrawing })
   }
   if (mode === 'NEW_VARIANT' && blankText(part.variant)) {
-    errors.push({ field: 'part.variant', message: ITEM_MESSAGES.partVariant })
+    errors.push({ field: at(prefix, 'part.variant'), message: ITEM_MESSAGES.partVariant })
   }
   for (const [key, max] of Object.entries(PART_LIMITS)) {
     const value = part[key]
-    if (typeof value === 'string' && value.trim().length > max) errors.push({ field: `part.${key}`, message: tooLong(max) })
+    if (typeof value === 'string' && value.trim().length > max) {
+      errors.push({ field: at(prefix, `part.${key}`), message: tooLong(max) })
+    }
   }
 }
 
-/** `description`, `quantity` y `deliveryDays`. Con `partial`, solo los que llegan. */
-function checkItemData(body: Body, partial: boolean, errors: FieldError[]) {
-  if (!partial || body.description !== undefined) {
-    const description = body.description
-    if (typeof description !== 'string' || description.trim() === '') {
-      errors.push({ field: 'description', message: ITEM_MESSAGES.descriptionMissing })
-    } else if (description.trim().length > 300) errors.push({ field: 'description', message: tooLong(300) })
-  }
+/** La descripción del ítem o del componente. Con `partial`, solo si llega. */
+function checkDescription(body: Body, prefix: string, partial: boolean, errors: FieldError[]) {
+  if (partial && body.description === undefined) return
+  const description = body.description
+  const missing = prefix ? ITEM_MESSAGES.componentDescriptionMissing : ITEM_MESSAGES.descriptionMissing
+  if (typeof description !== 'string' || description.trim() === '') errors.push({ field: at(prefix, 'description'), message: missing })
+  else if (description.trim().length > 300) errors.push({ field: at(prefix, 'description'), message: tooLong(300) })
+}
+
+/** `quantity` y `deliveryDays` del ítem de primer nivel. Con `partial`, solo los que llegan. */
+function checkItemQuantities(body: Body, partial: boolean, errors: FieldError[]) {
   if (!partial || body.quantity !== undefined) {
     if (isMissing(body.quantity)) errors.push({ field: 'quantity', message: ITEM_MESSAGES.quantityMissing })
     else if (!isPositiveInt(body.quantity)) errors.push({ field: 'quantity', message: ITEM_MESSAGES.quantityInvalid })
@@ -447,130 +477,152 @@ function checkItemData(body: Body, partial: boolean, errors: FieldError[]) {
   }
 }
 
-/** Las listas de componentes y `documentIds` (forma). */
-function checkLists(body: Body, errors: FieldError[]) {
+/**
+ * La cantidad por conjunto de un componente, y que no traiga cantidad ni plazo
+ * propios (CU-14.2, escenarios 2 y 3). Con `partial`, solo si llega.
+ */
+function checkComponentQuantities(body: Body, prefix: string, partial: boolean, errors: FieldError[]) {
+  for (const key of ['quantity', 'deliveryDays']) {
+    if (body[key] !== undefined) errors.push({ field: at(prefix, key), message: ITEM_MESSAGES.componentQuantity })
+  }
+  if (partial && body.quantityPerAssembly === undefined) return
+  const field = at(prefix, 'quantityPerAssembly')
+  if (!isPositiveInt(body.quantityPerAssembly)) errors.push({ field, message: ITEM_MESSAGES.quantityPerAssemblyInvalid })
+  else if (body.quantityPerAssembly > MAX_QUANTITY) errors.push({ field, message: ITEM_MESSAGES.quantityPerAssemblyTooBig })
+}
+
+/** El material: un objeto; `null` o ausente solo en un conjunto o una reparación. */
+function checkMaterialShape(body: Body, prefix: string, type: unknown, partial: boolean, errors: FieldError[]) {
+  const value = body.material
+  const field = at(prefix, 'material')
+  if (Array.isArray(value)) errors.push({ field, message: ITEM_MESSAGES.materialList })
+  else if (value === undefined || value === null) {
+    // En el PATCH, `null` en una pieza individual se rechaza al conocer el tipo.
+    if (!partial && !isAssembly(type)) errors.push({ field, message: ITEM_MESSAGES.materialMissing })
+  } else if (!isObject(value)) errors.push({ field, message: ITEM_MESSAGES.materialMissing })
+  else checkLineShape('material', value, field, partial, errors)
+}
+
+/** La pintura, las listas de partidas y `documentIds` (forma). */
+function checkLinesShape(body: Body, prefix: string, partialPainting: boolean, errors: FieldError[]) {
+  if (body.painting !== undefined && body.painting !== null) {
+    if (!isObject(body.painting)) errors.push({ field: at(prefix, 'painting'), message: ITEM_MESSAGES.unknownField })
+    else checkLineShape('painting', body.painting, at(prefix, 'painting'), partialPainting, errors)
+  }
   for (const key of LIST_KEYS) {
     const list = body[key]
     if (list === undefined) continue
     if (!Array.isArray(list)) {
-      errors.push({ field: key, message: ITEM_MESSAGES.unknownField })
+      errors.push({ field: at(prefix, key), message: ITEM_MESSAGES.unknownField })
       continue
     }
     list.forEach((element, index) => {
-      const prefix = `${key}[${index}]`
-      if (!isObject(element)) errors.push({ field: prefix, message: ITEM_MESSAGES.unknownField })
-      else checkComponentShape(key, element, prefix, false, errors)
+      const field = at(prefix, `${key}[${index}]`)
+      if (!isObject(element)) errors.push({ field, message: ITEM_MESSAGES.unknownField })
+      else checkLineShape(key, element, field, false, errors)
     })
   }
   const documentIds = body.documentIds
   if (documentIds !== undefined && (!Array.isArray(documentIds) || documentIds.some((id) => typeof id !== 'string'))) {
-    errors.push({ field: 'documentIds', message: ITEM_MESSAGES.documents })
+    errors.push({ field: at(prefix, 'documentIds'), message: ITEM_MESSAGES.documents })
   }
 }
 
-const ITEM_CREATE_KEYS = [
-  'type', 'part', 'description', 'quantity', 'deliveryDays', 'documentIds',
-  'material', 'ownProcesses', 'outsourcedProcesses', 'painting', 'spareParts',
+const NODE_KEYS = [
+  'type', 'part', 'description', 'documentIds', 'material', 'ownProcesses', 'outsourcedProcesses',
+  'painting', 'spareParts', 'components',
 ]
+const ITEM_CREATE_KEYS = [...NODE_KEYS, 'quantity', 'deliveryDays']
+const COMPONENT_CREATE_KEYS = [...NODE_KEYS, 'quantityPerAssembly', 'quantity', 'deliveryDays']
 
-/** Paso 3 del alta: todo lo que se valida sin mirar la base. */
-function checkCreateShape(body: Body): FieldError[] {
-  const errors: FieldError[] = []
-  for (const extra of Object.keys(body).filter((k) => !ITEM_CREATE_KEYS.includes(k))) {
-    errors.push({ field: extra, message: ITEM_MESSAGES.unknownField })
+/**
+ * `components` del alta (y los nuevos del PATCH): una lista, solo en un
+ * conjunto o una reparación. Que no esté vacía se controla después (422,
+ * DOC-53 b).
+ */
+function checkNewComponents(body: Body, prefix: string, errors: FieldError[]) {
+  const list = body.components
+  if (list === undefined || list === null) return
+  const field = at(prefix, 'components')
+  if (!Array.isArray(list)) {
+    errors.push({ field, message: ITEM_MESSAGES.unknownField })
+    return
   }
-  if (body.type !== 'SINGLE_PART') errors.push({ field: 'type', message: ITEM_MESSAGES.type })
-  checkPartShape(body.part, errors)
-  checkItemData(body, false, errors)
-  if (Array.isArray(body.material)) errors.push({ field: 'material', message: ITEM_MESSAGES.materialList })
-  else if (!isObject(body.material)) errors.push({ field: 'material', message: ITEM_MESSAGES.materialMissing })
-  else checkComponentShape('material', body.material, 'material', false, errors)
-  if (body.painting !== undefined && body.painting !== null) {
-    if (!isObject(body.painting)) errors.push({ field: 'painting', message: ITEM_MESSAGES.unknownField })
-    else checkComponentShape('painting', body.painting, 'painting', false, errors)
+  if (!isAssembly(body.type)) {
+    if (list.length > 0) errors.push({ field, message: ITEM_MESSAGES.singlePartComponents })
+    return
   }
-  checkLists(body, errors)
-  return errors
+  list.forEach((element, index) => {
+    const elementPrefix = `${field}[${index}]`
+    if (!isObject(element)) errors.push({ field: elementPrefix, message: ITEM_MESSAGES.unknownField })
+    else checkCreateNodeShape(element, elementPrefix, errors)
+  })
+}
+
+/** La forma de un ítem nuevo (`prefix` vacío) o de un componente nuevo, sin mirar la base. */
+function checkCreateNodeShape(body: Body, prefix: string, errors: FieldError[]) {
+  const keys = prefix ? COMPONENT_CREATE_KEYS : ITEM_CREATE_KEYS
+  for (const extra of Object.keys(body).filter((k) => !keys.includes(k))) {
+    errors.push({ field: at(prefix, extra), message: ITEM_MESSAGES.unknownField })
+  }
+  if (!ITEM_TYPES.includes(body.type as ItemType)) errors.push({ field: at(prefix, 'type'), message: ITEM_MESSAGES.type })
+  checkPartShape(body.part, prefix, errors)
+  checkDescription(body, prefix, false, errors)
+  if (prefix) checkComponentQuantities(body, prefix, false, errors)
+  else checkItemQuantities(body, false, errors)
+  checkMaterialShape(body, prefix, body.type, false, errors)
+  checkLinesShape(body, prefix, false, errors)
+  checkNewComponents(body, prefix, errors)
 }
 
 const PATCH_KEYS = [
-  'description', 'quantity', 'deliveryDays', 'documentIds',
-  'material', 'ownProcesses', 'outsourcedProcesses', 'painting', 'spareParts',
+  'description', 'quantity', 'deliveryDays', 'documentIds', 'material', 'ownProcesses', 'outsourcedProcesses',
+  'painting', 'spareParts', 'components',
 ]
+const COMPONENT_PATCH_KEYS = [...PATCH_KEYS, 'id', 'quantityPerAssembly']
 
-/** Paso 3 del PATCH: además de lo del alta, el cuerpo vacío, `type`, `part` y `material: null`. */
-function checkPatchShape(body: Body): FieldError[] {
-  const errors: FieldError[] = []
-  if (body.type !== undefined) errors.push({ field: 'type', message: ITEM_MESSAGES.locked })
-  if (body.part !== undefined) errors.push({ field: 'part', message: ITEM_MESSAGES.locked })
-  for (const extra of Object.keys(body).filter((k) => !PATCH_KEYS.includes(k) && k !== 'type' && k !== 'part')) {
-    errors.push({ field: extra, message: ITEM_MESSAGES.unknownField })
+/**
+ * La forma de un PATCH del ítem (`prefix` vacío) o de un elemento con `id` de
+ * su `components` (D-124): solo lo que llega; `type` y `part` no se modifican.
+ */
+function checkPatchNodeShape(body: Body, prefix: string, errors: FieldError[]) {
+  if (body.type !== undefined) errors.push({ field: at(prefix, 'type'), message: ITEM_MESSAGES.locked })
+  if (body.part !== undefined) errors.push({ field: at(prefix, 'part'), message: ITEM_MESSAGES.locked })
+  const keys = prefix ? COMPONENT_PATCH_KEYS : PATCH_KEYS
+  for (const extra of Object.keys(body).filter((k) => !keys.includes(k) && k !== 'type' && k !== 'part')) {
+    errors.push({ field: at(prefix, extra), message: ITEM_MESSAGES.unknownField })
   }
-  checkItemData(body, true, errors)
-  if (body.material === null) errors.push({ field: 'material', message: ITEM_MESSAGES.materialMissing })
-  else if (Array.isArray(body.material)) errors.push({ field: 'material', message: ITEM_MESSAGES.materialList })
-  else if (body.material !== undefined) {
-    if (!isObject(body.material)) errors.push({ field: 'material', message: ITEM_MESSAGES.materialMissing })
-    else checkComponentShape('material', body.material, 'material', true, errors)
+  checkDescription(body, prefix, true, errors)
+  if (prefix) checkComponentQuantities(body, prefix, true, errors)
+  else checkItemQuantities(body, true, errors)
+  checkMaterialShape(body, prefix, undefined, true, errors)
+  checkLinesShape(body, prefix, true, errors)
+  const list = body.components
+  if (list === undefined) return
+  if (!Array.isArray(list)) {
+    errors.push({ field: at(prefix, 'components'), message: ITEM_MESSAGES.unknownField })
+    return
   }
-  if (body.painting !== undefined && body.painting !== null) {
-    if (!isObject(body.painting)) errors.push({ field: 'painting', message: ITEM_MESSAGES.unknownField })
-    else checkComponentShape('painting', body.painting, 'painting', true, errors)
-  }
-  checkLists(body, errors)
-  return errors
-}
-
-/** Paso 6: referencias de los componentes y archivos de la solicitud. */
-function checkRefs(body: Body, row: QuotationRow, errors: FieldError[]) {
-  if (isObject(body.material)) checkComponentRefs('material', body.material, 'material', errors)
-  if (isObject(body.painting)) checkComponentRefs('painting', body.painting, 'painting', errors)
-  for (const key of LIST_KEYS) {
-    ;((body[key] as Body[] | undefined) ?? []).forEach((element, index) =>
-      checkComponentRefs(key, element, `${key}[${index}]`, errors),
-    )
-  }
-  // Un archivo que no existe, de otra solicitud o sin confirmar se rechaza igual (§3.13).
-  const requestDocuments = findRequestRow(row.requestId)?.documents ?? []
-  const documentIds = (body.documentIds as string[] | undefined) ?? []
-  if (documentIds.some((id) => !requestDocuments.some((doc) => doc.id === id))) {
-    errors.push({ field: 'documentIds', message: ITEM_MESSAGES.documents })
-  }
-}
-
-/** "P-450 rev. B", "P-450 rev. B (variante)" u "OXY-0001", como en los mensajes del contrato. */
-function partLabel(part: Part): string {
-  if (!part.drawingNumber) return part.internalCode ?? part.name
-  return part.drawingNumber + (part.revision ? ` rev. ${part.revision}` : '')
-}
-
-/** Paso 7: un archivo que ya es de otra pieza. */
-function fileConflict(request: Request, row: QuotationRow, documentIds: string[], partId: number | null) {
-  const documents = findRequestRow(row.requestId)?.documents ?? []
-  for (const id of documentIds) {
-    const owner = partsDb.fileParts.get(id)
-    if (owner === undefined || owner === partId) continue
-    const doc = documents.find((d) => d.id === id)!
-    const ownerPart = findPartRow(owner)
-    const message = `El archivo «${doc.fileName}» ya es de la pieza ${ownerPart ? partLabel(ownerPart) : ''}: no se puede vincular a otra.`
-    return apiError(request, 409, message, {
-      code: 'FILE_BELONGS_TO_OTHER_PART',
-      details: [{ field: 'documentIds', message }],
-    })
-  }
-  return null
+  list.forEach((element, index) => {
+    const elementPrefix = at(prefix, `components[${index}]`)
+    if (!isObject(element)) errors.push({ field: elementPrefix, message: ITEM_MESSAGES.unknownField })
+    else if (element.id !== undefined) {
+      if (!isPositiveInt(element.id)) errors.push({ field: `${elementPrefix}.id`, message: ITEM_MESSAGES.componentIdUnknown })
+      checkPatchNodeShape(element, elementPrefix, errors)
+    } else checkCreateNodeShape(element, elementPrefix, errors)
+  })
 }
 
 const factoryOf = (row: QuotationRow) => findRequestRow(row.requestId)!.factory.id
 
-/** Paso 6 de la pieza: la pieza elegida existe y es de la fábrica; la variante tiene su pieza base. */
-function checkPartRefs(part: Body, row: QuotationRow, errors: FieldError[]): PartRow | undefined {
+/** La pieza elegida existe y es de la fábrica; la variante tiene su pieza base. */
+function checkPartRefs(part: Body, prefix: string, row: QuotationRow, errors: FieldError[]) {
   const factoryId = factoryOf(row)
   if (part.mode === 'EXISTING') {
     const found = findPartRow(part.partId as number)
-    if (!found) errors.push({ field: 'part.partId', message: ITEM_MESSAGES.partNotFound })
-    else if (found.factoryId !== factoryId) errors.push({ field: 'part.partId', message: ITEM_MESSAGES.partOtherFactory })
-    return found
+    if (!found) errors.push({ field: at(prefix, 'part.partId'), message: ITEM_MESSAGES.partNotFound })
+    else if (found.factoryId !== factoryId) errors.push({ field: at(prefix, 'part.partId'), message: ITEM_MESSAGES.partOtherFactory })
+    return
   }
   if (part.mode === 'NEW_VARIANT') {
     const base = partsDb.parts.some(
@@ -579,13 +631,107 @@ function checkPartRefs(part: Body, row: QuotationRow, errors: FieldError[]): Par
         samePlanText(p.drawingNumber, part.drawingNumber as string) &&
         samePlanText(p.revision, (part.revision as string | null | undefined) ?? null),
     )
-    if (!base) errors.push({ field: 'part.mode', message: ITEM_MESSAGES.variantWithoutBase })
+    if (!base) errors.push({ field: at(prefix, 'part.mode'), message: ITEM_MESSAGES.variantWithoutBase })
   }
-  return undefined
 }
 
-/** Paso 7 de la pieza: `PART_ALREADY_EXISTS` o `PART_DRAWING_EXISTS`. */
-function partConflict(request: Request, part: Body, row: QuotationRow) {
+/** Las referencias de las partidas y los archivos de un ítem o un componente (sin sus componentes). */
+function checkLineRefsOf(body: Body, prefix: string, row: QuotationRow, errors: FieldError[]) {
+  if (isObject(body.material)) checkLineRefs('material', body.material, at(prefix, 'material'), errors)
+  if (isObject(body.painting)) checkLineRefs('painting', body.painting, at(prefix, 'painting'), errors)
+  for (const key of LIST_KEYS) {
+    ;((body[key] as Body[] | undefined) ?? []).forEach((element, index) =>
+      checkLineRefs(key, element, at(prefix, `${key}[${index}]`), errors),
+    )
+  }
+  // Un archivo que no existe, de otra solicitud o sin confirmar se rechaza igual (§3.13).
+  const requestDocuments = findRequestRow(row.requestId)?.documents ?? []
+  const documentIds = (body.documentIds as string[] | undefined) ?? []
+  if (documentIds.some((id) => !requestDocuments.some((doc) => doc.id === id))) {
+    errors.push({ field: at(prefix, 'documentIds'), message: ITEM_MESSAGES.documents })
+  }
+}
+
+/** Las referencias de un ítem o un componente nuevo y de todos sus componentes. */
+function checkCreateRefs(body: Body, prefix: string, row: QuotationRow, errors: FieldError[]) {
+  checkPartRefs(body.part as Body, prefix, row, errors)
+  checkLineRefsOf(body, prefix, row, errors)
+  ;((body.components as Body[] | undefined) ?? []).forEach((element, index) =>
+    checkCreateRefs(element, at(prefix, `components[${index}]`), row, errors),
+  )
+}
+
+/**
+ * Las referencias de un PATCH sobre `node` (el ítem o un componente): los
+ * números de las partidas y los `id` de los componentes son de ese nivel; el
+ * material no se quita de una pieza individual; una pintura nueva viene
+ * completa.
+ */
+function checkPatchRefs(body: Body, node: NodeRow, prefix: string, row: QuotationRow, errors: FieldError[]) {
+  checkLineRefsOf(body, prefix, row, errors)
+  for (const key of LIST_KEYS) {
+    ;((body[key] as Body[] | undefined) ?? []).forEach((element, index) => {
+      if (isPositiveInt(element.id) && !node[key].some((line) => line.id === element.id)) {
+        errors.push({ field: at(prefix, `${key}[${index}].id`), message: LINE_ID_MESSAGES[key] })
+      }
+    })
+  }
+  if (body.material === null && !isAssembly(node.type)) {
+    errors.push({ field: at(prefix, 'material'), message: ITEM_MESSAGES.materialMissing })
+  }
+  if (isObject(body.material) && !node.material) {
+    checkLineShape('material', body.material, at(prefix, 'material'), false, errors)
+  }
+  if (isObject(body.painting) && !node.painting) {
+    checkLineShape('painting', body.painting, at(prefix, 'painting'), false, errors)
+  }
+  const list = body.components as Body[] | undefined
+  if (!list) return
+  if (!isAssembly(node.type)) {
+    errors.push({ field: at(prefix, 'components'), message: ITEM_MESSAGES.singlePartComponents })
+    return
+  }
+  list.forEach((element, index) => {
+    const elementPrefix = at(prefix, `components[${index}]`)
+    if (element.id === undefined) {
+      checkCreateRefs(element, elementPrefix, row, errors)
+      return
+    }
+    const child = node.components.find((c) => c.id === element.id)
+    if (!child) errors.push({ field: `${elementPrefix}.id`, message: ITEM_MESSAGES.componentIdUnknown })
+    else checkPatchRefs(element, child, elementPrefix, row, errors)
+  })
+}
+
+/** "P-450 rev. B", "P-450 rev. B (variante)" u "OXY-0001", como en los mensajes del contrato. */
+function partLabel(part: Part): string {
+  if (!part.drawingNumber) return part.internalCode ?? part.name
+  return part.drawingNumber + (part.revision ? ` rev. ${part.revision}` : '')
+}
+
+/**
+ * Un archivo que ya es de otra pieza (409). Las piezas de `ownParts` son las
+ * del ítem y sus componentes: un componente puede vincular los mismos
+ * archivos que su conjunto (RN47).
+ */
+function fileConflict(request: Request, row: QuotationRow, documentIds: string[], prefix: string, ownParts: Set<number>) {
+  const documents = findRequestRow(row.requestId)?.documents ?? []
+  for (const id of documentIds) {
+    const owner = partsDb.fileParts.get(id)
+    if (owner === undefined || ownParts.has(owner)) continue
+    const doc = documents.find((d) => d.id === id)!
+    const ownerPart = findPartRow(owner)
+    const message = `El archivo «${doc.fileName}» ya es de la pieza ${ownerPart ? partLabel(ownerPart) : ''}: no se puede vincular a otra.`
+    return apiError(request, 409, message, {
+      code: 'FILE_BELONGS_TO_OTHER_PART',
+      details: [{ field: at(prefix, 'documentIds'), message }],
+    })
+  }
+  return null
+}
+
+/** `PART_ALREADY_EXISTS` o `PART_DRAWING_EXISTS`, con la ruta del ítem o del componente. */
+function partConflict(request: Request, part: Body, prefix: string, row: QuotationRow) {
   if (part.mode === 'EXISTING' || part.mode === 'NEW_WITHOUT_DRAWING') return null
   const factoryId = factoryOf(row)
   const revision = (part.revision as string | null | undefined) ?? null
@@ -601,22 +747,51 @@ function partConflict(request: Request, part: Body, row: QuotationRow) {
   if (exists) {
     return apiError(request, 409, ITEM_MESSAGES.partExists, {
       code: 'PART_ALREADY_EXISTS',
-      details: [{ field: 'part.drawingNumber', message: ITEM_MESSAGES.partExists }],
+      details: [{ field: at(prefix, 'part.drawingNumber'), message: ITEM_MESSAGES.partExists }],
     })
   }
   if (part.mode === 'NEW' && samePlan.length > 0) {
     return apiError(request, 409, ITEM_MESSAGES.drawingExists, {
       code: 'PART_DRAWING_EXISTS',
-      details: [{ field: 'part.mode', message: ITEM_MESSAGES.drawingExists }],
+      details: [{ field: at(prefix, 'part.mode'), message: ITEM_MESSAGES.drawingExists }],
     })
   }
   return null
 }
 
+/** El cuerpo y cada elemento de sus `components`, en cualquier nivel, con su ruta. */
+function bodyNodesOf(body: Body, prefix: string): { body: Body; prefix: string }[] {
+  const children = ((body.components as Body[] | undefined) ?? []).flatMap((element, index) =>
+    bodyNodesOf(element, at(prefix, `components[${index}]`)),
+  )
+  return [{ body, prefix }, ...children]
+}
+
+/** Los conflictos de pieza y de archivos de un alta (o de los componentes nuevos de un PATCH). */
+function conflictsOf(request: Request, nodes: { body: Body; prefix: string }[], row: QuotationRow, ownParts: Set<number>) {
+  for (const { body, prefix } of nodes) {
+    if (isObject(body.part)) {
+      const conflict = partConflict(request, body.part, prefix, row)
+      if (conflict) return conflict
+    }
+  }
+  for (const { body, prefix } of nodes) {
+    const files = fileConflict(request, row, (body.documentIds as string[] | undefined) ?? [], prefix, ownParts)
+    if (files) return files
+  }
+  return null
+}
+
+/** Las piezas existentes que nombra un cuerpo (`EXISTING`), en cualquier nivel. */
+function existingPartsOf(body: Body): number[] {
+  const own = isObject(body.part) && body.part.mode === 'EXISTING' ? [body.part.partId as number] : []
+  return [...own, ...((body.components as Body[] | undefined) ?? []).flatMap(existingPartsOf)]
+}
+
 const trimmed = (value: unknown) => (typeof value === 'string' ? value.trim() : value)
 const supplierRef = (id: number) => ({ id, legalName: findSupplierRow(id)!.legalName })
 
-function toMaterial(body: Body): ItemRow['material'] {
+function toMaterial(body: Body): NonNullable<NodeRow['material']> {
   const material = findMaterial(body.materialId as number)!
   return {
     materialId: material.id,
@@ -630,7 +805,7 @@ function toMaterial(body: Body): ItemRow['material'] {
   }
 }
 
-function toOwnProcess(body: Body, id: number): ItemRow['ownProcesses'][number] {
+function toOwnProcess(body: Body, id: number): NodeRow['ownProcesses'][number] {
   const type = findProcessTypeRow(body.processTypeId as number)!.processType
   return {
     id,
@@ -642,7 +817,7 @@ function toOwnProcess(body: Body, id: number): ItemRow['ownProcesses'][number] {
   }
 }
 
-function toOutsourced(body: Body, id: number): ItemRow['outsourcedProcesses'][number] {
+function toOutsourced(body: Body, id: number): NodeRow['outsourcedProcesses'][number] {
   return {
     id,
     name: trimmed(body.name) as string,
@@ -652,7 +827,7 @@ function toOutsourced(body: Body, id: number): ItemRow['outsourcedProcesses'][nu
   }
 }
 
-function toPainting(body: Body): NonNullable<ItemRow['painting']> {
+function toPainting(body: Body): NonNullable<NodeRow['painting']> {
   return {
     paintType: trimmed(body.paintType) as string,
     supplier: supplierRef(body.supplierId as number),
@@ -663,7 +838,7 @@ function toPainting(body: Body): NonNullable<ItemRow['painting']> {
   }
 }
 
-function toSparePart(body: Body, id: number): ItemRow['spareParts'][number] {
+function toSparePart(body: Body, id: number): NodeRow['spareParts'][number] {
   return {
     id,
     description: trimmed(body.description) as string,
@@ -676,17 +851,17 @@ function toSparePart(body: Body, id: number): ItemRow['spareParts'][number] {
 const BUILDERS = { ownProcesses: toOwnProcess, outsourcedProcesses: toOutsourced, spareParts: toSparePart }
 
 /**
- * La lista completa que tiene que quedar (D-95): con `id` modifica ese
- * componente, sin `id` es nuevo y toma el número siguiente; los que no
- * figuran se eliminan. Los números no se reutilizan.
+ * La lista completa que tiene que quedar (D-95): con `id` modifica esa
+ * partida, sin `id` es nueva y toma el número siguiente; las que no figuran se
+ * eliminan. Los números no se reutilizan.
  */
-function mergeList<K extends ListKey>(key: K, list: Body[], it: ItemRow): ItemRow[K] {
-  let last = it.lastComponentIds[key]
+function mergeList<K extends ListKey>(key: K, list: Body[], node: NodeRow): NodeRow[K] {
+  let last = node.lastComponentIds[key]
   const merged = list.map((element) => {
     const id = isPositiveInt(element.id) ? element.id : ++last
     return BUILDERS[key](element, id)
-  }) as ItemRow[K]
-  it.lastComponentIds[key] = last
+  }) as NodeRow[K]
+  node.lastComponentIds[key] = last
   return merged
 }
 
@@ -699,12 +874,140 @@ function withoutCost(request: Request) {
   return apiError(request, 422, ITEM_MESSAGES.withoutCost, { code: 'ITEM_WITHOUT_COST' })
 }
 
+/** Algún conjunto o reparación del árbol, en cualquier nivel, sin componentes (422, sin `details`). */
+function withoutComponents(node: NodeRow): boolean {
+  return nodesOf(node).some((n) => isAssembly(n.type) && n.components.length === 0)
+}
+
+function assemblyWithoutComponents(request: Request) {
+  return apiError(request, 422, ITEM_MESSAGES.withoutComponents, { code: 'ASSEMBLY_WITHOUT_COMPONENTS' })
+}
+
 function readItemId(request: Request, raw: unknown) {
   return readPathId(request, raw, 'itemId', 'El identificador del ítem no es válido.')
 }
 
 function itemNotFound(request: Request) {
   return apiError(request, 404, ITEM_MESSAGES.itemNotFound, { code: 'QUOTATION_ITEM_NOT_FOUND' })
+}
+
+/** Clave de una pieza nueva: dos componentes que declaran la misma pieza nueva usan una sola (§3.13). */
+const newPartKey = (part: Body) =>
+  [part.mode === 'NEW_WITHOUT_DRAWING' ? '' : part.drawingNumber, part.revision ?? '', part.variant ?? '', part.name]
+    .map((value) => (typeof value === 'string' ? value.trim().toLowerCase() : ''))
+    .join('|')
+
+/**
+ * Resuelve la pieza de cada ítem o componente nuevo. Con `dryRun` no registra
+ * nada (para calcular los costos antes de decidir si el alta se acepta).
+ */
+function partResolver(row: QuotationRow, dryRun: boolean) {
+  const created = new Map<string, PartRow>()
+  return (part: Body): Part => {
+    if (part.mode === 'EXISTING') return toPart(findPartRow(part.partId as number)!)
+    if (dryRun) return { id: 0, drawingNumber: null, revision: null, variant: null, internalCode: null, name: '' }
+    const key = newPartKey(part)
+    const found = created.get(key) ?? createPart(part, row)
+    created.set(key, found)
+    return toPart(found)
+  }
+}
+
+/** Un ítem (sin cantidad ni plazo) o un componente nuevo, con sus componentes, a partir del cuerpo del alta. */
+function buildNode(body: Body, row: QuotationRow, resolvePart: (part: Body) => Part): NodeRow {
+  const lists = {
+    ownProcesses: ((body.ownProcesses as Body[] | undefined) ?? []).map((p, i) => toOwnProcess(p, i + 1)),
+    outsourcedProcesses: ((body.outsourcedProcesses as Body[] | undefined) ?? []).map((p, i) => toOutsourced(p, i + 1)),
+    spareParts: ((body.spareParts as Body[] | undefined) ?? []).map((p, i) => toSparePart(p, i + 1)),
+  }
+  return {
+    id: 0,
+    type: body.type as ItemType,
+    part: resolvePart(body.part as Body),
+    description: (body.description as string).trim(),
+    documentNames: documentNames(row, (body.documentIds as string[] | undefined) ?? []),
+    material: isObject(body.material) ? toMaterial(body.material) : null,
+    painting: isObject(body.painting) ? toPainting(body.painting) : null,
+    ...lists,
+    lastComponentIds: {
+      ownProcesses: lists.ownProcesses.length,
+      outsourcedProcesses: lists.outsourcedProcesses.length,
+      spareParts: lists.spareParts.length,
+    },
+    components: ((body.components as Body[] | undefined) ?? []).map((element) => buildComponent(element, row, resolvePart)),
+  }
+}
+
+function buildComponent(body: Body, row: QuotationRow, resolvePart: (part: Body) => Part): ComponentRow {
+  return { ...buildNode(body, row, resolvePart), quantityPerAssembly: body.quantityPerAssembly as number }
+}
+
+/** Les da a un árbol recién armado sus identificadores (un componente es un ítem: comparte la numeración). */
+function assignIds<T extends NodeRow>(node: T): T {
+  node.id = quotationsDb.nextItemId++
+  node.components.forEach(assignIds)
+  return node
+}
+
+/** El material guardado, con la forma del cuerpo, para completar un PATCH parcial. */
+function materialBody(node: NodeRow): Body {
+  if (!node.material) return {}
+  const { materialId, presentation, unit, supplier: materialSupplier, quantity, unitPrice } = node.material
+  return { materialId, presentation, unit, supplierId: materialSupplier.id, quantity, unitPrice }
+}
+
+/** La pintura guardada, con la forma del cuerpo, para completar un PATCH parcial. */
+function paintingBody(node: NodeRow): Body {
+  if (!node.painting) return {}
+  const { paintType, supplier: paintSupplier, liters, pricePerLiter, hoursPerUnit, hourlyRate } = node.painting
+  return { paintType, supplierId: paintSupplier.id, liters, pricePerLiter, hoursPerUnit, hourlyRate }
+}
+
+/**
+ * Aplica un PATCH (ya validado) a un ítem o un componente, sin tocar el
+ * original: todo el PATCH se aplica junto o nada. Solo cambia lo que llega
+ * (D-95, D-124); los componentes que no figuran en `components` se eliminan
+ * con sus subcomponentes (escenario 9).
+ */
+function patchNode<T extends NodeRow>(node: T, body: Body, row: QuotationRow, resolvePart: (part: Body) => Part): T {
+  const next: T = { ...node, lastComponentIds: { ...node.lastComponentIds } }
+  if (body.description !== undefined) next.description = (body.description as string).trim()
+  if (body.quantityPerAssembly !== undefined) (next as unknown as ComponentRow).quantityPerAssembly = body.quantityPerAssembly as number
+  if (body.material === null) next.material = null
+  else if (isObject(body.material)) next.material = toMaterial({ ...materialBody(node), ...body.material })
+  if (body.painting === null) next.painting = null
+  else if (isObject(body.painting)) next.painting = toPainting({ ...paintingBody(node), ...body.painting })
+  for (const key of LIST_KEYS) {
+    const list = body[key] as Body[] | undefined
+    if (list) (next as unknown as Record<ListKey, unknown>)[key] = mergeList(key, list, next)
+  }
+  if (body.documentIds !== undefined) next.documentNames = documentNames(row, body.documentIds as string[])
+  const components = body.components as Body[] | undefined
+  if (components) {
+    next.components = components.map((element) => {
+      if (element.id === undefined) return buildComponent(element, row, resolvePart)
+      const child = node.components.find((c) => c.id === element.id)!
+      return patchNode(child, element, row, resolvePart)
+    })
+  }
+  return next
+}
+
+/** Los componentes nuevos (`id` 0) de un árbol modificado reciben su identificador. */
+function assignNewIds(node: NodeRow) {
+  for (const child of node.components) {
+    if (child.id === 0) assignIds(child)
+    else assignNewIds(child)
+  }
+}
+
+/** Las piezas que quedaron sin ítems ni componentes se eliminan, y sus archivos quedan sin pieza (RN47). */
+function dropOrphanParts(partIds: number[]) {
+  for (const partId of new Set(partIds)) {
+    if (partInUse(partId)) continue
+    partsDb.parts = partsDb.parts.filter((p) => p.id !== partId)
+    for (const [fileId, owner] of partsDb.fileParts) if (owner === partId) partsDb.fileParts.delete(fileId)
+  }
 }
 
 /** La pieza nueva del alta, en la fábrica de la solicitud. */
@@ -732,56 +1035,33 @@ const itemHandlers = [
     if (id instanceof Response) return id
 
     const body = (await request.json()) as Body
-    const shapeErrors = checkCreateShape(body)
+    const shapeErrors: FieldError[] = []
+    checkCreateNodeShape(body, '', shapeErrors)
     if (shapeErrors.length > 0) return validationError(request, shapeErrors)
 
     const row = findQuotationRow(id)
     if (!row) return notFound(request)
     if (row.status !== 'DRAFT') return notDraft(request, 'La cotización ya fue emitida: solo se cargan ítems en un borrador.')
 
-    const part = body.part as Body
     const refErrors: FieldError[] = []
-    const existing = checkPartRefs(part, row, refErrors)
-    checkRefs(body, row, refErrors)
+    checkCreateRefs(body, '', row, refErrors)
     if (refErrors.length > 0) return validationError(request, refErrors)
 
-    // Si coinciden, gana el conflicto de la pieza (§3.13, paso 7).
-    const conflict = partConflict(request, part, row)
+    // Si coinciden, gana el conflicto de la pieza (§3.13).
+    const conflict = conflictsOf(request, bodyNodesOf(body, ''), row, new Set(existingPartsOf(body)))
     if (conflict) return conflict
-    const documentIds = (body.documentIds as string[] | undefined) ?? []
-    const files = fileConflict(request, row, documentIds, existing?.id ?? null)
-    if (files) return files
 
-    const lists = {
-      ownProcesses: ((body.ownProcesses as Body[] | undefined) ?? []).map((p, i) => toOwnProcess(p, i + 1)),
-      outsourcedProcesses: ((body.outsourcedProcesses as Body[] | undefined) ?? []).map((p, i) => toOutsourced(p, i + 1)),
-      spareParts: ((body.spareParts as Body[] | undefined) ?? []).map((p, i) => toSparePart(p, i + 1)),
-    }
-    const candidate = {
-      quantity: body.quantity as number,
-      material: toMaterial(body.material as Body),
-      painting: isObject(body.painting) ? toPainting(body.painting) : null,
-      ...lists,
-    }
-    if (itemTotalCost(candidate) === 0) return withoutCost(request)
+    // Se calcula antes de registrar las piezas nuevas: un alta rechazada no registra nada.
+    const quantity = body.quantity as number
+    const candidate = buildNode(body, row, partResolver(row, true))
+    if (withoutComponents(candidate)) return assemblyWithoutComponents(request)
+    if (hasZeroCost(candidate, quantity)) return withoutCost(request)
 
-    const partRow = existing ?? createPart(part, row)
     const it: ItemRow = {
-      id: quotationsDb.nextItemId++,
-      part: toPart(partRow),
-      description: (body.description as string).trim(),
+      ...assignIds(buildNode(body, row, partResolver(row, false))),
+      quantity,
       deliveryDays: body.deliveryDays as number,
-      documentNames: documentNames(row, documentIds),
-      ...candidate,
-      lastComponentIds: {
-        ownProcesses: lists.ownProcesses.length,
-        outsourcedProcesses: lists.outsourcedProcesses.length,
-        spareParts: lists.spareParts.length,
-      },
       discount: null,
-      // La carga de conjuntos y reparaciones es de HU-14.2.
-      type: 'SINGLE_PART',
-      components: [],
       awarded: null,
       agreedUnitPrice: null,
       workOrder: null,
@@ -803,51 +1083,38 @@ const itemHandlers = [
     if (!isObject(body) || Object.values(body).every((value) => value === undefined)) {
       return validationError(request, [], ITEM_MESSAGES.emptyPatch)
     }
-    const shapeErrors = checkPatchShape(body)
+    const shapeErrors: FieldError[] = []
+    checkPatchNodeShape(body, '', shapeErrors)
     if (shapeErrors.length > 0) return validationError(request, shapeErrors)
 
     const row = findQuotationRow(id)
     if (!row) return notFound(request)
+    // Un componente no es un ítem de primer nivel: se modifica con el PATCH de su conjunto (D-107).
     const it = row.items.find((candidate) => candidate.id === itemId)
     if (!it) return itemNotFound(request)
     if (row.status !== 'DRAFT') return notDraft(request, 'La cotización ya fue emitida: solo se modifican ítems de un borrador.')
 
     const refErrors: FieldError[] = []
-    checkRefs(body, row, refErrors)
-    for (const key of LIST_KEYS) {
-      ;((body[key] as Body[] | undefined) ?? []).forEach((element, index) => {
-        if (isPositiveInt(element.id) && !it[key].some((component) => component.id === element.id)) {
-          refErrors.push({ field: `${key}[${index}].id`, message: COMPONENT_ID_MESSAGES[key] })
-        }
-      })
-    }
-    // Pintura nueva: tiene que traer todos sus campos, como en el alta (paso 6).
-    if (isObject(body.painting) && !it.painting) checkComponentShape('painting', body.painting, 'painting', false, refErrors)
+    checkPatchRefs(body, it, '', row, refErrors)
     if (refErrors.length > 0) return validationError(request, refErrors)
 
-    const documentIds = body.documentIds as string[] | undefined
-    if (documentIds) {
-      const files = fileConflict(request, row, documentIds, it.part.id)
-      if (files) return files
-    }
+    const ownParts = new Set([...nodesOf(it).map((n) => n.part.id), ...existingPartsOf(body)])
+    const conflict = conflictsOf(request, bodyNodesOf(body, ''), row, ownParts)
+    if (conflict) return conflict
 
-    // Se arma el ítem modificado aparte: todo el PATCH se aplica junto o nada.
-    const next: ItemRow = { ...it, lastComponentIds: { ...it.lastComponentIds } }
-    if (body.description !== undefined) next.description = (body.description as string).trim()
-    if (body.quantity !== undefined) next.quantity = body.quantity as number
+    const quantity = (body.quantity as number | undefined) ?? it.quantity
+    const candidate = patchNode(it, body, row, partResolver(row, true))
+    if (withoutComponents(candidate)) return assemblyWithoutComponents(request)
+    if (hasZeroCost(candidate, quantity)) return withoutCost(request)
+
+    const next = patchNode(it, body, row, partResolver(row, false))
+    if (body.quantity !== undefined) next.quantity = quantity
     if (body.deliveryDays !== undefined) next.deliveryDays = body.deliveryDays as number
-    if (isObject(body.material)) next.material = toMaterial({ ...materialBody(it), ...body.material })
-    if (body.painting === null) next.painting = null
-    else if (isObject(body.painting)) next.painting = toPainting({ ...paintingBody(it), ...body.painting })
-    for (const key of LIST_KEYS) {
-      const list = body[key] as Body[] | undefined
-      if (list) (next as unknown as Record<ListKey, unknown>)[key] = mergeList(key, list, next)
-    }
-    if (documentIds) next.documentNames = documentNames(row, documentIds)
-    if (itemTotalCost(next) === 0) return withoutCost(request)
-
-    row.items = row.items.map((candidate) => (candidate.id === it.id ? next : candidate))
+    assignNewIds(next)
+    const before = nodesOf(it).map((n) => n.part.id)
+    row.items = row.items.map((candidateItem) => (candidateItem.id === it.id ? next : candidateItem))
     linkDocuments(row, next)
+    dropOrphanParts(before)
     return HttpResponse.json(toQuotation(row, true))
   }),
 
@@ -861,33 +1128,17 @@ const itemHandlers = [
 
     const row = findQuotationRow(id)
     if (!row) return notFound(request)
+    // El `id` de un componente no es de un ítem de primer nivel: 404 (DOC-53 e).
     const it = row.items.find((candidate) => candidate.id === itemId)
     if (!it) return itemNotFound(request)
     if (row.status !== 'DRAFT') return notDraft(request, 'La cotización ya fue emitida: solo se eliminan ítems de un borrador.')
 
-    // Los demás se renumeran solos (la posición es el orden en la lista).
+    // Se va con sus componentes en todos los niveles; los demás se renumeran solos.
     row.items = row.items.filter((candidate) => candidate.id !== it.id)
-    // Si la pieza no figura en ningún otro ítem, se elimina y sus archivos quedan sin pieza (RN47).
-    if (!partInUse(it.part.id)) {
-      partsDb.parts = partsDb.parts.filter((p) => p.id !== it.part.id)
-      for (const [fileId, partId] of partsDb.fileParts) if (partId === it.part.id) partsDb.fileParts.delete(fileId)
-    }
+    dropOrphanParts(nodesOf(it).map((n) => n.part.id))
     return new HttpResponse(null, { status: 204 })
   }),
 ]
-
-/** El material guardado, con la forma del cuerpo, para completar un PATCH parcial. */
-function materialBody(it: ItemRow): Body {
-  const { materialId, presentation, unit, supplier: materialSupplier, quantity, unitPrice } = it.material
-  return { materialId, presentation, unit, supplierId: materialSupplier.id, quantity, unitPrice }
-}
-
-/** La pintura guardada, con la forma del cuerpo, para completar un PATCH parcial. */
-function paintingBody(it: ItemRow): Body {
-  if (!it.painting) return {}
-  const { paintType, supplier: paintSupplier, liters, pricePerLiter, hoursPerUnit, hourlyRate } = it.painting
-  return { paintType, supplierId: paintSupplier.id, liters, pricePerLiter, hoursPerUnit, hourlyRate }
-}
 
 // ── Orden de compra (CU-23, §3.16) ─────────────────────────────────────
 

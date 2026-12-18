@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { EmptyState } from '@/shared/components/feedback/EmptyState'
 import { Button, Table, TrashButton, type Column } from '@/shared/components/ui'
+import { countComponents } from '../schemas/item.schema'
 import type { Quotation, QuotationItem } from '../types/quotation'
 import { formatAmount, formatPercentage, itemCountLabel, partReference } from '../utils/format'
+import { itemTypeText } from '../utils/itemText'
 import { DeleteItemModal } from './DeleteItemModal'
 
 interface DraftItemsProps {
@@ -44,6 +46,10 @@ export function DraftItems({ quotation }: DraftItemsProps) {
         <div className="quotation-item">
           <span className="quotation-item__part">{partReference(item)}</span>
           <span className="quotation-item__part-name">{partName(item)}</span>
+          {/* Un conjunto o una reparación, con cuántos componentes tiene en todos los niveles (CU-14.2). */}
+          {item.type !== 'SINGLE_PART' && (
+            <span className="quotation-item__discount">{itemTypeText(item.type, countComponents(item))}</span>
+          )}
           <span className="quotation-item__detail">
             {item.description} · plazo {item.deliveryDays} d. háb.
           </span>

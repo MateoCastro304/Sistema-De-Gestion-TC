@@ -6,7 +6,9 @@ import type {
   CommercialConditions,
   Currency,
   Discount,
+  ItemCosts,
   ItemMaterial,
+  ItemType,
   OutsourcedProcess,
   OwnProcess,
   Painting,
@@ -33,45 +35,47 @@ import type {
  * de pago de su fábrica, para poder emitir un borrador (HU-14), COT-113-1 y
  * COT-112-1 son borradores para cargar las condiciones comerciales (HU-14.3) y
  * COT-108-1 a COT-111-1 (y COT-110-2) son Cotizadas para registrar la orden de
- * compra (HU-23), con fechas relativas a hoy porque los E2E no fijan el reloj.
+ * compra (HU-23), con fechas relativas a hoy porque los E2E no fijan el reloj, y
+ * COT-107-1 es un borrador con dos conjuntos para editar sus componentes
+ * (HU-14.2).
  */
 
 /**
- * Un componente de un conjunto (Sprint 4). Solo lo que necesita la orden de
- * compra: la pieza, la cantidad por conjunto y las partidas que suman al costo
- * del conjunto. La carga de componentes es de HU-14.2.
+ * Lo que comparten el ítem y el componente (§3.13): pieza, archivos, partidas
+ * de costo y componentes propios. El componente no tiene cantidad, plazo,
+ * precio ni descuento (CU-14.2).
  */
-export interface ComponentRow {
+export interface NodeRow {
   id: number
+  type: ItemType
   part: Part
   description: string
-  quantityPerAssembly: number
-  material: Omit<ItemMaterial, 'cost'>
-  ownProcesses: Omit<OwnProcess, 'costPerUnit'>[]
-}
-
-export interface ItemRow {
-  id: number
-  type: 'SINGLE_PART' | 'ASSEMBLY'
-  part: Part
-  description: string
-  quantity: number
-  deliveryDays: number
-  /** Archivos de la solicitud vinculados al ítem, por nombre. */
+  /** Archivos de la solicitud vinculados, por nombre. */
   documentNames: string[]
-  material: Omit<ItemMaterial, 'cost'>
+  /** `null` solo en un conjunto o una reparación sin material (CU-14.2, escenario 12). */
+  material: Omit<ItemMaterial, 'cost'> | null
   ownProcesses: Omit<OwnProcess, 'costPerUnit'>[]
   outsourcedProcesses: OutsourcedProcess[]
   painting: Omit<Painting, 'supplyCost' | 'laborCostPerUnit'> | null
   spareParts: Omit<SparePart, 'costPerUnit'>[]
   /**
-   * Último número asignado a cada tipo de componente del ítem: los números no
-   * se reutilizan aunque el componente se elimine (D-95).
+   * Último número asignado a cada tipo de partida: los números no se
+   * reutilizan aunque la partida se elimine (D-95).
    */
   lastComponentIds: { ownProcesses: number; outsourcedProcesses: number; spareParts: number }
-  discount: Discount | null
   /** Vacía en una pieza individual. */
   components: ComponentRow[]
+}
+
+/** Un componente de un conjunto o una reparación, en cualquier nivel (CU-14.2). */
+export interface ComponentRow extends NodeRow {
+  quantityPerAssembly: number
+}
+
+export interface ItemRow extends NodeRow {
+  quantity: number
+  deliveryDays: number
+  discount: Discount | null
   /** Adjudicación (§3.16): `null` antes de la orden de compra. */
   awarded: boolean | null
   agreedUnitPrice: number | null
@@ -134,70 +138,76 @@ function subtractBusinessDays(date: string, days: number): string {
 const r2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
 
-/** Los costos del ítem, en el orden del contrato (§3.13, "Cálculo de costos y precios"). */
-function costItem(row: Pick<ItemRow, 'quantity' | 'material' | 'ownProcesses' | 'outsourcedProcesses' | 'painting' | 'spareParts'>) {
-  const materialCost = r2(row.material.quantity * row.material.unitPrice)
-  const ownProcesses = row.ownProcesses.map((p) => ({ ...p, costPerUnit: r2(p.hoursPerUnit * p.hourlyRate) }))
-  const spareParts = row.spareParts.map((s) => ({ ...s, costPerUnit: r2(s.quantityPerUnit * s.unitPrice) }))
-  const painting = row.painting
-    ? {
-        ...row.painting,
-        supplyCost: r2(row.painting.liters * row.painting.pricePerLiter),
-        laborCostPerUnit: r2(row.painting.hoursPerUnit * row.painting.hourlyRate),
-      }
-    : null
-  const batchCost = r2(materialCost + sum(row.outsourcedProcesses.map((p) => p.totalCost)) + (painting?.supplyCost ?? 0))
-  const unitCost = r2(
-    sum(ownProcesses.map((p) => p.costPerUnit)) + (painting?.laborCostPerUnit ?? 0) + sum(spareParts.map((s) => s.costPerUnit)),
-  )
-  const totalCost = r2(batchCost + row.quantity * unitCost)
-  return { materialCost, ownProcesses, spareParts, painting, batchCost, unitCost, totalCost }
-}
+type CostSource = Pick<NodeRow, 'material' | 'ownProcesses' | 'outsourcedProcesses' | 'painting' | 'spareParts' | 'components'>
 
-/** El costo total del ítem: `ITEM_WITHOUT_COST` si da 0,00 (CU-14.1, A15). */
-export function itemTotalCost(row: Parameters<typeof costItem>[0]): number {
-  return costItem(row).totalCost
+interface NodeCost {
+  material: ItemMaterial | null
+  ownProcesses: OwnProcess[]
+  spareParts: SparePart[]
+  painting: Painting | null
+  costs: ItemCosts
+  /** Cada componente con su cantidad efectiva y su costo, en el mismo orden. */
+  components: { row: ComponentRow; effectiveQuantity: number; cost: NodeCost }[]
 }
 
 /**
- * El costo total de los componentes de un conjunto: cada uno con su cantidad
- * efectiva (`quantityPerAssembly ×` la cantidad del conjunto, RN46).
+ * Los costos de un ítem o de un componente con la cantidad `quantity` (la del
+ * ítem, o la efectiva del componente), en el orden del contrato (§3.13,
+ * "Cálculo de costos y precios"). Cada componente se calcula con su cantidad
+ * efectiva y su costo total se suma al de quien lo contiene, en todos los
+ * niveles (RN24, RN46).
  */
-function componentsCost(row: Pick<ItemRow, 'quantity' | 'components'>): number {
-  return r2(
-    sum(
-      row.components.map(
-        (c) =>
-          costItem({
-            quantity: c.quantityPerAssembly * row.quantity,
-            material: c.material,
-            ownProcesses: c.ownProcesses,
-            outsourcedProcesses: [],
-            painting: null,
-            spareParts: [],
-          }).totalCost,
-      ),
-    ),
+function costNode(node: CostSource, quantity: number): NodeCost {
+  const material = node.material ? { ...node.material, cost: r2(node.material.quantity * node.material.unitPrice) } : null
+  const ownProcesses = node.ownProcesses.map((p) => ({ ...p, costPerUnit: r2(p.hoursPerUnit * p.hourlyRate) }))
+  const spareParts = node.spareParts.map((s) => ({ ...s, costPerUnit: r2(s.quantityPerUnit * s.unitPrice) }))
+  const painting = node.painting
+    ? {
+        ...node.painting,
+        supplyCost: r2(node.painting.liters * node.painting.pricePerLiter),
+        laborCostPerUnit: r2(node.painting.hoursPerUnit * node.painting.hourlyRate),
+      }
+    : null
+  const batchCost = r2((material?.cost ?? 0) + sum(node.outsourcedProcesses.map((p) => p.totalCost)) + (painting?.supplyCost ?? 0))
+  const unitCost = r2(
+    sum(ownProcesses.map((p) => p.costPerUnit)) + (painting?.laborCostPerUnit ?? 0) + sum(spareParts.map((s) => s.costPerUnit)),
   )
+  const ownCost = r2(batchCost + quantity * unitCost)
+  const components = node.components.map((row) => {
+    const effectiveQuantity = row.quantityPerAssembly * quantity
+    return { row, effectiveQuantity, cost: costNode(row, effectiveQuantity) }
+  })
+  const componentsCost = r2(sum(components.map((c) => c.cost.costs.totalCost)))
+  return {
+    material,
+    ownProcesses,
+    spareParts,
+    painting,
+    costs: { batchCost, unitCost, ownCost, componentsCost, totalCost: r2(ownCost + componentsCost) },
+    components,
+  }
+}
+
+/**
+ * `ITEM_WITHOUT_COST` (RN12): el costo total del ítem, o el de alguno de sus
+ * componentes en cualquier nivel, da 0,00.
+ */
+export function hasZeroCost(node: CostSource, quantity: number): boolean {
+  const walk = (cost: NodeCost): boolean => cost.costs.totalCost === 0 || cost.components.some((c) => walk(c.cost))
+  return walk(costNode(node, quantity))
 }
 
 function priceItem(row: ItemRow, generalDiscount: Discount | null) {
-  const own = costItem(row)
-  const { materialCost, ownProcesses, spareParts, painting, batchCost, unitCost } = own
-  // Un conjunto suma el costo de sus componentes (§3.13, "Conjuntos y reparaciones").
-  const totalCost = r2(own.totalCost + componentsCost(row))
-
+  const cost = costNode(row, row.quantity)
+  const { totalCost } = cost.costs
+  // Los descuentos y los precios son solo del ítem de primer nivel (§3.13).
   const withGeneral = generalDiscount ? r2(totalCost * (1 - generalDiscount.percentage / 100)) : totalCost
   const withItem = row.discount ? r2(withGeneral * (1 - row.discount.percentage / 100)) : withGeneral
   const unitPrice = r2(withItem / row.quantity)
   const grossUnitPrice = r2(totalCost / row.quantity)
 
   return {
-    material: { ...row.material, cost: materialCost },
-    ownProcesses,
-    painting,
-    spareParts,
-    costs: { batchCost, unitCost, totalCost },
+    cost,
     generalDiscountAmount: r2(totalCost - withGeneral),
     itemDiscountAmount: r2(withGeneral - withItem),
     grossUnitPrice,
@@ -207,12 +217,28 @@ function priceItem(row: ItemRow, generalDiscount: Discount | null) {
   }
 }
 
-function toItem(row: ItemRow, position: number, quotation: QuotationRow, withBreakdown: boolean): QuotationItem {
-  const priced = priceItem(row, quotation.commercialConditions?.generalDiscount ?? null)
-  const documents = row.documentNames
+/** Los archivos vinculados, como recurso archivo, con la pieza de la que son (§3.15). */
+function documentsOf(node: NodeRow, quotation: QuotationRow) {
+  return node.documentNames
     .map((name) => findRequestDocument(quotation.requestId, name))
     .filter((doc) => doc !== undefined)
-    .map((doc) => presentFile({ ...doc, partId: partsDb.fileParts.get(doc.id) ?? row.part.id }))
+    .map((doc) => presentFile({ ...doc, partId: partsDb.fileParts.get(doc.id) ?? node.part.id }))
+}
+
+/** El desglose de costos de un ítem o un componente: solo para el `EC` (D-65). */
+function breakdownOf(node: NodeRow, cost: NodeCost) {
+  return {
+    material: cost.material,
+    ownProcesses: cost.ownProcesses,
+    outsourcedProcesses: node.outsourcedProcesses,
+    painting: cost.painting,
+    spareParts: cost.spareParts,
+    costs: cost.costs,
+  }
+}
+
+function toItem(row: ItemRow, position: number, quotation: QuotationRow, withBreakdown: boolean): QuotationItem {
+  const priced = priceItem(row, quotation.commercialConditions?.generalDiscount ?? null)
   const prices = {
     discount: row.discount,
     generalDiscountAmount: priced.generalDiscountAmount,
@@ -230,8 +256,8 @@ function toItem(row: ItemRow, position: number, quotation: QuotationRow, withBre
     description: row.description,
     quantity: row.quantity,
     deliveryDays: row.deliveryDays,
-    documents,
-    components: row.components.map((c, index) => toComponent(c, index + 1, row.quantity)),
+    documents: documentsOf(row, quotation),
+    components: priced.cost.components.map((c, index) => toComponent(c, index + 1, quotation, withBreakdown)),
     awarded: row.awarded,
     agreedUnitPrice: row.agreedUnitPrice,
     agreedTotalPrice: row.agreedUnitPrice === null ? null : r2(row.agreedUnitPrice * row.quantity),
@@ -239,34 +265,28 @@ function toItem(row: ItemRow, position: number, quotation: QuotationRow, withBre
   }
   // Para el Encargado de Recepción el desglose no viaja (D-65).
   if (!withBreakdown) return { ...base, ...prices }
-  return {
-    ...base,
-    material: priced.material,
-    ownProcesses: priced.ownProcesses,
-    outsourcedProcesses: row.outsourcedProcesses,
-    painting: priced.painting,
-    spareParts: priced.spareParts,
-    costs: priced.costs,
-    ...prices,
-  }
+  return { ...base, ...breakdownOf(row, priced.cost), ...prices }
 }
 
-/**
- * Un componente, con los campos que viajan para los dos roles. El desglose de
- * costos de cada componente (para el `EC`) es de HU-14.2.
- */
-function toComponent(row: ComponentRow, position: number, assemblyQuantity: number): QuotationComponent {
-  return {
+/** Un componente, con sus propios componentes. Sin precio ni descuento (§3.13). */
+function toComponent(
+  { row, effectiveQuantity, cost }: NodeCost['components'][number],
+  position: number,
+  quotation: QuotationRow,
+  withBreakdown: boolean,
+): QuotationComponent {
+  const base = {
     id: row.id,
     position,
-    type: 'SINGLE_PART',
-    part: { ...row.part, otherItemCount: 0 },
+    type: row.type,
+    part: { ...row.part, otherItemCount: otherItemCount(row) },
     description: row.description,
     quantityPerAssembly: row.quantityPerAssembly,
-    effectiveQuantity: row.quantityPerAssembly * assemblyQuantity,
-    documents: [],
-    components: [],
+    effectiveQuantity,
+    documents: documentsOf(row, quotation),
+    components: cost.components.map((c, index) => toComponent(c, index + 1, quotation, withBreakdown)),
   }
+  return withBreakdown ? { ...base, ...breakdownOf(row, cost) } : base
 }
 
 function totalsOf(items: QuotationItem[], conditions: CommercialConditions | null): QuotationTotals {
@@ -322,7 +342,7 @@ const material = (
   quantity: number,
   unitPrice: number,
   unit: 'KG' | 'M' = 'KG',
-): ItemRow['material'] => ({ materialId, name, quality, presentation, unit, supplier, quantity, unitPrice })
+): NonNullable<ItemRow['material']> => ({ materialId, name, quality, presentation, unit, supplier, quantity, unitPrice })
 
 let itemSeq = 1
 const item = (
@@ -363,20 +383,32 @@ const item = (
   return row
 }
 
-/** Un componente de un conjunto de la semilla. Comparte la numeración de los ítems. */
+/**
+ * Un componente de la semilla, en cualquier nivel. Comparte la numeración de
+ * los ítems (es un ítem hijo). Sin `type`, es una pieza individual.
+ */
 const component = (
   part: (typeof PARTS)[keyof typeof PARTS],
   description: string,
   quantityPerAssembly: number,
   componentMaterial: ComponentRow['material'],
   ownProcesses: ComponentRow['ownProcesses'],
+  extra: Partial<Pick<ComponentRow, 'documentNames' | 'type' | 'components'>> = {},
 ): ComponentRow => ({
   id: itemSeq++,
+  type: 'SINGLE_PART',
   part: toPart(part),
   description,
   quantityPerAssembly,
+  documentNames: [],
   material: componentMaterial,
   ownProcesses,
+  outsourcedProcesses: [],
+  painting: null,
+  spareParts: [],
+  lastComponentIds: { ownProcesses: ownProcesses.length, outsourcedProcesses: 0, spareParts: 0 },
+  components: [],
+  ...extra,
 })
 
 const conditions = (
@@ -559,6 +591,49 @@ export const quotationsDb = {
           [process(1, PROCESS_TYPES.cnc, 'Mecanizado', 1, 2000)]),
       ], conditions('Contado')),
     ),
+    // HU-14.2 (CU-14.2): borrador de fpaz con dos conjuntos, para editarlos y eliminarlos.
+    // Ítem 1, el reductor del escenario 5: 3 × 2.000 + Eje 18.000 + Carcasa 15.000 = 39.000
+    // (13.000,00 c/u). Ítem 2, una transmisión de 2 con la Caja (conjunto, 1 por conjunto)
+    // que lleva la Tapa (4 por conjunto) y el Piñón (2 por conjunto):
+    //   Tapa: 8 × 500 + 8 × (0,25 h × 2.000) = 8.000; Caja: 2 × (0,5 h × 2.000) + 8.000 = 10.000;
+    //   Piñón: 6 × 1.000 + 4 × (1 h × 2.000) = 14.000; transmisión: 2 × (1 h × 2.000) + 24.000 = 28.000.
+    quotation(107, 1, 'DRAFT', FPAZ, 'ARS', 1385.5, 7, '2026-11-20', null, [
+      item(PARTS.red100, 'Reductor de velocidad', 3, 20, null,
+        [process(1, PROCESS_TYPES.manual, 'Armado del reductor', 1, 2000)],
+        {
+          type: 'ASSEMBLY',
+          documentNames: ['RED-100 rev A Reductor.pdf'],
+          components: [
+            component(PARTS.p210, 'Eje', 2,
+              material(2, 'Acero', '1045', 'Barra redonda Ø 1"', SUPPLIERS.hierrosFerreyra, 12, 1000),
+              [process(1, PROCESS_TYPES.cnc, 'Torneado', 0.5, 2000)],
+              { documentNames: ['RED-100 rev A Reductor.pdf', 'P-210 Eje.pdf'] }),
+            component(PARTS.p211, 'Carcasa', 1,
+              material(2, 'Acero', '1045', 'Pieza fundida', SUPPLIERS.hierrosFerreyra, 30, 300),
+              [process(1, PROCESS_TYPES.milling, 'Fresado de asientos', 1, 2000)]),
+          ],
+        }),
+      item(PARTS.tra300, 'Transmisión de tolva', 2, 25, null,
+        [process(1, PROCESS_TYPES.manual, 'Armado de la transmisión', 1, 2000)],
+        {
+          type: 'ASSEMBLY',
+          components: [
+            component(PARTS.caj310, 'Caja de engranajes', 1, null,
+              [process(1, PROCESS_TYPES.manual, 'Armado de la caja', 0.5, 2000)],
+              {
+                type: 'ASSEMBLY',
+                components: [
+                  component(PARTS.tap311, 'Tapa de la caja', 4,
+                    material(6, 'Aluminio', '6061', 'Planchuela', SUPPLIERS.insumosLitoral, 8, 500),
+                    [process(1, PROCESS_TYPES.milling, 'Fresado', 0.25, 2000)]),
+                ],
+              }),
+            component(PARTS.pin312, 'Piñón', 2,
+              material(2, 'Acero', '1045', 'Barra redonda', SUPPLIERS.hierrosFerreyra, 6, 1000),
+              [process(1, PROCESS_TYPES.cnc, 'Tallado', 1, 2000)]),
+          ],
+        }),
+    ]),
   ] as QuotationRow[],
   nextId: quotationSeq,
   nextItemId: itemSeq,
@@ -585,9 +660,9 @@ export function quotedUnitPrice(row: QuotationRow, it: ItemRow): number {
   return priceItem(it, row.commercialConditions?.generalDiscount ?? null).unitPrice
 }
 
-/** El ítem o alguno de sus componentes tiene material cotizado (RN37). */
-function hasQuotedMaterial(it: ItemRow): boolean {
-  return it.material.quantity > 0 || it.components.some((c) => c.material.quantity > 0)
+/** El ítem o alguno de sus componentes, en cualquier nivel, tiene material cotizado (RN37). */
+function hasQuotedMaterial(node: NodeRow): boolean {
+  return (node.material?.quantity ?? 0) > 0 || node.components.some(hasQuotedMaterial)
 }
 
 /**
@@ -669,30 +744,45 @@ export function findQuotationRow(id: number): QuotationRow | undefined {
   return quotationsDb.quotations.find((q) => q.id === id)
 }
 
-/** Los archivos del ítem pasan a ser de su pieza (los que ya eran de ella no cambian). */
+/** El ítem o el componente y todos los que cuelgan de él, en cualquier nivel. */
+export function nodesOf(node: NodeRow): NodeRow[] {
+  return [node, ...node.components.flatMap(nodesOf)]
+}
+
+/** Todos los ítems y componentes de una cotización. */
+const nodesOfQuotation = (q: QuotationRow) => q.items.flatMap(nodesOf)
+
+/**
+ * Los archivos del ítem y de cada componente pasan a ser de su pieza (los que
+ * ya eran de una pieza no cambian). Un componente puede vincular los mismos
+ * archivos que su conjunto (RN47): esos quedan de la pieza del conjunto.
+ */
 export function linkDocuments(row: QuotationRow, it: ItemRow): void {
-  for (const name of it.documentNames) {
-    const doc = findRequestDocument(row.requestId, name)
-    if (doc && !partsDb.fileParts.has(doc.id)) partsDb.fileParts.set(doc.id, it.part.id)
+  for (const node of nodesOf(it)) {
+    for (const name of node.documentNames) {
+      const doc = findRequestDocument(row.requestId, name)
+      if (doc && !partsDb.fileParts.has(doc.id)) partsDb.fileParts.set(doc.id, node.part.id)
+    }
   }
 }
 
-/** Cotizaciones emitidas (cualquier estado distinto de `DRAFT`) con algún ítem de la pieza (§3.13). */
+/** Cotizaciones emitidas (cualquier estado distinto de `DRAFT`) con algún ítem o componente de la pieza (§3.13). */
 export function issuedQuotationCount(partId: number): number {
-  return quotationsDb.quotations.filter((q) => q.status !== 'DRAFT' && q.items.some((it) => it.part.id === partId)).length
+  return quotationsDb.quotations.filter((q) => q.status !== 'DRAFT' && nodesOfQuotation(q).some((n) => n.part.id === partId))
+    .length
 }
 
-/** Cuántos otros ítems, de cualquier cotización y en cualquier estado, tienen la pieza del ítem (D-97). */
-function otherItemCount(item: ItemRow): number {
+/** Cuántos otros ítems o componentes, de cualquier cotización y en cualquier estado, tienen la misma pieza (D-97). */
+function otherItemCount(node: NodeRow): number {
   return quotationsDb.quotations.reduce(
-    (count, q) => count + q.items.filter((it) => it !== item && it.part.id === item.part.id).length,
+    (count, q) => count + nodesOfQuotation(q).filter((n) => n !== node && n.part.id === node.part.id).length,
     0,
   )
 }
 
-/** La pieza figura en algún ítem, de cualquier cotización (RN47). */
+/** La pieza figura en algún ítem o componente, de cualquier cotización (RN47). */
 export function partInUse(partId: number): boolean {
-  return quotationsDb.quotations.some((q) => q.items.some((it) => it.part.id === partId))
+  return quotationsDb.quotations.some((q) => nodesOfQuotation(q).some((n) => n.part.id === partId))
 }
 
 function quotationsOf(requestId: number): QuotationRow[] {

@@ -5,20 +5,25 @@ import { formatAmount } from '../utils/format'
 
 interface ItemCostCardProps {
   costs: ItemCosts
+  /** Si se carga un componente: "Costo del componente". */
+  component?: boolean
   currency: Currency
   /** En la edición, si cambió la cantidad: los costos de lote no se recalculan solos. */
   quantityChanged: boolean
 }
 
-/** "Costo del ítem": el resumen al costado, de "Material" a "Repuestos" (prototipo, `res`). */
-export function ItemCostCard({ costs, currency, quantityChanged }: ItemCostCardProps) {
+/**
+ * "Costo del ítem" (o "del componente"): el resumen al costado, de "Material"
+ * a "Repuestos" y, en un conjunto, sus componentes (prototipo, `res`).
+ */
+export function ItemCostCard({ costs, component = false, currency, quantityChanged }: ItemCostCardProps) {
   const money = (value: number) => formatAmount(currency, value)
   const quantity = costs.quantity ? (costs.quantity === 1 ? '1 unidad' : `${costs.quantity} unidades`) : null
 
   return (
-    <aside className="item-cost-card" aria-label="Costo del ítem">
+    <aside className="item-cost-card" aria-label={component ? 'Costo del componente' : 'Costo del ítem'}>
       <div className="item-section-title">
-        <h3>Costo del ítem</h3>
+        <h3>{component ? 'Costo del componente' : 'Costo del ítem'}</h3>
       </div>
       <dl className="item-cost-card__list">
         <div className="item-cost-card__row">
@@ -35,6 +40,12 @@ export function ItemCostCard({ costs, currency, quantityChanged }: ItemCostCardP
             <ValueOrDash value={quantity} />
           </dd>
         </div>
+        {costs.components.length > 0 && (
+          <div className="item-cost-card__row">
+            <dt>Componentes</dt>
+            <dd>{money(costs.componentsCost)}</dd>
+          </div>
+        )}
         <div className="item-cost-card__row item-cost-card__row--total">
           <dt>Costo total</dt>
           <dd>{money(costs.totalCost)}</dd>
