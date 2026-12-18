@@ -42,6 +42,8 @@ import { PrismaQuotationHeaderReader } from './persistence/prisma/prisma-quotati
 import { PrismaQuotationListReader } from './persistence/prisma/prisma-quotation-list.reader';
 import { PrismaQuotationRepository } from './persistence/prisma/prisma-quotation.repository';
 import { PrismaQuoteRequestRepository } from './persistence/prisma/prisma-quote-request.repository';
+import { PrismaRequestHistoryReader } from './persistence/prisma/prisma-request-history.reader';
+import { PrismaRequestOffersReader } from './persistence/prisma/prisma-request-offers.reader';
 import { QuoteRequestAssembler } from '../core/application/quote-request-assembler';
 import { ConfirmDocumentUpload } from '../core/application/use-cases/confirm-document-upload.use-case';
 import { GetQuoteRequest } from '../core/application/use-cases/get-quote-request.use-case';
@@ -51,17 +53,14 @@ import { RegisterQuoteRequest } from '../core/application/use-cases/register-quo
 import { RequestDocumentUpload } from '../core/application/use-cases/request-document-upload.use-case';
 import { AssigneeDirectory } from '../core/domain/ports/assignee-directory.port';
 import { RequestDocuments } from '../core/domain/ports/request-documents.port';
+import { RequestHistoryReader } from '../core/domain/ports/request-history-reader.port';
+import { RequestOffersReader } from '../core/domain/ports/request-offers-reader.port';
 import { FilesRequestDocumentsAdapter } from './acl/files-request-documents.adapter';
 import { IdentityAssigneeDirectoryAdapter } from './acl/identity-assignee-directory.adapter';
 import { QuotationAssigneesController } from './http/controllers/quotation-assignees.controller';
 import { QuotationRequestDocumentsController } from './http/controllers/quotation-request-documents.controller';
 import { QuotationRequestsController } from './http/controllers/quotation-requests.controller';
 
-/**
- * Solicitudes de cotización (CU-13) y cotizaciones: su alta, lectura, listado, modificación, baja y emisión (CU-14),
- * sus ítems, sus condiciones comerciales y la búsqueda de las piezas de la fábrica (CU-14.1). Lo que necesita de otros
- * subsistemas pasa por sus puertos, con un adaptador en `acl/` sobre los casos de uso que ellos exportan.
- */
 @Module({
   imports: [CustomersModule, FilesModule, IdentityModule, SuppliersModule, TechnicalCatalogModule],
   controllers: [
@@ -97,6 +96,8 @@ import { QuotationRequestsController } from './http/controllers/quotation-reques
     { provide: QuotationRepository, useClass: PrismaQuotationRepository },
     { provide: QuoteRequestRepository, useClass: PrismaQuoteRequestRepository },
     { provide: QuotationListReader, useClass: PrismaQuotationListReader },
+    { provide: RequestOffersReader, useClass: PrismaRequestOffersReader },
+    { provide: RequestHistoryReader, useClass: PrismaRequestHistoryReader },
     { provide: QuotationHeaderReader, useClass: PrismaQuotationHeaderReader },
     { provide: PartDirectory, useClass: CustomersPartDirectoryAdapter },
     { provide: CatalogDirectory, useClass: CatalogDirectoryAdapter },
