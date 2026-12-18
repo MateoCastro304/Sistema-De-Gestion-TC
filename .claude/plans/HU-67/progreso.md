@@ -1,6 +1,6 @@
 # Progreso — HU-67 Consultar Solicitudes de Cotización
 
-Estado: esperando-aprobacion (paso 5)
+Estado: esperando-aprobacion (paso 7)
 Plan aprobado: sí (2026-12-18)
 Rama: feature/DTC-252-consult-quotation-requests-backend
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-67-consultar-solicitudes-de-cotizacion.md`
@@ -23,9 +23,9 @@ Plan por capa. Sin cambio de esquema (las tablas de historial ya están en `sche
 | 1 | Dominio: política de ofertas vencidas (D-117, sin umbral) + spec | `core/domain/expired-offers-policy.ts` y su spec (junto a `document-policy.ts`) | `verificar.mjs --rapido` | ✅ | |
 | 2 | Puertos y casos de uso: `assigneeId`, aviso por solicitud, desestimación e historial + specs con fakes; adaptadores Prisma de los dos lectores nuevos y su cableado en el módulo (ajuste aprobado 2026-12-18) | `core/domain/ports/{quote-request.repository,request-offers-reader,request-history-reader}`, `core/application/use-cases/{list,get}-quote-request*`, `persistence/in-memory/**`, `persistence/prisma/{prisma-request-offers,prisma-request-history}.reader.ts` + spec, `quoting.module.ts` y su spec | `verificar.mjs --rapido` | ✅ | |
 | 3 | Persistencia: orden por fecha y número y filtro `assigneeId` en el repositorio Prisma | `persistence/prisma/prisma-quote-request.repository.ts` + spec | `verificar.mjs --rapido` | ✅ | |
-| 4 | HTTP: DTO `assigneeId`, respuestas (resumen con aviso; detalle con `dismissal`, `history`, aviso) y controller | `http/dto/list-quote-requests.request.dto.ts`, `http/quote-request{,-list}.response.ts`, controller | `verificar.mjs --rapido` | ✅ | |
-| 5 | Tests de integración (autor-tests, se muestran) | `backend/test/modules/quoting/{list,get}-quotation-request(s).int.spec.ts`, `backend/test/shared/factories/**` | `verificar.mjs --rapido` | ⏳ | |
-| 6 | Verificación completa | — | `verificar.mjs` | ⏳ | |
+| 4 | HTTP: DTO `assigneeId`, respuestas (resumen con aviso; detalle con `dismissal`, `history`, aviso) y controller | `http/dto/list-quote-requests.request.dto.ts`, `http/quote-request{,-list}.response.ts`, controller | `verificar.mjs --rapido` | ✅ | 2026-12-18 |
+| 5 | Tests de integración (autor-tests, se muestran) | `backend/test/modules/quoting/{list,get}-quotation-request(s).int.spec.ts`, `backend/test/shared/factories/**` | `verificar.mjs --rapido` | ✅ | |
+| 6 | Verificación completa | — | `verificar.mjs` | ✅ | |
 | 7 | Documentación descriptiva | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` | relectura contra el código | ⏳ | |
 | 8 | Revisión (revisor-hu) | `.claude/plans/HU-67/revision.md` | veredicto | ⏳ | |
 | 9 | Cierre (incluye cotejo con Jira pendiente) | `tests.md`, `progreso.md` | — | ⏳ | |
@@ -90,5 +90,7 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-18 — Paso 2 cerrado (alternativa A): suma `PrismaRequestOffersReader`, `PrismaRequestHistoryReader` (con spec) y sus proveedores en `quoting.module.ts`. `verificar.mjs --rapido` en verde (1545 unitarios).
 - 2026-12-18 — Paso 3 hecho: `prisma-quote-request.repository.ts` ordena por `request_date` y `number` descendentes y filtra por `assigneeId` (combinado con la búsqueda con AND; un id que no entra en la columna responde vacío sin consultar); 5 unitarios nuevos sobre el SQL generado. `verificar.mjs --rapido` en verde (1551 unitarios).
 - 2026-12-18 — Paso 4 hecho: DTO con `assigneeId`, resumen con `expiredOffersWarning`, detalle con `dismissal`, `history` y aviso (mapper nuevo `quote-request-detail.response.ts`: el recurso base y el POST no se tocaron). `prettier --write` sobre los archivos de `src` del subsistema creados o tocados en la HU. Los tests de integración (autor-tests) siguen con formato pendiente; se resuelve en el paso 6. `verificar.mjs --rapido` en verde (1564 unitarios).
+- 2026-12-18 — Paso 6 hecho: `prettier --write` sobre los 3 archivos de integración (solo formato, sin cambios de valores) y sobre `quote-request-detail.response.ts` (una línea en blanco sobrante; `format:check` la marcó). `verificar.mjs` completo en verde: tsc código y tests, lint, format, unitarios 1564/1564, integración 742/742 (los dos archivos de la HU: 62 casos, todos pasan), fronteras. Ningún test falló por el código ni por una expectativa. La fragilidad del escenario 33 sigue documentada en `tests.md`.
+- 2026-12-18 — Paso 5 hecho (revisión sin correr): los tests de integración del autor-tests cubren todas las filas de nivel I y compilan (`verificar.mjs --rapido` en verde). Sin contradicciones con el contrato. Fragilidad anotada en `tests.md` (escenario 33 y el ajuste de HU-14). No se ejecutaron ni se formatearon.
 - 2026-12-17 — Cotejo con Jira salteado por decisión del desarrollador (pendiente). El analista-spec escribió `escenarios.md` (52 escenarios) y devolvió 8 dudas; se presentan al desarrollador.
 - 2026-12-17 — Arranque: HU y contrato resueltos, rama correcta. Cotejo con Jira bloqueado: el único sitio accesible (`vittoclub.atlassian.net`) responde "Issue DTC-252 not found" y no tiene el proyecto `DTC`; el conector Rovo no tiene el sitio concedido.
