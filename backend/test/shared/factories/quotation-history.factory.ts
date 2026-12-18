@@ -8,13 +8,17 @@ async function statusId(scope: 'QUOTE_REQUEST' | 'QUOTE', name: string): Promise
 
 type RequestStatusChangeOverrides = {
   quoteRequestId: number;
+  /** `null` = el alta de la solicitud. */
   from: QuoteRequestStatusName | null;
   to: QuoteRequestStatusName;
+  /** ISO 8601, por ejemplo `2026-11-03T13:00:00.000Z`. */
   changedAt: string;
+  /** Usuario existente. `null` = cambio automático del sistema. */
   changedByUserId: number | null;
   reason?: string | null;
 };
 
+/** Siembra directo una fila de `quote_request_status_change` (hoy ningún caso de uso la escribe). */
 export async function createRequestStatusChange(overrides: RequestStatusChangeOverrides) {
   return getPrisma().quoteRequestStatusChange.create({
     data: {
@@ -37,6 +41,7 @@ type QuoteStatusChangeOverrides = {
   reason?: string | null;
 };
 
+/** Siembra directo una fila de `quote_status_change` (se borra en cascada con su cotización). */
 export async function createQuoteStatusChange(overrides: QuoteStatusChangeOverrides) {
   return getPrisma().quoteStatusChange.create({
     data: {
@@ -53,11 +58,14 @@ export async function createQuoteStatusChange(overrides: QuoteStatusChangeOverri
 type DatedQuoteOverrides = {
   quoteRequestId: number;
   sequence: number;
+  /** Responsable de la cotización: usuario existente. */
   userId: number;
   status: QuotationStatusName;
+  /** `AAAA-MM-DD`. `null` = sin vencimiento (borrador). */
   expiresAt: string | null;
 };
 
+/** Guarda una cotización con el `expiresAt` dado, para armar ofertas vencidas o vigentes. Sin ítems. */
 export async function createDatedQuote(overrides: DatedQuoteOverrides) {
   const issued = overrides.status !== 'DRAFT';
 
@@ -77,6 +85,7 @@ export async function createDatedQuote(overrides: DatedQuoteOverrides) {
   });
 }
 
+/** Lleva la solicitud al estado dado y ajusta su contador de cotizaciones. */
 export async function setQuoteRequestStatus(
   quoteRequestId: number,
   status: QuoteRequestStatusName,
@@ -88,7 +97,10 @@ export async function setQuoteRequestStatus(
   });
 }
 
-
+/**
+ * Borra el historial sembrado. Va antes de `clearQuotingTables()` y de cerrar la app: las filas de la solicitud
+ * apuntan a la solicitud y a usuarios con `Restrict`.
+ */
 export async function clearStatusChanges(): Promise<void> {
   const prisma = getPrisma();
   await prisma.quoteStatusChange.deleteMany();
