@@ -477,6 +477,7 @@ El estado de cada decisión está en el encabezado de su ADR, y no se repite ac�
 | Subsistemas | [ADR-014](../decisiones/014-subsistemas.md) |
 | Archivos de las solicitudes, piezas e ítems de cotización | [ADR-015](../decisiones/015-archivos-de-cotizacion.md) |
 | Tabla `status`: los estados como datos | [ADR-016](../decisiones/016-tabla-de-estados.md) |
+| Almacenamiento de objetos: emulador, buckets, credenciales y URL firmadas | [ADR-024](../decisiones/024-almacenamiento-de-objetos.md) |
 
 ### Decisiones pendientes
 

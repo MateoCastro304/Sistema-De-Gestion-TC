@@ -43,7 +43,7 @@ Aprobada por el equipo el 05/12/2026.
 - Hay dos FK entre subsistemas, permitidas por ADR-014: `file.part_id → part` y `quoted_item_file.file_id → file`.
 - La integridad de `file.entity_id` sigue sin estar garantizada por la base, como en ADR-014. La de `file.part_id` y `quoted_item_file`, sí.
 - La regla "un archivo de otra pieza no se vincula" (`409 FILE_BELONGS_TO_OTHER_PART`) la decide `quoting` antes de pedir la asociación. La FK no la expresa.
-- Las subidas sin confirmar quedan como registros de su solicitud que no se muestran. Su limpieza a las 24 horas es una tarea programada de `files`.
+- Las subidas sin confirmar quedan como registros de su solicitud que no se muestran. Su limpieza a las 24 horas es una tarea programada de `files`. Además, la regla de expiración del bucket de subidas borra al día lo subido, aunque la tarea falle ([ADR-024](024-almacenamiento-de-objetos.md)).
 
 ## Referencias y pendientes
 
