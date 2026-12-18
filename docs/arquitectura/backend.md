@@ -313,6 +313,8 @@ Las llamadas a S3 van **fuera** de la transacción. El control de permisos lo ha
 
 De esta forma, el `entity_id` polimórfico de la tabla `file` se valida en la aplicación, como exige la convención del esquema, y `files` no depende de nadie ([ADR-014](../decisiones/014-subsistemas.md#subsistema-files)).
 
+Los buckets, las claves, los vencimientos y cómo mirar el almacenamiento en local están en la [guía de almacenamiento](almacenamiento.md).
+
 ### Tareas programadas
 
 El vencimiento de cotizaciones (CU-22) y la detección de órdenes demoradas (CU-29) se disparan por tiempo, con `@nestjs/schedule` ([ADR-001](../decisiones/001-backend-framework.md)). Ninguna de las dos está implementada.
