@@ -17,11 +17,11 @@ Archivos de integración (los escribe el autor-tests):
 | 10, 11 | I | list-quotation-requests.int › listas vacías | ✅ |
 | 12, 13 | I | list-quotation-requests.int › paginación y valores por defecto | ✅ |
 | 14-16 | I | list-quotation-requests.int › `assigneeId` y filtros combinados | ✅ |
-| 17 | U | `expired-offers-policy.spec.ts` › todas `EXPIRED`, sin umbral | ⏳ |
+| 17 | U | `expired-offers-policy.spec.ts` › todas `EXPIRED`, sin umbral | ✅ |
 | 17 | I | list-quotation-requests.int › `expiredOffersWarning` true (cableado de punta a punta) | ✅ |
-| 18, 19 | U | `expired-offers-policy.spec.ts` › `DRAFT` / `QUOTED` vigente → false | ⏳ |
-| 20 | U | `expired-offers-policy.spec.ts` › `QUOTED` con `expiresAt` pasado cuenta como vencida (D-117) | ⏳ |
-| 21 | U | `expired-offers-policy.spec.ts` › estados distintos de `IN_QUOTATION` → false | ⏳ |
+| 18, 19 | U | `expired-offers-policy.spec.ts` › `DRAFT` / `QUOTED` vigente → false | ✅ |
+| 20 | U | `expired-offers-policy.spec.ts` › `QUOTED` con `expiresAt` pasado cuenta como vencida (D-117) | ✅ |
+| 21 | U | `expired-offers-policy.spec.ts` › estados distintos de `IN_QUOTATION` → false | ✅ |
 | 22-29 | I | get-quotation-request.int › recurso completo, documentos, cotizaciones, sin datos, `CONCLUDED`, `DISMISSED` | ✅ |
 | 30-33 | I | get-quotation-request.int › `history` (orden, `SYSTEM`, alta, borrador eliminado por cascada) | ✅ |
 | 34 | I | get-quotation-request.int › datos vigentes del encargado | ✅ |
@@ -33,7 +33,7 @@ Archivos de integración (los escribe el autor-tests):
 | 44, 45 | I | get-quotation-request.int › `404` y `400 INVALID_PATH_PARAMETER` | ✅ |
 | 46-52 | I | list-quotation-requests.int › validación de `page`, `limit`, `search`, `assigneeId` y límites aceptados | ✅ |
 | 53 | I | list-quotation-requests.int › `assigneeId` de un usuario que no es EC | ✅ |
-| 54-58 | U | `expired-offers-policy.spec.ts` › combinaciones de estados, `expiresAt` de hoy, sin cotizaciones | ⏳ |
+| 54-58 | U | `expired-offers-policy.spec.ts` › combinaciones de estados, `expiresAt` de hoy, sin cotizaciones | ✅ |
 | 59 | I | list/get-quotation-request.int › mismo aviso para ERP y EC | ✅ |
 | 60-64 | I | list-quotation-requests.int › `search` parcial, sin prefijo, nombre y apellido, vacío | ✅ |
 | 65 | I | get-quotation-request.int › el aviso del detalle coincide con el del listado | ✅ |
@@ -50,10 +50,14 @@ Ninguno nuevo: el reloj (`ClockPort`) ya lo fija el arnés (`test/shared/factori
 
 | | Previsto | Real |
 | --- | --- | --- |
-| Unitarias | ~22 (política 11, casos de uso 8, mapper 3) | +49 sobre los 1515 de partida (1564 al cerrar el paso 4): política, casos de uso, lectores Prisma, repositorio, DTO y mapper del detalle |
-| Integración | ~45 `it` | 27 bloques (`it` e `it.each`): 15 en el listado y 12 en el detalle; los casos reales se cuentan al correrlos (paso 6) |
+| Unitarias | ~22 (política 11, casos de uso 8, mapper 3) | +43 sobre los 1515 de partida (1558 al cerrar el paso 8 bis): política, casos de uso, repositorio (solo el id fuera de rango), DTO y mapper del detalle. Los lectores Prisma no tienen unitario: se prueban en integración |
+| Integración | ~45 `it` | 27 bloques (`it` e `it.each`) = **62 casos**, todos en verde: 15 bloques en el listado y 12 en el detalle (suite completa: 742/742) |
 
 Se aparta del 70/30 porque la HU es de lectura: casi toda la regla propia es la política de ofertas vencidas (unitaria) y el resto es proyección de datos, que solo se demuestra contra la base.
+
+## Estado final de los escenarios (2026-12-18)
+
+Los 65 escenarios están cubiertos o justificados como `—` (presentación). Sin evidencia: el **escenario 38** (respuesta en 3 s o menos; no se midió ni hubo `EXPLAIN`; la resolución del encargado y la fábrica elemento por elemento es un posible punto de mejora). Frágil a futuro: el **escenario 33** (ver los límites declarados). Un `dismissal` con `reason` nulo no tiene test: sería un dato inconsistente (C-2).
 
 ## Alcance del historial
 
@@ -65,18 +69,18 @@ Se mantienen como `String` `manager.factoryId`, `manager.id` y `factory.id`, y c
 
 ## Límites declarados de los tests de integración (autor-tests, 2026-12-18)
 
-- **Escenario 23 (archivos):** el test fija `category` solo para `REQUEST_PDF` (`TWO_D`); en los otros tres grupos verifica el `id` por `type`. La clase de vista (`category`) sale de la extensión (contrato, `FileCategory`, L342-350) y esa derivación ya la cubren `stored-file.entity.spec.ts` y `request-document-upload.int.spec.ts`. **Cobertura pendiente:** `category` de `DRAWING` (`TWO_D`), `PATTERN_PHOTO` (`IMAGE`) y `MODEL_3D` (`THREE_D`) en el detalle. Propuesta, a aprobar: ampliar el `it` de cuatro grupos.
-- **Escenario 33 (borrador eliminado):** el test **no** usa la API: borra la cotización directo con Prisma y comprueba que la cascada de `quote_status_change` (`ON DELETE CASCADE`, D-126) y la consulta no devuelven sus cambios. No prueba `DELETE /quotations/{id}` ni la desestimación. Propuesta, a aprobar: usar el `DELETE` real, que ya existe.
+- **Escenario 23 (archivos):** el test fija `category` en los cuatro grupos (`TWO_D`, `TWO_D`, `IMAGE`, `THREE_D`), tras la segunda corrida del autor-tests.
+- **Escenario 33 (borrador eliminado):** el test usa el `DELETE /quotations/{id}` real con la sesión EC y comprueba que la cascada de `quote_status_change` (D-126) deja una sola fila en `history`. **Fragilidad:** cuando se implemente el ajuste de HU-14 (la solicitud registra su `IN_QUOTATION→PENDING`, contrato L4766-4767), habrá una fila más y el test deberá actualizarse.
 - **Fechas del historial:** se esperan en ISO 8601 UTC con milisegundos (`2026-11-20T14:40:00.000Z`). Lo respalda el contrato, "Formato de intercambio" (L7645-7647): «ISO 8601 en UTC … `2026-10-15T12:30:00.000Z`».
 
 ## Decisiones de diseño que afectan a los tests
 
-- `RequestOffersReader` es un puerto independiente; `PrismaRequestHistoryReader` tiene un unitario sobre el armado y el orden del historial, y ambos lectores se prueban de punta a punta en los tests de integración.
+- `RequestOffersReader` es un puerto independiente; los dos lectores Prisma se prueban solo de punta a punta en integración (regla: no se simula Prisma; se quitó el unitario del historial, paso 8 bis).
 - `dismissal` es `null` en una solicitud `DISMISSED` sin fila de historial (no hay escenario de integración para eso: lo cubre el unitario de `GetQuoteRequest`).
 
 ## Resultado del paso 6 (2026-12-18)
 
-Los dos archivos de integración de la HU corren completos: 62 casos, todos en verde (suite completa: 742/742). Las filas de nivel I pasan de ✍️ a ✅. La fragilidad del escenario 33 sigue vigente (ver más abajo).
+Los dos archivos de integración de la HU corren completos: 62 casos, todos en verde (suite completa: 742/742). Las filas de nivel I pasan de ✍️ a ✅. La fragilidad del escenario 33 sigue vigente (ver los límites declarados, más arriba).
 
 ## Revisión del paso 5 (2026-12-18, sin correr)
 

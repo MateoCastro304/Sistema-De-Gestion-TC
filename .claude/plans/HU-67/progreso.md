@@ -1,6 +1,6 @@
 # Progreso — HU-67 Consultar Solicitudes de Cotización
 
-Estado: esperando-aprobacion (paso 7)
+Estado: esperando-usuario: ciclo de implementación y revisión técnica terminado; la HU sigue abierta (cotejo con Jira, cambios normativos, otras HU)
 Plan aprobado: sí (2026-12-18)
 Rama: feature/DTC-252-consult-quotation-requests-backend
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-67-consultar-solicitudes-de-cotizacion.md`
@@ -26,9 +26,10 @@ Plan por capa. Sin cambio de esquema (las tablas de historial ya están en `sche
 | 4 | HTTP: DTO `assigneeId`, respuestas (resumen con aviso; detalle con `dismissal`, `history`, aviso) y controller | `http/dto/list-quote-requests.request.dto.ts`, `http/quote-request{,-list}.response.ts`, controller | `verificar.mjs --rapido` | ✅ | 2026-12-18 |
 | 5 | Tests de integración (autor-tests, se muestran) | `backend/test/modules/quoting/{list,get}-quotation-request(s).int.spec.ts`, `backend/test/shared/factories/**` | `verificar.mjs --rapido` | ✅ | |
 | 6 | Verificación completa | — | `verificar.mjs` | ✅ | |
-| 7 | Documentación descriptiva | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` | relectura contra el código | ⏳ | |
-| 8 | Revisión (revisor-hu) | `.claude/plans/HU-67/revision.md` | veredicto | ⏳ | |
-| 9 | Cierre (incluye cotejo con Jira pendiente) | `tests.md`, `progreso.md` | — | ⏳ | |
+| 7 | Documentación descriptiva | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` | relectura contra el código | ✅ | |
+| 8 | Revisión (revisor-hu) | `.claude/plans/HU-67/revision.md` | veredicto | 🔄 (1.ª revisión: requiere cambios) | |
+| 8 bis | Correcciones de la revisión (E-1, R-1, O-3 a O-6) | specs Prisma, comentarios, factory, `tests.md`, `backend.md` | `verificar.mjs` completo | ✅ | |
+| 9 | Cierre del ciclo de implementación y revisión técnica (la HU NO se da por cerrada ni lista para merge) | `tests.md`, `progreso.md` | — | ✅ | |
 
 Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
@@ -56,6 +57,11 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
   - Ids: se mantiene `String` en `manager.factoryId`, `manager.id` y `factory.id`; `Integer` en los ids de la solicitud y en `assignee.id`. DOC-37 queda como inconsistencia independiente del cuerpo del POST. No se modifica el POST ni las respuestas existentes.
   - Historial: cada HU dueña de una operación registra su cambio de historial. Para HU-13 y HU-14 se registran los ajustes de adaptación pendientes (ver abajo). HU-67 solo consulta.
 
+- 2026-12-18 — Decisiones tras la revisión técnica:
+  - **C-2 (`reason` nulo), opción A:** se mantiene `''` y no hay test específico. El contrato exige `reason` String no nulo (L3530) y el alta de la desestimación un motivo no vacío (L3963): una fila sin motivo sería un dato inconsistente (anotado en `get-quote-request.use-case.ts`).
+  - **R-2 (desempate del historial), opción A:** instante ascendente; a igual instante, la solicitud antes que la cotización; luego `id` ascendente dentro de cada nivel. El lector ya lo hacía de hecho (consultas ordenadas por `changedAt`, `id` y `sort` estable); ahora está explícito en el código. **Limitación para HU-23:** un evento que necesite reflejar otra secuencia causal (por ejemplo, la cotización adjudicada antes de que la solicitud pase a `CONCLUDED`) debe registrarse con instantes distintos.
+  - **C-1 (escenario 38), no verificado:** no hay medición ni `EXPLAIN` que pruebe el límite de 3 segundos. La resolución del encargado y la fábrica elemento por elemento en el listado es un posible punto de mejora.
+
 ## Decisiones de diseño (paso 2)
 
 - **`RequestOffersReader` es un puerto independiente**, no un método más de `QuotationListReader`: agregarlo a ese puerto habría roto la compilación de `PrismaQuotationListReader` fuera del paso, y su única función (estado y vencimiento de las cotizaciones de varias solicitudes, en una consulta) es distinta a la de listar cotizaciones.
@@ -69,6 +75,15 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 ## Visibilidad del aviso
 
 `expiredOffersWarning` es un Boolean no nulo y el contrato no manda que el backend lo oculte (L3546-3547 y L3883: lo muestra el cliente solo al EC). Se resuelve en el frontend por rol de sesión. El backend lo devuelve igual a ambos roles (escenario 59) y no es un dato sensible: el ERP ve de todos modos los estados de las cotizaciones.
+
+## Pendientes abiertos al terminar el ciclo (2026-12-18)
+
+- **Cambios normativos del aviso y de `dismissal`:** contrato §3.11 / D-100 / P-14 / P-16 (el umbral de 5 días y `EXPIRED`, frente a D-117 y la decisión del Product Owner) y D-103 superado por D-127. Sin proponerse ni aplicarse; los autoriza el desarrollador.
+- **Escritura del historial de otras HU:** HU-13, HU-14, HU-22, HU-62 y HU-23 (ver abajo). Hasta entonces el `history` real puede venir vacío y el `dismissal` en `null`.
+- **Cotejo directo con Jira de DTC-252:** PENDIENTE.
+- **Ids:** texto en `manager.factoryId`, `manager.id` y `factory.id` (D-79) frente al `Integer` del esquema del contrato (L3475 y L3482); inconsistencia abierta, DOC-37 aparte.
+- **Escenario 33:** el test espera una sola fila de `history`; cuando HU-14 escriba la vuelta a `PENDING` (contrato L4766-4767) habrá que actualizarlo.
+- **Escenario 38:** sin evidencia de rendimiento (C-1).
 
 ## Pendientes
 
@@ -90,6 +105,9 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-18 — Paso 2 cerrado (alternativa A): suma `PrismaRequestOffersReader`, `PrismaRequestHistoryReader` (con spec) y sus proveedores en `quoting.module.ts`. `verificar.mjs --rapido` en verde (1545 unitarios).
 - 2026-12-18 — Paso 3 hecho: `prisma-quote-request.repository.ts` ordena por `request_date` y `number` descendentes y filtra por `assigneeId` (combinado con la búsqueda con AND; un id que no entra en la columna responde vacío sin consultar); 5 unitarios nuevos sobre el SQL generado. `verificar.mjs --rapido` en verde (1551 unitarios).
 - 2026-12-18 — Paso 4 hecho: DTO con `assigneeId`, resumen con `expiredOffersWarning`, detalle con `dismissal`, `history` y aviso (mapper nuevo `quote-request-detail.response.ts`: el recurso base y el POST no se tocaron). `prettier --write` sobre los archivos de `src` del subsistema creados o tocados en la HU. Los tests de integración (autor-tests) siguen con formato pendiente; se resuelve en el paso 6. `verificar.mjs --rapido` en verde (1564 unitarios).
+- 2026-12-18 — Paso 7 hecho: docs descriptivas actualizadas (`docs/arquitectura/backend.md`: fila de `quoting`; `docs/testing/pruebas-backend.md`: specs de la consulta; `backend/test/README.md`: factory de historial). Quedan explícitos: el historial lo escriben otras HU (el `history` real puede venir vacío), la fragilidad del escenario 33 (en `tests.md`) y DTC-252 pendiente. Sin cambios normativos.
+- 2026-12-18 — Paso 9 hecho (alcance limitado): desempate del historial explícito, C-2/R-2/C-1 documentados, `tests.md` con conteo final. Terminó el ciclo de implementación y revisión técnica; la HU **no** se da por cerrada ni lista para merge.
+- 2026-12-18 — Paso 8 bis hecho: se borraron los dos specs que simulaban Prisma (`prisma-request-history.reader.spec.ts` y el `describe` de SQL del repositorio; queda el `it.each` del id fuera de rango); se restauraron los comentarios que se habían borrado sin relación con la HU (repositorio Prisma, DTO, módulo y su spec, controller, fakes, repositorio en memoria, casos de uso y los del factory de historial); el factory recuperó sus comentarios y el formato; `tests.md` y el nombre del test de orden actualizados; «descarte» pasó a «desestimación» en `backend.md`. `verificar.mjs` completo en verde (unitarios 1558, integración 742/742; una corrida intermedia falló por timeout de un hook en `list-employees`, fuera de la HU, y no se repitió). Pendiente de decisión: C-2 (`reason` nulo) y R-2 (desempate del historial).
 - 2026-12-18 — Paso 6 hecho: `prettier --write` sobre los 3 archivos de integración (solo formato, sin cambios de valores) y sobre `quote-request-detail.response.ts` (una línea en blanco sobrante; `format:check` la marcó). `verificar.mjs` completo en verde: tsc código y tests, lint, format, unitarios 1564/1564, integración 742/742 (los dos archivos de la HU: 62 casos, todos pasan), fronteras. Ningún test falló por el código ni por una expectativa. La fragilidad del escenario 33 sigue documentada en `tests.md`.
 - 2026-12-18 — Paso 5 hecho (revisión sin correr): los tests de integración del autor-tests cubren todas las filas de nivel I y compilan (`verificar.mjs --rapido` en verde). Sin contradicciones con el contrato. Fragilidad anotada en `tests.md` (escenario 33 y el ajuste de HU-14). No se ejecutaron ni se formatearon.
 - 2026-12-17 — Cotejo con Jira salteado por decisión del desarrollador (pendiente). El analista-spec escribió `escenarios.md` (52 escenarios) y devolvió 8 dudas; se presentan al desarrollador.
