@@ -4,8 +4,8 @@ import type { DocumentType, FileCategory, PersonName, QuotationRequest, RequestD
 
 /**
  * Tabla de solicitudes de cotización del mock (semilla del prototipo,
- * `semilla().sol`: COT-114 a COT-123, más COT-112 y COT-113 para HU-14.3 y COT-108 a COT-111 para
- * HU-23). La lee también el mock de
+ * `semilla().sol`: COT-114 a COT-123, más COT-112 y COT-113 para HU-14.3, COT-108 a COT-111 para
+ * HU-23 y COT-107 para HU-14.2). La lee también el mock de
  * cotizaciones: la cotización muestra su solicitud y le asigna el número de
  * orden.
  *
@@ -224,6 +224,12 @@ export const requestsDb = {
     request(108, '2026-10-28', MANAGERS.gustavo, FACTORIES.tecnovial, '',
       'Platinas de anclaje para la base de una zaranda.',
       [], '16:10', FPAZ, 1),
+    // No está en el prototipo: COT-107 tiene un borrador con dos conjuntos para editar
+    // sus componentes (HU-14.2). El plano del reductor es también del Eje (RN47).
+    request(107, '2026-10-26', MANAGERS.ricardo, FACTORIES.agroPampa, '',
+      'Reductor de velocidad y transmisión para la tolva, con sus componentes.',
+      [drawing('RED-100 rev A Reductor.pdf', 1480), drawing('P-210 Eje.pdf', 860)],
+      '11:20', FPAZ, 1),
   ] as RequestRow[],
 }
 

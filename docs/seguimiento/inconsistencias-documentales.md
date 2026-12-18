@@ -52,6 +52,7 @@ Diferencias entre documentos, o entre un documento y el código, que todavía no
 | DOC-49 | Información económica de la orden de trabajo: `07-matriz-rbac.md` §2.2 frente al prototipo V4.0 | Decidida en el contrato (D-115) |
 | DOC-51 | Historial de un borrador eliminado: RN49 frente a D-126 | Decidida en el contrato (D-126) |
 | DOC-52 | Archivos para el Jefe de Taller: DTC-245 en Jira frente al contrato V4 | Abierta |
+| DOC-53 | Huecos del contrato V4 en los componentes de conjunto (DTC-230, CU-14.2) | Abierta: los mocks del front siguen una propuesta decidida por el desarrollador (17/12/2026) |
 
 > Las «decididas en el contrato» tienen una decisión del [contrato vigente](../api-contract/), pero los documentos de origen (historias, reglas, prototipo) todavía dicen otra cosa. Se borran cuando esos documentos se alinean.
 
@@ -367,3 +368,16 @@ DTC-252 (escenario 13) ofrece al ERP «modificar» la solicitud. Modificarla o r
 La descripción de DTC-245 en Jira sigue citando el contrato del Sprint 3: su escenario 16 da los archivos solo al Encargado de Recepción y al Encargado de Cotización, y su «Fuera de alcance» dice que el Jefe de Taller no accede a los archivos «en este sprint». El contrato V4 le da al `JT` los archivos vinculados al ítem de una orden de trabajo (D-110) y a sus componentes, en todos los niveles (D-123).
 
 **Propuesta:** actualizar DTC-245 en Jira: el escenario 16 con la excepción del `JT` para los archivos de sus órdenes de trabajo (ítem y componentes), la referencia al contrato vigente y el «Fuera de alcance».
+
+### DOC-53 · Huecos del contrato en los componentes de conjunto
+
+Detectados al especificar HU-14.2 (DTC-230) contra [API_CONTRACT_SPRINT_4.md](../api-contract/API_CONTRACT_SPRINT_4.md). El contrato no resuelve estos puntos; mientras tanto, los mocks del front siguen la propuesta de cada uno (decisión del desarrollador, 17/12/2026).
+
+- **a. Orden de las validaciones del alta.** `POST /quotations/{quotationId}/items` (líneas 5639-5980) no tiene «Orden de las validaciones»; el `PATCH` (líneas 6156-6163) remite al del alta. **Propuesta:** 400 → 404 → 409 de pieza → 422 `ASSEMBLY_WITHOUT_COMPONENTS` → 422 `ITEM_WITHOUT_COST`.
+- **b. `components` ausente en un `ASSEMBLY` o `REPAIR`.** La tabla del cuerpo lo marca requerido (línea 5728), lo que sugiere 400; los 422 (líneas 5978-5980) y HU-14.2 (escenario 11) dicen `ASSEMBLY_WITHOUT_COMPONENTS`. **Propuesta:** 422 `ASSEMBLY_WITHOUT_COMPONENTS`, ausente o vacía.
+- **c. `quantityPerAssembly` mayor a 1.000.000.** El tope está en la línea 5739; la tabla de 400 (línea 5927) no tiene mensaje para el exceso. **Propuesta:** «La cantidad por conjunto puede ser de hasta 1.000.000».
+- **d. Descuento sobre un componente.** HU-14.2 (escenario 14) y CU-14.2 ([`04-actores-y-casos-de-uso.md`](../dominio/04-actores-y-casos-de-uso.md), línea 758) lo prohíben; el contrato (líneas 6262-6266) solo define «El ítem no es de esta cotización.» para un `itemId` que no está en `items`. **Propuesta:** el mismo `400` con ese mensaje.
+- **e. `DELETE` de un ítem con el `{itemId}` de un componente.** El contrato (líneas 6177-6178) dice que un componente se elimina con el `PATCH` de su conjunto, pero en las respuestas (líneas 6194-6195) no dice qué pasa. **Propuesta:** `404 QUOTATION_ITEM_NOT_FOUND`, como el `PATCH` (líneas 5993-5994).
+- **f. Mensajes de un componente sin definir.** `deliveryDays` en un componente (la línea 5928 da solo el ejemplo de `quantity`) y `type`/`part` en el `PATCH` de un componente (líneas 6029-6032, sin `message`). **Propuesta:** «Un componente no tiene cantidad ni plazo propios: indicá la cantidad por conjunto» y «El tipo de ítem y la pieza no se modifican» (el del ítem, líneas 6043-6044).
+- **g. Aviso de «revisar los costos de lote».** HU-14.2 (escenarios 7 y 8) y CU-14.2 A3 (línea 747) dicen «el sistema advierte»; el contrato (líneas 5616-5617 y 6106-6108) dice que es del cliente. **Propuesta:** aclarar en la HU que el aviso lo muestra la pantalla.
+- **h. `details` de `QUOTATION_NOT_DRAFT`, `ASSEMBLY_WITHOUT_COMPONENTS` e `ITEM_WITHOUT_COST`.** El contrato (líneas 5956 y 5975-5980) no lo dice. **Propuesta:** sin `details`.

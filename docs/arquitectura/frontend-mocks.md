@@ -378,9 +378,32 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   (dos ítems, total 135.800,00), 11 y 12 = COT-110-1 y COT-110-2 (tres ítems y otra
   Cotizada de la misma solicitud), 13 = COT-109-1 (un conjunto con dos
   componentes) y 14 = COT-108-1 (vence hoy). COT-120-1 es la Cotizada ya vencida.
-- **Conjuntos:** los ítems de la semilla pueden tener componentes
-  (`ComponentRow`); su costo se suma al del conjunto. Cargar conjuntos es de
-  HU-14.2: el alta de ítem sigue creando piezas sueltas.
+- **Conjuntos (HU-14.2, §3.13):** un componente tiene la misma forma que un
+  ítem (`NodeRow`: tipo, pieza, archivos, partidas y sus propios componentes) más
+  la cantidad por conjunto (`ComponentRow`); comparte la numeración de los ítems.
+  Su costo se calcula como el de un ítem con su cantidad efectiva y se suma al del
+  que lo contiene (`ownCost` + `componentsCost`), en todos los niveles; solo el
+  ítem de primer nivel tiene precio. El alta recibe el árbol entero (D-106) y el
+  `PATCH`, en `components`, la lista completa de cada nivel (D-124: con `id`
+  cambia solo lo que llega; sin `id` es nuevo; el que falta se elimina con sus
+  subcomponentes). Los errores de un componente llevan su ruta
+  (`components[1].components[0].material.unitPrice`). Lo que el contrato no
+  fija lo decidió el desarrollador (DOC-53 de
+  `docs/seguimiento/inconsistencias-documentales.md`): el orden 400 → 404 → 409
+  de pieza → 409 de archivos → 422 sin componentes → 422 sin costo; un conjunto o
+  una reparación sin componentes en cualquier nivel es `422
+  ASSEMBLY_WITHOUT_COMPONENTS`; la cantidad por conjunto, hasta 1.000.000. Las
+  piezas nuevas se registran recién cuando el alta pasa todas las validaciones;
+  dos componentes que declaran la misma pieza nueva usan una sola. Un componente
+  puede vincular los archivos de las piezas de su mismo árbol, y al quitar o
+  eliminar componentes se eliminan las piezas que quedaron sin uso (RN47).
+- **Semilla de HU-14.2:** la solicitud COT-107 (Agro Pampa, con los planos
+  "RED-100 rev A Reductor.pdf" y "P-210 Eje.pdf") y su borrador 15 = COT-107-1,
+  de fpaz, con dos conjuntos: "Reductor de velocidad" (3 u., componentes Eje
+  2 por conjunto y Carcasa 1 por conjunto; costo total 39.000,00) y "Transmisión
+  de tolva" (2 u., con la Caja de engranajes, que es un conjunto con la Tapa
+  adentro, y el Piñón; costo total 28.000,00). Sus piezas (RED-100, P-210,
+  P-211, TRA-300, CAJ-310, TAP-311 y PIN-312) están en `parts.db.ts`.
 
 ### Lo que no está mockeado
 

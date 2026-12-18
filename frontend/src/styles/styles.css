@@ -2119,6 +2119,42 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 }
 .item-types__type--selected { background: var(--rp-azul); border-color: var(--rp-azul); color: #fff; }
 
+/* Tipo de ítem (CU-14.2): son botones, con el aspecto del prototipo. */
+button.item-types__type { font-family: inherit; cursor: pointer; }
+/* Lista de componentes (CU-14.2): subcomponentes y suma. */
+.table__row--sub td { background: #fafbfd; }
+.table__row--sub .quotation-item__part { font-size: 13.5px; }
+.table__row--total td { background: #f5f6f9; }
+
+/* Componente de un conjunto: se carga adentro del paso «Componentes», en un recuadro propio. */
+.item-comp { border: 2px solid #3b5998; border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 6px 20px rgba(15,52,131,.08); }
+.item-comp__head { display: flex; gap: 16px; align-items: flex-start; padding: 20px 22px; background: #eef2fa; border-bottom: 1px solid #d3dcee; }
+.item-comp__icon { flex-shrink: 0; width: 44px; height: 44px; border-radius: 8px; display: grid; place-items: center; background: #0f3483; color: #fff; }
+.item-comp__icon svg { width: 24px; height: 24px; }
+.item-comp__text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.item-comp__kicker { font-size: 11.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #3b5998; }
+.item-comp__title { margin: 0; font-size: 19px; font-weight: 800; color: #0f3483; line-height: 1.3; }
+.item-comp__ruta { font-size: 13.5px; font-weight: 600; color: #3a404b; }
+.item-comp__help { margin: 4px 0 0; font-size: 14.5px; color: #262b35; line-height: 1.5; }
+.item-comp__ya { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.item-comp__ya-tit { font-size: 13px; font-weight: 700; color: #3a404b; margin-right: 2px; }
+.item-comp__chip { font-size: 12.5px; font-weight: 600; color: #172645; background: #fff; border: 1px solid #c9d1e0; border-radius: 999px; padding: 3px 10px; }
+.item-steps--comp { margin: 0; padding: 0 22px; background: #fff; border-bottom: 1px solid #dfe3ea; overflow-y: hidden; scrollbar-width: none; }
+.item-steps--comp::-webkit-scrollbar { display: none; }
+.item-steps--comp .item-steps__list { gap: 0 4px; flex-wrap: wrap; min-width: 0; }
+/* Pasos del componente como pestañas (subrayado azul), distintos de los pasos del ítem de arriba */
+.item-steps--comp .item-steps__step, .item-steps--comp .item-steps__step--reached, .item-steps--comp .item-steps__step--current {
+  background: transparent; border: none; border-radius: 0; box-shadow: none; padding: 15px 13px 12px; margin-bottom: 0;
+  border-bottom: 3px solid transparent; font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #6b7280; }
+.item-steps--comp .item-steps__step--reached { color: #262b35; }
+.item-steps--comp .item-steps__step:hover { color: #0f3483; border-bottom-color: #c9d1e0; }
+.item-steps--comp .item-steps__step--current, .item-steps--comp .item-steps__step--current:hover { color: #0f3483; font-weight: 800; border-bottom-color: #0f3483; }
+.item-steps--comp .item-steps__number { background: transparent; border: 1.5px solid currentColor; color: inherit; width: 22px; height: 22px; min-width: 22px; font-size: 12px; }
+.item-steps--comp .item-steps__step--current .item-steps__number { background: #0f3483; border-color: #0f3483; color: #fff; }
+.item-comp > .item-comp__body { padding: 20px 22px 22px; display: flex; flex-direction: column; gap: 22px; }
+.item-card > .item-comp { margin-top: 4px; }
+@media (max-width: 900px) { .item-comp__head { padding: 16px; } .item-comp__icon { display: none; } .item-steps--comp { padding: 12px 16px 8px; } .item-comp > .item-comp__body { padding: 16px; } }
+
 .item-locked { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--rp-texto-sec); }
 .item-locked svg { width: 16px; height: 16px; }
 

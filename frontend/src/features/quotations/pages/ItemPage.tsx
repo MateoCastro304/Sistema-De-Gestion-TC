@@ -1,89 +1,37 @@
-import { useEffect, useState } from 'react'
-import { useForm, useWatch, type FieldPath, type UseFormReturn } from 'react-hook-form'
+import { useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { useCrumbTitle } from '@/app/providers/BreadcrumbContext'
 import { useToast } from '@/app/providers/ToastContext'
 import { useQuotationRequest, type RequestDocument } from '@/features/requests'
 import { isApiError } from '@/shared/api/ApiError'
 import { EmptyState } from '@/shared/components/feedback/EmptyState'
-import { Button, Modal } from '@/shared/components/ui'
-import { heroPhoto } from '@/shared/lib/heroPhoto'
-import fotoCnc from '@/assets/foto-cnc.webp'
 import { useCreateItem, useQuotation, useUpdateItem } from '../api/quotations.queries'
-import { ItemCostCard } from '../components/ItemCostCard'
-import { ItemCostsStep } from '../components/ItemCostsStep'
-import { ItemDrawing } from '../components/ItemDrawing'
-import { ItemGeneralFields } from '../components/ItemGeneralFields'
-import { ItemMaterialStep } from '../components/ItemMaterialStep'
-import { ItemOutsourcedStep } from '../components/ItemOutsourcedStep'
-import { ItemOwnProcessesStep } from '../components/ItemOwnProcessesStep'
-import { ItemPaintingStep } from '../components/ItemPaintingStep'
-import { ItemPartField } from '../components/ItemPartField'
-import { ItemSparePartsStep } from '../components/ItemSparePartsStep'
-import { ItemSteps } from '../components/ItemSteps'
-import { ItemTypeAndFiles } from '../components/ItemTypeAndFiles'
+import { ItemForm, type ComponentContext, type LevelState } from '../components/ItemForm'
 import { useItemCatalogs } from '../components/useItemCatalogs'
-import { usePartLookup } from '../components/usePartLookup'
 import {
+  COMPONENTS_STEP,
   COSTS_STEP,
-  ITEM_STEPS,
+  emptyComponent,
   emptyItem,
   itemToValues,
-  stepSchema,
+  parsePositiveInteger,
+  stepOrder,
   toItemCreate,
   toItemUpdate,
   type ItemFormValues,
-  type PartFormValues,
-  type PartLookupStatus,
 } from '../schemas/item.schema'
 import type { Quotation, QuotationItem } from '../types/quotation'
-import { isItemWithoutCost, itemFieldErrors, quotationErrorMessage } from '../utils/errorMessages'
 import { partLabel } from '../utils/format'
-import { itemCosts } from '../utils/itemCosts'
-import { stepCaption } from '../utils/itemText'
+import { hasBatchCost } from '../utils/itemCosts'
+import { ITEM_TYPE_LABELS, perAssemblyText } from '../utils/itemText'
 
 const draftPath = (id: number) => `/cotizar/borrador/${id}`
 
-/** Los pasos visibles (ver `ITEM_STEPS`). */
-const MATERIAL_STEP = 1
-const OUTSOURCED_STEP = 3
-
-/** Qué campos del formulario se cargan en cada paso: sus errores se limpian al volver a validarlo. */
-const STEP_FIELDS: FieldPath<ItemFormValues>[][] = [
-  ['part', 'description', 'quantity', 'deliveryDays'],
-  ['material'],
-  ['ownProcesses'],
-  ['outsourcedProcesses'],
-  ['painting'],
-  ['spareParts'],
-  [],
-]
-
-/** Valida un paso y marca sus campos (`validarPaso` del prototipo). */
-function validateStep(form: UseFormReturn<ItemFormValues>, step: number, status: PartLookupStatus): boolean {
-  const schema = stepSchema(step, status)
-  if (!schema) return true
-  form.clearErrors(STEP_FIELDS[step])
-  const result = schema.safeParse(form.getValues())
-  if (result.success) return true
-  for (const issue of result.error.issues) {
-    form.setError(issue.path.join('.') as FieldPath<ItemFormValues>, { type: 'step', message: issue.message })
-  }
-  return false
-}
-
-/** "N.º P-450 rev. B" mientras se busca la pieza; vacío si todavía no hay plano (prototipo, `itPlano`). */
-function typedPart(part: PartFormValues): string {
-  const drawing = part.drawingNumber.trim()
-  if (!part.withDrawing || !drawing) return ''
-  const revision = part.revision.trim()
-  return `N.º ${drawing}${revision ? ` rev. ${revision}` : ''}`
-}
-
 /**
- * CU-14.1 Registrar ítem de cotización: la carga guiada de un ítem del
- * borrador, en siete pasos, para darlo de alta (`/items/nuevo`) o modificarlo
- * (`/items/:itemId`). Solo un borrador admite ítems: si no lo es, se vuelve a
+ * CU-14.1 Registrar ítem de cotización y CU-14.2 Registrar componentes de
+ * conjunto: la carga guiada de un ítem del borrador, con sus componentes si es
+ * un conjunto o una reparación, para darlo de alta (`/items/nuevo`) o
+ * modificarlo (`/items/:itemId`). Solo un borrador admite ítems: si no lo es, se vuelve a
  * la cotización.
  */
 export function ItemPage() {
@@ -129,85 +77,140 @@ interface ItemEditorProps {
   documents: RequestDocument[]
 }
 
+/**
+ * Un nivel de la carga: el ítem (el primero) o un componente que se está
+ * cargando adentro del anterior (CU-14.2). Al abrir un componente se guardan
+ * los valores del que lo contiene, y al volver se reabre con ellos.
+ */
+interface Level {
+  values: ItemFormValues
+  /** Con qué se compara al cancelar este nivel. */
+  pristine: ItemFormValues
+  state: LevelState
+  /** En qué lugar de la lista del anterior está (`null`: uno nuevo). */
+  index: number | null
+  /** La cantidad efectiva con la que se calcularon sus componentes (aviso de cantidad cambiada). */
+  componentsBase: number | null
+  /** Para volver a montar la carga cuando se cambia de nivel. */
+  key: number
+}
+
+/** La cantidad efectiva de cada nivel: la del ítem, y la de cada componente (por conjunto × la del anterior). */
+function effectiveQuantities(stack: Level[]): number[] {
+  const result: number[] = []
+  stack.forEach((level, depth) => {
+    result.push(
+      depth === 0
+        ? (parsePositiveInteger(level.values.quantity) ?? 0)
+        : (parsePositiveInteger(level.values.quantityPerAssembly) ?? 0) * result[depth - 1],
+    )
+  })
+  return result
+}
+
+/** El paso más avanzado entre dos, en el orden de ese tipo de ítem. */
+function furthest(values: ItemFormValues, a: number, b: number): number {
+  const order = stepOrder(values.type)
+  return order.indexOf(a) >= order.indexOf(b) ? a : b
+}
+
 function ItemEditor({ quotation, item, documents }: ItemEditorProps) {
   const navigate = useNavigate()
   const showToast = useToast()
   const editing = item !== undefined
-  const [initial] = useState(() => (item ? itemToValues(item) : emptyItem()))
-  const form = useForm<ItemFormValues>({ defaultValues: initial })
-  const values = useWatch({ control: form.control }) as ItemFormValues
-  const lookup = usePartLookup(quotation.request.factory.id, values.part, editing)
   useItemCatalogs()
   const create = useCreateItem(quotation.id)
   const update = useUpdateItem(quotation.id, item?.id ?? 0)
   const saving = create.isPending || update.isPending
-
-  const [step, setStep] = useState(0)
-  // En la edición todos los pasos ya están completos.
-  const [reached, setReached] = useState(editing ? COSTS_STEP : 0)
-  const [attempted, setAttempted] = useState<number[]>([])
   // La consulta por tercerizaciones es del alta (escenario 23).
   const [outsourcingAnswered, setOutsourcingAnswered] = useState(editing)
-  const [dialog, setDialog] = useState<'outsourcing' | 'cancel' | null>(null)
-  const [drawingError, setDrawingError] = useState<string>()
+  const [stack, setStack] = useState<Level[]>(() => {
+    const initial = item ? itemToValues(item) : emptyItem()
+    return [
+      {
+        values: initial,
+        pristine: initial,
+        // En la edición todos los pasos ya están completos.
+        state: { step: 0, reached: editing ? COSTS_STEP : 0 },
+        index: null,
+        componentsBase: item?.quantity ?? null,
+        key: 0,
+      },
+    ]
+  })
+  const [nextKey, setNextKey] = useState(1)
+  const newKey = () => {
+    setNextKey((key) => key + 1)
+    return nextKey
+  }
 
-  const costs = itemCosts(values)
-  const status = lookup.status
-  const retry = attempted.includes(step)
+  const root = stack[0]
+  const top = stack[stack.length - 1]
+  const depth = stack.length - 1
+  const quantities = effectiveQuantities(stack)
+  const backToDraft = () => void navigate(draftPath(quotation.id))
 
-  // Después de un "Siguiente" con errores, los mensajes siguen lo que se corrige.
-  useEffect(() => {
-    if (retry) validateStep(form, step, status)
-  }, [form, retry, step, status, values])
-
-  const markAttempted = (target: number) => setAttempted((done) => (done.includes(target) ? done : [...done, target]))
-  const go = (target: number) => {
-    setStep(target)
-    setReached((max) => Math.max(max, target))
+  const openComponent = (values: ItemFormValues, state: LevelState, index: number | null) => {
+    const child = index === null ? emptyComponent(values) : values.components[index]
+    const parent: Level = { ...top, values, state }
+    const parentQuantities = effectiveQuantities([...stack.slice(0, -1), parent])
+    setStack([
+      ...stack.slice(0, -1),
+      parent,
+      {
+        values: child,
+        pristine: child,
+        // Uno que ya estaba en la lista tiene todos los pasos completos.
+        state: { step: 0, reached: index === null ? 0 : COSTS_STEP },
+        index,
+        componentsBase:
+          index === null ? null : (parsePositiveInteger(child.quantityPerAssembly) ?? 0) * parentQuantities[depth],
+        key: newKey(),
+      },
+    ])
     window.scrollTo({ top: 0 })
   }
-  const backToDraft = () => void navigate(draftPath(quotation.id))
-  const materialMissing = () => form.getFieldState('material.materialId').error !== undefined
 
-  const next = () => {
-    if (!validateStep(form, step, status)) {
-      markAttempted(step)
-      showToast('error', step === MATERIAL_STEP && materialMissing() ? 'El material es obligatorio.' : 'Revisá los datos marcados.')
-      return
-    }
-    go(step + 1)
+  /** Vuelve al paso "Componentes" del anterior, con su lista como quedó. */
+  const backToParent = (components?: ItemFormValues[]) => {
+    const parent = stack[stack.length - 2]
+    const values = components ? { ...parent.values, components } : parent.values
+    setStack([
+      ...stack.slice(0, -2),
+      {
+        ...parent,
+        values,
+        state: { step: COMPONENTS_STEP, reached: furthest(values, parent.state.reached, COMPONENTS_STEP) },
+        componentsBase: components ? quantities[depth - 1] : parent.componentsBase,
+        key: newKey(),
+      },
+    ])
+    window.scrollTo({ top: 0 })
   }
 
-  const cancel = () => {
-    if (JSON.stringify(form.getValues()) === JSON.stringify(initial)) backToDraft()
-    else setDialog('cancel')
-  }
-
-  const onSaveError = (error: unknown) => {
-    if (isItemWithoutCost(error)) {
-      showToast('error', quotationErrorMessage(error, 'El ítem tiene que tener al menos un costo.'))
+  /** "Agregar al conjunto" o "Guardar componente" (`itConfirmar` del prototipo, con `I.parent`). */
+  const confirmComponent = (values: ItemFormValues) => {
+    const list = stack[stack.length - 2].values.components
+    if (top.index === null) {
+      backToParent([...list, values])
+      showToast('success', `Componente «${values.description.trim()}» agregado.`)
       return
     }
-    const fields = itemFieldErrors(error)
-    if (fields.length === 0) {
-      showToast('error', quotationErrorMessage(error, 'No se pudo guardar el ítem.'))
-      return
-    }
-    // El rechazo de un archivo se ve en "Plano del ítem", que está en todos los pasos.
-    for (const field of fields) {
-      if (field.path.startsWith('documentIds')) setDrawingError(field.message)
-      else form.setError(field.path as FieldPath<ItemFormValues>, { type: 'server', message: field.message })
-    }
-    const steps = fields.filter((field) => !field.path.startsWith('documentIds')).map((field) => field.step)
-    if (steps.length > 0) go(Math.min(...steps))
-    showToast('error', 'Revisá los datos marcados.')
+    const before = list[top.index]
+    backToParent(list.map((component, index) => (index === top.index ? values : component)))
+    const review = before.quantityPerAssembly.trim() !== values.quantityPerAssembly.trim() && hasBatchCost(values)
+    showToast(
+      review ? 'info' : 'success',
+      review
+        ? `Componente actualizado. Se recalculó su cantidad efectiva${values.components.length > 0 ? ' y la de sus subcomponentes' : ''}: revisá los costos de lote.`
+        : 'Componente actualizado.',
+    )
   }
 
-  const save = () => {
-    setDrawingError(undefined)
-    const current = form.getValues()
+  /** "Confirmar ítem": el alta o la modificación, con todos sus componentes. */
+  const saveItem = (current: ItemFormValues, report: (error: unknown) => void) => {
     if (item) {
-      const changes = toItemUpdate(current, initial)
+      const changes = toItemUpdate(current, root.pristine)
       if (!changes) {
         showToast('success', 'Ítem actualizado.')
         backToDraft()
@@ -218,7 +221,7 @@ function ItemEditor({ quotation, item, documents }: ItemEditorProps) {
           showToast('success', 'Ítem actualizado.')
           backToDraft()
         },
-        onError: onSaveError,
+        onError: report,
       })
       return
     }
@@ -230,210 +233,49 @@ function ItemEditor({ quotation, item, documents }: ItemEditorProps) {
         showToast('success', newPart && added ? `Ítem registrado junto con la pieza nueva ${partLabel(added.part)}.` : 'Ítem registrado.')
         backToDraft()
       },
-      onError: onSaveError,
+      onError: report,
     })
   }
 
-  /** "Confirmar ítem" (`itConfirmar` del prototipo): revisa todos los pasos y, en el alta, pregunta por tercerizaciones. */
-  const confirm = () => {
-    for (let target = 0; target < COSTS_STEP; target++) {
-      if (validateStep(form, target, status)) continue
-      markAttempted(target)
-      go(target)
-      showToast(
-        'error',
-        target === MATERIAL_STEP && materialMissing()
-          ? 'El material es obligatorio: el ítem no se registró.'
-          : `Falta completar «${ITEM_STEPS[target]}»: el ítem no se registró.`,
-      )
-      return
-    }
-    if (!outsourcingAnswered) {
-      setDialog('outsourcing')
-      return
-    }
-    save()
-  }
-
-  const answerOutsourcing = (missing: boolean) => {
-    setDialog(null)
-    if (missing) {
-      go(OUTSOURCED_STEP)
-      showToast('info', 'Cargá el tratamiento o la tercerización que falta.')
-      return
-    }
-    setOutsourcingAnswered(true)
-    save()
-  }
-
-  const linked = documents.filter((document) => values.documentIds.includes(document.id))
-  const drawing = (
-    <ItemDrawing
-      partText={item ? partLabel(item.part) : typedPart(values.part)}
-      documents={linked}
-      onFirstStep={step === 0}
-      onChoose={() => go(0)}
-      error={drawingError}
-    />
-  )
-  const toggleDocument = (documentId: string) => {
-    const selected = form.getValues('documentIds')
-    form.setValue(
-      'documentIds',
-      selected.includes(documentId) ? selected.filter((idOf) => idOf !== documentId) : [...selected, documentId],
-      { shouldDirty: true },
-    )
-  }
-  const counts = {
-    ownProcesses: values.ownProcesses.length,
-    outsourcedProcesses: values.outsourcedProcesses.length,
-    spareParts: values.spareParts.length,
-  }
+  const component: ComponentContext | undefined =
+    depth === 0
+      ? undefined
+      : {
+          level: depth,
+          editing: top.index !== null,
+          parent: { description: stack[depth - 1].values.description, type: stack[depth - 1].values.type },
+          ancestors: stack.slice(0, -1).map((level) => level.values.description),
+          siblings: stack[depth - 1].values.components
+            .filter((_, index) => index !== top.index)
+            .map((sibling) => `${sibling.description} · ${perAssemblyText(sibling.quantityPerAssembly)}`),
+          baseQuantity: quantities[depth - 1],
+          root: { type: root.values.type, reached: root.state.reached },
+        }
+  const rootName = root.values.description.trim() || ITEM_TYPE_LABELS[root.values.type]
+  const subtitle = `${quotation.code} · ${quotation.request.factory.legalName} · ${quotation.currency === 'USD' ? 'Dólares' : 'Pesos'}`
 
   return (
-    <>
-      <div className="page-header page-header--foto" style={heroPhoto(fotoCnc)}>
-        <div className="page-header__row">
-          <div className="detail-header__left">
-            {/* Como en el prototipo, volver es cancelar la carga. */}
-            <button type="button" className="back-link" onClick={cancel}>
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M10 3 5 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              {quotation.code}
-            </button>
-            <div>
-              <h1 className="page-header__title">{editing ? 'Editar ítem' : 'Nuevo ítem'}</h1>
-              <p className="page-header__subtitle">
-                {quotation.code} · {quotation.request.factory.legalName} · {quotation.currency === 'USD' ? 'Dólares' : 'Pesos'}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <ItemSteps current={step} reached={reached} onGo={go} />
-
-      {step === 0 && drawing}
-
-      <div className="item-layout">
-        <section className="item-card">
-          <span className="item-step-caption">{stepCaption(step)}</span>
-
-          {step === 0 && (
-            <>
-              <ItemTypeAndFiles
-                documents={documents}
-                selectedIds={values.documentIds}
-                onToggle={toggleDocument}
-                editing={editing}
-              />
-              <ItemPartField
-                form={form}
-                lookup={lookup}
-                factoryName={quotation.request.factory.legalName}
-                locked={item ? { part: item.part } : undefined}
-              />
-              <ItemGeneralFields form={form} savedQuantity={item?.quantity} />
-            </>
-          )}
-          {step === 1 && <ItemMaterialStep form={form} currency={quotation.currency} materialCost={costs.material} />}
-          {step === 2 && (
-            <ItemOwnProcessesStep
-              form={form}
-              currency={quotation.currency}
-              exchangeRate={quotation.exchangeRate}
-              costs={costs.ownProcesses}
-            />
-          )}
-          {step === 3 && <ItemOutsourcedStep form={form} currency={quotation.currency} />}
-          {step === 4 && <ItemPaintingStep form={form} currency={quotation.currency} />}
-          {step === 5 && <ItemSparePartsStep form={form} currency={quotation.currency} costs={costs.spareParts} />}
-          {step === COSTS_STEP && (
-            <ItemCostsStep costs={costs} currency={quotation.currency} hasPainting={values.painting !== null} counts={counts} />
-          )}
-
-          <div className="item-nav">
-            <Button variant="secondary" onClick={cancel} disabled={saving}>
-              Cancelar
-            </Button>
-            <span className="item-nav__right">
-              {step > 0 && (
-                <Button key="previous" variant="secondary" onClick={() => go(step - 1)} disabled={saving}>
-                  Anterior
-                </Button>
-              )}
-              {step < COSTS_STEP ? (
-                <Button key="next" onClick={next}>
-                  Siguiente
-                </Button>
-              ) : (
-                <Button key="confirm" onClick={confirm} disabled={saving}>
-                  {saving ? 'Guardando…' : 'Confirmar ítem'}
-                </Button>
-              )}
-            </span>
-          </div>
-        </section>
-
-        {step > 0 && (
-          <div className="item-side">
-            {step < COSTS_STEP && (
-              <ItemCostCard
-                costs={costs}
-                currency={quotation.currency}
-                quantityChanged={item !== undefined && costs.quantity !== item.quantity}
-              />
-            )}
-            {drawing}
-          </div>
-        )}
-      </div>
-
-      {dialog === 'outsourcing' && (
-        <Modal
-          open
-          size="md"
-          onClose={() => setDialog(null)}
-          title="Antes de confirmar el ítem"
-          footer={
-            <>
-              <Button variant="outline" onClick={() => answerOutsourcing(true)}>
-                Sí, falta cargar
-              </Button>
-              <Button onClick={() => answerOutsourcing(false)}>No, confirmar ítem</Button>
-            </>
-          }
-        >
-          <p>¿El ítem requiere tratamiento térmico, tratamiento superficial u otra tercerización que todavía no cargaste?</p>
-        </Modal>
-      )}
-
-      {dialog === 'cancel' && (
-        <Modal
-          open
-          size="sm"
-          tone="danger"
-          onClose={() => setDialog(null)}
-          title={editing ? 'Cancelar la edición' : 'Cancelar el ítem'}
-          footer={
-            <>
-              <Button variant="outline" onClick={() => setDialog(null)}>
-                Seguir cargando
-              </Button>
-              <Button variant="danger" onClick={backToDraft}>
-                Descartar
-              </Button>
-            </>
-          }
-        >
-          <p>
-            {editing
-              ? 'Se descartan los cambios: el ítem conserva los datos que tenía.'
-              : 'Se descarta el ítem: no se registran ni el ítem ni la pieza nueva.'}
-          </p>
-        </Modal>
-      )}
-    </>
+    <ItemForm
+      key={top.key}
+      quotation={quotation}
+      documents={documents}
+      initial={top.values}
+      pristine={top.pristine}
+      start={top.state}
+      componentsBase={top.componentsBase}
+      component={component}
+      editingItem={editing}
+      savedQuantity={item?.quantity}
+      header={{
+        title: editing ? 'Editar ítem' : 'Nuevo ítem',
+        subtitle: component ? `${rootName} · ${subtitle}` : subtitle,
+      }}
+      outsourcingAnswered={outsourcingAnswered}
+      onOutsourcingAnswered={() => setOutsourcingAnswered(true)}
+      saving={saving}
+      onSubmit={(values, report) => (component ? confirmComponent(values) : saveItem(values, report))}
+      onCancel={() => (component ? backToParent() : backToDraft())}
+      onOpenComponent={openComponent}
+    />
   )
 }

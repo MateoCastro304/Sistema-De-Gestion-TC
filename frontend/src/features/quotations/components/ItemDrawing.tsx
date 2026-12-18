@@ -14,6 +14,8 @@ interface ItemDrawingProps {
   onChoose: () => void
   /** El rechazo de un archivo que ya es de otra pieza (`409 FILE_BELONGS_TO_OTHER_PART`). */
   error?: string
+  /** "Plano del componente" mientras se carga un componente (CU-14.2); por omisión, "Plano del ítem". */
+  title?: string
 }
 
 const isModel = (document: RequestDocument) => document.type === 'MODEL_3D'
@@ -24,14 +26,21 @@ const isModel = (document: RequestDocument) => document.type === 'MODEL_3D'
  * "Ver en grande"; uno en procesamiento muestra "Procesando…" hasta que queda
  * listo, y uno sin vista previa solo se descarga (DTC-245).
  */
-export function ItemDrawing({ partText, documents, onFirstStep, onChoose, error }: ItemDrawingProps) {
+export function ItemDrawing({
+  partText,
+  documents,
+  onFirstStep,
+  onChoose,
+  error,
+  title = 'Plano del ítem',
+}: ItemDrawingProps) {
   const drawings = documents.filter((document) => document.type === 'DRAWING' || isModel(document))
   const [viewing, setViewing] = useState<FileResource | null>(null)
 
   return (
-    <section className="item-drawing" aria-label="Plano del ítem">
+    <section className="item-drawing" aria-label={title}>
       <div className="item-drawing__head">
-        <span className="item-drawing__title">Plano del ítem</span>
+        <span className="item-drawing__title">{title}</span>
         <span className="item-drawing__part">{partText || 'Pieza sin número de plano'}</span>
       </div>
       {drawings.length > 0 ? (

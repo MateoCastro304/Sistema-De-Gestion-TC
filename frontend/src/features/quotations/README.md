@@ -1,6 +1,6 @@
-# Cotizaciones: registrar cotización (DTC-1 · CU-14), ítems (DTC-228 · CU-14.1), condiciones comerciales (DTC-229 · CU-14.3) y orden de compra (DTC-10 · CU-23)
+# Cotizaciones: registrar cotización (DTC-1 · CU-14), ítems (DTC-228 · CU-14.1), componentes de conjunto (DTC-230 · CU-14.2), condiciones comerciales (DTC-229 · CU-14.3) y orden de compra (DTC-10 · CU-23)
 
-El Encargado de Cotización (`EC`) arma una cotización a partir de una solicitud: carga los datos generales, la deja en Borrador, la retoma las veces que haga falta y la emite. La fuente de verdad es el contrato vigente (`docs/api-contract/API_CONTRACT_SPRINT_<n>.md` con el `<n>` más alto), en la sección de cotizaciones. Sobre el borrador se cargan los ítems (HU-14.1): cada uno con su pieza, material, procesos, pintura y repuestos, en una carga guiada por pasos. También las condiciones comerciales (HU-14.3): condición de pago, descuento general, descuentos por ítem y seña. El listado y el detalle de solo lectura con "Retomar" (HU-15) son de otra historia.
+El Encargado de Cotización (`EC`) arma una cotización a partir de una solicitud: carga los datos generales, la deja en Borrador, la retoma las veces que haga falta y la emite. La fuente de verdad es el contrato vigente (`docs/api-contract/API_CONTRACT_SPRINT_<n>.md` con el `<n>` más alto), en la sección de cotizaciones. Sobre el borrador se cargan los ítems (HU-14.1): cada uno con su pieza, material, procesos, pintura y repuestos, en una carga guiada por pasos; un conjunto o una reparación lleva además sus componentes, en cualquier nivel (HU-14.2). También las condiciones comerciales (HU-14.3): condición de pago, descuento general, descuentos por ítem y seña. El listado y el detalle de solo lectura con "Retomar" (HU-15) son de otra historia.
 
 Rutas, solo para `EC` (módulo `quoting` de `MODULE_ROLES`). No tienen entrada en el menú: se llega desde el botón "Cotizar" de la solicitud (HU-13) y desde "Retomar" (HU-15). Mientras tanto, por URL.
 
@@ -54,7 +54,20 @@ La carga sigue el prototipo 3.2: una sola pantalla con la barra de pasos, la tar
 | Confirmar | "Confirmar ítem" valida todos los pasos; en el alta pregunta antes si faltan tercerizaciones ("Sí, falta cargar" vuelve a Tercerizados). `POST` o `PATCH` y vuelve al borrador con su aviso | `ItemPage.tsx` |
 | Cancelar | Sin cambios vuelve al borrador; con cambios, "Cancelar el ítem" / "Cancelar la edición" con "Seguir cargando" / "Descartar" | `ItemPage.tsx` |
 | Eliminar | Desde la fila del borrador. La confirmación dice si la pieza se conserva o también se elimina, con `part.otherItemCount` (D-97) | `components/DeleteItemModal.tsx`, `DraftItems.tsx` |
-| Rechazos | `ITEM_WITHOUT_COST` como aviso; los de `documentIds` en "Plano del ítem"; un `400` de un campo va a ese campo y a su paso | `ItemPage.tsx`, `utils/errorMessages.ts` |
+| Rechazos | `ITEM_WITHOUT_COST` y `ASSEMBLY_WITHOUT_COMPONENTS` como aviso; los de `documentIds` en "Plano del ítem"; un `400` de un campo va a ese campo y a su paso; uno de un componente (`components[i]…`), a "Componentes" con el nombre del componente | `components/ItemForm.tsx`, `utils/errorMessages.ts` |
+
+## Componentes de conjunto (CU-14.2)
+
+Un componente se carga como un ítem, con la misma forma (`ItemFormValues`), salvo la cantidad y el plazo: lleva la cantidad por conjunto. La pantalla es una pila de niveles: `ItemPage` guarda los valores de cada nivel y monta `ItemForm` con el de arriba; al abrir un componente se guarda lo cargado del que lo contiene y al volver se reabre con su lista al día. Nada viaja a la API hasta "Confirmar ítem": el alta manda el árbol entero (D-106) y el `PATCH`, en cada nivel, la lista completa con `{ id }` para los que no cambiaron (D-124).
+
+| Qué | Cómo | Dónde |
+| --- | --- | --- |
+| Tipo | "Pieza individual", "Conjunto" o "Reparación", con su ayuda. Bloqueado al editar; no se pasa a pieza individual con componentes | `components/ItemTypeAndFiles.tsx`, `ItemForm.tsx` |
+| Pasos | Un conjunto o una reparación suma "Componentes" después del primero (`stepOrder`). El material es opcional: vacío no se valida ni viaja | `schemas/item.schema.ts`, `components/ItemSteps.tsx` |
+| Lista | Pieza, por conjunto, cantidad efectiva y costo total de cada componente y sus subcomponentes (↳), la suma, el estado vacío, "Agregar al menos uno", el aviso si cambió la cantidad y "+ Agregar componente"; editar y eliminar, en el primer nivel | `components/ItemComponentsStep.tsx`, `DeleteComponentModal.tsx` |
+| Componente | Se carga en un recuadro adentro de "Componentes": a qué se agrega, la ruta, "Ya en el conjunto:" y sus propios pasos; la barra del ítem queda en "Componentes". Arranca con los archivos del que lo contiene. "Agregar al conjunto" / "Guardar componente" vuelven a la lista con su aviso; "Cancelar componente" la deja como estaba | `components/ItemComponentFrame.tsx`, `ItemGeneralFields.tsx`, `ItemForm.tsx`, `pages/ItemPage.tsx` |
+| Costos | Cada componente cuesta como un ítem con su cantidad efectiva (por conjunto × la del que lo contiene); el total es el costo propio más los componentes | `utils/itemCosts.ts`, `components/ItemCostCard.tsx`, `ItemCostsStep.tsx` |
+| Borrador | La fila del ítem dice "Conjunto · N componentes" (en todos los niveles); los componentes no tienen precio, descuento ni botones propios | `components/DraftItems.tsx` |
 
 ## Condiciones comerciales (CU-14.3)
 
@@ -91,6 +104,7 @@ La pantalla sigue el prototipo V4.0 (`oc`): las tarjetas "Orden de compra" e "Í
 | `e2e/quotations/quotations/quotations.e2e.spec.ts` | 29, `@sprint3` | `.claude/plans/HU-14/tests-front.md` |
 | `e2e/quotations/commercial-conditions/commercial-conditions.e2e.spec.ts` | 24, `@sprint3` | `.claude/plans/HU-14.3/tests-front.md` |
 | `e2e/quotations/items/items.e2e.spec.ts` | 41, `@sprint3` | `.claude/plans/HU-14.1/tests-front.md` |
+| `e2e/quotations/assembly-components/assembly-components.e2e.spec.ts` | 23, `@sprint4` | `.claude/plans/HU-14.2/tests-front.md` |
 | `e2e/quotations/purchase-order/purchase-order.e2e.spec.ts` | 36, `@sprint4` | `.claude/plans/HU-23/tests-front.md` |
 
 Cada plan dice qué escenario cubre cada test y cuáles no tienen test (son de la API o de otra historia).
@@ -110,11 +124,12 @@ Cada plan dice qué escenario cubre cada test y cuáles no tienen test (son de l
 | `utils/errorMessages.ts` | Mensajes de los errores de la API, por `code` |
 | `components/GeneralDataFields.tsx` | Los cuatro campos de los datos generales, al crear y al editar (el plazo con "días hábiles" adentro) |
 | `components/RequestSummary.tsx`, `RequestSection.tsx`, `RequestDocuments.tsx` | La solicitud: el costado oscuro de "Cotizar", la sección del borrador y la lista de archivos que comparten. Un archivo listo abre "Ver en grande"; uno que se procesa muestra "Procesando…"; uno sin vista previa, solo "Descargar original" (`features/files`) |
-| `schemas/item.schema.ts` | El formulario del ítem: valores iniciales, esquema de cada paso, cuerpo del `POST` y del `PATCH` y campo de cada error |
-| `utils/itemCosts.ts`, `utils/itemText.ts` | El costo del ítem mientras se carga y los textos de la carga como los arma el prototipo |
+| `schemas/item.schema.ts` | El formulario del ítem y de cada componente: valores iniciales, orden de los pasos según el tipo, esquema de cada paso, cuerpo del `POST` y del `PATCH` (con los componentes en todos los niveles) |
+| `utils/itemCosts.ts`, `utils/itemText.ts` | El costo del ítem (con sus componentes) mientras se carga y los textos de la carga como los arma el prototipo |
 | `utils/documents.ts` | Cómo se muestra un archivo de la solicitud (el grupo; el ícono y el tamaño son `fileTypeIcon` y `formatFileSize` de `features/files`); lo usan la solicitud y la carga del ítem |
-| `pages/ItemPage.tsx` | La carga del ítem: pasos, validación, confirmar, cancelar y errores |
-| `components/Item*.tsx`, `OptionCard.tsx`, `Quick*Modal.tsx`, `DeleteItemModal.tsx` | Las piezas de la carga y la baja de un ítem (ver la tabla de Ítems) |
+| `pages/ItemPage.tsx` | La carga del ítem: la pila de niveles (el ítem y el componente que se carga), agregar o guardar un componente y guardar el ítem |
+| `components/ItemForm.tsx` | La carga de un nivel (el ítem o un componente): pasos, validación, confirmar, cancelar y errores |
+| `components/Item*.tsx`, `OptionCard.tsx`, `Quick*Modal.tsx`, `DeleteItemModal.tsx`, `DeleteComponentModal.tsx` | Las piezas de la carga y la baja de un ítem o un componente (ver las tablas de Ítems y de Componentes) |
 | `components/usePartLookup.ts`, `useItemCatalogs.ts` | Qué encontró la búsqueda de la pieza; los proveedores y tipos de proceso, pedidos de antemano |
 | `schemas/purchase-order.schema.ts` | El formulario de la orden de compra: valores iniciales, validación, cuerpo del `POST` |
 | `utils/purchaseOrder.ts` | Días hábiles, entrega pactada, referencia `OCI-`, vencimiento, conteo de componentes y el aviso de registro |
