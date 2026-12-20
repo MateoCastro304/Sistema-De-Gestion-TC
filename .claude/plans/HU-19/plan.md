@@ -234,13 +234,19 @@ de la OT; `ADR-014:63` (`files` sin endpoints) frente a los cuatro del contrato.
 - El listado cruza varias fuentes por página: hay que pedirlas en lote.
 - `minimal.sql` corre en el deploy: los estados tienen que ser idempotentes.
 
-## 13. Paso 3: propuesta actualizada (2026-12-19, implementación no autorizada)
+## 13. Paso 3: implementado y verificado (2026-12-20)
 
 ### 13.1 `summary.delayed` (D-7 resuelta el 2026-12-20)
 
 Cuenta las OT demoradas en cualquiera de los cuatro estados abiertos, con `MATERIAL_ORDERED` (contrato §3.17,
 RN38, HU-29 esc. 3 y 10, PO). Los filtros de la consulta no lo alteran. `MATERIAL_ORDERED` no tiene contador
-propio. **Sin implementar ni verificar.**
+propio.
+
+**Implementado** en `ListWorkOrders`: cuenta las de los cuatro estados abiertos, sin los filtros del listado,
+con el `total` de una búsqueda propia (`orders.search`). El puerto y el repositorio no cambiaron.
+**Verificado** con `verificar.mjs --rapido`: 1573/1573 unitarios, TypeScript y fronteras correctas. La lógica se
+probó con pruebas unitarias. Los filtros de demora del repositorio tienen integración contra PostgreSQL (paso
+5); el indicador completo todavía no tiene una prueba de integración propia.
 
 ### 13.2 De dónde sale el número de la OT (escenario 37)
 
@@ -266,10 +272,10 @@ correlativo global y no dice dónde se guarda. El PO confirmó el formato sobre 
 | `GetWorkOrderDetail` + spec (`delayDays` pasa como `null` hasta implementar D-8a; sin `code`) | Nada |
 | `ListWorkOrders`: filtros, descripción antes de paginar, orden por alta, paginado, tres contadores por estado | Nada |
 | Desempate por número (escenario 37): orden del repositorio y su test | Nada (hecho en el paso 5) |
-| `summary.delayed` y su test (parte de los escenarios 9 y 36) | Autorización para implementar |
+| `summary.delayed` y su test (parte de los escenarios 9 y 36) | Nada (hecho el 2026-12-20) |
 
 - **Bloque A** (primeras tres filas) se puede implementar completo.
-- El paso 3 queda 🔄 hasta implementar y verificar `summary.delayed`.
+- Paso 3 ✅ (2026-12-20). D-8a todavía cambiará los dos casos de uso.
 - Después: el paso 6 necesita D-8a implementada.
 
 Los archivos previstos son los de §8 más `value-objects/work-order-status-change.vo.ts` y el spec del VO de

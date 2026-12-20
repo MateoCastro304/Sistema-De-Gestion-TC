@@ -1,6 +1,6 @@
 # Progreso — HU-19 Consultar Órdenes de Trabajo
 
-Estado: esperando-usuario: paso 3 sin implementar `summary.delayed`, D-8a sin implementar y paso 4 sin autorizar
+Estado: esperando-usuario: paso 3 terminado; D-8a sin implementar y paso 4 sin autorizar
 Plan aprobado: sí (2026-12-19)
 Rama: feature/DTC-7-consult-work-orders-backend
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-19-consultar-ordenes-de-trabajo.md`
@@ -22,7 +22,7 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | --- | --- | --- | --- | --- | --- |
 | 1 | Dominio de `work-orders` + specs (sin número de OT ni el caso D-8) | `work-orders/core/domain/**` | `verificar.mjs --rapido` | ✅ | 2026-12-19 |
 | 2 | Lectura desde `quoting` (piezas individuales y filtro, alternativa A) + specs | `quoting/core/**`, `quoting/infrastructure/persistence/**`, `quoting.module.ts` | `verificar.mjs --rapido` | ✅ | 2026-12-19 |
-| 3 | Puertos, casos de uso y adaptador ACL de `work-orders` + specs | `work-orders/core/**`, `persistence/in-memory/**`, `acl/**` | `verificar.mjs --rapido` | 🔄 | 2026-12-19 |
+| 3 | Puertos, casos de uso y adaptador ACL de `work-orders` + specs | `work-orders/core/**`, `persistence/in-memory/**`, `acl/**` | `verificar.mjs --rapido` | ✅ | 2026-12-20 |
 | 4 | Permiso `work-order:read` (migración) y estados en el seed; la crea y aplica el desarrollador | `prisma/seed/minimal.sql`, migración nueva | migraciones al día (`init.mjs`) | ⏳ | |
 | 5 | Persistencia: repositorio Prisma + mapper | `work-orders/infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ✅ | 2026-12-19 |
 | 6 | HTTP y módulo (necesita D-8a implementada) | `work-orders/infrastructure/**`, `app.module.ts` | `verificar.mjs --rapido` | ⏳ | |
@@ -235,3 +235,9 @@ Entorno: levantar `make dev-up` antes del primer paso que verifica.
   (`changed_at`) da la fecha sin cambiar el esquema. La diferencia con el contrato §3.17 queda pendiente de
   aclaración normativa. Propuestos los bloques A (`summary.delayed`) y B (D-8a), sin autorizar. Sin cambios en
   código ni verificaciones.
+- 2026-12-20 — **Paso 3 terminado y verificado.** Implementado `summary.delayed` en `ListWorkOrders`: cuenta las
+  OT demoradas de los cuatro estados abiertos, sin importar los filtros del listado. `verificar.mjs --rapido`:
+  aprobado. TypeScript (código y tests): correcto. Tests unitarios: 1573/1573. Fronteras: correctas. Contenedor
+  `backend` encendido sin la aplicación (`sleep infinity`) y detenido después. La lógica se verificó con pruebas
+  unitarias; los filtros de demora del repositorio ya tienen integración contra PostgreSQL, pero el indicador
+  completo no tiene todavía una prueba de integración propia. Bloque B (D-8a) y paso 4 sin iniciar.

@@ -53,7 +53,7 @@ Rutas (bajo `backend/`):
 | 33 | I | INT › `GET /work-orders` › busca sin distinguir acentos | ⏳ |
 | 34 | U | LIST › `delayed=true` solo estados abiertos | ⏳ |
 | 35 | U | LIST › `delayed=false` es el complemento | ⏳ |
-| 36 | U | LIST › `summary` ignora los filtros | ⏳ |
+| 36 | U | LIST › `summary` ignora los filtros | ✅ |
 | 37 | U | LIST › desempata por número | ⏳ |
 | 38 | I | INT › `GET /work-orders` › forma exacta del elemento (`code`: D-9) | ⏳ |
 | 39 | I | INT › `GET /work-orders/{id}` › forma exacta del detalle, pieza individual (conjuntos: HU-14.2; `code`: D-9) | ⏳ |
@@ -68,8 +68,10 @@ Rutas (bajo `backend/`):
 Además, sin escenario propio: LIST › detalle inexistente y actor `SYSTEM` en un cambio sin usuario (en el spec
 del caso de uso de detalle); spec del caso de uso de `quoting` que devuelve los ids de ítem por descripción (D-11, alternativa A).
 
-`summary.delayed` (LIST, pendiente de implementar y verificar): cuenta las demoradas en los cuatro estados
-abiertos, con `MATERIAL_ORDERED`; no cuenta una finalizada con marca; los filtros no lo cambian.
+`summary.delayed` (LIST) ✅: cuenta las demoradas en los cuatro estados abiertos, con `MATERIAL_ORDERED`; no
+cuenta una finalizada con marca ni una abierta sin marca; los filtros del listado no lo cambian. Probado con
+pruebas unitarias (1573/1573, 2026-12-20). Los filtros de demora del repositorio tienen integración contra
+PostgreSQL (tabla de abajo), pero el indicador completo todavía no tiene una prueba de integración propia.
 
 Datos del escenario 9: los de "Datos fijos" de `escenarios.md` (la demorada es la OT C, `IN_CONSTRUCTION`).
 
