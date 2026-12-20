@@ -90,8 +90,8 @@ ejecutó el desarrollador a mano.
 | Contadores y detalle | Cantidad por estado; estados desconocidos o de otro alcance; mapeo de campos; inexistente y fuera de rango | ✅ |
 | Historial | Orden por fecha y por `id`; vacío; estados desconocidos o de otro alcance | ✅ |
 
-La suite inserta los estados `WORK_ORDER`, que el seed todavía no trae: que el seed los cargue con esos nombres
-se comprueba en el paso 4. No reemplaza a las filas I de la tabla de escenarios, que son HTTP y siguen
+La suite inserta los estados `WORK_ORDER` si no existen. Desde el paso 4 el seed los trae con esos nombres
+(comprobado en una base desechable, 2026-12-20); falta repetir la suite con ellos sembrados. No reemplaza a las filas I de la tabla de escenarios, que son HTTP y siguen
 pendientes.
 
 ## Overrides para el autor-tests
