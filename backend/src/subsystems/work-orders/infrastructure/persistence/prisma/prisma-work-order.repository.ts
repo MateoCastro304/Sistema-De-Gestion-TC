@@ -16,9 +16,16 @@ import {
   WorkOrderPrismaMapper,
 } from './work-order-prisma.mapper';
 
-/** Lee las órdenes de trabajo y su historial. Los estados se resuelven siempre dentro de su alcance. */
+/**
+ * Lee las órdenes de trabajo y su historial. El listado y los contadores filtran por el alcance de los estados en
+ * la consulta; el detalle y el historial lo comprueban en el mapper, que falla si el dato no corresponde.
+ */
 @Injectable()
 export class PrismaWorkOrderRepository implements WorkOrderRepository {
+  /** Límites de una columna `integer` de PostgreSQL, como la de `work_order.id`. */
+  private static readonly MIN_ID = -2_147_483_648;
+  private static readonly MAX_ID = 2_147_483_647;
+
   constructor(private readonly clients: PrismaClientProvider) {}
 
   async search(
@@ -27,20 +34,26 @@ export class PrismaWorkOrderRepository implements WorkOrderRepository {
     page: { page: number; limit: number },
   ): Promise<{ orders: WorkOrder[]; total: number }> {
     const client = this.clients.current();
-    const where = PrismaWorkOrderRepository.where(filter);
-    const [total, rows] = await Promise.all([
-      client.workOrder.count({ where }),
-      client.workOrder.findMany({
-        where,
-        include: WORK_ORDER_INCLUDE,
-        // A igual alta, por número de OT, que es el `id` (BD4-08).
-        orderBy: [{ createdAt: order }, { id: order }],
-        skip: (page.page - 1) * page.limit,
-        take: page.limit,
-      }),
+    const from = PrismaWorkOrderRepository.fromWhere(filter);
+    // El sentido sale de dos textos fijos: el valor recibido nunca entra en el SQL.
+    const direction = order === 'asc' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+    const [[{ total }], pageRows] = await Promise.all([
+      client.$queryRaw<{ total: bigint }[]>`SELECT count(*) AS total ${from}`,
+      // A igual alta, por número de OT, que es el `id` (BD4-08).
+      client.$queryRaw<{ id: number }[]>`
+        SELECT w."id" ${from}
+        ORDER BY w."created_at" ${direction}, w."id" ${direction}
+        LIMIT ${page.limit} OFFSET ${(page.page - 1) * page.limit}`,
     ]);
 
-    return { orders: rows.map((row) => WorkOrderPrismaMapper.toDomain(row)), total };
+    // La página ya viene resuelta; acá solo se leen sus órdenes (como mucho, `limit`), en el mismo orden.
+    const rows = await client.workOrder.findMany({
+      where: { id: { in: pageRows.map((row) => row.id) } },
+      include: WORK_ORDER_INCLUDE,
+      orderBy: [{ createdAt: order }, { id: order }],
+    });
+
+    return { orders: rows.map((row) => WorkOrderPrismaMapper.toDomain(row)), total: Number(total) };
   }
 
   async countByStatus(): Promise<Map<WorkOrderStatusCode, number>> {
@@ -48,10 +61,19 @@ export class PrismaWorkOrderRepository implements WorkOrderRepository {
       where: { scope: WORK_ORDER_STATUS_SCOPE },
       select: { name: true, _count: { select: { workOrders: true } } },
     });
-    return new Map(statuses.map((status) => [status.name as WorkOrderStatusCode, status._count.workOrders]));
+    // Un estado con un nombre desconocido no corresponde a ningún indicador.
+    const counts = new Map<WorkOrderStatusCode, number>();
+    for (const { name, _count } of statuses) {
+      if (WorkOrderPrismaMapper.isStatusCode(name)) counts.set(name, _count.workOrders);
+    }
+    return counts;
   }
 
   async findById(id: number): Promise<WorkOrder | null> {
+    // Un entero que no entra en la columna no puede ser de ninguna orden: consultarlo haría fallar a Prisma.
+    if (id < PrismaWorkOrderRepository.MIN_ID || id > PrismaWorkOrderRepository.MAX_ID) {
+      return null;
+    }
     const row = await this.clients.current().workOrder.findUnique({ where: { id }, include: WORK_ORDER_INCLUDE });
     return row ? WorkOrderPrismaMapper.toDomain(row) : null;
   }
@@ -65,20 +87,27 @@ export class PrismaWorkOrderRepository implements WorkOrderRepository {
     return rows.map((row) => WorkOrderPrismaMapper.changeToDomain(row));
   }
 
-  private static where(filter: WorkOrderFilter): Prisma.WorkOrderWhereInput {
-    const where: Prisma.WorkOrderWhereInput = {
-      status: { scope: WORK_ORDER_STATUS_SCOPE, name: { in: filter.statuses } },
-    };
+  /**
+   * El `FROM … WHERE` que comparten el total y la página. Va en SQL porque cada lista viaja como un arreglo, en un
+   * solo parámetro: con `in` de Prisma cada id es un parámetro y las listas largas superan el máximo por consulta.
+   */
+  private static fromWhere(filter: WorkOrderFilter): Prisma.Sql {
+    const conditions = [
+      Prisma.sql`s."scope" = ${WORK_ORDER_STATUS_SCOPE}::"status_scope_enum"`,
+      Prisma.sql`s."name" = ANY(${filter.statuses}::text[])`,
+    ];
     if (filter.quoteItemIds) {
-      where.quoteItemId = { in: filter.quoteItemIds };
+      conditions.push(Prisma.sql`w."quote_item_id" = ANY(${filter.quoteItemIds}::int[])`);
     }
     if (filter.delay) {
       const { countsAsDelayed, openStatuses } = filter.delay;
       // `false` es el complemento exacto: sin la marca, o con la marca en un estado que no es abierto.
-      where.AND = countsAsDelayed
-        ? [{ delayedAt: { not: null } }, { status: { name: { in: openStatuses } } }]
-        : [{ OR: [{ delayedAt: null }, { status: { name: { notIn: openStatuses } } }] }];
+      conditions.push(
+        countsAsDelayed
+          ? Prisma.sql`w."delayed_at" IS NOT NULL AND s."name" = ANY(${openStatuses}::text[])`
+          : Prisma.sql`(w."delayed_at" IS NULL OR s."name" <> ALL(${openStatuses}::text[]))`,
+      );
     }
-    return where;
+    return Prisma.sql`FROM "work_order" w JOIN "status" s ON s."id" = w."status_id" WHERE ${Prisma.join(conditions, ' AND ')}`;
   }
 }

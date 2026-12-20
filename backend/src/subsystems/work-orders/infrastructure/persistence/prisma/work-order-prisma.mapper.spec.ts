@@ -74,4 +74,22 @@ describe('WorkOrderPrismaMapper', () => {
       'no es de una orden de trabajo',
     );
   });
+
+  it.each([
+    ['de origen', { fromStatus: status('DRAFT', 'QUOTE') }],
+    ['de destino', { toStatus: status('DRAFT', 'QUOTE') }],
+  ])('rechaza un cambio cuyo estado %s es de otra entidad', (_side, overrides) => {
+    expect(() => WorkOrderPrismaMapper.changeToDomain(change(overrides))).toThrow('no es de una orden de trabajo');
+  });
+
+  it('rechaza una orden con un estado desconocido', () => {
+    expect(() => WorkOrderPrismaMapper.toDomain(row({ status: status('PAUSED') }))).toThrow('no es un estado conocido');
+  });
+
+  it.each([
+    ['de origen', { fromStatus: status('PAUSED') }],
+    ['de destino', { toStatus: status('toString') }],
+  ])('rechaza un cambio cuyo estado %s es desconocido', (_side, overrides) => {
+    expect(() => WorkOrderPrismaMapper.changeToDomain(change(overrides))).toThrow('no es un estado conocido');
+  });
 });
