@@ -3,7 +3,9 @@
 Escrito por: principal. Ubica cada escenario de `escenarios.md` en un nivel y un archivo. **No se quitan ni
 se reescriben escenarios**: si uno sobra, se marca como ya cubierto con la cita, y el revisor lo controla.
 
-**Aprobado como plan de trabajo; implementación no autorizada.** "D-n" remite a la decisión n de `plan.md` (§2 criterios base, §9 pendientes).
+**Implementación autorizada paso a paso y en curso. HU-19 sigue abierta, con pasos pendientes y sin autorización
+de cierre ni merge** (el estado de cada paso está en `progreso.md`). "D-n" remite a la decisión n de `plan.md`
+(§2 criterios base, §9 pendientes).
 
 Rutas (bajo `backend/`):
 
@@ -67,6 +69,25 @@ Además, sin escenario propio: LIST › detalle inexistente y actor `SYSTEM` en 
 del caso de uso de detalle); spec del caso de uso de `quoting` que devuelve los ids de ítem por descripción (D-11, alternativa A).
 
 Datos del escenario 9: los de "Datos fijos" de `escenarios.md` (la demorada es la OT C, `IN_CONSTRUCTION`).
+
+## Integración del repositorio (paso 5) — 36/36 ✅ (2026-12-19)
+
+Archivo: `test/modules/work-orders/work-order.repository.int.spec.ts`, con
+`test/shared/factories/work-order.factory.ts`. Prueba `PrismaWorkOrderRepository` directamente, sin HTTP
+(aceptado por el desarrollador: todavía no hay endpoint), contra el PostgreSQL efímero de Testcontainers. La
+ejecutó el desarrollador a mano.
+
+| Grupo | Qué cubre | Estado |
+| --- | --- | --- |
+| Filtros | Estados; ítems combinado con estado; lista vacía; `delayed` y su complemento; sin lista de ítems | ✅ |
+| Orden y paginación | Ascendente y descendente; desempate por `id`; filtrar antes de paginar; `total`; página fuera de rango | ✅ |
+| Listas extensas | 100, 32.767 y 70.000 ids de ítem; con 70.000, además, demoradas y no demoradas en orden descendente | ✅ |
+| Contadores y detalle | Cantidad por estado; estados desconocidos o de otro alcance; mapeo de campos; inexistente y fuera de rango | ✅ |
+| Historial | Orden por fecha y por `id`; vacío; estados desconocidos o de otro alcance | ✅ |
+
+La suite inserta los estados `WORK_ORDER`, que el seed todavía no trae: que el seed los cargue con esos nombres
+se comprueba en el paso 4. No reemplaza a las filas I de la tabla de escenarios, que son HTTP y siguen
+pendientes.
 
 ## Overrides para el autor-tests
 

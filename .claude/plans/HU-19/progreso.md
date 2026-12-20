@@ -1,6 +1,6 @@
 # Progreso — HU-19 Consultar Órdenes de Trabajo
 
-Estado: esperando-usuario: pasos 3 (`summary.delayed`, PO) y 5 (integración de las consultas) sin completar
+Estado: esperando-usuario: paso 3 sin completar (`summary.delayed`, PO) y paso 4 sin autorizar
 Plan aprobado: sí (2026-12-19)
 Rama: feature/DTC-7-consult-work-orders-backend
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-19-consultar-ordenes-de-trabajo.md`
@@ -24,7 +24,7 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 2 | Lectura desde `quoting` (piezas individuales y filtro, alternativa A) + specs | `quoting/core/**`, `quoting/infrastructure/persistence/**`, `quoting.module.ts` | `verificar.mjs --rapido` | ✅ | 2026-12-19 |
 | 3 | Puertos, casos de uso y adaptador ACL de `work-orders` + specs | `work-orders/core/**`, `persistence/in-memory/**`, `acl/**` | `verificar.mjs --rapido` | 🔄 | 2026-12-19 |
 | 4 | Permiso `work-order:read` (migración) y estados en el seed; la crea y aplica el desarrollador | `prisma/seed/minimal.sql`, migración nueva | migraciones al día (`init.mjs`) | ⏳ | |
-| 5 | Persistencia: repositorio Prisma + mapper | `work-orders/infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | 🔄 | 2026-12-19 |
+| 5 | Persistencia: repositorio Prisma + mapper | `work-orders/infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ✅ | 2026-12-19 |
 | 6 | HTTP y módulo (necesita D-8 y D-9) | `work-orders/infrastructure/**`, `app.module.ts` | `verificar.mjs --rapido` | ⏳ | |
 | 7 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ⏳ | |
 | 8 | Verificación completa | — | `verificar.mjs` | ⏳ | |
@@ -197,3 +197,23 @@ Entorno: levantar `make dev-up` antes del primer paso que verifica.
   (código y tests): correcto. Tests unitarios: 1562/1562. Fronteras: correctas. Contenedor `backend` encendido sin
   la aplicación (`sleep infinity`) y detenido después. **El paso 5 sigue 🔄:** las consultas Prisma no se probaron
   contra PostgreSQL; queda para integración (necesita los estados del paso 4). Pasos 4 y 6 sin iniciar.
+- 2026-12-19 — Revisión estática del paso 5 (sin bloqueantes) e implementadas las cuatro correcciones autorizadas:
+  1. `findById` devuelve `null`, sin consultar, si el ID está fuera del rango de un entero de 32 bits.
+  2. El comentario del repositorio aclara el ámbito: listado y contadores filtran `WORK_ORDER` en la consulta;
+     detalle e historial lo controlan en el mapper.
+  3. El mapper rechaza un nombre de estado desconocido, además de uno de otro ámbito, sin aserción de tipo
+     (5 casos nuevos en su spec).
+  4. `countByStatus` ignora los estados desconocidos; el mapper de órdenes e historial los rechaza.
+- 2026-12-19 — **Verificación oficial de las correcciones del paso 5, aceptada.** `verificar.mjs --rapido`:
+  aprobado. TypeScript (código y tests): correcto. Tests unitarios: 1567/1567. Fronteras: correctas. Lint y
+  Prettier aprobados en el host. La verificación rápida no ejecuta integración. **El paso 5 sigue 🔄:** quedan
+  pendientes de integración las consultas reales de Prisma contra PostgreSQL y el test específico del ID fuera
+  de rango. Pasos 4 y 6 sin iniciar.
+- 2026-12-19 — Primera integración del repositorio (ejecutada por el desarrollador): 32/34. Fallaron las listas de
+  32.767 y 70.000 ids en `count()`: con `in`, Prisma manda un parámetro por id y supera su máximo por consulta.
+- 2026-12-19 — Aprobado pasar cada lista como un solo parámetro (`= ANY($n::int[])`), manteniendo D11-A. `search`
+  filtra, ordena, pagina y cuenta en SQL parametrizado y lee la página con Prisma. Sin cambios en el puerto ni en
+  el mapper. `verificar.mjs --rapido`: aprobado (1567/1567 unitarios, TypeScript y fronteras).
+- 2026-12-19 — **Paso 5 terminado y verificado.** Integración contra el PostgreSQL efímero de Testcontainers,
+  ejecutada por el desarrollador: 36/36, con las listas de 32.767 y 70.000 ids. Contenedor `backend` detenido.
+  La HU sigue abierta: paso 3 sin completar (`summary.delayed`), paso 4 y siguientes pendientes.
