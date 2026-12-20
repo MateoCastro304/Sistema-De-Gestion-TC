@@ -8,6 +8,10 @@ import { AssigneeDirectory } from '../core/domain/ports/assignee-directory.port'
 import { QuoteRequestRepository } from '../core/domain/ports/quote-request.repository';
 import { RequestDocuments } from '../core/domain/ports/request-documents.port';
 import { RequesterDirectory } from '../core/domain/ports/requester-directory.port';
+import { FindItemIdsByDescription } from '../core/application/use-cases/find-item-ids-by-description.use-case';
+import { GetWorkOrderItemData } from '../core/application/use-cases/get-work-order-item-data.use-case';
+import { WorkOrderItemReader } from '../core/domain/ports/work-order-item-reader.port';
+import { PrismaWorkOrderItemReader } from './persistence/prisma/prisma-work-order-item.reader';
 import { CustomersRequesterDirectoryAdapter } from './acl/customers-requester-directory.adapter';
 import { FilesRequestDocumentsAdapter } from './acl/files-request-documents.adapter';
 import { IdentityAssigneeDirectoryAdapter } from './acl/identity-assignee-directory.adapter';
@@ -42,6 +46,9 @@ describe('QuotingModule', () => {
     expect(module.get(RequesterDirectory)).toBeInstanceOf(CustomersRequesterDirectoryAdapter);
     expect(module.get(AssigneeDirectory)).toBeInstanceOf(IdentityAssigneeDirectoryAdapter);
     expect(module.get(RequestDocuments)).toBeInstanceOf(FilesRequestDocumentsAdapter);
+    expect(module.get(WorkOrderItemReader)).toBeInstanceOf(PrismaWorkOrderItemReader);
+    expect(module.get(FindItemIdsByDescription)).toBeDefined();
+    expect(module.get(GetWorkOrderItemData)).toBeDefined();
     await module.close();
   });
 });

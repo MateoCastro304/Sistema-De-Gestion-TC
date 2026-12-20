@@ -19,6 +19,11 @@ import { ModifyQuoteItem } from '../core/application/use-cases/modify-quote-item
 import { RegisterQuoteItem } from '../core/application/use-cases/register-quote-item.use-case';
 import { RemoveQuoteItem } from '../core/application/use-cases/remove-quote-item.use-case';
 import { SearchFactoryParts } from '../core/application/use-cases/search-factory-parts.use-case';
+import { FindItemIdsByDescription } from '../core/application/use-cases/find-item-ids-by-description.use-case';
+import { GetWorkOrderItemData } from '../core/application/use-cases/get-work-order-item-data.use-case';
+import { GetWorkOrderItemSummaries } from '../core/application/use-cases/get-work-order-item-summaries.use-case';
+import { WorkOrderItemReader } from '../core/domain/ports/work-order-item-reader.port';
+import { PrismaWorkOrderItemReader } from './persistence/prisma/prisma-work-order-item.reader';
 import { CatalogDirectory } from '../core/domain/ports/catalog-directory.port';
 import { ItemDocuments } from '../core/domain/ports/item-documents.port';
 import { PartDirectory } from '../core/domain/ports/part-directory.port';
@@ -94,6 +99,10 @@ import { QuotationRequestsController } from './http/controllers/quotation-reques
     RegisterQuoteItem,
     RemoveQuoteItem,
     SearchFactoryParts,
+    FindItemIdsByDescription,
+    GetWorkOrderItemSummaries,
+    GetWorkOrderItemData,
+    { provide: WorkOrderItemReader, useClass: PrismaWorkOrderItemReader },
     { provide: QuotationRepository, useClass: PrismaQuotationRepository },
     { provide: QuoteRequestRepository, useClass: PrismaQuoteRequestRepository },
     { provide: QuotationListReader, useClass: PrismaQuotationListReader },
@@ -111,5 +120,7 @@ import { QuotationRequestsController } from './http/controllers/quotation-reques
       inject: [ConfigService],
     },
   ],
+  // Lo que leen de `quoting` las órdenes de trabajo (CU-19).
+  exports: [FindItemIdsByDescription, GetWorkOrderItemSummaries, GetWorkOrderItemData],
 })
 export class QuotingModule {}
