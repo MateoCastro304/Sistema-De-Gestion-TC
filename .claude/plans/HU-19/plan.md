@@ -138,8 +138,9 @@ el contrato define un entero no nulo.
 **Pendiente de aclaración normativa:** el contrato §3.17 (línea 7192) define `delayDays` "hasta la fecha del
 día, si está demorada" y no menciona el congelamiento. No se modifica.
 
-**Consecuencia:** el paso 6 (respuestas HTTP) necesita D-8a implementada. Los pasos 1 a 5 no dependen de la
-definición.
+**Implementación:** paso 5b. Incluye el congelamiento de `delayDays`, el cambio en `ClockPort`, el mapper, las
+pruebas de entidad y detalle, la cobertura que falta del escenario 34 y la integración del repositorio. Modifica
+código de los pasos 1, 3 y 5 sin reabrirlos. El paso 6 necesita el 5b; el paso 4 no.
 
 ## 8. Archivos que se modificarían
 
@@ -178,7 +179,8 @@ Tabla en `progreso.md`. Un paso por vez, con su corte. Todos necesitan el backen
 | 3 Casos de uso y ACL | Pasos 1 y 2 |
 | 4 Permiso y estados | La migración la crea y aplica el desarrollador |
 | 5 Persistencia | Paso 4 |
-| 6 HTTP y módulo | **D-8a implementada** |
+| 5b D-8a | — |
+| 6 HTTP y módulo | **Paso 5b** |
 | 7 a 11 Integración, verificación, documentación, revisión, cierre | Paso 6 |
 
 **Cierre:** HU-19 no se puede dar por completa sin la parte de conjuntos (HU-14.2). Los pasos llegan hasta
@@ -275,8 +277,8 @@ correlativo global y no dice dónde se guarda. El PO confirmó el formato sobre 
 | `summary.delayed` y su test (parte de los escenarios 9 y 36) | Nada (hecho el 2026-12-20) |
 
 - **Bloque A** (primeras tres filas) se puede implementar completo.
-- Paso 3 ✅ (2026-12-20). D-8a todavía cambiará los dos casos de uso.
-- Después: el paso 6 necesita D-8a implementada.
+- Paso 3 ✅ (2026-12-20). D-8a quedó fuera de su alcance: se implementa en el paso 5b.
+- Después: el paso 6 necesita el paso 5b.
 
 Los archivos previstos son los de §8 más `value-objects/work-order-status-change.vo.ts` y el spec del VO de
 estado. `quoting` no cambia. El filtrado real es del paso 5: los escenarios 3, 34, 35 y 37 no tienen test de

@@ -1,6 +1,6 @@
 # Progreso — HU-19 Consultar Órdenes de Trabajo
 
-Estado: esperando-usuario: paso 3 terminado; D-8a sin implementar y paso 4 sin autorizar
+Estado: esperando-usuario: paso 3 terminado; pasos 4 y 5b (D-8a) sin autorizar
 Plan aprobado: sí (2026-12-19)
 Rama: feature/DTC-7-consult-work-orders-backend
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-19-consultar-ordenes-de-trabajo.md`
@@ -25,7 +25,8 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 3 | Puertos, casos de uso y adaptador ACL de `work-orders` + specs | `work-orders/core/**`, `persistence/in-memory/**`, `acl/**` | `verificar.mjs --rapido` | ✅ | 2026-12-20 |
 | 4 | Permiso `work-order:read` (migración) y estados en el seed; la crea y aplica el desarrollador | `prisma/seed/minimal.sql`, migración nueva | migraciones al día (`init.mjs`) | ⏳ | |
 | 5 | Persistencia: repositorio Prisma + mapper | `work-orders/infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ✅ | 2026-12-19 |
-| 6 | HTTP y módulo (necesita D-8a implementada) | `work-orders/infrastructure/**`, `app.module.ts` | `verificar.mjs --rapido` | ⏳ | |
+| 5b | D-8a: congelar `delayDays`, reloj compartido, mapper y pruebas de entidad, detalle y escenario 34 | `work-orders/core/**`, `work-orders/infrastructure/persistence/**`, `shared/clock/**`, relojes falsos, `backend/test/**` (autor-tests) | `verificar.mjs --rapido` e integración del repositorio | ⏳ | |
+| 6 | HTTP y módulo (necesita el paso 5b) | `work-orders/infrastructure/**`, `app.module.ts` | `verificar.mjs --rapido` | ⏳ | |
 | 7 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ⏳ | |
 | 8 | Verificación completa | — | `verificar.mjs` | ⏳ | |
 | 9 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` | relectura contra el código | ⏳ | |
@@ -70,7 +71,7 @@ Sin especificar, o abierto:
   cuatro estados abiertos. No tiene un contador individual propio.
 - Resuelto (2026-12-20, D-8a): con `delayed_at`, los estados abiertos calculan `delayDays` hasta la fecha del
   día; `FINISHED`, `DELIVERED` e `INVOICED` conservan los días al entrar en `FINISHED`; `CANCELLED`, si no pasó
-  por `FINISHED`, congela el cálculo en la fecha de cancelación. **Sin implementar** (bloque B). El contrato
+  por `FINISHED`, congela el cálculo en la fecha de cancelación. **Sin implementar** (paso 5b). El contrato
   §3.17 dice "hasta la fecha del día": pendiente de aclaración normativa.
 - Resuelto (PO, 2026-12-20): número de OT con formato `OT-0031`, derivado de `work_order.id`, con mínimo cuatro
   dígitos y permitiendo saltos. El contrato todavía lista P-15 como abierto.
@@ -137,7 +138,7 @@ Puntos registrados (los criterios base y lo que sigue pendiente están en `plan.
 6. DTC-15: control diario que pone la marca; su programación depende de un ADR (ADR-025 en "Propuesta").
 7. Resuelto (2026-12-20): `MATERIAL_ORDERED` cuenta en "Demorados" y no tiene contador propio.
 8. D-8 (`plan.md` §2 y §11):
-   - **D-8a, resuelta (2026-12-20), sin implementar:** se congela al entrar en `FINISHED`, o al cancelar desde
+   - **D-8a, resuelta (2026-12-20), sin implementar (paso 5b):** se congela al entrar en `FINISHED`, o al cancelar desde
      un estado abierto; `DELIVERED` e `INVOICED` conservan el de `FINISHED`. `delayDays()` todavía devuelve
      `null` en los cuatro estados no abiertos.
    - **Aclaración normativa pendiente:** el contrato §3.17 dice "hasta la fecha del día".
@@ -245,3 +246,6 @@ Entorno: levantar `make dev-up` antes del primer paso que verifica.
   `backend` encendido sin la aplicación (`sleep infinity`) y detenido después. La lógica se verificó con pruebas
   unitarias; los filtros de demora del repositorio ya tienen integración contra PostgreSQL, pero el indicador
   completo no tiene todavía una prueba de integración propia. Bloque B (D-8a) y paso 4 sin iniciar.
+- 2026-12-20 — D-8a se registra como paso 5b: no era parte del alcance del paso 3, que sigue ✅. No reabre los
+  pasos 1, 3 ni 5. El 5b incluye la cobertura que falta del escenario 34. El paso 4 no depende de él; el paso 6
+  sí. Sin cambios en código ni verificaciones.

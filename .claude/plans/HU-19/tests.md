@@ -134,5 +134,9 @@ Los tests unitarios no dependen de ninguna de esas HU. Los de integración neces
 | Conjuntos (parte de los escenarios 39, 40 y 41) | D-10, HU-14.2 |
 
 D-8b resuelta (2026-12-20): `delayDays` se calcula al consultar y sin la marca es `0`.
-D-8a resuelta (2026-12-20): se congela al entrar en `FINISHED` o al cancelar desde un estado abierto. Pruebas
-propuestas, sin autorizar.
+D-8a resuelta (2026-12-20): se congela al entrar en `FINISHED` o al cancelar desde un estado abierto.
+
+Pruebas del paso 5b, sin escribir ni autorizar: días congelados en estados cerrados (entidad); `it.each` en los
+cuatro estados abiertos (entidad); detalle con `delayDays > 0`; lista con `delayed=true` con cobertura directa de
+los cuatro estados abiertos (escenario 34); `dateOf` del reloj; mapper e integración del corte tomado del
+historial.
