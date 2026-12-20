@@ -20,10 +20,10 @@ Rutas (bajo `backend/`):
 | --- | --- | --- | --- |
 | 1 | I | INT › `GET /work-orders` › sin filtros excluye facturadas y canceladas, más recientes primero (`code`: `OT-` + id, D-9) | ⏳ |
 | 2 | I | INT › `GET /work-orders` › filtra por estado | ⏳ |
-| 3 | U | LIST › muestra facturadas o canceladas si se filtran | ⏳ |
+| 3 | U | LIST › muestra facturadas o canceladas si se filtran | ✅ |
 | 4 | I | INT › `GET /work-orders` › busca por descripción parcial sin distinguir mayúsculas | ⏳ |
 | 5 | I | INT › `GET /work-orders` › combina estado y descripción | ⏳ |
-| 6 | U | LIST › sin coincidencias devuelve lista vacía y total 0 | ⏳ |
+| 6 | U | LIST › sin coincidencias devuelve lista vacía y total 0 | ✅ |
 | 7 | I | INT › `GET /work-orders` › `order=asc` invierte el orden | ⏳ |
 | 8 | U | ENT › `delayDays` › OT demorada en construcción conserva el estado (D-1, D-6) | ✅ |
 | 9 | I | INT › `GET /work-orders` › indicadores con la demorada identificada | ⏳ |
@@ -49,12 +49,12 @@ Rutas (bajo `backend/`):
 | 29 | I | ídem › `delayed` | ⏳ |
 | 30 | I | ídem › `search` | ⏳ |
 | 31 | I | ídem › `order` | ⏳ |
-| 32 | U | LIST › pagina con valores por defecto y total global | ⏳ |
+| 32 | U | LIST › pagina con valores por defecto y total global | ✅ |
 | 33 | I | INT › `GET /work-orders` › busca sin distinguir acentos | ⏳ |
-| 34 | U | LIST › `delayed=true` solo estados abiertos | ⏳ |
-| 35 | U | LIST › `delayed=false` es el complemento | ⏳ |
+| 34 | U | LIST › `delayed=true` solo estados abiertos. Falta: en la lista, demoradas en `PENDING_MATERIAL_PURCHASE` y `PENDING_CONSTRUCTION` (solo se prueban `IN_CONSTRUCTION` y `MATERIAL_ORDERED`) | ⏳ |
+| 35 | U | LIST › `delayed=false` es el complemento | ✅ |
 | 36 | U | LIST › `summary` ignora los filtros | ✅ |
-| 37 | U | LIST › desempata por número | ⏳ |
+| 37 | U | LIST › desempata por número | ✅ |
 | 38 | I | INT › `GET /work-orders` › forma exacta del elemento (`code`: D-9) | ⏳ |
 | 39 | I | INT › `GET /work-orders/{id}` › forma exacta del detalle, pieza individual (conjuntos: HU-14.2; `code`: D-9) | ⏳ |
 | 40 | U | QUO › plan cotizado de una pieza individual, en orden y sin importes. La parte de componentes se difiere a HU-14.2 (D-10) | ⏳ |

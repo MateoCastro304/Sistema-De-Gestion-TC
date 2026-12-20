@@ -66,10 +66,14 @@ Lo que el contrato agrega o precisa y Jira no dice:
 
 Sin especificar, o abierto:
 
-- `MATERIAL_ORDERED` no entra en ningún indicador (contrato §3.17, `summary`).
-- `delayDays` se calcula hasta la fecha del día si `delayed`: en una OT finalizada o entregada con la marca
-  seguiría creciendo. No ocurre en Sprint 4 porque las OT no avanzan.
-- Formato del número de OT (`OT-0031`): punto abierto P-15, a confirmar con el cliente.
+- Resuelto (2026-12-20): `MATERIAL_ORDERED` cuenta en el indicador general `summary.delayed`, por ser uno de los
+  cuatro estados abiertos. No tiene un contador individual propio.
+- Resuelto (2026-12-20, D-8a): con `delayed_at`, los estados abiertos calculan `delayDays` hasta la fecha del
+  día; `FINISHED`, `DELIVERED` e `INVOICED` conservan los días al entrar en `FINISHED`; `CANCELLED`, si no pasó
+  por `FINISHED`, congela el cálculo en la fecha de cancelación. **Sin implementar** (bloque B). El contrato
+  §3.17 dice "hasta la fecha del día": pendiente de aclaración normativa.
+- Resuelto (PO, 2026-12-20): número de OT con formato `OT-0031`, derivado de `work_order.id`, con mínimo cuatro
+  dígitos y permitiendo saltos. El contrato todavía lista P-15 como abierto.
 - La marca `delayed` la pone el control diario (CU-29, DTC-15), que es otra tarea.
 
 Diferencias ya registradas contra `docs/dominio/` (no contra Jira): `07-matriz-rbac.md` y la matriz de
