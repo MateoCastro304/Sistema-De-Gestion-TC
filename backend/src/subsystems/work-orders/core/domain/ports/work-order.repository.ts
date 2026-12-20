@@ -1,0 +1,36 @@
+import type { WorkOrder } from '../entities/work-order.entity';
+import type { WorkOrderStatusChange } from '../value-objects/work-order-status-change.vo';
+import type { WorkOrderStatusCode } from '../value-objects/work-order-status.vo';
+
+export type WorkOrderFilter = {
+  statuses: WorkOrderStatusCode[];
+  /**
+   * `countsAsDelayed: true` deja las que tienen la marca y están en uno de `openStatuses`; `false`, todas las
+   * demás. Sin `delay`, no filtra por demora.
+   */
+  delay?: { countsAsDelayed: boolean; openStatuses: WorkOrderStatusCode[] };
+  /** Solo las de estos ítems cotizados. */
+  quoteItemIds?: number[];
+};
+
+export type WorkOrderSortDirection = 'asc' | 'desc';
+
+export abstract class WorkOrderRepository {
+  /**
+   * Aplica todos los filtros y recién después pagina; `total` cuenta las de todas las páginas. Ordena por alta y,
+   * a igual alta, por número de OT (el `id`), ambos en el sentido pedido.
+   */
+  abstract search(
+    filter: WorkOrderFilter,
+    order: WorkOrderSortDirection,
+    page: { page: number; limit: number },
+  ): Promise<{ orders: WorkOrder[]; total: number }>;
+
+  /** Cuántas órdenes hay en cada estado, entre todas. Un estado sin órdenes puede no estar. */
+  abstract countByStatus(): Promise<Map<WorkOrderStatusCode, number>>;
+
+  abstract findById(id: number): Promise<WorkOrder | null>;
+
+  /** Los cambios de estado de la orden, del más antiguo al más reciente. */
+  abstract history(workOrderId: number): Promise<WorkOrderStatusChange[]>;
+}

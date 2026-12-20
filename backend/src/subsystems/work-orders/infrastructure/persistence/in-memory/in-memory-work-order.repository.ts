@@ -1,0 +1,82 @@
+import { WorkOrder, WorkOrderSnapshot } from '../../../core/domain/entities/work-order.entity';
+import {
+  WorkOrderFilter,
+  WorkOrderRepository,
+  WorkOrderSortDirection,
+} from '../../../core/domain/ports/work-order.repository';
+import {
+  WorkOrderStatusChange,
+  WorkOrderStatusChangeSnapshot,
+} from '../../../core/domain/value-objects/work-order-status-change.vo';
+import type { WorkOrderStatusCode } from '../../../core/domain/value-objects/work-order-status.vo';
+
+/** Órdenes en memoria. Filtra, ordena y pagina como promete el puerto. */
+export class InMemoryWorkOrderRepository extends WorkOrderRepository {
+  private readonly orders = new Map<number, WorkOrderSnapshot>();
+  private readonly changes = new Map<number, WorkOrderStatusChange[]>();
+
+  add(overrides: Partial<WorkOrderSnapshot> = {}): WorkOrderSnapshot {
+    const id = overrides.id ?? this.orders.size + 1;
+    const snapshot: WorkOrderSnapshot = {
+      id,
+      quoteItemId: id,
+      status: 'PENDING_CONSTRUCTION',
+      agreedDeliveryDate: '2026-12-28',
+      delayedAt: null,
+      createdAt: new Date('2026-12-14T13:20:00.000Z'),
+      ...overrides,
+    };
+    this.orders.set(id, snapshot);
+    return snapshot;
+  }
+
+  addChange(workOrderId: number, overrides: Partial<WorkOrderStatusChangeSnapshot> = {}): void {
+    const change = WorkOrderStatusChange.reconstruct({
+      at: new Date('2026-12-14T13:20:00.000Z'),
+      from: null,
+      to: 'PENDING_CONSTRUCTION',
+      userId: 2,
+      reason: null,
+      ...overrides,
+    });
+    this.changes.set(workOrderId, [...(this.changes.get(workOrderId) ?? []), change]);
+  }
+
+  async search(filter: WorkOrderFilter, order: WorkOrderSortDirection, page: { page: number; limit: number }) {
+    const sign = order === 'asc' ? 1 : -1;
+    const matching = [...this.orders.values()]
+      .filter((snapshot) => InMemoryWorkOrderRepository.matches(snapshot, filter))
+      .sort((a, b) => sign * (a.createdAt.getTime() - b.createdAt.getTime() || a.id - b.id));
+    const start = (page.page - 1) * page.limit;
+    return {
+      orders: matching.slice(start, start + page.limit).map((snapshot) => WorkOrder.reconstruct(snapshot)),
+      total: matching.length,
+    };
+  }
+
+  async countByStatus(): Promise<Map<WorkOrderStatusCode, number>> {
+    const counts = new Map<WorkOrderStatusCode, number>();
+    for (const { status } of this.orders.values()) {
+      counts.set(status, (counts.get(status) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  async findById(id: number): Promise<WorkOrder | null> {
+    const snapshot = this.orders.get(id);
+    return snapshot ? WorkOrder.reconstruct(snapshot) : null;
+  }
+
+  async history(workOrderId: number): Promise<WorkOrderStatusChange[]> {
+    return [...(this.changes.get(workOrderId) ?? [])].sort((a, b) => a.getAt().getTime() - b.getAt().getTime());
+  }
+
+  private static matches(snapshot: WorkOrderSnapshot, filter: WorkOrderFilter): boolean {
+    if (!filter.statuses.includes(snapshot.status)) return false;
+    if (filter.quoteItemIds && !filter.quoteItemIds.includes(snapshot.quoteItemId)) return false;
+    if (!filter.delay) return true;
+
+    const countsAsDelayed = snapshot.delayedAt !== null && filter.delay.openStatuses.includes(snapshot.status);
+    return countsAsDelayed === filter.delay.countsAsDelayed;
+  }
+}
