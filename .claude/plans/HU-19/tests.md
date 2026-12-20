@@ -62,7 +62,7 @@ Rutas (bajo `backend/`):
 | 42 | I | INT › `GET /work-orders/{id}` › historial ascendente, sin la marca | ⏳ |
 | 43 | — | fuera de HU-19 por D-5: lo cubre DTC-245. El escenario se conserva | — |
 | 44 | U | ENT › `delayDays` › días corridos desde la entrega pactada | ✅ |
-| 45 | U | ENT › `countsAsDelayed` › una finalizada con marca no cuenta como demorada (D-1); sus días de atraso no se afirman (D-8a pendiente) | ✅ |
+| 45 | U | ENT › `countsAsDelayed` › una finalizada con marca no cuenta como demorada (D-1); la prueba de sus días congelados (D-8a) está sin escribir | ✅ |
 | 46 | U | ENT › no se considera demorada sin la marca, aunque la fecha haya pasado (D-6) | ✅ |
 
 Además, sin escenario propio: LIST › detalle inexistente y actor `SYSTEM` en un cambio sin usuario (en el spec
@@ -129,7 +129,8 @@ Los tests unitarios no dependen de ninguna de esas HU. Los de integración neces
 
 | Qué | Motivo |
 | --- | --- |
-| `delayDays` en una OT ya no abierta con marca | D-8a, Product Owner |
 | Conjuntos (parte de los escenarios 39, 40 y 41) | D-10, HU-14.2 |
 
 D-8b resuelta (2026-12-20): `delayDays` se calcula al consultar y sin la marca es `0`.
+D-8a resuelta (2026-12-20): se congela al entrar en `FINISHED` o al cancelar desde un estado abierto. Pruebas
+propuestas, sin autorizar.

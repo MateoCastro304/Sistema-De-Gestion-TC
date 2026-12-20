@@ -1,6 +1,6 @@
 # Progreso — HU-19 Consultar Órdenes de Trabajo
 
-Estado: esperando-usuario: paso 3 sin implementar `summary.delayed`, D-8a sin resolver y paso 4 sin autorizar
+Estado: esperando-usuario: paso 3 sin implementar `summary.delayed`, D-8a sin implementar y paso 4 sin autorizar
 Plan aprobado: sí (2026-12-19)
 Rama: feature/DTC-7-consult-work-orders-backend
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-19-consultar-ordenes-de-trabajo.md`
@@ -25,7 +25,7 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 3 | Puertos, casos de uso y adaptador ACL de `work-orders` + specs | `work-orders/core/**`, `persistence/in-memory/**`, `acl/**` | `verificar.mjs --rapido` | 🔄 | 2026-12-19 |
 | 4 | Permiso `work-order:read` (migración) y estados en el seed; la crea y aplica el desarrollador | `prisma/seed/minimal.sql`, migración nueva | migraciones al día (`init.mjs`) | ⏳ | |
 | 5 | Persistencia: repositorio Prisma + mapper | `work-orders/infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ✅ | 2026-12-19 |
-| 6 | HTTP y módulo (necesita D-8a) | `work-orders/infrastructure/**`, `app.module.ts` | `verificar.mjs --rapido` | ⏳ | |
+| 6 | HTTP y módulo (necesita D-8a implementada) | `work-orders/infrastructure/**`, `app.module.ts` | `verificar.mjs --rapido` | ⏳ | |
 | 7 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ⏳ | |
 | 8 | Verificación completa | — | `verificar.mjs` | ⏳ | |
 | 9 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` | relectura contra el código | ⏳ | |
@@ -133,9 +133,10 @@ Puntos registrados (los criterios base y lo que sigue pendiente están en `plan.
 6. DTC-15: control diario que pone la marca; su programación depende de un ADR (ADR-025 en "Propuesta").
 7. Resuelto (2026-12-20): `MATERIAL_ORDERED` cuenta en "Demorados" y no tiene contador propio.
 8. D-8 (`plan.md` §2 y §11):
-   - **D-8a:** `delayDays` en una OT con marca en `FINISHED`, `DELIVERED`, `INVOICED` o `CANCELLED`.
-     `delayDays()` devuelve `null` en esos cuatro estados: falta la definición, no es un valor a informar. Sin
-     test.
+   - **D-8a, resuelta (2026-12-20), sin implementar:** se congela al entrar en `FINISHED`, o al cancelar desde
+     un estado abierto; `DELIVERED` e `INVOICED` conservan el de `FINISHED`. `delayDays()` todavía devuelve
+     `null` en los cuatro estados no abiertos.
+   - **Aclaración normativa pendiente:** el contrato §3.17 dice "hasta la fecha del día".
    - **D-8b, resuelta (2026-12-20):** HU-19 calcula `delayDays` al consultar, sin persistirlo; HU-29 registra
      `delayed_at`.
 9. Sprint de DTC-7 sin verificar en Jira.
@@ -229,3 +230,8 @@ Entorno: levantar `make dev-up` antes del primer paso que verifica.
   (contrato §3.17), `0` sin la marca, sin persistirlo. Revisados `delayDays()` y sus specs: el código coincide.
   Propuestas dos pruebas (detalle con atraso y los cuatro estados abiertos), sin escribir. D-8a sigue
   pendiente. Sin cambios en código ni verificaciones.
+- 2026-12-20 — **D-8a resuelta:** los días se congelan al entrar en `FINISHED` (se conservan en `DELIVERED` e
+  `INVOICED`) o en la fecha de cancelación desde un estado abierto; sin la marca, `0`. El historial
+  (`changed_at`) da la fecha sin cambiar el esquema. La diferencia con el contrato §3.17 queda pendiente de
+  aclaración normativa. Propuestos los bloques A (`summary.delayed`) y B (D-8a), sin autorizar. Sin cambios en
+  código ni verificaciones.

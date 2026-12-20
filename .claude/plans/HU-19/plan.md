@@ -25,7 +25,7 @@ contrato, ADR, matrices o `docs/dominio/`.
 | 5 | `/files` fuera de HU-19: DTC-245 |
 | 6 | La demora se refleja cuando corre el control diario |
 | 7 | `MATERIAL_ORDERED` no tiene contador propio; sí cuenta en "Demorados" (contrato §3.17, PO 2026-12-20) |
-| 8 | D-8b resuelta (2026-12-20): HU-19 calcula `delayDays` al consultar, desde la entrega pactada hasta la fecha del día (contrato §3.17); `0` sin la marca; no se persiste. HU-29 (DTC-15) detecta la demora y registra `delayed_at`. D-8a **pendiente** (§11) |
+| 8 | D-8b resuelta (2026-12-20): HU-19 calcula `delayDays` al consultar, desde la entrega pactada hasta la fecha del día (contrato §3.17); `0` sin la marca; no se persiste. HU-29 (DTC-15) detecta la demora y registra `delayed_at`. D-8a resuelta (2026-12-20): los días se congelan al entrar en `FINISHED`, o al cancelar desde un estado abierto, y se conservan después; sin la marca, `0` (§7) |
 | 9 | `OT-` + `work_order.id`, mínimo cuatro dígitos (`OT-0031`, `OT-10000`), sin secuencia propia y con huecos permitidos (PO, 2026-12-20) |
 | 10 | Esperar a HU-14.2 para leer componentes. Mientras, piezas individuales, sin fijar estructura de conjuntos |
 | 11 | Alternativa A: `quoting` devuelve los ítems que coinciden; `work-orders` filtra, ordena y pagina (§5) |
@@ -123,16 +123,23 @@ El controlador declara `@RequirePermissions('work-order:read')`.
 `PENDING_MATERIAL_PURCHASE`, `MATERIAL_ORDERED`, `PENDING_CONSTRUCTION`, `IN_CONSTRUCTION`, `FINISHED`,
 `DELIVERED`, `INVOICED`, `CANCELLED`.
 
-## 7. Efecto de D-8a pendiente
+## 7. D-8a: hasta qué fecha se cuentan los días de atraso
 
-No se fija ningún valor provisorio.
+Sin `delayed_at`, `0`. Con la marca, desde la entrega pactada hasta:
 
-| Qué | Se puede hacer | Queda bloqueado |
-| --- | --- | --- |
-| D-8a, estados terminales | OT sin marca (0) y con marca en un estado abierto (contrato línea 7192) | El valor en una OT ya no abierta con marca: ni se define ni se prueba |
+- **Estados abiertos:** la fecha del día.
+- **`FINISHED`:** la fecha de entrada en `FINISHED`, tomada del historial.
+- **`DELIVERED` e `INVOICED`:** conservan el valor congelado al entrar en `FINISHED`.
+- **`CANCELLED` sin pasar por `FINISHED`:** la fecha de cancelación. Es el único cancelado posible (`06` §3.4).
 
-**Consecuencia:** el paso 6 (respuestas HTTP) necesita la respuesta de D-8a, o que autorices expresamente otra
-cosa: `delayDays()` devuelve `null` en esos casos y el contrato define un entero no nulo. Los pasos 1 a 5 no.
+Sin cambio de esquema. **Sin implementar:** `delayDays()` todavía devuelve `null` en los estados no abiertos, y
+el contrato define un entero no nulo.
+
+**Pendiente de aclaración normativa:** el contrato §3.17 (línea 7192) define `delayDays` "hasta la fecha del
+día, si está demorada" y no menciona el congelamiento. No se modifica.
+
+**Consecuencia:** el paso 6 (respuestas HTTP) necesita D-8a implementada. Los pasos 1 a 5 no dependen de la
+definición.
 
 ## 8. Archivos que se modificarían
 
@@ -171,7 +178,7 @@ Tabla en `progreso.md`. Un paso por vez, con su corte. Todos necesitan el backen
 | 3 Casos de uso y ACL | Pasos 1 y 2 |
 | 4 Permiso y estados | La migración la crea y aplica el desarrollador |
 | 5 Persistencia | Paso 4 |
-| 6 HTTP y módulo | **D-8a** |
+| 6 HTTP y módulo | **D-8a implementada** |
 | 7 a 11 Integración, verificación, documentación, revisión, cierre | Paso 6 |
 
 **Cierre:** HU-19 no se puede dar por completa sin la parte de conjuntos (HU-14.2). Los pasos llegan hasta
@@ -197,11 +204,11 @@ Con datos reales, hasta que existan HU-23 y DTC-15 no se ve ninguna OT ni ningun
 
 **Product Owner:**
 
-1. **D-8a, estados terminales:** cuando una OT marcada pasa a `FINISHED`, `DELIVERED`, `INVOICED` o
-   `CANCELLED`, ¿los días de atraso siguen contando, pasan a 0, no se informan o se congelan? Si se congelan,
-   ¿el corte es al finalizar o al entregar?
+Ninguna decisión funcional abierta.
 
-**Resueltos el 2026-12-20:** D-7, D-8b y D-9 (§2).
+**Resueltos el 2026-12-20:** D-7, D-8a, D-8b y D-9 (§2).
+
+**Aclaración normativa pendiente:** contrato §3.17, `delayDays` frente al congelamiento de D-8a (§7).
 
 **Documentales y de seguimiento:** DOC-41; diferencias de Jira con los esc. 8, 10 y 11 (las acciones del
 esc. 10 quedan para el Sprint 5); P-15 figura abierto en el contrato; sprint de DTC-7 sin verificar; ADR-014 y
@@ -256,14 +263,14 @@ correlativo global y no dice dónde se guarda. El PO confirmó el formato sobre 
 | --- | --- |
 | `WorkOrderStatus`: estados abiertos y visibles (aprobado) + `work-order-status.vo.spec.ts` | Nada |
 | Puertos `QuotedItemDirectory` y `StaffDirectory`, sus fakes y los adaptadores ACL | Nada |
-| `GetWorkOrderDetail` + spec (`delayDays` pasa como `null` en los casos de D-8a; sin `code`) | Nada |
+| `GetWorkOrderDetail` + spec (`delayDays` pasa como `null` hasta implementar D-8a; sin `code`) | Nada |
 | `ListWorkOrders`: filtros, descripción antes de paginar, orden por alta, paginado, tres contadores por estado | Nada |
 | Desempate por número (escenario 37): orden del repositorio y su test | Nada (hecho en el paso 5) |
 | `summary.delayed` y su test (parte de los escenarios 9 y 36) | Autorización para implementar |
 
 - **Bloque A** (primeras tres filas) se puede implementar completo.
 - El paso 3 queda 🔄 hasta implementar y verificar `summary.delayed`.
-- Después: el paso 6 necesita D-8a.
+- Después: el paso 6 necesita D-8a implementada.
 
 Los archivos previstos son los de §8 más `value-objects/work-order-status-change.vo.ts` y el spec del VO de
 estado. `quoting` no cambia. El filtrado real es del paso 5: los escenarios 3, 34, 35 y 37 no tienen test de
