@@ -1,6 +1,6 @@
 # Progreso — HU-19 Consultar Órdenes de Trabajo
 
-Estado: esperando-usuario: definición de `summary.delayed` (PO) para completar el paso 3
+Estado: esperando-usuario: pasos 3 (`summary.delayed`, PO) y 5 (integración de las consultas) sin completar
 Plan aprobado: sí (2026-12-19)
 Rama: feature/DTC-7-consult-work-orders-backend
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-19-consultar-ordenes-de-trabajo.md`
@@ -24,7 +24,7 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 2 | Lectura desde `quoting` (piezas individuales y filtro, alternativa A) + specs | `quoting/core/**`, `quoting/infrastructure/persistence/**`, `quoting.module.ts` | `verificar.mjs --rapido` | ✅ | 2026-12-19 |
 | 3 | Puertos, casos de uso y adaptador ACL de `work-orders` + specs | `work-orders/core/**`, `persistence/in-memory/**`, `acl/**` | `verificar.mjs --rapido` | 🔄 | 2026-12-19 |
 | 4 | Permiso `work-order:read` (migración) y estados en el seed; la crea y aplica el desarrollador | `prisma/seed/minimal.sql`, migración nueva | migraciones al día (`init.mjs`) | ⏳ | |
-| 5 | Persistencia: repositorio Prisma + mapper | `work-orders/infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ⏳ | |
+| 5 | Persistencia: repositorio Prisma + mapper | `work-orders/infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | 🔄 | 2026-12-19 |
 | 6 | HTTP y módulo (necesita D-8 y D-9) | `work-orders/infrastructure/**`, `app.module.ts` | `verificar.mjs --rapido` | ⏳ | |
 | 7 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ⏳ | |
 | 8 | Verificación completa | — | `verificar.mjs` | ⏳ | |
@@ -191,3 +191,9 @@ Entorno: levantar `make dev-up` antes del primer paso que verifica.
   se verificaron por separado (la verificación rápida no los corre). Contenedor `backend` encendido sin la
   aplicación (`sleep infinity`) y detenido después. **El paso 3 sigue 🔄:** `summary.delayed` espera la
   definición del PO y el resumen todavía no cumple completamente el contrato. Paso 4 sin iniciar.
+- 2026-12-19 — Autorizado adelantar el paso 5 antes del 4. Creados el repositorio Prisma, el mapper y su spec, sin
+  modificar archivos existentes. Lint y formato verificados por separado.
+- 2026-12-19 — **Verificación oficial del paso 5 (parcial).** `verificar.mjs --rapido`: aprobado. TypeScript
+  (código y tests): correcto. Tests unitarios: 1562/1562. Fronteras: correctas. Contenedor `backend` encendido sin
+  la aplicación (`sleep infinity`) y detenido después. **El paso 5 sigue 🔄:** las consultas Prisma no se probaron
+  contra PostgreSQL; queda para integración (necesita los estados del paso 4). Pasos 4 y 6 sin iniciar.
