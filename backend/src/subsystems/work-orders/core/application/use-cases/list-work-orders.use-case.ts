@@ -31,8 +31,8 @@ export type WorkOrderListResult = {
   total: number;
   page: number;
   limit: number;
-  /** Indicadores sobre todas las órdenes. Falta el de demoradas, pendiente de definición del Product Owner. */
-  summary: { pendingMaterialPurchase: number; pendingConstruction: number; inConstruction: number };
+  /** Indicadores sobre todas las órdenes. `delayed` suma las demoradas en cualquier estado abierto (RN38). */
+  summary: { pendingMaterialPurchase: number; pendingConstruction: number; inConstruction: number; delayed: number };
 };
 
 /** Consulta las órdenes de trabajo (CU-19). */
@@ -92,11 +92,23 @@ export class ListWorkOrders {
   }
 
   private async summary(): Promise<WorkOrderListResult['summary']> {
-    const counts = await this.orders.countByStatus();
+    const [counts, delayed] = await Promise.all([this.orders.countByStatus(), this.countDelayed()]);
     return {
       pendingMaterialPurchase: counts.get('PENDING_MATERIAL_PURCHASE') ?? 0,
       pendingConstruction: counts.get('PENDING_CONSTRUCTION') ?? 0,
       inConstruction: counts.get('IN_CONSTRUCTION') ?? 0,
+      delayed,
     };
+  }
+
+  /** El total de una búsqueda propia, sin los filtros del pedido; la página de una sola orden se descarta. */
+  private async countDelayed(): Promise<number> {
+    const openStatuses = WorkOrderStatus.openCodes();
+    const { total } = await this.orders.search(
+      { statuses: openStatuses, delay: { countsAsDelayed: true, openStatuses } },
+      'asc',
+      { page: 1, limit: 1 },
+    );
+    return total;
   }
 }

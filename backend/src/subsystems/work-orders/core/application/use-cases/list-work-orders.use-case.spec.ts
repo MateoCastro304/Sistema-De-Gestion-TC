@@ -87,6 +87,37 @@ describe('ListWorkOrders', () => {
     expect(result.total).toBe(1);
   });
 
+  describe('indicador de demoradas', () => {
+    const delayedAt = new Date('2026-11-19T03:05:00.000Z');
+
+    beforeEach(() => {
+      add({ status: 'PENDING_MATERIAL_PURCHASE', delayedAt }, 'Brida');
+      add({ status: 'MATERIAL_ORDERED', delayedAt });
+      add({ status: 'PENDING_CONSTRUCTION', delayedAt });
+      add({ status: 'IN_CONSTRUCTION', delayedAt });
+      add({ status: 'FINISHED', delayedAt });
+      add({ status: 'IN_CONSTRUCTION' });
+    });
+
+    it('cuenta las marcadas en los cuatro estados abiertos, no las finalizadas ni las sin marca', async () => {
+      const result = await useCase.execute({});
+
+      expect(result.summary.delayed).toBe(4);
+    });
+
+    it.each<Parameters<ListWorkOrders['execute']>[0]>([
+      { status: 'FINISHED' },
+      { delayed: false },
+      { delayed: true, limit: 1 },
+      { search: 'brida' },
+      { search: 'engranaje' },
+    ])('no lo alteran los filtros %j', async (input) => {
+      const result = await useCase.execute(input);
+
+      expect(result.summary.delayed).toBe(4);
+    });
+  });
+
   it('ordena por alta y desempata por número, en el sentido pedido', async () => {
     add({ id: 2, createdAt: new Date('2026-12-14T10:00:00.000Z') });
     add({ id: 1, createdAt: new Date('2026-12-14T10:00:00.000Z') });
