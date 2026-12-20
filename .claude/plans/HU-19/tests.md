@@ -18,7 +18,7 @@ Rutas (bajo `backend/`):
 
 | # | Nivel | Archivo › describe › it | Estado |
 | --- | --- | --- | --- |
-| 1 | I | INT › `GET /work-orders` › sin filtros excluye facturadas y canceladas, más recientes primero (el número, `code`, se afirma cuando se cierre D-9) | ⏳ |
+| 1 | I | INT › `GET /work-orders` › sin filtros excluye facturadas y canceladas, más recientes primero (`code`: `OT-` + id, D-9) | ⏳ |
 | 2 | I | INT › `GET /work-orders` › filtra por estado | ⏳ |
 | 3 | U | LIST › muestra facturadas o canceladas si se filtran | ⏳ |
 | 4 | I | INT › `GET /work-orders` › busca por descripción parcial sin distinguir mayúsculas | ⏳ |
@@ -26,7 +26,7 @@ Rutas (bajo `backend/`):
 | 6 | U | LIST › sin coincidencias devuelve lista vacía y total 0 | ⏳ |
 | 7 | I | INT › `GET /work-orders` › `order=asc` invierte el orden | ⏳ |
 | 8 | U | ENT › `delayDays` › OT demorada en construcción conserva el estado (D-1, D-6) | ✅ |
-| 9 | I | INT › `GET /work-orders` › indicadores con la demorada identificada (D-7) | ⏳ |
+| 9 | I | INT › `GET /work-orders` › indicadores con la demorada identificada | ⏳ |
 | 10 | I | INT › `GET /work-orders/{id}` › devuelve el detalle (D-2) | ⏳ |
 | 11 | I | INT › `GET /work-orders/{id}` › ni la lista ni el detalle traen importes (D-3) | ⏳ |
 | 12 | I | INT › acceso › `JT` y `ERP` acceden (D-4) | ⏳ |
@@ -55,18 +55,21 @@ Rutas (bajo `backend/`):
 | 35 | U | LIST › `delayed=false` es el complemento | ⏳ |
 | 36 | U | LIST › `summary` ignora los filtros | ⏳ |
 | 37 | U | LIST › desempata por número | ⏳ |
-| 38 | I | INT › `GET /work-orders` › forma exacta del elemento (valor de `code`: D-9 pendiente) | ⏳ |
+| 38 | I | INT › `GET /work-orders` › forma exacta del elemento (`code`: D-9) | ⏳ |
 | 39 | I | INT › `GET /work-orders/{id}` › forma exacta del detalle, pieza individual (conjuntos: HU-14.2; `code`: D-9) | ⏳ |
 | 40 | U | QUO › plan cotizado de una pieza individual, en orden y sin importes. La parte de componentes se difiere a HU-14.2 (D-10) | ⏳ |
 | 41 | U | QUO › archivos del ítem de una pieza individual, con `componentPath` vacío. La parte de componentes se difiere a HU-14.2 (D-10) | ⏳ |
 | 42 | I | INT › `GET /work-orders/{id}` › historial ascendente, sin la marca | ⏳ |
 | 43 | — | fuera de HU-19 por D-5: lo cubre DTC-245. El escenario se conserva | — |
 | 44 | U | ENT › `delayDays` › días corridos desde la entrega pactada | ✅ |
-| 45 | U | ENT › `countsAsDelayed` › una finalizada con marca no cuenta como demorada (D-1); sus días de atraso no se afirman (D-8 pendiente) | ✅ |
+| 45 | U | ENT › `countsAsDelayed` › una finalizada con marca no cuenta como demorada (D-1); sus días de atraso no se afirman (D-8a pendiente) | ✅ |
 | 46 | U | ENT › no se considera demorada sin la marca, aunque la fecha haya pasado (D-6) | ✅ |
 
 Además, sin escenario propio: LIST › detalle inexistente y actor `SYSTEM` en un cambio sin usuario (en el spec
 del caso de uso de detalle); spec del caso de uso de `quoting` que devuelve los ids de ítem por descripción (D-11, alternativa A).
+
+`summary.delayed` (LIST, pendiente de implementar y verificar): cuenta las demoradas en los cuatro estados
+abiertos, con `MATERIAL_ORDERED`; no cuenta una finalizada con marca; los filtros no lo cambian.
 
 Datos del escenario 9: los de "Datos fijos" de `escenarios.md` (la demorada es la OT C, `IN_CONSTRUCTION`).
 
@@ -109,7 +112,7 @@ La proporción queda cargada a integración porque buena parte de los escenarios
 
 ## Revisión manual
 
-- Escenario 10: las acciones según el estado son de la pantalla (D-2).
+- Escenario 10: las acciones según el estado están fuera de HU-19 y previstas para el Sprint 5 (D-2).
 
 ## Datos reales y simulados
 
@@ -126,6 +129,7 @@ Los tests unitarios no dependen de ninguna de esas HU. Los de integración neces
 
 | Qué | Motivo |
 | --- | --- |
-| `delayDays` en una OT ya no abierta con marca | D-8, Product Owner |
-| Valor de `code` (escenarios 1, 38 y 39) | D-9 / P-15, Product Owner |
+| `delayDays` en una OT ya no abierta con marca | D-8a, Product Owner |
 | Conjuntos (parte de los escenarios 39, 40 y 41) | D-10, HU-14.2 |
+
+D-8b resuelta (2026-12-20): `delayDays` se calcula al consultar y sin la marca es `0`.

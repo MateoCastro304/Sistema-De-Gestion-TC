@@ -1,7 +1,7 @@
 # Plan técnico — HU-19 Consultar Órdenes de Trabajo
 
-Fecha: 2026-12-19 · Estado: **aprobado como plan de trabajo** (2026-12-19). La implementación y la ejecución
-de sus pasos **no están autorizadas**.
+Fecha: 2026-12-19 · Estado: **aprobado como plan de trabajo** (2026-12-19). La implementación se autoriza paso
+a paso; el estado está en `progreso.md`.
 Base: `escenarios.md` e inspección del código de esta rama, sin ejecutar nada. Tests: `tests.md`.
 
 ## 1. Alcance
@@ -10,22 +10,23 @@ Consulta de solo lectura: `GET /work-orders` y `GET /work-orders/{workOrderId}`.
 
 **Se hace ahora:** OT de piezas individuales.
 **Se difiere hasta HU-14.2:** lectura de componentes de conjuntos.
-**Fuera:** `/files` (DTC-245), alta, avance o cancelación de OT, control diario (DTC-15), hoja de ruta real,
-vistas previas y cambios en contrato, ADR, matrices o `docs/dominio/`.
+**Fuera:** `/files` (DTC-245), acciones sobre la OT (previstas para el Sprint 5; HU-19 es de solo lectura),
+alta, avance o cancelación de OT, control diario (DTC-15), hoja de ruta real, vistas previas y cambios en
+contrato, ADR, matrices o `docs/dominio/`.
 
 ## 2. Definiciones del desarrollador (2026-12-19)
 
 | D | Definición |
 | --- | --- |
 | 1 | Demora en `PENDING_MATERIAL_PURCHASE`, `MATERIAL_ORDERED`, `PENDING_CONSTRUCTION`, `IN_CONSTRUCTION` |
-| 2 | La API no devuelve acciones; la pantalla las deduce del estado |
+| 2 | La API no devuelve acciones. Las acciones están fuera de HU-19 y previstas para el Sprint 5 (PO, 2026-12-20) |
 | 3 | Ningún rol recibe información económica |
 | 4 | Acceden `JT` y `ERP`. DOC-41 queda como inconsistencia documental |
 | 5 | `/files` fuera de HU-19: DTC-245 |
 | 6 | La demora se refleja cuando corre el control diario |
-| 7 | `MATERIAL_ORDERED` fuera de los indicadores hasta aclaración |
-| 8 | **Pendiente del Product Owner** |
-| 9 | **Pendiente del Product Owner** (P-15) |
+| 7 | `MATERIAL_ORDERED` no tiene contador propio; sí cuenta en "Demorados" (contrato §3.17, PO 2026-12-20) |
+| 8 | D-8b resuelta (2026-12-20): HU-19 calcula `delayDays` al consultar, desde la entrega pactada hasta la fecha del día (contrato §3.17); `0` sin la marca; no se persiste. HU-29 (DTC-15) detecta la demora y registra `delayed_at`. D-8a **pendiente** (§11) |
+| 9 | `OT-` + `work_order.id`, mínimo cuatro dígitos (`OT-0031`, `OT-10000`), sin secuencia propia y con huecos permitidos (PO, 2026-12-20) |
 | 10 | Esperar a HU-14.2 para leer componentes. Mientras, piezas individuales, sin fijar estructura de conjuntos |
 | 11 | Alternativa A: `quoting` devuelve los ítems que coinciden; `work-orders` filtra, ordena y pagina (§5) |
 | 12 | Incluir en el diseño `work-order:read` (`JT`, `ERP`) y los ocho estados en `minimal.sql` (§6) |
@@ -122,17 +123,16 @@ El controlador declara `@RequirePermissions('work-order:read')`.
 `PENDING_MATERIAL_PURCHASE`, `MATERIAL_ORDERED`, `PENDING_CONSTRUCTION`, `IN_CONSTRUCTION`, `FINISHED`,
 `DELIVERED`, `INVOICED`, `CANCELLED`.
 
-## 7. Efecto de D-8 y D-9 pendientes
+## 7. Efecto de D-8a pendiente
 
 No se fija ningún valor provisorio.
 
 | Qué | Se puede hacer | Queda bloqueado |
 | --- | --- | --- |
-| D-8, `delayDays` | OT sin marca (0) y con marca en un estado abierto (contrato línea 7192) | El valor en una OT ya no abierta con marca: ni se define ni se prueba |
-| D-9, `code` | Todo lo que no muestre el número | Cómo se arma `code`: está en las dos respuestas |
+| D-8a, estados terminales | OT sin marca (0) y con marca en un estado abierto (contrato línea 7192) | El valor en una OT ya no abierta con marca: ni se define ni se prueba |
 
-**Consecuencia:** el paso 6 (respuestas HTTP) necesita las dos respuestas, o que autorices expresamente otra
-cosa. Los pasos 1 a 5 no.
+**Consecuencia:** el paso 6 (respuestas HTTP) necesita la respuesta de D-8a, o que autorices expresamente otra
+cosa: `delayDays()` devuelve `null` en esos casos y el contrato define un entero no nulo. Los pasos 1 a 5 no.
 
 ## 8. Archivos que se modificarían
 
@@ -171,7 +171,7 @@ Tabla en `progreso.md`. Un paso por vez, con su corte. Todos necesitan el backen
 | 3 Casos de uso y ACL | Pasos 1 y 2 |
 | 4 Permiso y estados | La migración la crea y aplica el desarrollador |
 | 5 Persistencia | Paso 4 |
-| 6 HTTP y módulo | **D-8 y D-9** |
+| 6 HTTP y módulo | **D-8a** |
 | 7 a 11 Integración, verificación, documentación, revisión, cierre | Paso 6 |
 
 **Cierre:** HU-19 no se puede dar por completa sin la parte de conjuntos (HU-14.2). Los pasos llegan hasta
@@ -197,15 +197,15 @@ Con datos reales, hasta que existan HU-23 y DTC-15 no se ve ninguna OT ni ningun
 
 **Product Owner:**
 
-1. **D-7:** ¿las OT en "Material pedido" se cuentan en algún indicador?
-2. **D-8:** en una OT con marca que ya no está abierta (finalizada, entregada, facturada o cancelada), ¿los días de atraso siguen contando, pasan a 0 o se
-   congelan?
-3. **D-9 / P-15:** ¿cuál es el formato del número de OT? El contrato usa `OT-0031` (D-113) y lo deja a
-   confirmar.
+1. **D-8a, estados terminales:** cuando una OT marcada pasa a `FINISHED`, `DELIVERED`, `INVOICED` o
+   `CANCELLED`, ¿los días de atraso siguen contando, pasan a 0, no se informan o se congelan? Si se congelan,
+   ¿el corte es al finalizar o al entregar?
 
-**Documentales y de seguimiento:** DOC-41; diferencias de Jira con los esc. 8, 10 y 11; sprint de DTC-7 sin
-verificar; ADR-014 y ADR-025 en "Propuesta"; fecha mal escrita en el ejemplo del contrato; mensajes de
-validación sin definir.
+**Resueltos el 2026-12-20:** D-7, D-8b y D-9 (§2).
+
+**Documentales y de seguimiento:** DOC-41; diferencias de Jira con los esc. 8, 10 y 11 (las acciones del
+esc. 10 quedan para el Sprint 5); P-15 figura abierto en el contrato; sprint de DTC-7 sin verificar; ADR-014 y
+ADR-025 en "Propuesta"; fecha mal escrita en el ejemplo del contrato; mensajes de validación sin definir.
 
 **Para DTC-245:** `404` o `403` para un rol sin acceso a un archivo; si el acceso del `JT` depende del estado
 de la OT; `ADR-014:63` (`files` sin endpoints) frente a los cuatro del contrato.
@@ -229,26 +229,17 @@ de la OT; `ADR-014:63` (`files` sin endpoints) frente a los cuatro del contrato.
 
 ## 13. Paso 3: propuesta actualizada (2026-12-19, implementación no autorizada)
 
-### 13.1 Conflicto D-7 contra el contrato (pendiente del Product Owner)
+### 13.1 `summary.delayed` (D-7 resuelta el 2026-12-20)
 
-| Fuente | Qué dice |
-| --- | --- |
-| D-7 (§2) | `MATERIAL_ORDERED` fuera de los indicadores hasta aclaración |
-| Contrato §3.17, `summary` | `delayed`: demoradas en un estado abierto; los abiertos incluyen `MATERIAL_ORDERED` (RN38, D-1) |
-
-- **Impacto:** solo `summary.delayed`. Los tres contadores por estado no cambian: el contrato tampoco tiene
-  uno para `MATERIAL_ORDERED`. El filtro `delayed=true` incluye los cuatro estados (D-1 y contrato). Si el
-  indicador excluye `MATERIAL_ORDERED`, el número "Demorados" y la lista que abre al tocarlo no coinciden.
-- **Alcance práctico:** en el Sprint 4 las OT no avanzan (CU-26 es posterior): solo se vería con datos
-  insertados por factory.
-- **Pregunta para el PO:** una OT en "Material pedido" y demorada, ¿se cuenta en el indicador "Demorados"?
-- Mientras no responda, **no se implementa `summary.delayed`**.
+Cuenta las OT demoradas en cualquiera de los cuatro estados abiertos, con `MATERIAL_ORDERED` (contrato §3.17,
+RN38, HU-29 esc. 3 y 10, PO). Los filtros de la consulta no lo alteran. `MATERIAL_ORDERED` no tiene contador
+propio. **Sin implementar ni verificar.**
 
 ### 13.2 De dónde sale el número de la OT (escenario 37)
 
 `docs/database/cambios-bdd-sprint4.md`, BD4-08 (línea 66) y §6.4 (línea 275): **el número de la OT es
 `work_order.id`** autoincremental, sin contador propio; `OT-0031` es `OT-` + `id`. El contrato (D-113) pide un
-correlativo global y no dice dónde se guarda. P-15 / BD4-P9 siguen abiertos: formato y continuidad.
+correlativo global y no dice dónde se guarda. El PO confirmó el formato sobre `work_order.id` (2026-12-20).
 
 | Alternativa | Cambia el esquema | Observación |
 | --- | --- | --- |
@@ -257,8 +248,7 @@ correlativo global y no dice dónde se guarda. P-15 / BD4-P9 siguen abiertos: fo
 | C. Secuencia en una columna aparte | Sí | No evita huecos: no aporta sobre A |
 | D. Calcularlo al leer, por orden de alta | No | Descartada: no es estable y es circular para desempatar |
 
-Recomendación: A. **Sin confirmar por el desarrollador.** Si P-15 cambia solo el formato, el orden no cambia;
-si pide numeración sin huecos, cambian el esquema y el desempate.
+**Elegida: A.** Los huecos están permitidos (BD4-08).
 
 ### 13.3 Qué es independiente y qué no
 
@@ -266,15 +256,14 @@ si pide numeración sin huecos, cambian el esquema y el desempate.
 | --- | --- |
 | `WorkOrderStatus`: estados abiertos y visibles (aprobado) + `work-order-status.vo.spec.ts` | Nada |
 | Puertos `QuotedItemDirectory` y `StaffDirectory`, sus fakes y los adaptadores ACL | Nada |
-| `GetWorkOrderDetail` + spec (`delayDays` pasa como `null` en los casos de D-8; sin `code`) | Nada |
+| `GetWorkOrderDetail` + spec (`delayDays` pasa como `null` en los casos de D-8a; sin `code`) | Nada |
 | `ListWorkOrders`: filtros, descripción antes de paginar, orden por alta, paginado, tres contadores por estado | Nada |
-| Desempate por número (escenario 37): orden del repositorio y su test | Confirmar 13.2 |
-| `summary.delayed` y su test (parte de los escenarios 9 y 36) | PO (13.1) |
+| Desempate por número (escenario 37): orden del repositorio y su test | Nada (hecho en el paso 5) |
+| `summary.delayed` y su test (parte de los escenarios 9 y 36) | Autorización para implementar |
 
 - **Bloque A** (primeras tres filas) se puede implementar completo.
-- **Bloque B** (`ListWorkOrders`) se puede implementar sin el desempate ni `summary.delayed`; el paso 3 queda
-  🔄 hasta completarlo.
-- Después: el paso 5 necesita 13.2 (orden) y 13.1 (consulta del indicador); el paso 6, además, D-8 y D-9.
+- El paso 3 queda 🔄 hasta implementar y verificar `summary.delayed`.
+- Después: el paso 6 necesita D-8a.
 
 Los archivos previstos son los de §8 más `value-objects/work-order-status-change.vo.ts` y el spec del VO de
 estado. `quoting` no cambia. El filtrado real es del paso 5: los escenarios 3, 34, 35 y 37 no tienen test de

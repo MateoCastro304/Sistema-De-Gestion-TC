@@ -1,6 +1,6 @@
 # Progreso — HU-19 Consultar Órdenes de Trabajo
 
-Estado: esperando-usuario: paso 3 sin completar (`summary.delayed`, PO) y paso 4 sin autorizar
+Estado: esperando-usuario: paso 3 sin implementar `summary.delayed`, D-8a sin resolver y paso 4 sin autorizar
 Plan aprobado: sí (2026-12-19)
 Rama: feature/DTC-7-consult-work-orders-backend
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-19-consultar-ordenes-de-trabajo.md`
@@ -25,7 +25,7 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 3 | Puertos, casos de uso y adaptador ACL de `work-orders` + specs | `work-orders/core/**`, `persistence/in-memory/**`, `acl/**` | `verificar.mjs --rapido` | 🔄 | 2026-12-19 |
 | 4 | Permiso `work-order:read` (migración) y estados en el seed; la crea y aplica el desarrollador | `prisma/seed/minimal.sql`, migración nueva | migraciones al día (`init.mjs`) | ⏳ | |
 | 5 | Persistencia: repositorio Prisma + mapper | `work-orders/infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ✅ | 2026-12-19 |
-| 6 | HTTP y módulo (necesita D-8 y D-9) | `work-orders/infrastructure/**`, `app.module.ts` | `verificar.mjs --rapido` | ⏳ | |
+| 6 | HTTP y módulo (necesita D-8a) | `work-orders/infrastructure/**`, `app.module.ts` | `verificar.mjs --rapido` | ⏳ | |
 | 7 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ⏳ | |
 | 8 | Verificación completa | — | `verificar.mjs` | ⏳ | |
 | 9 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` | relectura contra el código | ⏳ | |
@@ -125,15 +125,19 @@ contra el escenario 11 (D-115).
 Puntos registrados (los criterios base y lo que sigue pendiente están en `plan.md`, §2 y §9; citas en
 `escenarios.md`):
 
-1. Esc. 10: acciones según el estado (el contrato las pone en el Sprint 5).
-2. Esc. 8: estados que se marcan como demorados (En construcción o los cuatro abiertos).
+1. Resuelto (PO, 2026-12-20): las acciones del esc. 10 están fuera de HU-19 y previstas para el Sprint 5.
+2. Resuelto: se marcan los cuatro estados abiertos (RN38, HU-29 esc. 3).
 3. Esc. 11: ausencia de datos económicos (solo `JT` o todos los roles).
 4. DOC-41: matrices de permisos con CU-19 solo para el `JT`.
-5. P-15: formato del número de OT, a confirmar con el cliente.
+5. Resuelto (PO, 2026-12-20): `OT-` + `work_order.id`, mínimo cuatro dígitos, con huecos permitidos.
 6. DTC-15: control diario que pone la marca; su programación depende de un ADR (ADR-025 en "Propuesta").
-7. `MATERIAL_ORDERED` fuera de los indicadores.
-8. D8: `delayDays` en una OT con marca en `FINISHED`, `DELIVERED`, `INVOICED` o `CANCELLED`. `delayDays()`
-   devuelve `null` en esos cuatro estados: falta la definición, no es un valor a informar. Sin test.
+7. Resuelto (2026-12-20): `MATERIAL_ORDERED` cuenta en "Demorados" y no tiene contador propio.
+8. D-8 (`plan.md` §2 y §11):
+   - **D-8a:** `delayDays` en una OT con marca en `FINISHED`, `DELIVERED`, `INVOICED` o `CANCELLED`.
+     `delayDays()` devuelve `null` en esos cuatro estados: falta la definición, no es un valor a informar. Sin
+     test.
+   - **D-8b, resuelta (2026-12-20):** HU-19 calcula `delayDays` al consultar, sin persistirlo; HU-29 registra
+     `delayed_at`.
 9. Sprint de DTC-7 sin verificar en Jira.
 10. Momento en que una OT se ve demorada: al visualizarla (HU) o cuando corre el control (contrato).
 11. Contrato §3.17: el ejemplo dice "martes 23/12/2026" y es miércoles.
@@ -144,10 +148,8 @@ Puntos registrados (los criterios base y lo que sigue pendiente están en `plan.
 14. Rendimiento: con D11-A la lista de ids crece con el historial; reevaluar B si las mediciones lo
     justifican.
 
-15. D-7 contra el contrato: una `MATERIAL_ORDERED` demorada, ¿cuenta en `summary.delayed`? Del PO. Impacto en
-    `plan.md` §13.1.
-16. Desempate por número (esc. 37): **confirmado** `work_order.id` (BD4-08). Revisar el orden si P-15 cambia
-    el criterio de numeración (`plan.md` §13.2).
+15. Resuelto (2026-12-20): ver el punto 7 y `plan.md` §13.1.
+16. Desempate por número (esc. 37): **confirmado** `work_order.id` (BD4-08 y PO).
 
 Entorno: levantar `make dev-up` antes del primer paso que verifica.
 
@@ -217,3 +219,13 @@ Entorno: levantar `make dev-up` antes del primer paso que verifica.
 - 2026-12-19 — **Paso 5 terminado y verificado.** Integración contra el PostgreSQL efímero de Testcontainers,
   ejecutada por el desarrollador: 36/36, con las listas de 32.767 y 70.000 ids. Contenedor `backend` detenido.
   La HU sigue abierta: paso 3 sin completar (`summary.delayed`), paso 4 y siguientes pendientes.
+- 2026-12-20 — Respuestas del PO: acciones al Sprint 5; `summary.delayed` según el contrato §3.17 (se levanta
+  D-7); número `OT-0031` sobre `work_order.id` (D-9 resuelta). Investigado el atraso: HU-29 (DTC-15) solo pone la
+  marca y no está implementada; los días de atraso los exigen HU-19 y el contrato. D-8 sigue abierta (D-8a y
+  D-8b). El paso 3 sigue 🔄 hasta implementar y verificar `summary.delayed`. Sin cambios en código ni en la
+  documentación normativa. HU-19 sin autorización de cierre ni merge.
+- 2026-12-20 — **D-8b resuelta** por decisión funcional: HU-29 (DTC-15) detecta la demora y registra
+  `delayed_at`; HU-19 calcula `delayDays` al consultar, desde la entrega pactada hasta la fecha del día
+  (contrato §3.17), `0` sin la marca, sin persistirlo. Revisados `delayDays()` y sus specs: el código coincide.
+  Propuestas dos pruebas (detalle con atraso y los cuatro estados abiertos), sin escribir. D-8a sigue
+  pendiente. Sin cambios en código ni verificaciones.
