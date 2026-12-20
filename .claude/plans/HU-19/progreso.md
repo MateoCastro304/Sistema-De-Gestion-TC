@@ -1,6 +1,6 @@
 # Progreso — HU-19 Consultar Órdenes de Trabajo
 
-Estado: esperando-usuario: paso 4 verificado en base efímera, falta la integración del repositorio; paso 5b (D-8a) sin autorizar
+Estado: esperando-usuario: paso 4 terminado; paso 5b (D-8a) sin autorizar
 Plan aprobado: sí (2026-12-19)
 Rama: feature/DTC-7-consult-work-orders-backend
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-19-consultar-ordenes-de-trabajo.md`
@@ -23,7 +23,7 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 1 | Dominio de `work-orders` + specs (sin número de OT ni el caso D-8) | `work-orders/core/domain/**` | `verificar.mjs --rapido` | ✅ | 2026-12-19 |
 | 2 | Lectura desde `quoting` (piezas individuales y filtro, alternativa A) + specs | `quoting/core/**`, `quoting/infrastructure/persistence/**`, `quoting.module.ts` | `verificar.mjs --rapido` | ✅ | 2026-12-19 |
 | 3 | Puertos, casos de uso y adaptador ACL de `work-orders` + specs | `work-orders/core/**`, `persistence/in-memory/**`, `acl/**` | `verificar.mjs --rapido` | ✅ | 2026-12-20 |
-| 4 | Permiso `work-order:read` (migración) y estados en el seed; la crea y aplica el desarrollador | `prisma/seed/minimal.sql`, migración nueva | migraciones al día (`init.mjs`) | 🔄 | 2026-12-20 |
+| 4 | Permiso `work-order:read` (migración) y estados en el seed; la crea y aplica el desarrollador | `prisma/seed/minimal.sql`, migración nueva | migraciones al día (`init.mjs`) | ✅ | 2026-12-20 |
 | 5 | Persistencia: repositorio Prisma + mapper | `work-orders/infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ✅ | 2026-12-19 |
 | 5b | D-8a: congelar `delayDays`, reloj compartido, mapper y pruebas de entidad, detalle y escenario 34 | `work-orders/core/**`, `work-orders/infrastructure/persistence/**`, `shared/clock/**`, relojes falsos, `backend/test/**` (autor-tests) | `verificar.mjs --rapido` e integración del repositorio | ⏳ | |
 | 6 | HTTP y módulo (necesita el paso 5b) | `work-orders/infrastructure/**`, `app.module.ts` | `verificar.mjs --rapido` | ⏳ | |
@@ -257,3 +257,8 @@ Entorno: levantar `make dev-up` antes del primer paso que verifica.
   `QUOTE_REQUEST` 4); el permiso existe una sola vez y solo lo tienen `JT` y `ERP`; repetir el seed y el SQL de
   la migración termina sin errores. Contenedor eliminado. **El paso 4 sigue 🔄:** falta la integración del
   repositorio con los estados sembrados. La base de desarrollo todavía no tiene la migración ni los estados.
+- 2026-12-20 — **Paso 4 terminado y verificado.** Integración del repositorio con los estados sembrados,
+  ejecutada por el desarrollador contra el PostgreSQL efímero de Testcontainers: 36/36. Contenedor `backend`
+  detenido después. El desarrollador toma como suficiente el `migrate status` de la base desechable, sin
+  ejecutar `init.mjs` contra desarrollo: esa base recibirá la migración y los estados en el próximo
+  `make dev-up`. Paso 5b sin iniciar.

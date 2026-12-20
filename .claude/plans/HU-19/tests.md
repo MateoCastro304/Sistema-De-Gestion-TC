@@ -91,8 +91,8 @@ ejecutó el desarrollador a mano.
 | Historial | Orden por fecha y por `id`; vacío; estados desconocidos o de otro alcance | ✅ |
 
 La suite inserta los estados `WORK_ORDER` si no existen. Desde el paso 4 el seed los trae con esos nombres
-(comprobado en una base desechable, 2026-12-20); falta repetir la suite con ellos sembrados. No reemplaza a las filas I de la tabla de escenarios, que son HTTP y siguen
-pendientes.
+(comprobado en una base desechable, 2026-12-20). Repetida la suite con ellos sembrados: 36/36 (2026-12-20). No
+reemplaza a las filas I de la tabla de escenarios, que son HTTP y siguen pendientes.
 
 ## Overrides para el autor-tests
 
