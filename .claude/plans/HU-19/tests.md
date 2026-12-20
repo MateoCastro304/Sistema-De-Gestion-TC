@@ -1,0 +1,110 @@
+# Plan de tests — HU-19 Consultar Órdenes de Trabajo
+
+Escrito por: principal. Ubica cada escenario de `escenarios.md` en un nivel y un archivo. **No se quitan ni
+se reescriben escenarios**: si uno sobra, se marca como ya cubierto con la cita, y el revisor lo controla.
+
+**Aprobado como plan de trabajo; implementación no autorizada.** "D-n" remite a la decisión n de `plan.md` (§2 criterios base, §9 pendientes).
+
+Rutas (bajo `backend/`):
+
+- `ENT` = `src/subsystems/work-orders/core/domain/entities/work-order.entity.spec.ts`
+- `LIST` = `src/subsystems/work-orders/core/application/use-cases/list-work-orders.use-case.spec.ts`
+- `QUO` = `src/subsystems/quoting/core/application/use-cases/get-work-order-item-data.use-case.spec.ts`
+- `INT` = `test/modules/work-orders/work-orders.int.spec.ts`
+
+## Escenario → test
+
+| # | Nivel | Archivo › describe › it | Estado |
+| --- | --- | --- | --- |
+| 1 | I | INT › `GET /work-orders` › sin filtros excluye facturadas y canceladas, más recientes primero (el número, `code`, se afirma cuando se cierre D-9) | ⏳ |
+| 2 | I | INT › `GET /work-orders` › filtra por estado | ⏳ |
+| 3 | U | LIST › muestra facturadas o canceladas si se filtran | ⏳ |
+| 4 | I | INT › `GET /work-orders` › busca por descripción parcial sin distinguir mayúsculas | ⏳ |
+| 5 | I | INT › `GET /work-orders` › combina estado y descripción | ⏳ |
+| 6 | U | LIST › sin coincidencias devuelve lista vacía y total 0 | ⏳ |
+| 7 | I | INT › `GET /work-orders` › `order=asc` invierte el orden | ⏳ |
+| 8 | U | ENT › `delayDays` › OT demorada en construcción conserva el estado (D-1, D-6) | ✅ |
+| 9 | I | INT › `GET /work-orders` › indicadores con la demorada identificada (D-7) | ⏳ |
+| 10 | I | INT › `GET /work-orders/{id}` › devuelve el detalle (D-2) | ⏳ |
+| 11 | I | INT › `GET /work-orders/{id}` › ni la lista ni el detalle traen importes (D-3) | ⏳ |
+| 12 | I | INT › acceso › `JT` y `ERP` acceden (D-4) | ⏳ |
+| 13 | U | ENT › `countsAsDelayed` › en los cuatro estados abiertos (D-1) | ✅ |
+| 14 | U | ENT › `delayDays` › sin marca es 0 | ✅ |
+| 15 | → | cubierto por el escenario 11 (INT, sin importes) | — |
+| 16 | I | INT › acceso › `EC` recibe 403 | ⏳ |
+| 17 | I | INT › acceso › `AT` recibe 403 (tabla de roles con el 16) | ⏳ |
+| 18 | I | INT › acceso › `ER` recibe 403 | ⏳ |
+| 19 | I | INT › acceso › `AS` recibe 403 | ⏳ |
+| 20 | I | INT › acceso › con dos roles alcanza con uno | ⏳ |
+| 21 | I | INT › acceso › sin token 401 | ⏳ |
+| 22 | → | guard global, ya cubierto por `test/modules/identity/authorization.int.spec.ts` (verificar el `it` al escribir) | — |
+| 23 | → | ídem 22 | — |
+| 24 | I | INT › `GET /work-orders/{id}` › inexistente 404 | ⏳ |
+| 25 | I | INT › `GET /work-orders/{id}` › id no entero 400 | ⏳ |
+| 26 | I | INT › validación de parámetros (tabla) › `page` | ⏳ |
+| 27 | I | ídem › `limit` | ⏳ |
+| 28 | I | ídem › `status` | ⏳ |
+| 29 | I | ídem › `delayed` | ⏳ |
+| 30 | I | ídem › `search` | ⏳ |
+| 31 | I | ídem › `order` | ⏳ |
+| 32 | U | LIST › pagina con valores por defecto y total global | ⏳ |
+| 33 | I | INT › `GET /work-orders` › busca sin distinguir acentos | ⏳ |
+| 34 | U | LIST › `delayed=true` solo estados abiertos | ⏳ |
+| 35 | U | LIST › `delayed=false` es el complemento | ⏳ |
+| 36 | U | LIST › `summary` ignora los filtros | ⏳ |
+| 37 | U | LIST › desempata por número | ⏳ |
+| 38 | I | INT › `GET /work-orders` › forma exacta del elemento (valor de `code`: D-9 pendiente) | ⏳ |
+| 39 | I | INT › `GET /work-orders/{id}` › forma exacta del detalle, pieza individual (conjuntos: HU-14.2; `code`: D-9) | ⏳ |
+| 40 | U | QUO › plan cotizado de una pieza individual, en orden y sin importes. La parte de componentes se difiere a HU-14.2 (D-10) | ⏳ |
+| 41 | U | QUO › archivos del ítem de una pieza individual, con `componentPath` vacío. La parte de componentes se difiere a HU-14.2 (D-10) | ⏳ |
+| 42 | I | INT › `GET /work-orders/{id}` › historial ascendente, sin la marca | ⏳ |
+| 43 | — | fuera de HU-19 por D-5: lo cubre DTC-245. El escenario se conserva | — |
+| 44 | U | ENT › `delayDays` › días corridos desde la entrega pactada | ✅ |
+| 45 | U | ENT › `countsAsDelayed` › una finalizada con marca no cuenta como demorada (D-1); sus días de atraso no se afirman (D-8 pendiente) | ✅ |
+| 46 | U | ENT › no se considera demorada sin la marca, aunque la fecha haya pasado (D-6) | ✅ |
+
+Además, sin escenario propio: LIST › detalle inexistente y actor `SYSTEM` en un cambio sin usuario (en el spec
+del caso de uso de detalle); spec del caso de uso de `quoting` que devuelve los ids de ítem por descripción (D-11, alternativa A).
+
+Datos del escenario 9: los de "Datos fijos" de `escenarios.md` (la demorada es la OT C, `IN_CONSTRUCTION`).
+
+## Overrides para el autor-tests
+
+`FileStoragePort` (`src/subsystems/files/core/domain/ports/file-storage.port.ts`) por
+`test/shared/fakes/file-storage.fake.ts`, y `ClockPort` para fijar la fecha del día.
+
+Las OT no se pueden crear por la API (CU-23 no está en el backend): se necesita una factory nueva
+`test/shared/factories/work-order.factory.ts` que las inserte en la base.
+
+## Conteo (referencia 70/30 por caso de uso)
+
+| | Previsto | Real |
+| --- | --- | --- |
+| Unitarias | 15 aprox. | |
+| Integración | 26 aprox. | |
+
+La proporción queda cargada a integración porque buena parte de los escenarios son del contrato HTTP
+(permisos, validaciones, formas). Se revisa al escribirlos.
+
+## Revisión manual
+
+- Escenario 10: las acciones según el estado son de la pantalla (D-2).
+
+## Datos reales y simulados
+
+| Escenarios | Cómo se preparan | Se vuelve a verificar con |
+| --- | --- | --- |
+| Listado, filtros, indicadores, permisos, detalle de pieza individual | OT e historial insertados por `work-order.factory.ts` | HU-23 |
+| 8, 9, 13, 34, 35, 45, 46 (demora) | `delayed_at` puesto por la factory | DTC-15 |
+| 40, 41 (parte de conjuntos) | No se preparan ni se prueban: sin estructura de componentes hasta HU-14.2 | HU-14.2 |
+
+Los tests unitarios no dependen de ninguna de esas HU. Los de integración necesitan antes los estados
+`WORK_ORDER` y el permiso (paso 4); la factory no los crea, para no ocultar que falten.
+
+## Lo que queda sin test por decisiones pendientes
+
+| Qué | Motivo |
+| --- | --- |
+| `delayDays` en una OT ya no abierta con marca | D-8, Product Owner |
+| Valor de `code` (escenarios 1, 38 y 39) | D-9 / P-15, Product Owner |
+| Conjuntos (parte de los escenarios 39, 40 y 41) | D-10, HU-14.2 |
