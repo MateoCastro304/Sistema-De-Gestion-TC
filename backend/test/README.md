@@ -27,7 +27,7 @@ backend/test/
     ├── harness/    global-setup, global-teardown, container-registry, test-app
     ├── contract/   envelopes.ts → expectData / expectError / expectNoContent · errors.ts → expectErrorCode (status, `error`, `code` y `details` exactos) · <recurso>.ts → la forma exacta de un recurso (por ejemplo `quotation.ts`)
     ├── factories/  <entidad>.factory.ts → a<Entidad>Body() y create<Entidad>()
-    └── fakes/      file-storage.fake.ts → FakeFileStorage, en lugar del almacenamiento de archivos
+    └── fakes/      file-storage.fake.ts → FakeFileStorage, en lugar del almacenamiento de archivos · mutable-clock.fake.ts → MutableClock, un reloj al que se le cambia el día · failing-quoting-repositories.fake.ts → repositorios de `quoting` que fallan para los ids elegidos
 ```
 
 - **Base de datos:** `global-setup` levanta un PostgreSQL efímero con Testcontainers, aplica las migraciones y corre el seed mínimo (`prisma db seed`: los estados de la tabla `status`, sin datos de demostración). Hay **un contenedor por corrida**.
@@ -40,7 +40,15 @@ backend/test/
 
 ## Fakes
 
-`shared/fakes/` guarda implementaciones en memoria que reemplazan en las pruebas a un puerto hacia un servicio externo. Hoy hay una: `file-storage.fake.ts`, con la clase `FakeFileStorage`, que implementa `FileStoragePort` (subsistema `files`). Así las pruebas no usan S3 ni la red.
+`shared/fakes/` guarda lo que reemplaza a un puerto en las pruebas de integración:
+
+| Archivo | Qué reemplaza | Para qué |
+| --- | --- | --- |
+| `file-storage.fake.ts` (`FakeFileStorage`) | `FileStoragePort` (`files`) | Que las pruebas no usen S3 ni la red |
+| `mutable-clock.fake.ts` (`MutableClock`) | `ClockPort` | Cambiar el día entre corridas con `setToday('YYYY-MM-DD')`; `now()` son las 00:05 de Córdoba de ese día. Se pasa con `clockOverride(clock)` |
+| `failing-quoting-repositories.fake.ts` | `QuotationRepository` y `QuoteRequestRepository` (`quoting`) | Probar que una falla revierte la transacción: son los repositorios reales de Prisma, pero `saveStatusChange` lanza para los ids de `failingIds`. Después de `startTestApp` hay que llamar a `bindFailingRepositories(app)` |
+
+### `FakeFileStorage`
 
 Cada suite crea su instancia y la pasa al arrancar la aplicación:
 

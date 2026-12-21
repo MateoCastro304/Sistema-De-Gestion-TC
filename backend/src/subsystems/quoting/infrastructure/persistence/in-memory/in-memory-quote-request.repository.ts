@@ -1,4 +1,9 @@
-import { QuoteRequest, QuoteRequestSnapshot } from '../../../core/domain/entities/quote-request.entity';
+import {
+  QuoteRequest,
+  QuoteRequestSnapshot,
+  QuoteRequestStatus,
+} from '../../../core/domain/entities/quote-request.entity';
+import { StatusChange } from '../../../core/domain/value-objects/status-change.vo';
 import { QuoteRequestNotFound } from '../../../core/domain/errors/quote-request-not-found.error';
 import {
   ListQuoteRequestsQuery,
@@ -12,6 +17,8 @@ export class InMemoryQuoteRequestRepository extends QuoteRequestRepository {
   private readonly sequences = new Map<number, number>();
   /** Las solicitudes que se leyeron con bloqueo, en orden, para que los specs lo comprueben. */
   readonly lockedReads: number[] = [];
+  /** Los cambios de estado registrados, en orden, para que los specs los comprueben. */
+  readonly statusChanges: { requestId: number; change: StatusChange<QuoteRequestStatus> }[] = [];
 
   add(request: QuoteRequest): Promise<QuoteRequest> {
     const number = this.rows.reduce((max, row) => Math.max(max, row.number), 0) + 1;
@@ -70,6 +77,17 @@ export class InMemoryQuoteRequestRepository extends QuoteRequestRepository {
       row.status = request.getStatus();
     }
     return Promise.resolve();
+  }
+
+  /** Como la base: escribe solo si la solicitud sigue en el estado de partida. */
+  saveStatusChange(requestId: number, change: StatusChange<QuoteRequestStatus>): Promise<boolean> {
+    const row = this.rows.find((candidate) => candidate.id === requestId);
+    if (!row || row.status !== change.getFrom()) {
+      return Promise.resolve(false);
+    }
+    row.status = change.getTo();
+    this.statusChanges.push({ requestId, change });
+    return Promise.resolve(true);
   }
 
   list(query: ListQuoteRequestsQuery): Promise<QuoteRequestPage> {
