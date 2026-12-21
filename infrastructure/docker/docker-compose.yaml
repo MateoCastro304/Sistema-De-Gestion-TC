@@ -3,6 +3,15 @@ name: torneria
 x-database-url: &database-url
   DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
 
+# Limita los logs de cada contenedor a 50 MB (5 archivos de 10 MB; se borra el más
+# viejo). Sin esto crecen sin límite y, si llenan el disco, PostgreSQL deja de
+# escribir. Todo servicio nuevo tiene que llevar `logging: *logging`.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '5'
+
 services:
   backend:
     build:
@@ -13,6 +22,7 @@ services:
       <<: *database-url
     init: true
     restart: 'unless-stopped'
+    logging: *logging
     healthcheck:
       test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/health/db']
       interval: 10s
@@ -38,6 +48,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     restart: 'unless-stopped'
+    logging: *logging
     networks:
       - torneria-network
     healthcheck:
@@ -57,6 +68,7 @@ services:
   web:
     container_name: torneria-web
     restart: 'unless-stopped'
+    logging: *logging
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
     networks:
@@ -71,6 +83,7 @@ services:
     environment:
       <<: *database-url
     restart: 'no'
+    logging: *logging
     networks:
       - torneria-network
     depends_on:
