@@ -3,6 +3,7 @@ import { MODULE_ROLES } from '@/domain/roles'
 import { apiError } from '@/shared/mocks/errors'
 import { authorize } from '@/shared/mocks/session'
 import type { RequestDocument } from '@/features/requests/types/request'
+import { isWorkOrderFile } from '@/features/work-orders/api/work-orders.db'
 import { downloadOf, findFile, pollFile, presentFile, previewOf, printableOf } from './files.db'
 
 /**
@@ -28,12 +29,17 @@ const MESSAGES = {
 
 const notFound = (request: Request) => apiError(request, 404, MESSAGES.notFound, { code: 'FILE_NOT_FOUND' })
 
+/** Leen cualquier archivo: los que tienen acceso a solicitudes y cotizaciones (D-88). */
+const ALL_FILES_ROLES = MODULE_ROLES.quotationRequests
+
 /**
  * Sesión, rol e identificador, en ese orden. Quien no tiene `ERP` ni `EC`
- * recibe `404 FILE_NOT_FOUND`: para él, el archivo no existe (D-88).
+ * recibe `404 FILE_NOT_FOUND`: para él, el archivo no existe (D-88). El Jefe
+ * de Taller lee solo los archivos de una orden de trabajo, del ítem y de sus
+ * componentes (D-110, D-123); cualquier otro es `404` para él.
  */
 function readFile(request: Request, rawId: unknown): RequestDocument | Response {
-  const caller = authorize(request, MODULE_ROLES.quotationRequests)
+  const caller = authorize(request, [...ALL_FILES_ROLES, ...MODULE_ROLES.workOrders])
   if (caller instanceof Response) return caller.status === 403 ? notFound(request) : caller
   const fileId = String(rawId)
   if (!UUID.test(fileId)) {
@@ -42,7 +48,11 @@ function readFile(request: Request, rawId: unknown): RequestDocument | Response 
       details: [{ field: 'fileId', message: MESSAGES.invalidIdDetail }],
     })
   }
-  return findFile(fileId) ?? notFound(request)
+  const file = findFile(fileId)
+  if (!file) return notFound(request)
+  const readsAll = ALL_FILES_ROLES.some((role) => caller.roles.includes(role))
+  if (!readsAll && !isWorkOrderFile(fileId)) return notFound(request)
+  return file
 }
 
 export const fileHandlers = [

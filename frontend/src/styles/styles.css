@@ -2499,3 +2499,24 @@ button.item-types__type { font-family: inherit; cursor: pointer; }
 .oc-file { position: relative; align-self: flex-start; cursor: pointer; }
 .oc-file__input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .issue-summary + .form-notice { margin-top: 18px; }
+
+/* ── Órdenes de trabajo (CU-19) ── */
+/* Indicadores del taller: tarjetas que filtran el listado. */
+.stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px; }
+.stat-card { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; border: 1px solid var(--rp-linea); border-radius: var(--rp-r-tarjeta); background: #fff; text-align: left; cursor: pointer; transition: border-color .2s ease, box-shadow .2s ease; }
+.stat-card:hover { border-color: var(--rp-acento); box-shadow: 0 6px 18px rgba(23, 38, 69, .08); }
+.stat-card--on { border-color: var(--rp-azul); box-shadow: inset 0 0 0 1px var(--rp-azul); }
+.stat-card__value { font-size: 34px; font-weight: 800; line-height: 1; color: var(--rp-navy); }
+.stat-card__label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--rp-texto-sec); }
+.stat-card--alerta .stat-card__value { color: var(--rp-peligro); }
+@media (max-width: 900px) { .stat-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .stat-card { padding: 14px 16px; } .stat-card__value { font-size: 28px; } }
+/* Estado más la marca de demorada, uno al lado del otro. */
+.badge-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* Historial de estados del detalle. */
+.history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.history-list__item { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 16px; padding: 12px 0; border-top: 1px solid var(--rp-linea); font-size: 14px; color: var(--rp-texto); }
+.history-list__item:first-child { border-top: 0; padding-top: 0; }
+.history-list__when { font-weight: 600; color: var(--rp-texto-sec); }
+.history-list__what strong { color: var(--rp-navy); }
+.history-list__note { grid-column: 2; font-size: 13.5px; color: var(--rp-texto-sec); }
+@media (max-width: 900px) { .history-list__item { grid-template-columns: minmax(0, 1fr); } .history-list__note { grid-column: 1; } }

@@ -48,7 +48,8 @@ frontend/src/
 │   └── types/              # (vacía por ahora)
 │
 ├── domain/                 # Tipos y reglas de negocio compartidos por varias features
-│   └── roles.ts            # Los 6 roles del sistema y la matriz de permisos (ver sección 1.1)
+│   ├── roles.ts            # Los 6 roles del sistema y la matriz de permisos (ver sección 1.1)
+│   └── workOrders.ts       # Estados de la orden de trabajo y sus rótulos (los usan work-orders y quotations)
 │
 ├── api-contract/           # Tipos generados a partir del contrato OpenAPI (vacía por ahora)
 ├── assets/                 # Fotos del taller (.webp) y logos
@@ -70,7 +71,8 @@ Las carpetas vacías se mantienen con un `.gitkeep` para que la estructura exist
 - **Con las primeras pantallas:** `quotations` (CU-14 Registrar cotización: "Cotizar" y la carga del borrador; CU-14.1 Registrar ítem de cotización: el alta, la modificación y la baja de ítems; CU-14.3 Aplicar condiciones comerciales; ver [su README](../../frontend/src/features/quotations/README.md)) y `requests` (por ahora solo la consulta de una solicitud, `GET /quotation-requests/{id}`, que usa la cotización; las pantallas son de HU-13).
 - **Sin pantallas propias:** `parts`, con las búsquedas de piezas (por número de plano y sin plano) que usa la carga del ítem de cotización (CU-14.1). El historial de una pieza (CU-16) es de otra historia. Y `files` (DTC-245): la miniatura de un archivo, la ventana "Ver en grande" con los visores de PDF (pdf.js), 3D (three.js) e imagen, "Descargar original" e "Imprimir"; la usan "Plano del ítem" y la documentación de la solicitud en la cotización ([su README](../../frontend/src/features/files/README.md)).
 - **Solicitudes (`requests`):** el listado y el alta con su documentación (CU-13), y la consulta de una solicitud que usa la cotización.
-- **Solo el esqueleto:** `work-orders` y `reports`.
+- **Órdenes de trabajo (`work-orders`):** la consulta (CU-19): el listado con los indicadores del taller y el detalle de solo lectura, sin importes; las acciones de cada estado se muestran como "A futuro" ([su README](../../frontend/src/features/work-orders/README.md)).
+- **Solo el esqueleto:** `reports`.
 
 ### 1.1 Roles y permisos (`domain/roles.ts`)
 
@@ -78,8 +80,8 @@ Los roles del sistema son **exactamente seis**, los del enumerado `Role` del con
 
 | Código | Rol                       | Qué opera                                                        |
 | ------ | ------------------------- | ---------------------------------------------------------------- |
-| `JT`   | Jefe de Taller            | Todavía ningún módulo                                            |
-| `ERP`  | Encargado de Recepción    | Encargados, fábricas y rubros, y registrar la orden de compra de una cotización (módulo `purchaseOrders`) |
+| `JT`   | Jefe de Taller            | Consultar las órdenes de trabajo (módulo `workOrders`, su pantalla de inicio) |
+| `ERP`  | Encargado de Recepción    | Encargados, fábricas y rubros, registrar la orden de compra de una cotización (módulo `purchaseOrders`) y consultar las órdenes de trabajo (`workOrders`) |
 | `EC`   | Encargado de Cotización   | Lo del Administrativo Técnico (lo hereda, D-12) y cotizar (`/cotizar`, módulo `quoting`) |
 | `ER`   | Encargado de Reportes     | Todavía ningún módulo                                            |
 | `AT`   | Administrativo Técnico    | Proveedores, materiales y tipos de proceso                       |
@@ -138,7 +140,7 @@ Para sumar un catálogo nuevo a un panel, alcanza con agregar una entrada en `it
 | Ruta                                   | Pantalla                |
 | -------------------------------------- | ----------------------- |
 | `/ingresar`                            | `LoginPage` (fuera del layout, sin sesión) |
-| `/`                                    | `HomePage`: la primera pantalla del rol, o "Todavía no hay módulos disponibles para tu rol." |
+| `/`                                    | `HomePage`: la primera pantalla del rol (el primer panel con tarjetas; sin panel, `/ordenes-de-trabajo` si el rol la puede abrir), o "Todavía no hay módulos disponibles para tu rol." |
 | `/catalogos/clientes`, `/catalogos/gestion` | `PanelPage`        |
 | `/catalogos/encargados`                | `CustomersPage`, `nuevo`, `:factoryId/:id` |
 | `/catalogos/fabricas`                  | `FactoriesPage`, `nuevo`, `:id` |
@@ -151,6 +153,7 @@ Para sumar un catálogo nuevo a un panel, alcanza con agregar una entrada en `it
 | `/catalogos/tipos-de-proceso`          | `ProcessTypesPage`, `nuevo`, `:id` |
 | `/cotizar`                             | `:requestId` → `NewQuotationPage` (datos generales de una cotización nueva), `borrador/:id` → `QuotationDraftPage` (carga del borrador), `borrador/:id/condiciones` → `CommercialConditionsPage` (condiciones comerciales; se entra con "Cargar/Editar condiciones" del borrador), `borrador/:id/items/nuevo` y `borrador/:id/items/:itemId` → `ItemPage` (alta y modificación de un ítem; se entra con "+ Agregar ítem" y con el lápiz de la fila). Solo `EC`. Sin entrada en el menú: se llega desde la solicitud (HU-13) y desde el detalle de la cotización (HU-15) |
 | `/cotizaciones/:id/orden-de-compra`   | `PurchaseOrderPage` (registrar la orden de compra, CU-23). Solo `ERP` (módulo `purchaseOrders`). Al terminar vuelve al detalle `/cotizaciones/:id`, que es de HU-15; su miga de pan es la de la cotización (Cotizaciones / Cotizaciones / "COT-x · Orden de compra") |
+| `/ordenes-de-trabajo`                  | `WorkOrdersPage` (listado, CU-19), `:id` → `WorkOrderDetailPage`. `JT` y `ERP` (módulo `workOrders`). En el menú, grupo "Taller"; miga de pan Taller / Órdenes de trabajo y, en el detalle, Órdenes de trabajo / "OT-0001" |
 | `*`                                    | `NotFoundPage` (sin foto, el texto centrado) |
 
 Salvo `/ingresar`, todas cuelgan de un único `AppLayout`, así el menú no se vuelve a crear al cambiar de sección. Los guards de `app/router/guards.tsx` las protegen: sin sesión llevan al ingreso (`RequireSession`) y una pantalla que no permiten los roles muestra "Acceso denegado" (`RequireAccess`, con `canOpen()` de `catalogs/panels`). `canOpen()` busca la URL en `MODULE_PATHS`, de la más específica a la más general; un segmento `:id` de esas URLs coincide con cualquier valor (por ejemplo, `/cotizaciones/:id/orden-de-compra` es del módulo `purchaseOrders` y va antes que `/cotizaciones`). Cómo funciona la sesión está en [`src/features/auth/README.md`](../../frontend/src/features/auth/README.md).

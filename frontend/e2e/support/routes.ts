@@ -33,6 +33,9 @@ export const ROUTES = {
   // Sprint 3 (propuestas)
   requests: '/solicitudes',
   newRequest: '/solicitudes/nueva',
+
+  // Sprint 4 (propuestas)
+  workOrders: '/ordenes-de-trabajo',
 } as const
 
 export const detail = {
@@ -58,4 +61,6 @@ export const detail = {
   // registro de su orden de compra (HU-23).
   quotation: (quotationId: number) => `/cotizaciones/${quotationId}`,
   purchaseOrder: (quotationId: number) => `/cotizaciones/${quotationId}/orden-de-compra`,
+  // Detalle de una orden de trabajo (HU-19).
+  workOrder: (workOrderId: number | string) => `${ROUTES.workOrders}/${workOrderId}`,
 }
