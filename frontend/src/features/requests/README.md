@@ -1,11 +1,38 @@
-# Solicitudes de cotización (DTC-2, CU-13)
+# Solicitudes de cotización (DTC-2, CU-13; DTC-252, CU-67)
 
-Esta feature tiene el listado de solicitudes y el alta de una solicitud con su documentación. La fuente de verdad es el contrato vigente: §3.11 (solicitudes y Encargados de Cotización asignables), §3.10 (`GET /managers`) y §3.15 (subida de documentos). Las pantallas y sus textos salen del prototipo.
+Esta feature tiene el listado de solicitudes, el alta de una solicitud con su documentación (CU-13) y su detalle (CU-67). La fuente de verdad es el contrato vigente: §3.11 (solicitudes y Encargados de Cotización asignables), §3.10 (`GET /managers`) y §3.15 (archivos). Las pantallas y sus textos salen del prototipo.
 
 | Ruta | Pantalla | Roles |
 | --- | --- | --- |
 | `/solicitudes` | Listado ("Solicitudes") | `MODULE_ROLES.quotationRequests` |
 | `/solicitudes/nueva` | Registrar solicitud | `MODULE_ROLES.requestsCreate`. El botón "+ Registrar solicitud" del listado solo se ve con este permiso |
+| `/solicitudes/:id` | Detalle de la solicitud | `MODULE_ROLES.quotationRequests`. Un id que no existe o no es un número muestra "No se encontró la solicitud de cotización." |
+
+## Cómo funciona el listado
+
+| Qué | Cómo | Dónde |
+| --- | --- | --- |
+| Orden y columnas | Las del contrato vigente: de la más nueva a la más vieja; Solicitud, Cliente, Descripción, Asignada a, Estado, Fecha y "Ver". Tocar la fila abre el detalle. En celular, cada tarjeta suma los archivos de cada grupo | `components/QuotationRequestsTable.tsx` |
+| Encabezado | "N solicitudes registradas" cuenta todas, sin la búsqueda ni el filtro (`limit=1` sin filtros) | `pages/QuotationRequestsPage.tsx` |
+| "Sólo las asignadas a mí" | Solo con permiso `quoting` (EC). Arranca marcada si el usuario tiene asignadas (`useHasAssignedRequests`, `limit=1`); mientras se averigua no se pide el listado. Marcada, manda `assigneeId`. Sin resultados: "No tenés solicitudes asignadas." (o su versión con búsqueda) con "Ver todas" | `pages/QuotationRequestsPage.tsx`, `api/quotation-requests.queries.ts` |
+| "Ofertas vencidas" | Etiqueta junto al estado con `expiredOffersWarning`, solo para quien cotiza | `components/QuotationRequestsTable.tsx` |
+
+## Cómo funciona el detalle
+
+`GET /quotation-requests/{id}` (`useQuotationRequest`). Solo consulta.
+
+| Parte | Qué muestra | Dónde |
+| --- | --- | --- |
+| Encabezado | "Fábrica · descripción" (cortada a 60 caracteres), el estado y "COT-n · Pedido x · fecha · asignada a …" | `pages/QuotationRequestDetailPage.tsx`, `utils/requestDetail.ts` |
+| Acciones | Solo en Pendiente y En cotización. Quien cotiza: "Desestimar" (deshabilitado hasta HU-62) y "Cotizar" o "Nueva cotización" (`/cotizar/:id`). Quien registra: "Modificar" deshabilitado con la etiqueta "A futuro" (CU-68 no tiene endpoint) | `components/RequestActions.tsx` |
+| Aviso | Desestimada (fecha, hora, quién y motivo), Concretada, u ofertas vencidas hace N días (solo quien cotiza) | `components/RequestNotice.tsx` |
+| Datos | Número, estado, fecha, N.º de pedido ("Sin número"), asignado y descripción | `components/RequestData.tsx` |
+| Cliente | Encargado, contacto, fábrica y código, rubro, CUIT y condición de pago. "Ver encargado" solo con permiso `customers` (ERP) | `components/RequestCustomer.tsx` |
+| Documentación | Total de adjuntos (sin el PDF de la solicitud) y los cuatro grupos. Un archivo listo abre "Ver en grande"; uno en proceso dice "Procesando…"; uno sin vista previa ofrece "Descargar original" | `components/RequestDocumentation.tsx` |
+| Cotizaciones | Número, estado, responsable, ítems, precio final ("sin precio" sin ítems), vencimiento ("vence …" una vez emitida) y "Ver" (`/cotizaciones/:id`, de HU-15). El precio lo ven todos los que entran | `components/RequestQuotations.tsx` |
+| Historial | `history` en el orden de la API. Crear la primera cotización son dos cambios a la misma hora: van en una línea ("COT-120-1 creada · En cotización"). Un cambio del sistema dice "Sistema (control diario)" | `components/RequestHistory.tsx`, `utils/requestDetail.ts` |
+
+Los rótulos de los estados de la cotización están repetidos en `utils/requestDetail.ts`: los de `quotations` no se pueden importar, porque esa feature ya depende de esta.
 
 ## Cómo funciona el alta
 
@@ -18,7 +45,7 @@ Esta feature tiene el listado de solicitudes y el alta de una solicitud con su d
 | Alta | `POST /quotation-requests`. Con éxito: toast "Solicitud registrada correctamente. Número: COT-n." y vuelve al listado. Un `400`/`409` de un campo se muestra en ese campo | `pages/NewQuotationRequestPage.tsx`, `utils/errorMessages.ts` |
 | Subida | Después del alta, cada archivo se sube en 3 pasos: `POST …/documents` (pide la URL firmada), `PUT` a esa URL y `…/{fileId}/confirm`. Se sube de a uno; si alguno falla, un toast de error por archivo que lo nombra (el mensaje de `details` del 400 o, si no nombra el archivo, «archivo»: mensaje). La solicitud ya quedó registrada | `api/quotation-requests.queries.ts` (`useUploadRequestDocuments`), `api/quotation-requests.api.ts` |
 
-Los mocks guardan las solicitudes en la tabla de `api/requests.db.ts`, la misma que usa la cotización (CU-14).
+Los mocks guardan las solicitudes en la tabla de `api/requests.db.ts`, la misma que usa la cotización (CU-14). El historial del detalle lo arma `api/requests.mocks.ts` con la solicitud y sus cotizaciones.
 
 El `PUT` va a un host externo (el almacenamiento), así que `http` no le agrega `Authorization` (ver `frontend-shared.md` §2). Se manda con `withCredentials: false`, sin timeout y con los headers que devuelve el `POST …/documents`.
 
@@ -28,9 +55,8 @@ Los que no están en el prototipo ni en el contrato: el rótulo "Quitar <archivo
 
 ## Fuera de alcance
 
-- El detalle de una solicitud: el listado todavía no abre nada.
+- Desestimar (HU-62), modificar una solicitud (CU-68) y el detalle de una cotización (HU-15).
 - "+ Nuevo cliente" desde el buscador de encargado cliente.
-- Miniaturas y visores de los documentos (DTC-245).
 
 ## Inconsistencias registradas
 

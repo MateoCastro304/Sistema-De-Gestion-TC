@@ -268,6 +268,20 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
 - **Sin Encargados de Cotización activos:** con la clave
   `castro-mock-no-active-assignees` en `localStorage`, `GET /quotation-assignees`
   responde la lista vacía (lo usan los tests E2E).
+- **Sin solicitudes (HU-67):** con la clave `castro-mock-no-quotation-requests`,
+  `GET /quotation-requests` responde la lista vacía (lo usan los tests E2E).
+- **Listado y detalle (HU-67):** el listado ordena por fecha de solicitud y después
+  por número, los dos de mayor a menor, filtra por `assigneeId` y calcula
+  `expiredOffersWarning` (todas vencidas hace más de 5 días, con la fecha de
+  Córdoba). El detalle arma `history` con la solicitud y sus cotizaciones: la
+  registra `createdByUserId` (Mónica Ríos en la semilla), el vencimiento lo hace el
+  sistema y la adjudicación, quien registró la orden de compra.
+- **Semilla de HU-67:** COT-103 a COT-106, Pendientes, de Daniel Castro, sin
+  archivos ni cotizaciones y las más antiguas, para que el listado tenga una
+  segunda página. COT-98 y COT-99 (OxyCAM, también Pendientes y de Daniel
+  Castro) son todavía más antiguas y su código no contiene "COT-1": buscar
+  "COT-1" deja 21 de 23 y la segunda página cambia con la búsqueda. COT-117 es
+  la de ofertas vencidas y COT-119, Concretada.
 
 - **Semilla del prototipo:** solicitudes COT-123 a COT-114 (`requests.db.ts`) y
   siete cotizaciones (`quotations.db.ts`; el id sale del orden de la semilla:

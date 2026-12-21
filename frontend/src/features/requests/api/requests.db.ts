@@ -5,14 +5,17 @@ import type { DocumentType, FileCategory, PersonName, QuotationRequest, RequestD
 /**
  * Tabla de solicitudes de cotización del mock (semilla del prototipo,
  * `semilla().sol`: COT-114 a COT-123, más COT-112 y COT-113 para HU-14.3, COT-108 a COT-111 para
- * HU-23 y COT-107 para HU-14.2). La lee también el mock de
+ * HU-23, COT-107 para HU-14.2, COT-103 a COT-106 para la paginación de
+ * HU-67 y COT-98 y COT-99 para la paginación con búsqueda). La lee también el mock de
  * cotizaciones: la cotización muestra su solicitud y le asigna el número de
  * orden.
  *
  * El encargado y la fábrica se guardan copiados en cada solicitud, con los
  * campos del Sprint 3 (`code`, `paymentTerms`, `categoryName`), porque el mock
  * de fábricas todavía no los tiene. El estado no se guarda: se calcula con las
- * cotizaciones (RN45, `quotations.db.ts`). Se resetea al recargar la página.
+ * cotizaciones (RN45, `quotations.db.ts`), y el historial tampoco: se arma al
+ * responder con el alta, las cotizaciones y la desestimación
+ * (`requests.mocks.ts`). Se resetea al recargar la página.
  */
 
 export interface RequestRow {
@@ -27,8 +30,11 @@ export interface RequestRow {
   documents: RequestDocument[]
   /** Último número de orden asignado a una cotización, aunque se haya eliminado (escenario 8). */
   lastSequence: number
-  dismissal: { date: string; reason: string; byUserId: number } | null
+  /** `at`: fecha y hora, ISO 8601 (Sprint 4, D-103). */
+  dismissal: { at: string; reason: string; byUserId: number } | null
   createdAt: string
+  /** Quién la registró: el primer cambio del historial (alta en `PENDING`). */
+  createdByUserId: number
 }
 
 const FACTORIES = {
@@ -75,6 +81,8 @@ const MANAGERS = {
 /** Usuarios con rol EC de `users.db` (`fpaz` y `dcastro`). */
 const FPAZ = 3
 const DCASTRO = 7
+/** `mrios` (ERP): registró todas las solicitudes de la semilla. */
+const MRIOS = 2
 
 const CATEGORY_BY_EXTENSION: Record<string, FileCategory> = {
   pdf: 'TWO_D', dwg: 'TWO_D', dxf: 'TWO_D',
@@ -143,6 +151,7 @@ const request = (
   lastSequence,
   dismissal,
   createdAt: cordobaToUtc(requestDate, time),
+  createdByUserId: MRIOS,
 })
 
 export const requestsDb = {
@@ -191,7 +200,7 @@ export const requestsDb = {
     request(115, '2026-09-30', MANAGERS.gustavo, FACTORIES.tecnovial, '',
       'Soporte de motor para cinta. El cliente lo resolvió internamente.',
       [], '12:10', DCASTRO, 0,
-      { date: '2026-10-08', reason: 'El cliente resolvió el trabajo por su cuenta.', byUserId: DCASTRO }),
+      { at: cordobaToUtc('2026-10-08', '11:40'), reason: 'El cliente resolvió el trabajo por su cuenta.', byUserId: DCASTRO }),
     // Asignada a dcastro: si la cotiza fpaz, aparece el aviso de responsable distinto (escenario 6).
     request(114, '2026-11-05', MANAGERS.sofia, FACTORIES.edasa, '4498',
       'Piñón y corona para el reductor de una cinta transportadora.',
@@ -230,6 +239,30 @@ export const requestsDb = {
       'Reductor de velocidad y transmisión para la tolva, con sus componentes.',
       [drawing('RED-100 rev A Reductor.pdf', 1480), drawing('P-210 Eje.pdf', 860)],
       '11:20', FPAZ, 1),
+    // No están en el prototipo: las más antiguas, para que el listado tenga una
+    // segunda página (HU-67, escenario 7). Pendientes, sin archivos ni cotizaciones.
+    // Sus números son menores que los demás: la próxima solicitud sigue siendo COT-124.
+    request(106, '2026-09-24', MANAGERS.valeria, FACTORIES.lacteos, 'LS-2205',
+      'Tornillos sinfín para la dosificadora de la línea de yogur.',
+      [], '10:40', DCASTRO),
+    request(105, '2026-09-17', MANAGERS.sofia, FACTORIES.edasa, '4402',
+      'Poleas de aluminio para la cinta de la línea de pintura.',
+      [], '14:15', DCASTRO),
+    request(104, '2026-09-09', MANAGERS.ricardo, FACTORIES.agroPampa, '',
+      'Reparación de un eje de mando de sembradora.',
+      [], '09:30', DCASTRO),
+    request(103, '2026-09-02', MANAGERS.gustavo, FACTORIES.tecnovial, '',
+      'Bujes de nylon para los rodillos de una zaranda.',
+      [], '16:05', DCASTRO),
+    // No están en el prototipo: su código no contiene "COT-1", para que una
+    // búsqueda con segunda página dé un listado distinto del que no filtra
+    // (HU-67, escenario 14). Pendientes, sin archivos ni cotizaciones.
+    request(99, '2026-08-26', MANAGERS.martin, FACTORIES.oxycam, 'OX-0871',
+      'Bridas soldables para la línea de inyección de agua.',
+      [], '10:15', DCASTRO),
+    request(98, '2026-08-19', MANAGERS.martin, FACTORIES.oxycam, 'OX-0844',
+      'Niples roscados para el manifold de un pozo.',
+      [], '15:50', DCASTRO),
   ] as RequestRow[],
 }
 
