@@ -20,6 +20,8 @@ Esta feature tiene la consulta de las órdenes de trabajo (OT): el listado con l
 
 Sin importes en ningún lado (RN42, D-115): los tipos no tienen esos campos.
 
+El aspecto es el de los listados del Sprint 4 del prototipo: `AppLayout` le pone al `main` `main--lista main--legible` en el listado y `main--legible` en el detalle (fila que se marca al pasar el mouse, N.º en azul, letra más grande y oscura). Los estados son `status-badge` con el tono del prototipo (`components/WorkOrderStatusBadges.tsx`).
+
 Las fechas sin hora ("Entrega pactada") se muestran tal cual; las con hora ("Alta de la orden", el historial), en la hora de Córdoba (`utils/dates.ts`, `@/shared/lib/dates`).
 
 Los mocks están en `api/work-orders.{db,mocks}.ts`: las OT salen de los ítems adjudicados de `quotations.db.ts` y cada lectura simula el control diario (ver `docs/arquitectura/frontend-mocks.md`, "Órdenes de trabajo").

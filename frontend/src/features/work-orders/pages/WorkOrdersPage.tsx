@@ -77,6 +77,7 @@ export function WorkOrdersPage() {
   if (error) {
     emptyState = (
       <EmptyState
+        card
         kind="error"
         title="No se pudieron cargar las órdenes de trabajo."
         action={<Button onClick={() => refetch()}>Reintentar</Button>}
@@ -87,6 +88,7 @@ export function WorkOrdersPage() {
   } else if (!isPending && filtered) {
     emptyState = (
       <EmptyState
+        card
         kind="no-results"
         title="No hay órdenes de trabajo para esos filtros."
         action={
@@ -100,7 +102,7 @@ export function WorkOrdersPage() {
     )
   } else if (!isPending) {
     emptyState = (
-      <EmptyState title="Todavía no hay órdenes de trabajo.">
+      <EmptyState card title="Todavía no hay órdenes de trabajo.">
         Se crean al registrar la orden de compra de una cotización.
       </EmptyState>
     )
@@ -130,20 +132,24 @@ export function WorkOrdersPage() {
 
       {data && <WorkOrderIndicators summary={data.summary} filter={filter} onFilterChange={handleFilterChange} />}
 
-      <WorkOrdersTable
-        workOrders={rows}
-        detailPath={(workOrder) => workOrderPath(workOrder.id)}
-        emptyState={emptyState}
-        footer={
-          <Pagination
-            page={page}
-            pageSize={DEFAULT_PAGE_SIZE}
-            total={total}
-            onPageChange={setPage}
-            disabled={isPlaceholderData}
-          />
-        }
-      />
+      {/* Sin filas, el aviso va en una tarjeta propia en lugar de la tabla (prototipo). */}
+      {rows.length === 0 ? (
+        emptyState
+      ) : (
+        <WorkOrdersTable
+          workOrders={rows}
+          detailPath={(workOrder) => workOrderPath(workOrder.id)}
+          footer={
+            <Pagination
+              page={page}
+              pageSize={DEFAULT_PAGE_SIZE}
+              total={total}
+              onPageChange={setPage}
+              disabled={isPlaceholderData}
+            />
+          }
+        />
+      )}
     </>
   )
 }

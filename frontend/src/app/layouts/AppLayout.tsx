@@ -68,6 +68,19 @@ function linkItemOf(pathname: string): NavItem | undefined {
   return NAV_GROUPS.flatMap((group) => group.items).find((item) => !item.panel && isUnder(pathname, item.to))
 }
 
+/**
+ * Los modificadores del `main` del prototipo (Sprint 4): `main--lista` da el
+ * formato de los listados (N.º en azul, estado en color, fila que se marca al
+ * pasar el mouse) y `main--legible`, texto más grande y oscuro. Por ahora solo
+ * las órdenes de trabajo (CU-19); el prototipo también los usa en Solicitudes y
+ * Cotizaciones, que son de sus propias historias.
+ */
+function mainModifiers(pathname: string): string | undefined {
+  if (pathname === '/ordenes-de-trabajo') return 'main--lista main--legible'
+  if (pathname.startsWith('/ordenes-de-trabajo/')) return 'main--legible'
+  return undefined
+}
+
 /** Un tramo de la miga de pan. Con `to` es un enlace. */
 type Crumb = { label: string; to?: string }
 
@@ -262,7 +275,7 @@ export function AppLayout() {
         />
       )}
 
-      <div className="main">
+      <div className={cn('main', mainModifiers(pathname))}>
         <header className="topbar">
           {/* Escritorio: dónde estás. Celular: el CSS lo esconde y muestra
               el logo, porque ahí el menú (y su logo) está guardado. */}
