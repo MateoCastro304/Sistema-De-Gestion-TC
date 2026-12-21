@@ -1,6 +1,6 @@
 # Progreso — HU-19 Consultar Órdenes de Trabajo
 
-Estado: esperando-usuario: paso 5b terminado; paso 6 sin autorizar
+Estado: esperando-usuario: revisión del paso 6
 Plan aprobado: sí (2026-12-19)
 Rama: feature/DTC-7-consult-work-orders-backend
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-19-consultar-ordenes-de-trabajo.md`
@@ -26,7 +26,7 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 4 | Permiso `work-order:read` (migración) y estados en el seed; la crea y aplica el desarrollador | `prisma/seed/minimal.sql`, migración nueva | migraciones al día (`init.mjs`) | ✅ | 2026-12-20 |
 | 5 | Persistencia: repositorio Prisma + mapper | `work-orders/infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ✅ | 2026-12-19 |
 | 5b | D-8a: congelar `delayDays`, reloj compartido, mapper y pruebas de entidad, detalle y escenario 34 | `work-orders/core/**`, `work-orders/infrastructure/persistence/**`, `shared/clock/**`, relojes falsos, `backend/test/**` (autor-tests) | `verificar.mjs --rapido` e integración del repositorio | ✅ | 2026-12-21 |
-| 6 | HTTP y módulo (necesita el paso 5b) | `work-orders/infrastructure/**`, `app.module.ts` | `verificar.mjs --rapido` | ⏳ | |
+| 6 | HTTP y módulo (necesita el paso 5b) | `work-orders/infrastructure/**`, `app.module.ts` | `verificar.mjs --rapido` | ✅ (en revisión) | |
 | 7 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ⏳ | |
 | 8 | Verificación completa | — | `verificar.mjs` | ⏳ | |
 | 9 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` | relectura contra el código | ⏳ | |
@@ -271,3 +271,17 @@ Entorno: levantar `make dev-up` antes del primer paso que verifica.
   desempate por id no es observable por prueba (a igual instante la fecha es la misma) y se verificó leyendo el
   código; de los relojes falsos solo el de `work-orders` se ejercita en pruebas, los demás los cubre TypeScript.
   Contrato §3.17 sin tocar (la discrepancia sigue pendiente de aclaración normativa). Paso 6 sin iniciar.
+- 2026-12-21 — **Paso 6 escrito, pendiente de revisión del desarrollador** (autorizado completo, sin aprobaciones
+  intermedias). Archivos nuevos en `work-orders/infrastructure/`: `http/controllers/work-orders.controller.ts`
+  (`GET /work-orders` y `GET /work-orders/:workOrderId`, ambos con `@RequirePermissions('work-order:read')`),
+  `http/dto/list-work-orders.request.dto.ts` (page 1, limit 20 máx. 100, status, delayed, search ≤120, order),
+  `http/mappers/work-order.response.ts` (arma `code` = `OT-` + id con mínimo cuatro dígitos y deja pasar solo los
+  campos del contrato) y `work-orders.module.ts` (importa `QuotingModule` e `IdentityModule`; enlaza el
+  repositorio Prisma, los dos adaptadores ACL y el reloj). `app.module.ts` suma `WorkOrdersModule`. Sin filtro
+  propio: `WORK_ORDER_NOT_FOUND` sale del filtro global (familia `NotFoundError`). **Novedad respecto del plan:**
+  `WorkOrderStatus.allCodes()` (+ spec) en el dominio, para validar `status` sin duplicar la lista de estados.
+  Verificación: `verificar.mjs --rapido` ✅ (tsc de código y de pruebas, unitarias 1614/1614, fronteras) en el
+  contenedor aislado sin base; lint y formato ✅ dentro del contenedor; `work-orders` 84/84 (incluye el spec del
+  módulo, que compone los módulos reales con una base falsa). Contenedor `backend` detenido. No verificado: el
+  contrato HTTP (permisos, 400, 404, formas) queda para las pruebas de integración del paso 7; en esta máquina el
+  spec del módulo no corre fuera del contenedor por los paquetes sin instalar. Paso 7 sin iniciar.

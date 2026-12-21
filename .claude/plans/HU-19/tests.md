@@ -95,6 +95,17 @@ La suite inserta los estados `WORK_ORDER` si no existen. Desde el paso 4 el seed
 (comprobado en una base desechable, 2026-12-20). Repetida la suite con ellos sembrados: 36/36 (2026-12-20). No
 reemplaza a las filas I de la tabla de escenarios, que son HTTP y siguen pendientes.
 
+## Pruebas unitarias del paso 6 (HTTP) — ✅ 2026-12-21
+
+| Spec | Qué cubre |
+| --- | --- |
+| `list-work-orders.request.dto.spec.ts` | Valores por defecto (página 1, límite 20), conversión de números y de `delayed` (`false` no es ausente), rechazo de página, límite (0 y 101), estado, `delayed`, `search` de 121 caracteres y `order` inválidos; acepta 120; rechaza un parámetro que el contrato no define |
+| `work-order.response.spec.ts` | `code` (`OT-0031`, `OT-10000`); forma exacta del listado y del detalle; el recurso no deja pasar campos ajenos al contrato |
+| `work-orders.module.spec.ts` | El módulo resuelve su controlador y enlaza cada puerto con su adaptador |
+| `work-order-status.vo.spec.ts` | `allCodes()` |
+
+No reemplazan a las filas I (permisos 401/403, 400, 404, formas sobre HTTP): son del paso 7.
+
 ## Overrides para el autor-tests
 
 `FileStoragePort` (`src/subsystems/files/core/domain/ports/file-storage.port.ts`) por
