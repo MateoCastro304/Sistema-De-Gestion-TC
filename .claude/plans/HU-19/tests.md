@@ -51,7 +51,7 @@ Rutas (bajo `backend/`):
 | 31 | I | ídem › `order` | ⏳ |
 | 32 | U | LIST › pagina con valores por defecto y total global | ✅ |
 | 33 | I | INT › `GET /work-orders` › busca sin distinguir acentos | ⏳ |
-| 34 | U | LIST › `delayed=true` solo estados abiertos. Falta: en la lista, demoradas en `PENDING_MATERIAL_PURCHASE` y `PENDING_CONSTRUCTION` (solo se prueban `IN_CONSTRUCTION` y `MATERIAL_ORDERED`) | ⏳ |
+| 34 | U | LIST › `delayed=true` solo estados abiertos; la lista devuelve las demoradas de los cuatro estados abiertos (`list-work-orders.use-case.spec.ts`) | ✅ |
 | 35 | U | LIST › `delayed=false` es el complemento | ✅ |
 | 36 | U | LIST › `summary` ignora los filtros | ✅ |
 | 37 | U | LIST › desempata por número | ✅ |
@@ -75,7 +75,7 @@ PostgreSQL (tabla de abajo), pero el indicador completo todavía no tiene una pr
 
 Datos del escenario 9: los de "Datos fijos" de `escenarios.md` (la demorada es la OT C, `IN_CONSTRUCTION`).
 
-## Integración del repositorio (paso 5) — 36/36 ✅ (2026-12-19)
+## Integración del repositorio (pasos 5 y 5b) — 47/47 ✅ (36 el 2026-12-19; 47 el 2026-12-21)
 
 Archivo: `test/modules/work-orders/work-order.repository.int.spec.ts`, con
 `test/shared/factories/work-order.factory.ts`. Prueba `PrismaWorkOrderRepository` directamente, sin HTTP
@@ -89,6 +89,7 @@ ejecutó el desarrollador a mano.
 | Listas extensas | 100, 32.767 y 70.000 ids de ítem; con 70.000, además, demoradas y no demoradas en orden descendente | ✅ |
 | Contadores y detalle | Cantidad por estado; estados desconocidos o de otro alcance; mapeo de campos; inexistente y fuera de rango | ✅ |
 | Historial | Orden por fecha y por `id`; vacío; estados desconocidos o de otro alcance | ✅ |
+| Fecha de corte (5b) | Primer cambio a `FINISHED` o `CANCELLED` en `findById` y `search` (10 casos: entregada, facturada histórica, cancelada, dos cortes, mismo instante, abierta con corte previo, sin historial, salir de `FINISHED`, otro alcance); cada orden de la página con la suya | ✅ |
 
 La suite inserta los estados `WORK_ORDER` si no existen. Desde el paso 4 el seed los trae con esos nombres
 (comprobado en una base desechable, 2026-12-20). Repetida la suite con ellos sembrados: 36/36 (2026-12-20). No
@@ -136,7 +137,8 @@ Los tests unitarios no dependen de ninguna de esas HU. Los de integración neces
 D-8b resuelta (2026-12-20): `delayDays` se calcula al consultar y sin la marca es `0`.
 D-8a resuelta (2026-12-20): se congela al entrar en `FINISHED` o al cancelar desde un estado abierto.
 
-Pruebas del paso 5b, sin escribir ni autorizar: días congelados en estados cerrados (entidad); `it.each` en los
-cuatro estados abiertos (entidad); detalle con `delayDays > 0`; lista con `delayed=true` con cobertura directa de
-los cuatro estados abiertos (escenario 34); `dateOf` del reloj; mapper e integración del corte tomado del
-historial.
+Pruebas del paso 5b (✅ 2026-12-21): días congelados en estados cerrados, `it.each` en los cuatro abiertos, cerrada sin
+marca y cerrada con marca sin historial (entidad); detalle con `delayDays` abierto y congelado; lista con
+`delayed=true` en los cuatro estados abiertos (escenario 34) y días hasta el corte en una finalizada; `dateOf` del
+reloj (zona del negocio, zona recibida y `today`); mapper; 11 casos de integración del corte tomado del historial.
+El desempate por id no se puede observar por prueba: se verificó leyendo el código.

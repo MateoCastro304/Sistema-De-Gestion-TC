@@ -1,6 +1,6 @@
 # Progreso — HU-19 Consultar Órdenes de Trabajo
 
-Estado: esperando-usuario: paso 4 terminado; paso 5b (D-8a) sin autorizar
+Estado: esperando-usuario: paso 5b terminado; paso 6 sin autorizar
 Plan aprobado: sí (2026-12-19)
 Rama: feature/DTC-7-consult-work-orders-backend
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-19-consultar-ordenes-de-trabajo.md`
@@ -25,7 +25,7 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 3 | Puertos, casos de uso y adaptador ACL de `work-orders` + specs | `work-orders/core/**`, `persistence/in-memory/**`, `acl/**` | `verificar.mjs --rapido` | ✅ | 2026-12-20 |
 | 4 | Permiso `work-order:read` (migración) y estados en el seed; la crea y aplica el desarrollador | `prisma/seed/minimal.sql`, migración nueva | migraciones al día (`init.mjs`) | ✅ | 2026-12-20 |
 | 5 | Persistencia: repositorio Prisma + mapper | `work-orders/infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ✅ | 2026-12-19 |
-| 5b | D-8a: congelar `delayDays`, reloj compartido, mapper y pruebas de entidad, detalle y escenario 34 | `work-orders/core/**`, `work-orders/infrastructure/persistence/**`, `shared/clock/**`, relojes falsos, `backend/test/**` (autor-tests) | `verificar.mjs --rapido` e integración del repositorio | ⏳ | |
+| 5b | D-8a: congelar `delayDays`, reloj compartido, mapper y pruebas de entidad, detalle y escenario 34 | `work-orders/core/**`, `work-orders/infrastructure/persistence/**`, `shared/clock/**`, relojes falsos, `backend/test/**` (autor-tests) | `verificar.mjs --rapido` e integración del repositorio | ✅ | 2026-12-21 |
 | 6 | HTTP y módulo (necesita el paso 5b) | `work-orders/infrastructure/**`, `app.module.ts` | `verificar.mjs --rapido` | ⏳ | |
 | 7 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ⏳ | |
 | 8 | Verificación completa | — | `verificar.mjs` | ⏳ | |
@@ -262,3 +262,12 @@ Entorno: levantar `make dev-up` antes del primer paso que verifica.
   detenido después. El desarrollador toma como suficiente el `migrate status` de la base desechable, sin
   ejecutar `init.mjs` contra desarrollo: esa base recibirá la migración y los estados en el próximo
   `make dev-up`. Paso 5b sin iniciar.
+- 2026-12-21 — **Paso 5b terminado y verificado.** Cambios: `ClockPort.dateOf` con la zona del negocio y
+  actualización explícita de los siete relojes falsos; `frozenAt` en el snapshot; `delayDays(today, dateOf)`
+  congela en el primer cambio a `FINISHED` o `CANCELLED` (orden por fecha y luego id, desde el mapper) y falla si
+  una orden cerrada y demorada no tiene ese cambio; listado y detalle informan siempre un número. Verificación:
+  unitarias 1592/1592, tsc de código y de pruebas, lint, formato y fronteras en verde (contenedor aislado, sin
+  base); integración del repositorio 47/47 ejecutada por el desarrollador contra Testcontainers. Notas: el
+  desempate por id no es observable por prueba (a igual instante la fecha es la misma) y se verificó leyendo el
+  código; de los relojes falsos solo el de `work-orders` se ejercita en pruebas, los demás los cubre TypeScript.
+  Contrato §3.17 sin tocar (la discrepancia sigue pendiente de aclaración normativa). Paso 6 sin iniciar.
