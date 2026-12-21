@@ -55,9 +55,9 @@ describe('ListWorkOrders', () => {
     beforeEach(() => {
       add({ status: 'IN_CONSTRUCTION', delayedAt, agreedDeliveryDate: '2026-11-18' });
       add({ status: 'MATERIAL_ORDERED', delayedAt, agreedDeliveryDate: '2026-11-18' });
-      add({ status: 'FINISHED', delayedAt });
+      add({ status: 'FINISHED', delayedAt, frozenAt: delayedAt, agreedDeliveryDate: '2026-11-17' });
       add({ status: 'PENDING_CONSTRUCTION' });
-      add({ status: 'INVOICED', delayedAt });
+      add({ status: 'INVOICED', delayedAt, frozenAt: delayedAt });
     });
 
     it('con `delayed=true` deja las marcadas que están en un estado abierto', async () => {
@@ -73,6 +73,12 @@ describe('ListWorkOrders', () => {
 
       expect(result.items[0]).toMatchObject({ delayed: true, delayedAt, delayDays: 2 });
     });
+
+    it('en una finalizada informa los días hasta el corte, no hasta hoy', async () => {
+      const result = await useCase.execute({ status: 'FINISHED' });
+
+      expect(result.items[0]).toMatchObject({ delayed: true, delayDays: 2 });
+    });
   });
 
   it('cuenta los indicadores por estado sobre todas las órdenes, sin los filtros', async () => {
@@ -87,7 +93,7 @@ describe('ListWorkOrders', () => {
     expect(result.total).toBe(1);
   });
 
-  describe('indicador de demoradas', () => {
+  describe('demoradas en los cuatro estados abiertos', () => {
     const delayedAt = new Date('2026-11-19T03:05:00.000Z');
 
     beforeEach(() => {
@@ -95,8 +101,12 @@ describe('ListWorkOrders', () => {
       add({ status: 'MATERIAL_ORDERED', delayedAt });
       add({ status: 'PENDING_CONSTRUCTION', delayedAt });
       add({ status: 'IN_CONSTRUCTION', delayedAt });
-      add({ status: 'FINISHED', delayedAt });
+      add({ status: 'FINISHED', delayedAt, frozenAt: delayedAt });
       add({ status: 'IN_CONSTRUCTION' });
+    });
+
+    it('las lista todas con `delayed=true`', async () => {
+      await expect(ids({ delayed: true })).resolves.toEqual([4, 3, 2, 1]);
     });
 
     it('cuenta las marcadas en los cuatro estados abiertos, no las finalizadas ni las sin marca', async () => {

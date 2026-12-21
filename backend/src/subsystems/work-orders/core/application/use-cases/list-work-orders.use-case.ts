@@ -20,8 +20,7 @@ export type WorkOrderListItem = Omit<QuotedItemSummary, 'itemId'> & {
   status: WorkOrderStatusCode;
   delayed: boolean;
   delayedAt: Date | null;
-  /** `null` cuando todavía no está definido qué informar (ver `WorkOrder.delayDays`). */
-  delayDays: number | null;
+  delayDays: number;
   agreedDeliveryDate: string;
   createdAt: Date;
 };
@@ -75,6 +74,7 @@ export class ListWorkOrders {
     const summaries = await this.quotedItems.summaries(orders.map((order) => order.getQuoteItemId()));
     const byItem = new Map(summaries.map((summary) => [summary.itemId, summary]));
     const today = this.clock.today();
+    const dateOf = (instant: Date): string => this.clock.dateOf(instant);
 
     return orders.map((order) => {
       const { itemId: _itemId, ...item } = byItem.get(order.getQuoteItemId())!;
@@ -84,7 +84,7 @@ export class ListWorkOrders {
         status: order.getStatus().code,
         delayed: order.isDelayed(),
         delayedAt: order.getDelayedAt(),
-        delayDays: order.delayDays(today),
+        delayDays: order.delayDays(today, dateOf),
         agreedDeliveryDate: order.getAgreedDeliveryDate(),
         createdAt: order.getCreatedAt(),
       };

@@ -99,6 +99,108 @@ type LargeListCase = {
   pages: OrderKey[][];
 };
 
+/** Ids de las órdenes y los cambios que cada prueba de la fecha de corte crea y borra. */
+const CUT_ID = BASE_ID + 500;
+
+type CutChange = {
+  id: number;
+  from: WorkOrderStatusInput;
+  to: WorkOrderStatusInput;
+  at: Date;
+};
+
+type CutOrder = {
+  status: WorkOrderStatusName;
+  delayedAt?: Date;
+  /** En el orden en que se insertan. */
+  changes: CutChange[];
+};
+
+type CutCase = CutOrder & { scenario: string; frozenAt: Date | null };
+
+const FINISHED_AT = new Date('2026-12-23T14:00:00.000Z');
+const CLOSED_AT = new Date('2026-12-28T14:00:00.000Z');
+
+const CUT_CASES: CutCase[] = [
+  {
+    scenario: 'entregada después de finalizar: vale la entrada en FINISHED',
+    status: 'DELIVERED',
+    delayedAt: DELAYED_AT,
+    changes: [
+      { id: CUT_ID + 1, from: 'IN_CONSTRUCTION', to: 'FINISHED', at: FINISHED_AT },
+      { id: CUT_ID + 2, from: 'FINISHED', to: 'DELIVERED', at: CLOSED_AT },
+    ],
+    frozenAt: FINISHED_AT,
+  },
+  {
+    scenario: 'histórica facturada y sin marca: vale la entrada en FINISHED',
+    status: 'INVOICED',
+    changes: [
+      { id: CUT_ID + 1, from: 'IN_CONSTRUCTION', to: 'FINISHED', at: new Date('2024-03-04T14:00:00.000Z') },
+      { id: CUT_ID + 2, from: 'FINISHED', to: 'DELIVERED', at: new Date('2024-03-11T14:00:00.000Z') },
+      { id: CUT_ID + 3, from: 'DELIVERED', to: 'INVOICED', at: new Date('2024-03-18T14:00:00.000Z') },
+    ],
+    frozenAt: new Date('2024-03-04T14:00:00.000Z'),
+  },
+  {
+    scenario: 'cancelada: vale la cancelación',
+    status: 'CANCELLED',
+    changes: [{ id: CUT_ID + 1, from: 'PENDING_CONSTRUCTION', to: 'CANCELLED', at: CLOSED_AT }],
+    frozenAt: CLOSED_AT,
+  },
+  {
+    scenario: 'dos cambios de corte: vale el primero por fecha, aunque su id sea mayor',
+    status: 'CANCELLED',
+    changes: [
+      { id: CUT_ID + 1, from: 'FINISHED', to: 'CANCELLED', at: CLOSED_AT },
+      { id: CUT_ID + 2, from: 'IN_CONSTRUCTION', to: 'FINISHED', at: FINISHED_AT },
+    ],
+    frozenAt: FINISHED_AT,
+  },
+  {
+    scenario: 'dos cambios de corte al mismo instante, con el id mayor insertado primero',
+    status: 'CANCELLED',
+    changes: [
+      { id: CUT_ID + 2, from: 'FINISHED', to: 'CANCELLED', at: FINISHED_AT },
+      { id: CUT_ID + 1, from: 'IN_CONSTRUCTION', to: 'FINISHED', at: FINISHED_AT },
+    ],
+    frozenAt: FINISHED_AT,
+  },
+  {
+    scenario: 'con un corte en el historial y estado actual abierto, sin marca',
+    status: 'IN_CONSTRUCTION',
+    changes: [{ id: CUT_ID + 1, from: 'IN_CONSTRUCTION', to: 'FINISHED', at: FINISHED_AT }],
+    frozenAt: FINISHED_AT,
+  },
+  {
+    scenario: 'abierta y marcada, sin cambios de corte',
+    status: 'IN_CONSTRUCTION',
+    delayedAt: DELAYED_AT,
+    changes: [{ id: CUT_ID + 1, from: 'PENDING_CONSTRUCTION', to: 'IN_CONSTRUCTION', at: FINISHED_AT }],
+    frozenAt: null,
+  },
+  {
+    scenario: 'histórica cerrada y marcada, sin historial',
+    status: 'FINISHED',
+    delayedAt: DELAYED_AT,
+    changes: [],
+    frozenAt: null,
+  },
+  {
+    scenario: 'histórica cerrada con historial incompleto: salir de FINISHED no es un corte',
+    status: 'DELIVERED',
+    delayedAt: DELAYED_AT,
+    changes: [{ id: CUT_ID + 1, from: 'FINISHED', to: 'DELIVERED', at: CLOSED_AT }],
+    frozenAt: null,
+  },
+  {
+    scenario: 'destino FINISHED de otro alcance: no es un corte',
+    status: 'DELIVERED',
+    changes: [{ id: CUT_ID + 1, from: 'IN_CONSTRUCTION', to: QUOTE_FINISHED, at: FINISHED_AT }],
+    frozenAt: null,
+  },
+];
+
 const idsOf = (keys: OrderKey[]) => keys.map((key) => ORDERS[key].id);
 const orderIds = (orders: { getId(): number }[]) => orders.map((order) => order.getId());
 
@@ -124,6 +226,38 @@ describe('PrismaWorkOrderRepository', () => {
   const anomalousItemIds: number[] = [];
 
   const ownItemIds = () => [...Object.values(itemIds), ...anomalousItemIds];
+  /** Crea otra orden de la misma cotización y devuelve el id de su ítem. */
+  let createOrder: (seed: OrderSeed) => Promise<number>;
+
+  /** Crea órdenes con su historial para una sola prueba y las borra al terminar: no alteran las demás. */
+  async function withCutOrders(
+    orders: CutOrder[],
+    run: (created: { id: number; itemId: number }[]) => Promise<void>,
+  ): Promise<void> {
+    const ids = orders.map((_order, index) => CUT_ID + index);
+    try {
+      const created: { id: number; itemId: number }[] = [];
+      for (const [index, { status, delayedAt, changes }] of orders.entries()) {
+        const id = ids[index];
+        const itemId = await createOrder({ id, status, delayedAt, createdAt: day(12) });
+        for (const change of changes) {
+          await createWorkOrderStatusChange({
+            // Los ids de cambio se repiten entre órdenes: cada una usa su propia centena.
+            id: change.id + index * 100,
+            workOrderId: id,
+            from: change.from,
+            to: change.to,
+            changedAt: change.at,
+          });
+        }
+        created.push({ id, itemId });
+      }
+      await run(created);
+    } finally {
+      await getPrisma().workOrderStatusChange.deleteMany({ where: { workOrderId: { in: ids } } });
+      await getPrisma().workOrder.deleteMany({ where: { id: { in: ids } } });
+    }
+  }
 
   /** Inserta los estados que no trae el seed y recuerda cuáles no existían, para borrar solo esos. */
   async function insertStatuses(): Promise<void> {
@@ -158,7 +292,7 @@ describe('PrismaWorkOrderRepository', () => {
     const itemRefs = await createItemRefs();
     refs = itemRefs;
 
-    const createOrder = async (seed: OrderSeed) => {
+    createOrder = async (seed: OrderSeed) => {
       const item = await createQuoteItem({ quoteId: quote.id, partId: part.id, refs: itemRefs });
       await createWorkOrder({ ...seed, quoteItemId: item.id, agreedDeliveryDate: DELIVERY_DATE });
       return item.id;
@@ -518,7 +652,7 @@ describe('PrismaWorkOrderRepository', () => {
     );
   });
 
-  describe('history', () => {
+  describe('history y fecha de corte', () => {
     it('devuelve los cambios de la orden por fecha y, a igual fecha, por id', async () => {
       const history = await repository.history(ORDERS.construction.id);
 
@@ -549,6 +683,52 @@ describe('PrismaWorkOrderRepository', () => {
       ['origen de otro alcance', 'finished'],
     ])('falla si un cambio tiene un estado de %s', async (_case, key) => {
       await expect(repository.history(ORDERS[key].id)).rejects.toThrow();
+    });
+
+    it.each(CUT_CASES)('findById y search informan la misma fecha de corte: $scenario', async (cut) => {
+      await withCutOrders([cut], async ([{ id, itemId }]) => {
+        const found = await repository.findById(id);
+        const result = await repository.search({ statuses: ALL_STATUSES, quoteItemIds: [itemId] }, 'asc', {
+          page: 1,
+          limit: 100,
+        });
+
+        expect(found!.getFrozenAt()).toEqual(cut.frozenAt);
+        expect(orderIds(result.orders)).toEqual([id]);
+        expect(result.orders[0].getFrozenAt()).toEqual(cut.frozenAt);
+      });
+    });
+
+    it('search asigna a cada orden de la página su propia fecha de corte', async () => {
+      const orders: CutOrder[] = [
+        {
+          status: 'DELIVERED',
+          changes: [{ id: CUT_ID + 1, from: 'IN_CONSTRUCTION', to: 'FINISHED', at: FINISHED_AT }],
+        },
+        {
+          status: 'CANCELLED',
+          changes: [{ id: CUT_ID + 1, from: 'IN_CONSTRUCTION', to: 'CANCELLED', at: CLOSED_AT }],
+        },
+        { status: 'FINISHED', changes: [] },
+      ];
+
+      await withCutOrders(orders, async (created) => {
+        const quoteItemIds = [...created.map(({ itemId }) => itemId), itemIds.construction];
+
+        const result = await repository.search({ statuses: ALL_STATUSES, quoteItemIds }, 'asc', {
+          page: 1,
+          limit: 100,
+        });
+
+        expect(new Map(result.orders.map((order) => [order.getId(), order.getFrozenAt()]))).toEqual(
+          new Map([
+            [created[0].id, FINISHED_AT],
+            [created[1].id, CLOSED_AT],
+            [created[2].id, null],
+            [ORDERS.construction.id, null],
+          ]),
+        );
+      });
     });
   });
 });

@@ -23,6 +23,7 @@ export class InMemoryWorkOrderRepository extends WorkOrderRepository {
       status: 'PENDING_CONSTRUCTION',
       agreedDeliveryDate: '2026-12-28',
       delayedAt: null,
+      frozenAt: null,
       createdAt: new Date('2026-12-14T13:20:00.000Z'),
       ...overrides,
     };

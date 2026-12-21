@@ -10,6 +10,7 @@ const row = (overrides: Partial<WorkOrderRow> = {}): WorkOrderRow => ({
   agreedDeliveryDate: new Date('2026-12-21T00:00:00.000Z'),
   delayedAt: new Date('2026-12-22T03:05:00.000Z'),
   createdAt: new Date('2026-12-14T13:20:00.000Z'),
+  statusChanges: [],
   ...overrides,
 });
 
@@ -40,6 +41,13 @@ describe('WorkOrderPrismaMapper', () => {
 
   it('deja sin marca de demora una orden que no la tiene', () => {
     expect(WorkOrderPrismaMapper.toDomain(row({ delayedAt: null })).isDelayed()).toBe(false);
+  });
+
+  it('toma como fecha de corte la del cambio que trae la consulta, o ninguna', () => {
+    const changedAt = new Date('2026-12-23T15:00:00.000Z');
+
+    expect(WorkOrderPrismaMapper.toDomain(row({ statusChanges: [{ changedAt }] })).getFrozenAt()).toEqual(changedAt);
+    expect(WorkOrderPrismaMapper.toDomain(row()).getFrozenAt()).toBeNull();
   });
 
   it('convierte el alta del historial, sin estado anterior', () => {

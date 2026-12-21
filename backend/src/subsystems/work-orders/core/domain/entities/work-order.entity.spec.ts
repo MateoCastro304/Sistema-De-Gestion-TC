@@ -11,6 +11,7 @@ const aWorkOrder = (overrides: Partial<WorkOrderSnapshot> = {}): WorkOrder =>
     status: 'IN_CONSTRUCTION',
     agreedDeliveryDate: '2026-12-21',
     delayedAt: null,
+    frozenAt: null,
     createdAt: new Date('2026-12-14T13:20:00.000Z'),
     ...overrides,
   });
@@ -38,22 +39,42 @@ describe('WorkOrder', () => {
   });
 
   describe('delayDays', () => {
-    it('cuenta los días corridos desde la entrega pactada y conserva el estado', () => {
-      const workOrder = aWorkOrder({ delayedAt: MARKED_AT });
+    const dateOf = (instant: Date): string => instant.toISOString().slice(0, 10);
+    const LATER = '2027-01-10';
+    const FROZEN_AT = new Date('2026-12-23T15:00:00.000Z');
 
-      expect(workOrder.delayDays(TODAY)).toBe(2);
-      expect(workOrder.getStatus().code).toBe('IN_CONSTRUCTION');
+    it.each(OPEN)('cuenta los días corridos hasta hoy en %s y conserva el estado', (status) => {
+      const workOrder = aWorkOrder({ status, delayedAt: MARKED_AT });
+
+      expect(workOrder.delayDays(TODAY, dateOf)).toBe(2);
+      expect(workOrder.getStatus().code).toBe(status);
+    });
+
+    it.each(NOT_OPEN)('en %s deja de contar en la fecha del corte', (status) => {
+      const workOrder = aWorkOrder({ status, delayedAt: MARKED_AT, frozenAt: FROZEN_AT });
+
+      expect(workOrder.delayDays(LATER, dateOf)).toBe(2);
     });
 
     it('es 0 sin la marca cuando la entrega es hoy', () => {
-      expect(aWorkOrder({ agreedDeliveryDate: TODAY }).delayDays(TODAY)).toBe(0);
+      expect(aWorkOrder({ agreedDeliveryDate: TODAY }).delayDays(TODAY, dateOf)).toBe(0);
     });
 
     it('no la considera demorada sin la marca, aunque la entrega ya haya pasado', () => {
       const workOrder = aWorkOrder();
 
       expect(workOrder.isDelayed()).toBe(false);
-      expect(workOrder.delayDays(TODAY)).toBe(0);
+      expect(workOrder.delayDays(TODAY, dateOf)).toBe(0);
+    });
+
+    it('es 0 en una orden cerrada sin la marca, aunque no tenga el cambio en el historial', () => {
+      expect(aWorkOrder({ status: 'CANCELLED' }).delayDays(LATER, dateOf)).toBe(0);
+    });
+
+    it('falla si está cerrada con la marca y el historial no dice cuándo se cerró', () => {
+      const workOrder = aWorkOrder({ status: 'DELIVERED', delayedAt: MARKED_AT });
+
+      expect(() => workOrder.delayDays(LATER, dateOf)).toThrow('historial');
     });
   });
 });

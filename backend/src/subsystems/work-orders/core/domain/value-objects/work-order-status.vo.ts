@@ -29,6 +29,9 @@ export class WorkOrderStatus {
     'IN_CONSTRUCTION',
   ];
 
+  /** Al entrar en uno de estos, los días de atraso dejan de contar (D-8a). */
+  private static readonly FREEZING: readonly WorkOrderStatusCode[] = ['FINISHED', 'CANCELLED'];
+
   /** Los que la consulta no muestra si no se filtra por ellos (CU-19). */
   private static readonly HIDDEN_BY_DEFAULT: readonly WorkOrderStatusCode[] = ['INVOICED', 'CANCELLED'];
 
@@ -40,6 +43,10 @@ export class WorkOrderStatus {
 
   static openCodes(): WorkOrderStatusCode[] {
     return [...WorkOrderStatus.OPEN];
+  }
+
+  static freezingCodes(): WorkOrderStatusCode[] {
+    return [...WorkOrderStatus.FREEZING];
   }
 
   static visibleByDefaultCodes(): WorkOrderStatusCode[] {

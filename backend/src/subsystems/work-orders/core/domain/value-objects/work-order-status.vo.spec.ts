@@ -10,6 +10,10 @@ describe('WorkOrderStatus', () => {
     ]);
   });
 
+  it('congela los días de atraso al finalizar o al cancelar', () => {
+    expect(WorkOrderStatus.freezingCodes()).toEqual(['FINISHED', 'CANCELLED']);
+  });
+
   it('entrega como visibles por defecto todos menos facturada y cancelada', () => {
     expect(WorkOrderStatus.visibleByDefaultCodes()).toEqual([
       'PENDING_MATERIAL_PURCHASE',

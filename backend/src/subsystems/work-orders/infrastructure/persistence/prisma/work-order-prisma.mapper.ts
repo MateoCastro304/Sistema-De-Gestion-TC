@@ -1,12 +1,21 @@
 import { Prisma } from '../../../../../generated/prisma/client';
 import { WorkOrder } from '../../../core/domain/entities/work-order.entity';
 import { WorkOrderStatusChange } from '../../../core/domain/value-objects/work-order-status-change.vo';
-import type { WorkOrderStatusCode } from '../../../core/domain/value-objects/work-order-status.vo';
+import { WorkOrderStatus, WorkOrderStatusCode } from '../../../core/domain/value-objects/work-order-status.vo';
 
 /** Alcance de `status` que pertenece a las órdenes de trabajo (ADR-016). */
 export const WORK_ORDER_STATUS_SCOPE = 'WORK_ORDER';
 
-export const WORK_ORDER_INCLUDE = { status: true } satisfies Prisma.WorkOrderInclude;
+/** Con la orden viene su fecha de corte: el primer cambio a un estado que congela el atraso; a igual fecha, por id. */
+export const WORK_ORDER_INCLUDE = {
+  status: true,
+  statusChanges: {
+    where: { toStatus: { scope: WORK_ORDER_STATUS_SCOPE, name: { in: WorkOrderStatus.freezingCodes() } } },
+    orderBy: [{ changedAt: 'asc' }, { id: 'asc' }],
+    take: 1,
+    select: { changedAt: true },
+  },
+} satisfies Prisma.WorkOrderInclude;
 export const STATUS_CHANGE_INCLUDE = {
   fromStatus: true,
   toStatus: true,
@@ -39,6 +48,7 @@ export class WorkOrderPrismaMapper {
       status: WorkOrderPrismaMapper.statusCode(row.status),
       agreedDeliveryDate: row.agreedDeliveryDate.toISOString().slice(0, 10),
       delayedAt: row.delayedAt,
+      frozenAt: row.statusChanges[0]?.changedAt ?? null,
       createdAt: row.createdAt,
     });
   }

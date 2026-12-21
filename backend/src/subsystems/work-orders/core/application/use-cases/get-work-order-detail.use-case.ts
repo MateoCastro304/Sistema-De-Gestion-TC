@@ -47,7 +47,7 @@ export class GetWorkOrderDetail {
       status: order.getStatus().code,
       delayed: order.isDelayed(),
       delayedAt: order.getDelayedAt(),
-      delayDays: order.delayDays(this.clock.today()),
+      delayDays: order.delayDays(this.clock.today(), (instant) => this.clock.dateOf(instant)),
       agreedDeliveryDate: order.getAgreedDeliveryDate(),
       createdAt: order.getCreatedAt(),
       // El motivo de la cancelación vive en el historial: la orden no lo guarda aparte.

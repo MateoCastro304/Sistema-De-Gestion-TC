@@ -76,6 +76,31 @@ describe('GetWorkOrderDetail', () => {
     await expect(useCase.execute(53)).resolves.toMatchObject({ cancellationReason: 'La pidió el cliente' });
   });
 
+  it('cuenta hasta hoy los días de atraso de una orden demorada en un estado abierto', async () => {
+    orders.add({
+      id: 53,
+      quoteItemId: 42,
+      delayedAt: new Date('2026-11-18T03:05:00.000Z'),
+      agreedDeliveryDate: '2026-11-17',
+    });
+
+    await expect(useCase.execute(53)).resolves.toMatchObject({ delayed: true, delayDays: 3 });
+  });
+
+  it('en una finalizada cuenta hasta el día del corte en la zona del negocio', async () => {
+    orders.add({
+      id: 53,
+      quoteItemId: 42,
+      status: 'FINISHED',
+      delayedAt: new Date('2026-11-17T03:05:00.000Z'),
+      agreedDeliveryDate: '2026-11-16',
+      // Las 22:30 del 18 en Córdoba: en UTC ya es 19.
+      frozenAt: new Date('2026-11-19T01:30:00.000Z'),
+    });
+
+    await expect(useCase.execute(53)).resolves.toMatchObject({ delayed: true, delayDays: 2 });
+  });
+
   it('rechaza una orden que no existe', async () => {
     await expect(useCase.execute(99)).rejects.toThrow(WorkOrderNotFound);
   });

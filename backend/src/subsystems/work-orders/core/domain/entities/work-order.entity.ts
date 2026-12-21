@@ -8,6 +8,8 @@ export type WorkOrderSnapshot = {
   agreedDeliveryDate: string;
   /** Cuándo la marcó el control diario (CU-29); `null` si no está marcada. */
   delayedAt: Date | null;
+  /** El primer cambio a `FINISHED` o `CANCELLED` del historial; `null` si no hay. */
+  frozenAt: Date | null;
   createdAt: Date;
 };
 
@@ -58,17 +60,31 @@ export class WorkOrder {
     return this.isDelayed() && this.getStatus().isOpen();
   }
 
+  /** Cuándo se finalizó o canceló, según el historial; `null` si nunca pasó por ninguno de los dos. */
+  getFrozenAt(): Date | null {
+    return this.fields.frozenAt;
+  }
+
   /**
-   * Días corridos desde la entrega pactada hasta `today` (`YYYY-MM-DD`); `0` sin la marca. `null` si tiene la marca
-   * y ya no está en un estado abierto: qué se informa en ese caso está pendiente de definición del Product Owner.
+   * Días corridos desde la entrega pactada; `0` sin la marca. En un estado abierto se cuentan hasta `today`
+   * (`YYYY-MM-DD`); después quedan congelados en el día en que se finalizó o canceló, que `dateOf` resuelve en la
+   * zona del negocio (D-8a).
    */
-  delayDays(today: string): number | null {
+  delayDays(today: string, dateOf: (instant: Date) => string): number {
     if (!this.isDelayed()) {
       return 0;
     }
-    if (!this.getStatus().isOpen()) {
-      return null;
+    const until = this.getStatus().isOpen() ? today : dateOf(this.freezingInstant());
+    return (Date.parse(until) - Date.parse(this.fields.agreedDeliveryDate)) / WorkOrder.DAY_MS;
+  }
+
+  /** Una orden cerrada sin ese cambio en el historial tiene datos inconsistentes: se falla en lugar de inventar. */
+  private freezingInstant(): Date {
+    if (this.fields.frozenAt === null) {
+      throw new Error(
+        `La orden de trabajo ${this.fields.id} está cerrada y demorada, pero su historial no tiene cuándo se finalizó o canceló`,
+      );
     }
-    return (Date.parse(today) - Date.parse(this.fields.agreedDeliveryDate)) / WorkOrder.DAY_MS;
+    return this.fields.frozenAt;
   }
 }
