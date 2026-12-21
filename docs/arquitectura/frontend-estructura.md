@@ -68,9 +68,9 @@ frontend/
 Las carpetas vacías se mantienen con un `.gitkeep` para que la estructura exista desde el principio. Estado actual:
 
 - **Con pantallas, mocks y tests:** `auth` y todos los de `catalogs/` (`panels`, `categories`, `customers`, `suppliers`, `employees`, `users`, `process-types` y `materials`).
-- **Con las primeras pantallas:** `quotations` (CU-14 Registrar cotización: "Cotizar" y la carga del borrador; CU-14.1 Registrar ítem de cotización: el alta, la modificación y la baja de ítems; CU-14.3 Aplicar condiciones comerciales; ver [su README](../../frontend/src/features/quotations/README.md)) y `requests` (por ahora solo la consulta de una solicitud, `GET /quotation-requests/{id}`, que usa la cotización; las pantallas son de HU-13).
+- **Con las primeras pantallas:** `quotations` (CU-14 Registrar cotización: "Cotizar" y la carga del borrador; CU-14.1 Registrar ítem de cotización: el alta, la modificación y la baja de ítems; CU-14.3 Aplicar condiciones comerciales; ver [su README](../../frontend/src/features/quotations/README.md)).
 - **Sin pantallas propias:** `parts`, con las búsquedas de piezas (por número de plano y sin plano) que usa la carga del ítem de cotización (CU-14.1). El historial de una pieza (CU-16) es de otra historia. Y `files` (DTC-245): la miniatura de un archivo, la ventana "Ver en grande" con los visores de PDF (pdf.js), 3D (three.js) e imagen, "Descargar original" e "Imprimir"; la usan "Plano del ítem" y la documentación de la solicitud en la cotización ([su README](../../frontend/src/features/files/README.md)).
-- **Solicitudes (`requests`):** el listado y el alta con su documentación (CU-13), y la consulta de una solicitud que usa la cotización.
+- **Solicitudes (`requests`):** el listado y el alta con su documentación (CU-13), y el detalle de una solicitud (CU-67), cuya consulta también usa la cotización.
 - **Órdenes de trabajo (`work-orders`):** la consulta (CU-19): el listado con los indicadores del taller y el detalle de solo lectura, sin importes; las acciones de cada estado se muestran como "A futuro" ([su README](../../frontend/src/features/work-orders/README.md)).
 - **Solo el esqueleto:** `reports`.
 
@@ -151,6 +151,7 @@ Para sumar un catálogo nuevo a un panel, alcanza con agregar una entrada en `it
 | `/catalogos/proveedores`               | `SuppliersPage`, `nuevo`, `:id` |
 | `/catalogos/materiales`                | `MaterialsPage` (el alta es una ventana del listado, sin ruta propia) |
 | `/catalogos/tipos-de-proceso`          | `ProcessTypesPage`, `nuevo`, `:id` |
+| `/solicitudes`                         | `QuotationRequestsPage`, `nueva`, `:id` (detalle, CU-67) |
 | `/cotizar`                             | `:requestId` → `NewQuotationPage` (datos generales de una cotización nueva), `borrador/:id` → `QuotationDraftPage` (carga del borrador), `borrador/:id/condiciones` → `CommercialConditionsPage` (condiciones comerciales; se entra con "Cargar/Editar condiciones" del borrador), `borrador/:id/items/nuevo` y `borrador/:id/items/:itemId` → `ItemPage` (alta y modificación de un ítem; se entra con "+ Agregar ítem" y con el lápiz de la fila). Solo `EC`. Sin entrada en el menú: se llega desde la solicitud (HU-13) y desde el detalle de la cotización (HU-15) |
 | `/cotizaciones/:id/orden-de-compra`   | `PurchaseOrderPage` (registrar la orden de compra, CU-23). Solo `ERP` (módulo `purchaseOrders`). Al terminar vuelve al detalle `/cotizaciones/:id`, que es de HU-15; su miga de pan es la de la cotización (Cotizaciones / Cotizaciones / "COT-x · Orden de compra") |
 | `/ordenes-de-trabajo`                  | `WorkOrdersPage` (listado, CU-19), `:id` → `WorkOrderDetailPage`. `JT` y `ERP` (módulo `workOrders`). En el menú, grupo "Taller"; miga de pan Taller / Órdenes de trabajo y, en el detalle, Órdenes de trabajo / "OT-0001" |

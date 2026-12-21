@@ -1097,7 +1097,8 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 /* Detalle en dos columnas: los datos a la izquierda y la tarjeta de
    registro a la derecha. Abajo de 768px se apilan. */
 .detail-layout { display: grid; grid-template-columns: 2fr 1fr; gap: var(--rp-gap); align-items: start; }
-.detail-main, .detail-aside { display: flex; flex-direction: column; gap: var(--rp-gap); }
+/* min-width: una tabla ancha se desplaza dentro de su tarjeta y no ensancha el detalle en celular. */
+.detail-main, .detail-aside { display: flex; flex-direction: column; gap: var(--rp-gap); min-width: 0; }
 /* Las tarjetas del detalle son un poco más compactas que las del alta:
    28px de aire y título de 19px, como en el prototipo. */
 .detail-main .card, .detail-aside .card { padding: 28px; gap: 22px; }
@@ -2010,6 +2011,26 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .request-docs--dark .request-docs__processing { color: #d4d9e4; }
 .card--dark .request-docs__empty { font-size: 14px; color: #d4d9e4; }
 
+/* Detalle de la solicitud (CU-67): la documentación en grupos y el historial. */
+.request-docs-groups { display: flex; flex-direction: column; gap: 18px; }
+.request-docs-group { display: flex; flex-direction: column; gap: 8px; }
+.history-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.history-list__item { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 16px; padding: 12px 0; border-top: 1px solid var(--rp-linea); font-size: 14px; color: var(--rp-texto); }
+.history-list__item:first-child { border-top: 0; padding-top: 0; }
+.history-list__when { font-weight: 600; color: var(--rp-texto-sec); }
+.history-list__what strong { color: var(--rp-navy); }
+.history-list__note { grid-column: 2; font-size: 13.5px; color: var(--rp-texto-sec); }
+@media (max-width: 760px) {
+  .history-list__item { grid-template-columns: minmax(0, 1fr); }
+  .history-list__note { grid-column: 1; }
+}
+
+/* Listado de solicitudes: los adjuntos de cada grupo, solo en la ficha de celular. */
+.request-attachments { display: none; }
+@media (max-width: 1080px) {
+  .request-attachments { display: inline; }
+}
+
 /* Fila de un ítem. */
 .quotation-item { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .quotation-item__number { font-size: 15px; font-weight: 800; color: var(--rp-azul); }
@@ -2510,14 +2531,6 @@ button.item-types__type { font-family: inherit; cursor: pointer; }
 .stat-card__label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--rp-texto-sec); }
 .stat-card--alerta .stat-card__value { color: var(--rp-peligro); }
 @media (max-width: 900px) { .stat-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .stat-card { padding: 14px 16px; } .stat-card__value { font-size: 28px; } }
-/* Historial de estados del detalle. */
-.history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.history-list__item { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 16px; padding: 12px 0; border-top: 1px solid var(--rp-linea); font-size: 14px; color: var(--rp-texto); }
-.history-list__item:first-child { border-top: 0; padding-top: 0; }
-.history-list__when { font-weight: 600; color: var(--rp-texto-sec); }
-.history-list__what strong { color: var(--rp-navy); }
-.history-list__note { grid-column: 2; font-size: 13.5px; color: var(--rp-texto-sec); }
-@media (max-width: 900px) { .history-list__item { grid-template-columns: minmax(0, 1fr); } .history-list__note { grid-column: 1; } }
 /* Etiqueta de estado (prototipo, Sprint 4): cada tono con su color. */
 .status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: var(--rp-r-etiqueta); font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: var(--rp-navy); background: var(--rp-suave); }
 .status-badge--ambar { color: #7a5a12; background: #fbf1d9; }
