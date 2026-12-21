@@ -36,6 +36,7 @@ import {
   PurchaseOrderPage,
   QuotationDraftPage,
 } from '@/features/quotations'
+import { WorkOrdersPage, WorkOrderDetailPage } from '@/features/work-orders'
 
 export const router = createBrowserRouter([
   // Ingreso (CU-53): fuera del layout, sin menú.
@@ -161,6 +162,14 @@ export const router = createBrowserRouter([
                     // terminar, es de HU-15: hasta entonces responde "no existe".
                     path: '/cotizaciones/:id/orden-de-compra',
                     element: <PurchaseOrderPage />,
+                  },
+                  {
+                    // Órdenes de trabajo (CU-19, DTC-7): listado y detalle. JT y ERP (módulo `workOrders`).
+                    path: '/ordenes-de-trabajo',
+                    children: [
+                      { index: true, element: <WorkOrdersPage /> },
+                      { path: ':id', element: <WorkOrderDetailPage /> },
+                    ],
                   },
                   // Cualquier otra URL.
                   { path: '*', element: <NotFoundPage /> },

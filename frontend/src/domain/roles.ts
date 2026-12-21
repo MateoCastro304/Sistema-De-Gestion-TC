@@ -51,8 +51,7 @@ export const ROL_DESCRIPTION: Record<Rol, string> = {
  * Matriz de permisos del contrato ("Matriz por recurso", §4): qué roles
  * operan cada módulo, para leer y para escribir. Alcanza con tener uno. El
  * Encargado de Cotización hereda los permisos del Administrativo Técnico
- * (D-12); el Jefe de Taller y el Encargado de Reportes todavía no tienen
- * ningún módulo.
+ * (D-12); el Encargado de Reportes todavía no tiene ningún módulo.
  */
 export const MODULE_ROLES = {
   // Sprint 1
@@ -75,6 +74,11 @@ export const MODULE_ROLES = {
   // Sprint 4: la orden de compra la registra solo el ERP (contrato vigente, §3.16).
   /** Registrar la orden de compra de una cotización y subir su documento. */
   purchaseOrders: ['ERP'],
+  /**
+   * Consultar las órdenes de trabajo (CU-19): el Jefe de Taller y el Encargado
+   * de Recepción, solo lectura (contrato vigente, §3.17 y D-114).
+   */
+  workOrders: ['JT', 'ERP'],
 } as const satisfies Record<string, readonly Rol[]>;
 
 export type AppModule = keyof typeof MODULE_ROLES;

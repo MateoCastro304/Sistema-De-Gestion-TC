@@ -111,6 +111,8 @@ frontend/
         └── purchase-order/purchase-order.e2e.spec.ts # Sprint 4: registrar orden de compra
     └── files/
         └── previews/previews.e2e.spec.ts          # Sprint 3: miniaturas, visores, descarga e impresión (DTC-245)
+    └── work-orders/
+        └── work-orders/work-orders.e2e.spec.ts    # Sprint 4: consultar órdenes de trabajo
 ```
 
 ## Convenciones
@@ -215,6 +217,7 @@ y cada feature se dio por terminada al llevar su archivo a verde.
 | ------------ | --------------------------------------------- | ------------ | --------- |
 | Consultar solicitudes | `requests/quotation-requests/quotation-requests.e2e.spec.ts` (los `[DTC-252]`) | CU-67 (DTC-252) | 33 tests. Listado ordenado por fecha, búsqueda por cliente, fábrica, pedido y descripción, sin resultados, paginación y sin solicitudes (ERP y EC); "Sólo las asignadas a mí" (arranca marcada con asignadas, sin asignadas, "Ver todas"); "Ofertas vencidas" solo para el EC; detalle (datos, cliente, "Ver encargado" solo ERP, documentación con visor y descarga, cotizaciones con precio y vencimiento, sin pedido ni archivos ni cotizaciones, historial en orden, inexistente e id inválido); acciones por estado y rol (Concretada, Desestimada, "Cotizar"/"Nueva cotización", "Desestimar" y "Modificar" deshabilitados) y acceso denegado al JT. Escenarios sin test, en `.claude/plans/HU-67/tests-front.md` |
 | Orden de compra | `quotations/purchase-order/purchase-order.e2e.spec.ts` | CU-23 (DTC-10) | 36 tests. Orden formal (número y documento obligatorios) e informal (referencia `OCI-`, documento opcional), fecha propuesta y fuera de rango, todos o algunos ítems (Adjudicada / Parcialmente adjudicada), ninguno tildado, precio pactado ajustado con observaciones obligatorias, conjunto con sus componentes, entrega pactada en días hábiles que cambia con la fecha, total del resumen, topes de 60 y 1000 caracteres, documento con formato o tamaño no admitidos conservando lo cargado, confirmación y aviso con las OT creadas, cotización que vence hoy, ya vencida (diálogo "Entendido") y que no está en Cotizado, falla de la API sin perder lo cargado, cancelar con y sin cambios, y acceso denegado (un test por rol sin `ERP`). Las fechas son relativas a hoy: el reloj no se fija. Escenarios sin test, en `.claude/plans/HU-23/tests-front.md` |
+| Órdenes de trabajo | `work-orders/work-orders/work-orders.e2e.spec.ts` | CU-19 (DTC-7) | 31 tests. Listado por defecto (sin Facturado ni Cancelado, de la más reciente a la más antigua) y sus columnas, filtro por estado (En construcción, Facturado, Cancelado, "Demoradas" y las opciones del filtro), búsqueda parcial sin mayúsculas ni acentos, combinada con el estado, sin resultados con "Limpiar filtros", "Más antiguas primero", la marca "Demorada · N días de atraso" que conserva el estado y el aviso del detalle con el estado real, una Finalizada entregada tarde que no se ve demorada, los cuatro indicadores (no cambian al filtrar), el detalle (datos, hoja de ruta, plano y archivos, historial), las acciones "A futuro" con su aviso, sin importes en la pantalla ni en las respuestas, OT inexistente, el JT entra desde el menú y es su inicio, el ERP también la consulta y acceso denegado (lista y detalle, un test por rol sin acceso). Las fechas son relativas a hoy. Con varios workers algunos pueden pasar el tiempo de carga: correr con `--workers 1`. Escenarios sin test, en `.claude/plans/HU-19/tests-front.md` |
 
 - Cada test que falla se reintenta una vez, también fuera de CI (`retries: 1` en
   `playwright.config.ts`): Chrome corta los pedidos en curso cuando Windows avisa
@@ -247,6 +250,7 @@ archivo pasa a verde (así se hicieron los del Sprint 2).
 - Lo que no está mockeado (los tiempos reales de la sesión y la tolerancia de
   30 segundos del refresh token) tampoco se puede probar acá: ver
   [frontend-mocks.md](../arquitectura/frontend-mocks.md#lo-que-no-está-mockeado).
+- `auth/change-password` ("Cambiar contraseña con un rol sin módulos") sigue usando a `rsanchez` (JT), que tiene Órdenes de trabajo. El test pasa igual (cambia la contraseña desde el menú del usuario), pero su título quedó viejo; `auth/session` ya usa a `gtorres` (ER) para el rol sin módulos.
 - Los tests corren sólo en Chromium y en escritorio. El menú de celular no está
   cubierto.
 - **Paginación sin probar** en Empleados, Usuarios y Materiales: las semillas

@@ -55,6 +55,7 @@ los junta todos:
 | Solicitudes        | `requests/api/requests.{db,mocks}.ts` y `requests/api/quotation-requests.mocks.ts` | `/quotation-requests` (listado, alta y detalle), `/quotation-requests/{id}/documents` (y `…/{fileId}/confirm`), `/quotation-assignees` |
 | Piezas             | `parts/api/parts.{db,mocks}.ts`                                | `/factories/{id}/parts`, `/factories/{id}/parts/without-drawing` |
 | Archivos           | `files/api/files.{db,mocks}.ts` y `files/api/mock-assets/`     | `/files/{id}`, `/files/{id}/preview`, `/files/{id}/printable`, `/files/{id}/download` |
+| Órdenes de trabajo | `work-orders/api/work-orders.{db,mocks}.ts` (las OT salen de los ítems de `quotations.db.ts`) | `/work-orders`, `/work-orders/{id}` |
 
 ## Reglas
 
@@ -187,7 +188,7 @@ En el backend la sesión vive en el servidor y el refresh token viaja en la cook
 | `mrios`    | ERP      |                           |
 | `fpaz`     | EC       |                           |
 | `lbenitez` | AT       |                           |
-| `rsanchez` | JT       | Sin módulos               |
+| `rsanchez` | JT       | Órdenes de trabajo (su inicio) |
 | `gtorres`  | ER       | Sin módulos               |
 | `dcastro`  | ERP + EC | Dos roles                 |
 | `hfunes`   | AT       | Bloqueado                 |
@@ -386,7 +387,7 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   `localStorage`, `POST …/purchase-order` responde `500` y no cambia nada (lo
   usan los tests E2E).
 - **Semilla:** COT-119-1 y COT-118-1 ya tienen su orden informal (OT-0001 en
-  adelante). Para HU-23 se agregaron las solicitudes COT-108 a COT-111, sus piezas
+  adelante; las fechas son relativas a hoy, ver [Órdenes de trabajo](#órdenes-de-trabajo-sprint-4)). Para HU-23 se agregaron las solicitudes COT-108 a COT-111, sus piezas
   (Lácteos Sierras, Agro Pampa y dos de EDASA con plano) y cotizaciones Cotizadas
   con fechas relativas a hoy, porque los E2E no fijan el reloj: 10 = COT-111-1
   (dos ítems, total 135.800,00), 11 y 12 = COT-110-1 y COT-110-2 (tres ítems y otra
@@ -418,6 +419,36 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   de tolva" (2 u., con la Caja de engranajes, que es un conjunto con la Tapa
   adentro, y el Piñón; costo total 28.000,00). Sus piezas (RED-100, P-210,
   P-211, TRA-300, CAJ-310, TAP-311 y PIN-312) están en `parts.db.ts`.
+
+### Órdenes de trabajo (Sprint 4)
+
+- **Endpoints (§3.17):** `GET /work-orders` y `GET /work-orders/{id}`, para el `JT` y
+  el `ERP` (`MODULE_ROLES.workOrders`). Sin `status` excluye Facturado y
+  Cancelado; `delayed=true` cuenta solo los cuatro estados abiertos (D-125);
+  `search` (hasta 120 caracteres) busca en la descripción sin distinguir mayúsculas
+  ni acentos; `order` va por alta de la orden y, a igual alta, por número.
+  `summary` se calcula sobre todas las OT, sin los filtros. No hay importes en
+  ningún campo (D-115).
+- **De dónde salen:** no hay tabla propia. Una OT es un ítem adjudicado de
+  `quotations.db.ts` con su `workOrder` (número y estado inicial de
+  `registerPurchaseOrder`); `work-orders.db.ts` guarda aparte los cambios de
+  estado sembrados y la marca de demorada. El alta es la fecha de registro de la
+  orden de compra y el historial empieza con quien la registró.
+- **Control diario simulado:** cada lectura corre `runDailyControl()`, que marca
+  demoradas las OT abiertas cuya entrega pactada ya pasó, con fecha del día
+  siguiente a las 00:05 de Córdoba (03:05Z). Los días de atraso son corridos desde
+  la entrega pactada.
+- **Semilla** (fechas relativas a hoy, porque los E2E no fijan el reloj): COT-119-1
+  tiene nueve ítems (OT-0001 a OT-0009) y COT-118-1 genera OT-0010. Los
+  estados quedan: OT-0001 Pendiente de compra de material; OT-0002 Pendiente de
+  construcción (sin material); OT-0003 a
+  OT-0005 En construcción (OT-0003 demorada); OT-0006 Finalizado (demorada antes
+  de finalizar: no se muestra como demorada); OT-0007 Entregado; OT-0008
+  Facturado; OT-0009 Cancelado; OT-0010 Material pedido.
+- **Archivos de una OT:** el `JT` no lee la documentación de las solicitudes. El
+  mock de archivos le deja leer solo los archivos del ítem de una OT y de sus
+  componentes (`isWorkOrderFile`, D-110/D-123); el resto responde `404`, como un
+  archivo que no puede ver.
 
 ### Lo que no está mockeado
 

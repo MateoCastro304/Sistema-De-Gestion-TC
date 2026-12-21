@@ -490,12 +490,29 @@ export const quotationsDb = {
         [process(1, PROCESS_TYPES.milling, 'Fresado de cara y alojamiento', 2, 1890)],
         { documentNames: ['tapa-inspeccion.png'] }),
     ]),
-    quotation(119, 1, 'AWARDED', FPAZ, 'USD', 1350, 7, '2026-10-20', '2026-10-21', [
+    // HU-19: con fechas relativas a hoy y un ítem por estado de OT (las OT y sus
+    // avances están en `work-orders.db.ts`). Los ítems agregados usan la pieza del
+    // primero para no cambiar los conteos de piezas de HU-14.1.
+    quotation(119, 1, 'AWARDED', FPAZ, 'USD', 1350, 7, subtractBusinessDays(TODAY, 16), subtractBusinessDays(TODAY, 15), [
       item(PARTS.p450A, 'Brida ciega 4"', 6, 20,
         material(2, 'Acero', '1045', 'Chapa', SUPPLIERS.hierrosFerreyra, 70, 2.2),
-        [process(1, PROCESS_TYPES.cnc, 'Torneado de caras', 1.5, 1.85)]),
+        [process(1, PROCESS_TYPES.cnc, 'Torneado de caras', 1.5, 1.85)],
+        { documentNames: ['P-450 rev A Brida ciega.pdf'] }),
+      item(PARTS.p450A, 'Eje de transmisión Ø 40 × 320 mm', 4, 30, null,
+        [
+          process(1, PROCESS_TYPES.cnc, 'Torneado y roscado', 1.5, 1.85),
+          process(2, PROCESS_TYPES.grinding, 'Rectificado de apoyos', 0.5, 1.6),
+        ]),
+      item(PARTS.p450A, 'Eje cardánico', 2, 5, null, [process(1, PROCESS_TYPES.cnc, 'Torneado', 2, 1.85)]),
+      item(PARTS.p450A, 'Polea de transmisión', 3, 25, null, [process(1, PROCESS_TYPES.manual, 'Torneado de garganta', 1, 1.15)]),
+      item(PARTS.p450A, 'Engranaje recto', 8, 25, null, [process(1, PROCESS_TYPES.milling, 'Tallado de dientes', 1.5, 1.4)]),
+      item(PARTS.p450A, 'Acople flexible', 2, 5, null, [process(1, PROCESS_TYPES.cnc, 'Mecanizado', 1, 1.85)]),
+      item(PARTS.p450A, 'Tapa de rodamiento', 10, 5, null, [process(1, PROCESS_TYPES.milling, 'Fresado', 0.5, 1.4)]),
+      item(PARTS.p450A, 'Eje de bomba', 1, 5, null, [process(1, PROCESS_TYPES.cnc, 'Torneado', 3, 1.85)]),
+      item(PARTS.p450A, 'Brida de acople', 2, 5, null, [process(1, PROCESS_TYPES.cnc, 'Torneado de caras', 1, 1.85)]),
     ], conditions('Cheque a 60 días', null, { percentage: 5, reason: 'Cliente frecuente' })),
-    quotation(118, 1, 'PARTIALLY_AWARDED', DCASTRO, 'ARS', 1340, 7, '2026-10-15', '2026-10-16', [
+    // HU-19: con fechas relativas a hoy, para que su OT no quede demorada.
+    quotation(118, 1, 'PARTIALLY_AWARDED', DCASTRO, 'ARS', 1340, 7, subtractBusinessDays(TODAY, 6), subtractBusinessDays(TODAY, 5), [
       item(PARTS.oxy0001, 'Buje de bronce según pieza patrón', 20, 15,
         material(8, 'Bronce', 'SAE 62', 'Barra redonda', SUPPLIERS.abrasivosNorte, 18, 21000),
         [process(1, PROCESS_TYPES.manual, 'Torneado', 0.75, 1557)],
@@ -710,9 +727,10 @@ export function registerPurchaseOrder(row: QuotationRow, registration: PurchaseO
 
 // Las adjudicadas de la semilla del prototipo, con su orden de compra
 // informal: COT-119-1 con todos sus ítems y COT-118-1 solo con el primero.
+// Las fechas son relativas a hoy (HU-19): la entrega pactada sale de ellas.
 for (const [id, date, onlyFirst] of [
-  [4, '2026-10-26', false],
-  [5, '2026-10-20', true],
+  [4, subtractBusinessDays(TODAY, 10), false],
+  [5, subtractBusinessDays(TODAY, 2), true],
 ] as const) {
   const row = findQuotationRow(id)!
   const items = (onlyFirst ? row.items.slice(0, 1) : row.items).map((it) => ({
