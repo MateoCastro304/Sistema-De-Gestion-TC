@@ -1,4 +1,5 @@
 import { ClockPort } from '../../../../../../shared/clock/clock.port';
+import { SystemClock } from '../../../../../../shared/clock/system-clock';
 import { AuthUser } from '../../../domain/entities/auth-user.entity';
 import { Unauthenticated } from '../../../domain/errors/unauthenticated.error';
 import { PasswordHasher } from '../../../domain/ports/password-hasher.port';
@@ -19,6 +20,10 @@ export class FixedClock extends ClockPort {
 
   advanceSeconds(seconds: number): void {
     this.current = new Date(this.current.getTime() + seconds * 1000);
+  }
+
+  dateOf(instant: Date): string {
+    return new SystemClock().dateOf(instant);
   }
 
   today(): string {

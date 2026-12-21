@@ -1,4 +1,5 @@
 import { ClockPort } from '../../../../../../shared/clock/clock.port';
+import { SystemClock } from '../../../../../../shared/clock/system-clock';
 
 /** Reloj que los tests adelantan a mano. */
 export class AdjustableClock extends ClockPort {
@@ -10,6 +11,10 @@ export class AdjustableClock extends ClockPort {
 
   now(): Date {
     return this.instant;
+  }
+
+  dateOf(instant: Date): string {
+    return new SystemClock().dateOf(instant);
   }
 
   today(): string {

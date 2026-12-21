@@ -31,7 +31,11 @@ export class SystemClock extends ClockPort {
   }
 
   today(): string {
-    const { year, month, day } = this.localParts(this.now());
+    return this.dateOf(this.now());
+  }
+
+  dateOf(instant: Date): string {
+    const { year, month, day } = this.localParts(instant);
     return `${year}-${month}-${day}`;
   }
 
