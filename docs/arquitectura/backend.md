@@ -188,7 +188,7 @@ Es el único lugar que dice qué implementación va en cada puerto, con `{ provi
 | `DomainError`, `DomainValidationError` y las familias del [modelo de errores](#modelo-de-errores) | `shared/domain/errors/` | Existen la base y las familias de validación, no encontrado, conflicto y regla de negocio; `ForbiddenActionError` y `LockedError`, pendientes |
 | `Cuit`, `Mail`, `Phone` | `shared/domain/` | Existen |
 | Paginación | `shared/domain/pagination.ts` | Existe, como función suelta (deuda) |
-| Reloj (`ClockPort` y su implementación) | `shared/clock/` | Existe (`now`, `today`, `endOfDay`) |
+| Reloj (`ClockPort` y su implementación) | `shared/clock/` | Existe (`now`, `today`, `dateOf`, `endOfDay`) |
 | Transacción (`TransactionManagerPort` y cliente de transacción) | `shared/` (dominio e infraestructura) | Existe (`PrismaTransactionManager` y `PrismaClientProvider`) |
 | `AuthenticatedUser` (usuario de la sesión) | `shared/domain/` | Existe; lo deja el guard de sesión y se pide con `@CurrentUser()` (`shared/http/auth/`) |
 | `PrismaService`, `PrismaModule` (global) | `shared/infrastructure/prisma/` | Existen |
@@ -398,7 +398,7 @@ Las escrituras que pueden competir entre pedidos simultáneos se hacen con un `W
 
 ### Reloj y zona horaria
 
-El dominio **nunca** llama a `new Date()`. Usa un `ClockPort` de `shared/clock/`, con tres operaciones: `now()`, `today()` y el fin de día. Ese módulo resuelve la zona horaria del negocio, configurada en `APP_TIMEZONE`.
+El dominio **nunca** llama a `new Date()`. Usa un `ClockPort` de `shared/clock/`, con cuatro operaciones: `now()`, `today()`, el día calendario de un instante (`dateOf()`) y el fin de día. Ese módulo resuelve la zona horaria del negocio, configurada en `APP_TIMEZONE`.
 
 - Los instantes se guardan en UTC.
 - Los vencimientos se calculan en la zona del negocio. Por ejemplo, una oferta que vence "el martes" vence al final del martes local.
