@@ -2653,7 +2653,7 @@ propone, no se edita sola; las migraciones las corrés vos.
 | AUD-08 | | | | | | |
 | AUD-09 | Aceptado | Mateo Montovani | `docs/fix-descriptive-docs` (`ad1c0ae`) | Sí (2026-12-08) | | README en español, con inicio rápido `dev-env` → `dev-build`. |
 | AUD-10 | | | | | | |
-| AUD-11 | | | | | | |
+| AUD-11 | Aceptado | Mateo Montovani | `feature/DTC-282-docker-log-rotation` | Sí (2026-12-21): en dev, `docker inspect` muestra `max-size=10m` y `max-file=5` en `backend`, `postgres` y `web`; la config combinada de producción lo muestra también en `migrate`. Falta verlo en el stack de producción levantado (DTC-286) | Sí (explicó qué pasa con los logs al recrear el contenedor, el riesgo de un límite chico y por qué el compose y no solo el daemon) | Límite en el compose base. El del daemon de la EC2, como red de seguridad, va en DTC-287. |
 | AUD-12 | | | | | | |
 | AUD-13 | | | | | | |
 | AUD-14 | | | | | | |

@@ -533,6 +533,21 @@ depends_on:
 
 This ensures the database is ready before the application attempts to connect. The backend also waits for `migrate` to finish successfully (`condition: service_completed_successfully`), and `web` waits for the backend to be healthy, so `http://localhost` does not answer `502` while Nest is still starting. The development `frontend` service does not depend on any health check (see the Frontend Service section above).
 
+## Container Logs
+
+Docker stores what each container writes to stdout and stderr in files on the host. The base compose file limits them with the `x-logging` block: 5 files of 10 MB, so 50 MB per container at most. When the limit is reached, Docker deletes the oldest file. Without a limit, the logs can fill the disk, and PostgreSQL stops writing.
+
+- **Adding a service**: if it is deployed, define it in `docker-compose.yaml` with `logging: *logging`. YAML anchors do not work across files, so a service defined only in an override file has to repeat the block.
+- **Recreating a container deletes its logs**; restarting it does not. Before redeploying after a failure, save them: `docker logs <container> > <file> 2>&1`.
+- **Changing the limit** only affects containers created afterwards.
+- `frontend`, `seaweed`, `backup` and the tools have no limit: they are defined only in the development file.
+
+Check the limit of a container:
+
+```bash
+docker inspect -f '{{json .HostConfig.LogConfig}}' <container>
+```
+
 ## Troubleshooting
 
 ### Container fails to start
