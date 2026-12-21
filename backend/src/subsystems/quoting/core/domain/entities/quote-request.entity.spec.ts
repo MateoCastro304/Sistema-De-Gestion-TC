@@ -2,6 +2,8 @@ import { AssigneeNotAvailable } from '../errors/assignee-not-available.error';
 import { QuoteRequestClosed } from '../errors/quote-request-closed.error';
 import { RequesterInactive } from '../errors/requester-inactive.error';
 import { QuoteRequestDetails } from '../value-objects/quote-request-details.vo';
+import { StatusChange } from '../value-objects/status-change.vo';
+import type { QuotationStatus } from './quotation.entity';
 import { NewQuoteRequest, QuoteRequest, QuoteRequestStatus, Requester } from './quote-request.entity';
 
 const details = QuoteRequestDetails.create({ requestDate: '2026-11-19', description: 'Eje' }, '2026-11-20');
@@ -153,5 +155,45 @@ describe('QuoteRequest', () => {
 
   it('no tiene id hasta guardarse', () => {
     expect(() => QuoteRequest.create(newRequest()).getId()).toThrow();
+  });
+
+  describe('evaluateClosure()', () => {
+    const at = new Date('2026-12-02T03:05:00.000Z');
+
+    it.each<[string, QuotationStatus[]]>([
+      ['una adjudicada en parte y otra vencida', ['PARTIALLY_AWARDED', 'EXPIRED']],
+      ['una adjudicada y otra vencida', ['AWARDED', 'EXPIRED']],
+    ])('pasa a concretada con todas en un estado final y %s, y devuelve el cambio del sistema', (_name, statuses) => {
+      const request = stored('IN_QUOTATION');
+
+      const change = request.evaluateClosure(statuses, at);
+
+      expect(request.getStatus()).toBe('CONCLUDED');
+      expect(change?.equals(StatusChange.bySystem<QuoteRequestStatus>('IN_QUOTATION', 'CONCLUDED', at))).toBe(true);
+    });
+
+    it('sigue en cotización si todas vencieron sin adjudicarse', () => {
+      const request = stored('IN_QUOTATION');
+
+      expect(request.evaluateClosure(['EXPIRED', 'EXPIRED'], at)).toBeNull();
+      expect(request.getStatus()).toBe('IN_QUOTATION');
+    });
+
+    it.each<QuotationStatus>(['QUOTED', 'DRAFT'])('sigue en cotización si le queda una %s', (open) => {
+      const request = stored('IN_QUOTATION');
+
+      expect(request.evaluateClosure(['PARTIALLY_AWARDED', 'EXPIRED', open], at)).toBeNull();
+      expect(request.getStatus()).toBe('IN_QUOTATION');
+    });
+
+    it.each<QuoteRequestStatus>(['DISMISSED', 'PENDING', 'CONCLUDED'])(
+      'no cambia una solicitud %s aunque sus cotizaciones lo permitan',
+      (status) => {
+        const request = stored(status);
+
+        expect(request.evaluateClosure(['AWARDED', 'EXPIRED'], at)).toBeNull();
+        expect(request.getStatus()).toBe(status);
+      },
+    );
   });
 });

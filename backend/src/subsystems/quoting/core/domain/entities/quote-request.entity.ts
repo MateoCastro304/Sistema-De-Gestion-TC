@@ -2,9 +2,16 @@ import { AssigneeNotAvailable } from '../errors/assignee-not-available.error';
 import { QuoteRequestClosed } from '../errors/quote-request-closed.error';
 import { RequesterInactive } from '../errors/requester-inactive.error';
 import type { QuoteRequestDetails } from '../value-objects/quote-request-details.vo';
+import { StatusChange } from '../value-objects/status-change.vo';
+import type { QuotationStatus } from './quotation.entity';
 
 /** Estados de la solicitud de cotización (RN45). */
 export type QuoteRequestStatus = 'PENDING' | 'IN_QUOTATION' | 'CONCLUDED' | 'DISMISSED';
+
+/** Estados de una cotización de los que no se sale (RN31). */
+const FINAL_QUOTATION_STATUSES: QuotationStatus[] = ['EXPIRED', 'AWARDED', 'PARTIALLY_AWARDED'];
+/** Estados de una cotización adjudicada, en todo o en parte. */
+const AWARDED_QUOTATION_STATUSES: QuotationStatus[] = ['AWARDED', 'PARTIALLY_AWARDED'];
 
 /** El encargado cliente que pide la cotización, con el estado suyo y el de su fábrica. */
 export type Requester = {
@@ -107,6 +114,23 @@ export class QuoteRequest {
     if (this.fields.status === 'IN_QUOTATION' && remainingQuotations === 0) {
       this.fields = { ...this.fields, status: 'PENDING' };
     }
+  }
+
+  /**
+   * Evalúa su cierre cuando una cotización llega a un estado final (T5, RN45): una solicitud en cotización pasa a
+   * concretada si todas sus cotizaciones están en un estado final y al menos una fue adjudicada. Recibe los estados de
+   * todas sus cotizaciones. Devuelve el cambio para el historial, hecho por el sistema en `at`, o `null` si sigue como
+   * estaba: le quedan borradores o cotizadas, vencieron todas sin adjudicarse (el EC decide si cotiza de nuevo o la
+   * desestima), o no está en cotización (una desestimada no se reabre).
+   */
+  evaluateClosure(quotationStatuses: QuotationStatus[], at: Date): StatusChange<QuoteRequestStatus> | null {
+    const allFinal = quotationStatuses.every((status) => FINAL_QUOTATION_STATUSES.includes(status));
+    const anyAwarded = quotationStatuses.some((status) => AWARDED_QUOTATION_STATUSES.includes(status));
+    if (this.fields.status !== 'IN_QUOTATION' || !allFinal || !anyAwarded) {
+      return null;
+    }
+    this.fields = { ...this.fields, status: 'CONCLUDED' };
+    return StatusChange.bySystem<QuoteRequestStatus>('IN_QUOTATION', 'CONCLUDED', at);
   }
 
   /** El id lo da la base al guardarla: pedirlo antes es un error de programación. */

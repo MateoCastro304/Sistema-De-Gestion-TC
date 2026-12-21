@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../../../generated/prisma/client';
 import { TextKey } from '../../../../../shared/domain/text-key';
 import { PrismaClientProvider } from '../../../../../shared/infrastructure/prisma/prisma-client.provider';
-import { QuoteRequest } from '../../../core/domain/entities/quote-request.entity';
+import { QuoteRequest, QuoteRequestStatus } from '../../../core/domain/entities/quote-request.entity';
+import { StatusChange } from '../../../core/domain/value-objects/status-change.vo';
 import { QuoteRequestNotFound } from '../../../core/domain/errors/quote-request-not-found.error';
 import {
   ListQuoteRequestsQuery,
@@ -119,6 +120,41 @@ export class PrismaQuoteRequestRepository extends QuoteRequestRepository {
       where: { id: request.getId() },
       data: { status: QuoteRequestPrismaMapper.statusConnect(request.getStatus()) },
     });
+  }
+
+  // Escritura condicional sobre el estado de partida, con su fila de historial (`changed_by_user_id` NULL = el
+  // sistema). Tiene que correr dentro de la transacción del caso de uso.
+  async saveStatusChange(requestId: number, change: StatusChange<QuoteRequestStatus>): Promise<boolean> {
+    const client = this.clients.current();
+    const from = await this.statusId(change.getFrom());
+    const to = await this.statusId(change.getTo());
+
+    const { count } = await client.quoteRequest.updateMany({
+      where: { id: requestId, statusId: from },
+      data: { statusId: to },
+    });
+    if (count === 0) {
+      return false;
+    }
+    await client.quoteRequestStatusChange.create({
+      data: {
+        quoteRequestId: requestId,
+        fromStatusId: from,
+        toStatusId: to,
+        changedByUserId: change.getChangedByUserId(),
+        changedAt: change.getAt(),
+      },
+    });
+    return true;
+  }
+
+  /** El id del estado, buscado por (scope, name) como fija ADR-016. */
+  private async statusId(name: QuoteRequestStatus): Promise<number> {
+    const status = await this.clients.current().status.findUniqueOrThrow({
+      where: { scope_name: { scope: 'QUOTE_REQUEST', name } },
+      select: { id: true },
+    });
+    return status.id;
   }
 
   private static matching(search: string | undefined, requesters: RequesterKey[]): Prisma.Sql {

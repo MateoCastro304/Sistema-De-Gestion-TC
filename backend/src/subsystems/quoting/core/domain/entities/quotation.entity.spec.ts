@@ -1,6 +1,7 @@
 import { aDraftDetails } from '../../../infrastructure/persistence/in-memory/quotation-details';
 import { ItemCatalog } from '../ports/catalog-directory.port';
-import { Quotation, QuotationDetails } from './quotation.entity';
+import { Quotation, QuotationDetails, QuotationStatus } from './quotation.entity';
+import { StatusChange } from '../value-objects/status-change.vo';
 import { NewItemProps, QuoteItem } from './quote-item.entity';
 import { QuotationNotDraft } from '../errors/quotation-not-draft.error';
 import { PaymentTermsRequired } from '../errors/payment-terms-required.error';
@@ -69,7 +70,7 @@ describe('Quotation', () => {
 
   const aQuotation = (
     overrides: Partial<{
-      status: 'DRAFT' | 'QUOTED';
+      status: QuotationStatus;
       general: number | null;
       downPayment: number | null;
       items: QuoteItem[];
@@ -440,5 +441,41 @@ describe('Quotation', () => {
     it('rechaza un borrador sin ítems', () => {
       expect(() => aQuotation().applyCommercialConditions(conditions())).toThrow(QuotationWithoutItems);
     });
+  });
+
+  describe('expire()', () => {
+    // Emitida el viernes 20/11/2026 con 7 días hábiles: vence el martes 01/12/2026 (RN29).
+    const at = new Date('2026-12-02T03:05:00.000Z');
+    const issued = (status: QuotationStatus = 'QUOTED') =>
+      aQuotation({ status, details: { quotedAt: '2026-11-20', expiresAt: '2026-12-01' } });
+
+    it.each(['2026-12-02', '2026-12-03'])(
+      'pasa a vencida una cotizada cuyo vencimiento es anterior al día (%s) y devuelve el cambio del sistema',
+      (today) => {
+        const quotation = issued();
+
+        const change = quotation.expire(today, at);
+
+        expect(quotation.getStatus()).toBe('EXPIRED');
+        expect(change?.equals(StatusChange.bySystem<QuotationStatus>('QUOTED', 'EXPIRED', at))).toBe(true);
+      },
+    );
+
+    it.each(['2026-12-01', '2026-11-30'])('no vence el día del vencimiento ni antes (%s)', (today) => {
+      const quotation = issued();
+
+      expect(quotation.expire(today, at)).toBeNull();
+      expect(quotation.getStatus()).toBe('QUOTED');
+    });
+
+    it.each<QuotationStatus>(['DRAFT', 'EXPIRED', 'AWARDED', 'PARTIALLY_AWARDED'])(
+      'no cambia una cotización %s aunque su vencimiento haya pasado',
+      (status) => {
+        const quotation = issued(status);
+
+        expect(quotation.expire('2026-12-02', at)).toBeNull();
+        expect(quotation.getStatus()).toBe(status);
+      },
+    );
   });
 });

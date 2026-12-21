@@ -76,6 +76,8 @@ type QuoteOverrides = {
   validityDays?: number;
   /** `null` = sin condiciones comerciales. Una cotización emitida lleva condición de pago por defecto. */
   paymentTerms?: string | null;
+  /** Fecha `YYYY-MM-DD` de vencimiento de la oferta. `null` = sin fecha. Por defecto 2026-12-31 si está emitida. */
+  expiresAt?: string | null;
 };
 
 /** Guarda con Prisma una cotización de una solicitud ya creada, sin ítems. */
@@ -95,7 +97,12 @@ export async function createQuote(overrides: QuoteOverrides) {
       exchangeRate: overrides.exchangeRate ?? 1,
       validityDays: overrides.validityDays ?? 30,
       paymentTerms,
-      ...(issued ? { quotedAt: new Date('2026-12-01'), expiresAt: new Date('2026-12-31') } : {}),
+      ...(issued ? { quotedAt: new Date('2026-12-01') } : {}),
+      ...(overrides.expiresAt !== undefined
+        ? { expiresAt: overrides.expiresAt === null ? null : new Date(overrides.expiresAt) }
+        : issued
+          ? { expiresAt: new Date('2026-12-31') }
+          : {}),
     },
   });
 }
