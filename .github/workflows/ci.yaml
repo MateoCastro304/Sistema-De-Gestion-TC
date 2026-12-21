@@ -88,7 +88,7 @@ jobs:
       - run: npx prisma generate
         env:
           DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
-      - run: npm run test:int
+      - run: npm run test:int:all
 
   docker-build:
     if: github.event_name == 'pull_request'
