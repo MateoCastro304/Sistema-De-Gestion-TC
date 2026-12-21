@@ -22,6 +22,8 @@ export type MeasureUnit = 'KG' | 'M'
 export interface SupplierRef {
   id: number
   legalName: string
+  /** Sprint 4: `false` si el proveedor se dio de baja. Avisa la baja al usar el ítem como base (CU-17, D-105). */
+  active: boolean
 }
 
 /** La pieza del ítem (§3.13): es de la feature de piezas. */
@@ -31,6 +33,8 @@ export interface ItemMaterial {
   materialId: number
   name: string
   quality: string
+  /** Sprint 4: `false` si el material se dio de baja del catálogo. Sirve a CU-17 (D-105). */
+  active: boolean
   presentation: string
   unit: MeasureUnit
   supplier: SupplierRef

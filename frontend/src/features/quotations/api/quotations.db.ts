@@ -1,3 +1,5 @@
+import { findSupplierRow } from '@/features/catalogs/suppliers/api/suppliers.db'
+import { findMaterial } from '@/features/catalogs/materials/api/materials.db'
 import { PARTS, partsDb, toPart } from '@/features/parts/api/parts.db'
 import { presentFile } from '@/features/files/api/files.db'
 import { findRequestDocument, findRequestRow, personName } from '@/features/requests/api/requests.db'
@@ -22,6 +24,7 @@ import type {
   QuotationStatus,
   QuotationTotals,
   SparePart,
+  SupplierRef,
   WorkOrderSummary,
 } from '../types/quotation'
 
@@ -37,8 +40,18 @@ import type {
  * COT-108-1 a COT-111-1 (y COT-110-2) son Cotizadas para registrar la orden de
  * compra (HU-23), con fechas relativas a hoy porque los E2E no fijan el reloj, y
  * COT-107-1 es un borrador con dos conjuntos para editar sus componentes
- * (HU-14.2).
+ * (HU-14.2). COT-117-2 a COT-117-5 son cotizaciones vencidas de P-710 para
+ * usar como base de un ítem (HU-17).
  */
+
+/**
+ * El proveedor como se guarda: `active` no se guarda, se calcula al responder
+ * con el catálogo de proveedores (D-105).
+ */
+export type StoredSupplier = Omit<SupplierRef, 'active'>
+
+/** Una partida tal como se guarda: con el proveedor sin `active`. */
+type Stored<T extends { supplier: SupplierRef }> = Omit<T, 'supplier'> & { supplier: StoredSupplier }
 
 /**
  * Lo que comparten el ítem y el componente (§3.13): pieza, archivos, partidas
@@ -52,12 +65,15 @@ export interface NodeRow {
   description: string
   /** Archivos de la solicitud vinculados, por nombre. */
   documentNames: string[]
-  /** `null` solo en un conjunto o una reparación sin material (CU-14.2, escenario 12). */
-  material: Omit<ItemMaterial, 'cost'> | null
+  /**
+   * `null` solo en un conjunto o una reparación sin material (CU-14.2, escenario 12).
+   * `active` tampoco se guarda: es `false` si el material ya no está en el catálogo.
+   */
+  material: Stored<Omit<ItemMaterial, 'cost' | 'active'>> | null
   ownProcesses: Omit<OwnProcess, 'costPerUnit'>[]
-  outsourcedProcesses: OutsourcedProcess[]
-  painting: Omit<Painting, 'supplyCost' | 'laborCostPerUnit'> | null
-  spareParts: Omit<SparePart, 'costPerUnit'>[]
+  outsourcedProcesses: Stored<OutsourcedProcess>[]
+  painting: Stored<Omit<Painting, 'supplyCost' | 'laborCostPerUnit'>> | null
+  spareParts: Stored<Omit<SparePart, 'costPerUnit'>>[]
   /**
    * Último número asignado a cada tipo de partida: los números no se
    * reutilizan aunque la partida se elimine (D-95).
@@ -141,10 +157,10 @@ const sum = (values: number[]) => values.reduce((total, value) => total + value,
 type CostSource = Pick<NodeRow, 'material' | 'ownProcesses' | 'outsourcedProcesses' | 'painting' | 'spareParts' | 'components'>
 
 interface NodeCost {
-  material: ItemMaterial | null
+  material: Stored<Omit<ItemMaterial, 'active'>> | null
   ownProcesses: OwnProcess[]
-  spareParts: SparePart[]
-  painting: Painting | null
+  spareParts: Stored<SparePart>[]
+  painting: Stored<Painting> | null
   costs: ItemCosts
   /** Cada componente con su cantidad efectiva y su costo, en el mismo orden. */
   components: { row: ComponentRow; effectiveQuantity: number; cost: NodeCost }[]
@@ -225,14 +241,30 @@ function documentsOf(node: NodeRow, quotation: QuotationRow) {
     .map((doc) => presentFile({ ...doc, partId: partsDb.fileParts.get(doc.id) ?? node.part.id }))
 }
 
-/** El desglose de costos de un ítem o un componente: solo para el `EC` (D-65). */
+/** El proveedor con `active`, según el catálogo de proveedores (D-105). */
+const withActive = (supplier: StoredSupplier): SupplierRef => ({
+  ...supplier,
+  active: findSupplierRow(supplier.id)?.active ?? false,
+})
+
+/**
+ * El desglose de costos de un ítem o un componente: solo para el `EC` (D-65).
+ * El material y cada proveedor llevan `active`, para avisar las bajas al usar
+ * el ítem como base (CU-17, escenario 12).
+ */
 function breakdownOf(node: NodeRow, cost: NodeCost) {
   return {
-    material: cost.material,
+    material: cost.material
+      ? {
+          ...cost.material,
+          active: findMaterial(cost.material.materialId) !== undefined,
+          supplier: withActive(cost.material.supplier),
+        }
+      : null,
     ownProcesses: cost.ownProcesses,
-    outsourcedProcesses: node.outsourcedProcesses,
-    painting: cost.painting,
-    spareParts: cost.spareParts,
+    outsourcedProcesses: node.outsourcedProcesses.map((p) => ({ ...p, supplier: withActive(p.supplier) })),
+    painting: cost.painting ? { ...cost.painting, supplier: withActive(cost.painting.supplier) } : null,
+    spareParts: cost.spareParts.map((s) => ({ ...s, supplier: withActive(s.supplier) })),
     costs: cost.costs,
   }
 }
@@ -316,6 +348,10 @@ const SUPPLIERS = {
   hierrosFerreyra: { id: 9, legalName: 'Hierros Ferreyra' },
   abrasivosNorte: { id: 11, legalName: 'Abrasivos Norte' },
   cromadosSanVicente: { id: 12, legalName: 'Cromados San Vicente' },
+  // HU-17: pintura, repuestos y un proveedor dado de baja del catálogo, para las bases.
+  metalurgicaRivadavia: { id: 2, legalName: 'Metalúrgica Rivadavia S.R.L.' },
+  rodamientosCordoba: { id: 8, legalName: 'Rodamientos Córdoba S.A.' },
+  aluminiosPampa: { id: 5, legalName: 'Aluminios Pampa S.R.L.' },
 }
 
 const PROCESS_TYPES = {
@@ -338,7 +374,7 @@ const material = (
   name: string,
   quality: string,
   presentation: string,
-  supplier: { id: number; legalName: string },
+  supplier: StoredSupplier,
   quantity: number,
   unitPrice: number,
   unit: 'KG' | 'M' = 'KG',
@@ -352,7 +388,7 @@ const item = (
   deliveryDays: number,
   itemMaterial: ItemRow['material'],
   ownProcesses: ItemRow['ownProcesses'],
-  extra: Partial<Pick<ItemRow, 'documentNames' | 'outsourcedProcesses' | 'type' | 'components'>> = {},
+  extra: Partial<Pick<ItemRow, 'documentNames' | 'outsourcedProcesses' | 'painting' | 'spareParts' | 'type' | 'components'>> = {},
 ): ItemRow => {
   const row: ItemRow = {
     id: itemSeq++,
@@ -378,7 +414,7 @@ const item = (
   row.lastComponentIds = {
     ownProcesses: row.ownProcesses.length,
     outsourcedProcesses: row.outsourcedProcesses.length,
-    spareParts: 0,
+    spareParts: row.spareParts.length,
   }
   return row
 }
@@ -651,6 +687,74 @@ export const quotationsDb = {
           ],
         }),
     ]),
+    // HU-17 (CU-17): cotizaciones vencidas de P-710 en OxyCAM, para usarlas como base. Van
+    // al final para no mover los números de las anteriores (las OT de HU-19 usan los de los
+    // ítems) y en la solicitud 117, que sigue En cotización con todas sus ofertas vencidas.
+    //
+    // COT-117-2, escenarios 1, 4 y 5: 5 ejes con todas las partidas y el proceso a 20.000 la
+    // hora (el catálogo propone 2.547). Lote: 8 × 1.000 + 4.000 + 2 l × 1.500 = 15.000.
+    // Unidad: 0,4 h × 20.000 + 0,05 h × 20.000 + 2 × 500 = 10.000.
+    quotation(117, 2, 'EXPIRED', FPAZ, 'ARS', 1360, 7, '2026-11-02', '2026-11-03', [
+      item(PARTS.p710A, 'Eje de bomba P-710', 5, 15,
+        material(2, 'Acero', '1045', 'Barra redonda', SUPPLIERS.hierrosFerreyra, 8, 1000),
+        [process(1, PROCESS_TYPES.cnc, 'Torneado y roscado', 0.4, 20000)],
+        {
+          outsourcedProcesses: [
+            { id: 1, name: 'Cromado duro', description: 'Cromado de la zona de apoyo', supplier: SUPPLIERS.cromadosSanVicente, totalCost: 4000 },
+          ],
+          painting: {
+            paintType: 'Epoxi gris',
+            supplier: SUPPLIERS.metalurgicaRivadavia,
+            liters: 2,
+            pricePerLiter: 1500,
+            hoursPerUnit: 0.05,
+            hourlyRate: 20000,
+          },
+          spareParts: [
+            { id: 1, description: 'Chaveta 8 × 7', supplier: SUPPLIERS.rodamientosCordoba, quantityPerUnit: 2, unitPrice: 500 },
+          ],
+        }),
+    ], conditions('Cheque a 60 días')),
+    // COT-117-3, escenario 13: en dólares, con el dólar a 1.350.
+    quotation(117, 3, 'EXPIRED', FPAZ, 'USD', 1350, 7, '2026-11-04', '2026-11-05', [
+      item(PARTS.p710A, 'Eje de bomba P-710', 2, 10,
+        material(2, 'Acero', '1045', 'Barra redonda', SUPPLIERS.hierrosFerreyra, 8, 0.75),
+        [process(1, PROCESS_TYPES.cnc, 'Torneado y roscado', 0.4, 1.85)]),
+    ], conditions('Cheque a 60 días')),
+    // COT-117-4, escenario 12: un material que ya no está en el catálogo (el 99) y un
+    // tercerizado de Aluminios Pampa, dado de baja.
+    quotation(117, 4, 'EXPIRED', FPAZ, 'ARS', 1360, 7, '2026-11-05', '2026-11-06', [
+      item(PARTS.p710A, 'Eje de bomba P-710 de latón', 3, 10,
+        material(99, 'Latón', 'CuZn37', 'Barra hexagonal', SUPPLIERS.hierrosFerreyra, 5, 4200),
+        [process(1, PROCESS_TYPES.cnc, 'Torneado', 0.5, 2547)],
+        {
+          outsourcedProcesses: [
+            { id: 1, name: 'Anodizado', description: 'Anodizado natural', supplier: SUPPLIERS.aluminiosPampa, totalCost: 6000 },
+          ],
+        }),
+    ], conditions('Cheque a 60 días')),
+    // COT-117-5, escenarios 2 y 3: un conjunto de la variante "Con chavetero" de P-710 rev. B,
+    // de 2 unidades, con el Soporte (1 por conjunto), que lleva el Buje (2 por soporte).
+    quotation(117, 5, 'EXPIRED', FPAZ, 'ARS', 1360, 7, '2026-11-06', '2026-11-09', [
+      item(PARTS.p710BKeyed, 'Eje de bomba con soporte', 2, 20, null,
+        [process(1, PROCESS_TYPES.manual, 'Armado del conjunto', 1, 1557)],
+        {
+          type: 'ASSEMBLY',
+          components: [
+            component(PARTS.p711, 'Soporte de eje', 1,
+              material(2, 'Acero', '1045', 'Planchuela', SUPPLIERS.hierrosFerreyra, 4, 1000),
+              [process(1, PROCESS_TYPES.milling, 'Fresado de asiento', 0.5, 1890)],
+              {
+                type: 'ASSEMBLY',
+                components: [
+                  component(PARTS.p712, 'Buje de soporte', 2,
+                    material(8, 'Bronce', 'SAE 62', 'Barra redonda', SUPPLIERS.abrasivosNorte, 2, 21000),
+                    [process(1, PROCESS_TYPES.manual, 'Torneado', 0.25, 1557)]),
+                ],
+              }),
+          ],
+        }),
+    ], conditions('Cheque a 60 días')),
   ] as QuotationRow[],
   nextId: quotationSeq,
   nextItemId: itemSeq,

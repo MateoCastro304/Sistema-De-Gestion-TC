@@ -27,9 +27,11 @@ import {
   quotationErrorMessage,
 } from '../utils/errorMessages'
 import { partLabel } from '../utils/format'
+import { BASE_TEXTS, hasInactiveSelected } from '../utils/itemBase'
 import { itemCosts } from '../utils/itemCosts'
 import { componentStepCaption, stepCaption } from '../utils/itemText'
 import { DeleteComponentModal } from './DeleteComponentModal'
+import { ItemBaseNotice } from './ItemBaseNotice'
 import { ItemComponentFrame } from './ItemComponentFrame'
 import { ItemComponentsStep } from './ItemComponentsStep'
 import { ItemCostCard } from './ItemCostCard'
@@ -44,6 +46,7 @@ import { ItemPartField } from './ItemPartField'
 import { ItemSparePartsStep } from './ItemSparePartsStep'
 import { ItemSteps } from './ItemSteps'
 import { ItemTypeAndFiles } from './ItemTypeAndFiles'
+import { useItemBase } from './useItemBase'
 import { usePartLookup } from './usePartLookup'
 
 /** Los pasos de `ITEM_STEPS` que se nombran acá. */
@@ -196,6 +199,10 @@ export function ItemForm({
   const partLocked = isComponent ? initial.id !== undefined : editingItem
   const typeLocked = isComponent ? component.editing : editingItem
   const lookup = usePartLookup(quotation.request.factory.id, values.part, partLocked)
+  // La base es del ítem (CU-17): un componente no se carga desde una cotización anterior.
+  // `applyBase` lo va a llamar "Usar como base" del historial de la pieza (HU-16).
+  const itemBase = useItemBase(form, quotation)
+  const base = isComponent ? null : values.base
   const order = stepOrder(values.type)
 
   const [step, setStep] = useState(start.step)
@@ -318,6 +325,11 @@ export function ItemForm({
       )
       return
     }
+    // Escenario 12: con un material o un proveedor dado de baja de la base, no se confirma.
+    if (base && hasInactiveSelected(form.getValues(), base)) {
+      showToast('error', 'La base usa datos que ya no están en el catálogo: elegí otros antes de confirmar el ítem.')
+      return
+    }
     if (!isComponent && !outsourcingAnswered) {
       setDialog('outsourcing')
       return
@@ -402,9 +414,13 @@ export function ItemForm({
 
   const body = (
     <>
-      <span className="item-step-caption">
-        {isComponent ? componentStepCaption(step, values.type) : stepCaption(step, values.type)}
-      </span>
+      <div className="item-step-head">
+        <span className="item-step-caption">
+          {isComponent ? componentStepCaption(step, values.type) : stepCaption(step, values.type)}
+        </span>
+        {base && <span className="item-base-chip">{BASE_TEXTS.chip(base)}</span>}
+      </div>
+      {base && <ItemBaseNotice base={base} quotation={quotation} onRemove={itemBase.removeBase} />}
 
       {step === 0 && (
         <>
