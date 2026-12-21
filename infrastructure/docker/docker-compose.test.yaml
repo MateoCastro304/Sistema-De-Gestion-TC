@@ -1,3 +1,7 @@
+# Proyecto propio: pisa el `name` del compose base. Con el mismo nombre que dev,
+# levantar test reemplazaría los contenedores de dev.
+name: torneria-test
+
 x-database-url: &database-url
   DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
 
@@ -21,10 +25,15 @@ services:
       dockerfile: Dockerfile
       target: production
     depends_on: [backend]
+    # 8082 y no 80, que lo usa dev: así los dos entornos pueden correr a la vez.
     ports:
-      - '80:80'
+      - '8082:80'
     volumes:
       - ./nginx/nginx.prod.conf:/etc/nginx/conf.d/default.conf:ro
+
+  # Docker no admite dos contenedores con el mismo nombre, y dev usa el del base.
+  migrate:
+    container_name: torneria-migrate-test
 
   seed:
     container_name: torneria-seed-test

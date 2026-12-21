@@ -291,6 +291,21 @@ make prod-logs
 make prod-down
 ```
 
+### One Compose Project per Environment
+
+Compose groups containers, networks and volumes by project name. Each environment has its own, so one never replaces the containers of another:
+
+| Environment | Project         | Web URL                 |
+| ----------- | --------------- | ----------------------- |
+| Development | `torneria`      | `http://localhost`      |
+| Test        | `torneria-test` | `http://localhost:8082` |
+| Production  | `torneria-prod` | port 80                 |
+
+- The name is set with `name:` in each compose file, so it also applies when running `docker compose` without the Makefile.
+- **Do not rename a project that is in use**: volumes are prefixed with it (`torneria-prod_postgres_prod_data`), so the database would start empty while the data stays in the old volume.
+- `container_name` is unique across the whole host. A service defined in the base file needs its own `container_name` in each environment file.
+- Development and test can run at the same time. Development and production cannot, on the same machine: both use port 80.
+
 ### Database Management
 
 ```bash
