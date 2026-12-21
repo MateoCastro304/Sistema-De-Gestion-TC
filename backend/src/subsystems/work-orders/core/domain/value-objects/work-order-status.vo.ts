@@ -41,6 +41,10 @@ export class WorkOrderStatus {
     return new WorkOrderStatus(code);
   }
 
+  static allCodes(): WorkOrderStatusCode[] {
+    return [...WorkOrderStatus.ALL];
+  }
+
   static openCodes(): WorkOrderStatusCode[] {
     return [...WorkOrderStatus.OPEN];
   }

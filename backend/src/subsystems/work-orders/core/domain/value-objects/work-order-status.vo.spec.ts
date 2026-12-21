@@ -1,6 +1,19 @@
 import { WorkOrderStatus } from './work-order-status.vo';
 
 describe('WorkOrderStatus', () => {
+  it('entrega los ocho estados en el orden de avance del trabajo', () => {
+    expect(WorkOrderStatus.allCodes()).toEqual([
+      'PENDING_MATERIAL_PURCHASE',
+      'MATERIAL_ORDERED',
+      'PENDING_CONSTRUCTION',
+      'IN_CONSTRUCTION',
+      'FINISHED',
+      'DELIVERED',
+      'INVOICED',
+      'CANCELLED',
+    ]);
+  });
+
   it('entrega los cuatro estados abiertos', () => {
     expect(WorkOrderStatus.openCodes()).toEqual([
       'PENDING_MATERIAL_PURCHASE',
