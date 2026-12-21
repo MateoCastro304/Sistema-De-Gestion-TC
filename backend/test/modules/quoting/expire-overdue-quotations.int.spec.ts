@@ -24,7 +24,10 @@ describe('ExpireOverdueQuotations', () => {
   const failingRequests = new FailingQuoteRequestRepository();
 
   beforeAll(async () => {
-    app = await startTestApp([clockOverride(clock), ...failingRepositoriesOverrides(failingQuotations, failingRequests)]);
+    app = await startTestApp([
+      clockOverride(clock),
+      ...failingRepositoriesOverrides(failingQuotations, failingRequests),
+    ]);
     bindFailingRepositories(app);
     api = await signInAs(app, 'ERP');
   });
@@ -66,6 +69,7 @@ describe('ExpireOverdueQuotations', () => {
           userId: api.userId,
           status: quote.status,
           expiresAt: quote.expiresAt,
+          ...(quote.status === 'DRAFT' ? {} : { quotedAt: '2026-10-15' }),
         }),
       );
     }
@@ -125,9 +129,9 @@ describe('ExpireOverdueQuotations', () => {
 
   describe('vencimiento por fecha', () => {
     it.each([
-      ['el mismo día del vencimiento', '2026-12-01', 'QUOTED', { expired: 0, failed: 0 }],
-      ['el día siguiente al vencimiento', '2026-12-02', 'EXPIRED', { expired: 1, failed: 0 }],
-    ])('con vencimiento 2026-12-01, la corrida %s deja la cotización %s', async (_name, day, expected, result) => {
+      ['el mismo día del vencimiento', 'QUOTED', '2026-12-01', { expired: 0, failed: 0 }],
+      ['el día siguiente al vencimiento', 'EXPIRED', '2026-12-02', { expired: 1, failed: 0 }],
+    ])('con vencimiento 2026-12-01, la corrida %s deja la cotización %s', async (_name, expected, day, result) => {
       const { quotes } = await seed('IN_QUOTATION', [{ status: 'QUOTED', expiresAt: '2026-12-01' }]);
 
       const outcome = await run(day);
@@ -226,7 +230,10 @@ describe('ExpireOverdueQuotations', () => {
 
       await run('2026-12-02');
 
-      const after = await prisma.quoteStatusChange.findMany({ where: { quoteId: quotes[0].id }, orderBy: { id: 'asc' } });
+      const after = await prisma.quoteStatusChange.findMany({
+        where: { quoteId: quotes[0].id },
+        orderBy: { id: 'asc' },
+      });
       expect(after).toHaveLength(2);
       expect(after.slice(0, 1)).toEqual(previous);
       expect((await quoteHistory(quotes[0].id)).map((entry) => `${entry.from}>${entry.to}`)).toEqual([

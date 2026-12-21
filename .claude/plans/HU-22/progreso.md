@@ -1,8 +1,8 @@
 # Progreso — HU-22 Verificar validez de oferta de cotización
 
-Estado: esperando-usuario: make dev-up (paso 6 aprobado)
+Estado: cerrada
 Plan aprobado: sí (2026-12-18)
-Rama: feature/HU-22-backend (desde develop 09e36c5; sin el ADR-025, que está en docs/adr-025-scheduled-jobs)
+Rama: feature/HU-22-backend (con develop mergeado, incluye el ADR-025)
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-22-verificar-validez-de-oferta-de-cotizacion.md`
 Contrato vigente: `docs/api-contract/API_CONTRACT_SPRINT_4.md`
 
@@ -25,10 +25,10 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 3 | Persistencia: escrituras condicionales con historial y lecturas en Prisma | `quoting/infrastructure/persistence/prisma/prisma-quotation.repository.ts`, `quoting/infrastructure/persistence/prisma/prisma-quote-request.repository.ts` | `verificar.mjs --rapido` | ✅ | 2026-12-18 |
 | 4 | Scheduler y módulo | `quoting/infrastructure/scheduler/expire-overdue-quotations.scheduler.ts` (+spec), `quoting/infrastructure/quoting.module.ts`, `quoting/infrastructure/quoting.module.spec.ts` | `verificar.mjs --rapido` | ✅ | 2026-12-21 |
 | 5 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/modules/quoting/expire-overdue-quotations.int.spec.ts`, `backend/test/shared/**` | `verificar.mjs --rapido` (compilan) | ✅ | 2026-12-21 |
-| 6 | Verificación completa | — | `verificar.mjs` | 🔄 | |
-| 7 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md` (§Tareas programadas), `docs/testing/pruebas-backend.md` y `backend/test/README.md` si se suma un reloj de prueba | relectura contra el código | ⏳ | |
-| 8 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ⏳ | |
-| 9 | Cierre: `tests.md` y `progreso.md` finales, resumen | `.claude/plans/HU-22/**` | — | ⏳ | |
+| 6 | Verificación completa | — | `verificar.mjs` | ✅ | 2026-12-21 |
+| 7 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md` (§Tareas programadas), `docs/testing/pruebas-backend.md` y `backend/test/README.md` si se suma un reloj de prueba | relectura contra el código | ✅ | 2026-12-21 |
+| 8 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ✅ | 2026-12-21 |
+| 9 | Cierre: `tests.md` y `progreso.md` finales, resumen | `.claude/plans/HU-22/**` | — | ✅ | 2026-12-21 |
 
 Sin paso de esquema: las tablas de historial, el índice `[statusId, expiresAt]` y los estados (`EXPIRED`, `PARTIALLY_AWARDED`, `CONCLUDED`) ya existen. Sin paso HTTP: el proceso no tiene endpoint.
 
@@ -43,6 +43,7 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
   - B. El paso de la solicitud a `CONCLUDED` por el control queda con `changed_by_user_id` NULL (actor `SYSTEM`), como dice el comentario de `QuoteRequestStatusChange` en `schema.prisma`.
   - C. Una transacción por cotización: su `EXPIRED`, su historial, y el cierre de la solicitud con su historial. Si falla cualquier parte, se revierte todo y la cotización sigue `QUOTED` hasta la corrida siguiente (ADR-025, punto 8).
   - Duda 1 (ADR): el ADR-025 existe en la rama docs/adr-025-scheduled-jobs (commit 4c5942b), todavía no está en develop. Dudas 5, 6 y 7: sin acción.
+- 2026-12-21 — Autorizó editar el ADR-025: cerrar el pendiente de `APP_TIMEZONE` en el `@Cron` con el texto propuesto (sin cambiar su estado).
 
 ## Pendientes
 
@@ -62,3 +63,7 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-18 — Paso 4 hecho: ExpireOverdueQuotationsScheduler (+spec, 3), registrado en QuotingModule; spec del módulo lee de SchedulerRegistry 5 0 * * * y America/Argentina/Cordoba. Autor-tests corrigió el never y los repos que fallan (proxy a PrismaClientProvider de la app, bindFailingRepositories). verificar --rapido ✅ (tsc código y tests, 1542 unitarios, fronteras); prettier y lint ok.
 - 2026-12-21 — Paso 5 hecho: tests de integración revisados contra tests.md (12 it en 5 describe; ningún escenario I sin test). Compilan: tsc (tests) en verde en el verificar --rapido del paso 4, corrido después de la última corrección del autor-tests. Todavía no se ejecutaron: Docker apagado; el paso 6 necesita make dev-up.
 - 2026-12-21 — Paso 6 aprobado, sin correr todavía: Docker arriba pero sin contenedores del proyecto (falta make dev-up). La rama sigue sin el ADR-025, que ya está en origin/develop.
+- 2026-12-21 — Paso 6 hecho: verificar.mjs ✅ (tsc x2, lint, formato, 1542 unitarios, 720 integración, fronteras), con develop mergeado (ADR-025). Correcciones del autor-tests: aserción innecesaria (lint), quotedAt en createQuote (CHECK ck_quote_expires_after_quoted), formato y título del it.each. Sin cambios en src/. En la corrida anterior falló por timeout (30 s) un test ajeno, request-document-upload.int.spec.ts:203; solo pasa 26/26 y no se repitió; causa sin determinar.
+- 2026-12-21 — Paso 7 hecho: backend.md (§Tareas programadas y estado de quoting), pruebas-backend.md (MutableClock) y backend/test/README.md (fakes nuevos). Propuesto, sin editar: en el ADR-025 (normativo) cerrar el pendiente de APP_TIMEZONE en @Cron y pasarlo a Aceptada; el comentario de app.module.ts:21 quedó incompleto.
+- 2026-12-21 — Paso 8 hecho: revisor-hu, veredicto "lista para cerrar", sin ❌; 4 observaciones que no bloquean (comentario de app.module.ts:21, ADR-025 en Propuesta y fuera de la tabla "Decisiones relevantes" de backend.md, línea base de customers). ADR-025 editado con el texto autorizado. Verificación completa final en curso.
+- 2026-12-21 — Paso 9 hecho, HU cerrada: comentario de app.module.ts:21 corregido (autorizado); verificar.mjs ✅ final (tsc x2, lint, formato, 1542 unitarios, 720 integración, fronteras). Tests de la HU: 27 unitarios y 13 casos de integración. Sin migraciones.

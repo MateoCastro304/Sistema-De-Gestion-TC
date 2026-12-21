@@ -23,7 +23,7 @@ const lazyClients = new Proxy(
   {
     get: (_target, prop) => {
       if (!appRef) throw new Error('Falta llamar a bindFailingRepositories(app) después de startTestApp');
-      const provider = appRef.get(PrismaClientProvider) as unknown as Record<string | symbol, unknown>;
+      const provider = appRef.get<Record<string | symbol, unknown>>(PrismaClientProvider);
       const value = provider[prop];
       return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(provider) : value;
     },

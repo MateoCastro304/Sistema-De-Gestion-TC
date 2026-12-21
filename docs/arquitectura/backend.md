@@ -65,7 +65,7 @@ El backend es un **monolito modular**. El código de negocio vive en `backend/sr
 | `technical-catalog` | Materiales, tipos de proceso, tipo de cambio y parámetros del negocio | Implementado |
 | `supplier` | Proveedores | Implementado |
 | `identity` | Usuarios, roles, sesiones y empleados | Contratado en el Sprint 2 |
-| `quoting` | Solicitudes, cotizaciones e ítems | En implementación: de la solicitud, el alta, el listado, el detalle, los usuarios asignables y la subida de documentación; de la cotización, el alta, la consulta (lista con filtros y responsables), la modificación, la baja y la emisión, sus ítems, sus condiciones comerciales y la búsqueda de piezas de la fábrica |
+| `quoting` | Solicitudes, cotizaciones e ítems | En implementación: de la solicitud, el alta, el listado, el detalle, los usuarios asignables y la subida de documentación; de la cotización, el alta, la consulta (lista con filtros y responsables), la modificación, la baja, la emisión y el vencimiento automático, sus ítems, sus condiciones comerciales y la búsqueda de piezas de la fábrica |
 | `work-orders` | Órdenes de trabajo, ejecución, remitos y facturas | Propuesto |
 | `reporting` | Reportes y consultas gerenciales, solo lectura | Propuesto |
 | `files` | Archivos y su almacenamiento en S3 | En implementación: el registro, la confirmación y la limpieza de subidas, y asociar archivos a una pieza y describirlos con su miniatura firmada; derivados, vistas previas, impresión y descarga, sin implementar |
@@ -317,9 +317,13 @@ Los buckets, las claves, los vencimientos y cómo mirar el almacenamiento en loc
 
 ### Tareas programadas
 
-El vencimiento de cotizaciones (CU-22) y la detección de órdenes demoradas (CU-29) se disparan por tiempo, con `@nestjs/schedule` ([ADR-001](../decisiones/001-backend-framework.md)). Ninguna de las dos está implementada.
+Las tareas que se disparan por tiempo usan `@nestjs/schedule` ([ADR-001](../decisiones/001-backend-framework.md), [ADR-025](../decisiones/025-procesos-automaticos.md)):
 
-La tarea implementada es la limpieza de subidas sin confirmar de `files` (`PurgeUnconfirmedFiles`): corre cada hora y elimina el original subido y el registro de las que tienen 24 horas o más.
+| Tarea | Subsistema | Cuándo corre | Qué hace |
+| --- | --- | --- | --- |
+| `PurgeUnconfirmedFiles` | `files` | Cada hora | Elimina el original subido y el registro de las subidas sin confirmar que tienen 24 horas o más |
+| `ExpireOverdueQuotations` (CU-22) | `quoting` | Todos los días a las 00:05 en la zona del negocio | Pasa a vencidas las cotizaciones cotizadas con vencimiento anterior al día, lo registra en el historial y evalúa el cierre de su solicitud. Cada cotización va en su propia transacción: si una falla, queda como estaba y se reintenta en la corrida siguiente |
+| Detección de órdenes demoradas (CU-29) | `work-orders` | — | No está implementada |
 
 - El disparador vive en `infrastructure/scheduler/` y es un **adaptador de entrada**, igual que un controller: solo invoca casos de uso.
 - Los casos de uso son **idempotentes**: ejecutarlos dos veces el mismo día no duplica efectos.
