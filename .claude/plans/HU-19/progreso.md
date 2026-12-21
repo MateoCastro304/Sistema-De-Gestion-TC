@@ -1,6 +1,6 @@
 # Progreso — HU-19 Consultar Órdenes de Trabajo
 
-Estado: esperando-usuario: revisión del paso 6
+Estado: esperando-aprobacion (paso 8)
 Plan aprobado: sí (2026-12-19)
 Rama: feature/DTC-7-consult-work-orders-backend
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-19-consultar-ordenes-de-trabajo.md`
@@ -26,8 +26,8 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 4 | Permiso `work-order:read` (migración) y estados en el seed; la crea y aplica el desarrollador | `prisma/seed/minimal.sql`, migración nueva | migraciones al día (`init.mjs`) | ✅ | 2026-12-20 |
 | 5 | Persistencia: repositorio Prisma + mapper | `work-orders/infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ✅ | 2026-12-19 |
 | 5b | D-8a: congelar `delayDays`, reloj compartido, mapper y pruebas de entidad, detalle y escenario 34 | `work-orders/core/**`, `work-orders/infrastructure/persistence/**`, `shared/clock/**`, relojes falsos, `backend/test/**` (autor-tests) | `verificar.mjs --rapido` e integración del repositorio | ✅ | 2026-12-21 |
-| 6 | HTTP y módulo (necesita el paso 5b) | `work-orders/infrastructure/**`, `app.module.ts` | `verificar.mjs --rapido` | ✅ (en revisión) | |
-| 7 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ⏳ | |
+| 6 | HTTP y módulo (necesita el paso 5b) | `work-orders/infrastructure/**`, `app.module.ts` | `verificar.mjs --rapido` | ✅ | 2026-12-21 |
+| 7 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ✅ (en revisión) | |
 | 8 | Verificación completa | — | `verificar.mjs` | ⏳ | |
 | 9 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` | relectura contra el código | ⏳ | |
 | 10 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ⏳ | |
@@ -285,3 +285,39 @@ Entorno: levantar `make dev-up` antes del primer paso que verifica.
   módulo, que compone los módulos reales con una base falsa). Contenedor `backend` detenido. No verificado: el
   contrato HTTP (permisos, 400, 404, formas) queda para las pruebas de integración del paso 7; en esta máquina el
   spec del módulo no corre fuera del contenedor por los paquetes sin instalar. Paso 7 sin iniciar.
+- 2026-12-21 — **Paso 6 aprobado** tras la revisión técnica focalizada, sin correcciones de código. Revisado: los dos
+  endpoints con `@RequirePermissions('work-order:read')` y los guards globales (`APP_GUARD`: sesión y permisos);
+  `delayed=false` pasa a `false` (el `ValidationPipe` global no usa conversión implícita; con prueba); `status`,
+  `order`, `page`, `limit` y `search` con las reglas del contrato; el detalle y el listado arman cada campo a mano
+  y los datos de `quoting` (resumen, plan, pieza) también se arman campo por campo, sin importes; `WORK_ORDER_NOT_FOUND`
+  sale del filtro global; `WorkOrdersModule` solo importa `QuotingModule` e `IdentityModule` (sin ciclos; fronteras en
+  verde); `allCodes()` sale de la misma lista privada que `openCodes()` y `visibleByDefaultCodes()`. Dos observaciones
+  que quedan para el paso 7 y no se tocaron: (1) `workOrderId` usa el pipe compartido, que acepta cualquier entero (`0`,
+  negativos, fuera de rango) y lo deja en 404; el contrato pide 400 solo si no es un entero (§5.3); (2) `page` no tiene
+  tope en el contrato y el repositorio arma el `OFFSET` con `(page-1)*limit`: una página enorme se prueba en integración.
+- 2026-12-21 — Paso 7 en curso: el plan pasa de un archivo `work-orders.int.spec.ts` a tres (listado, detalle y
+  acceso), por el límite de cinco `describe` de cinco `it` por archivo. Delegado en `autor-tests`.
+- 2026-12-21 — **Paso 7 escrito; sigue 🔄 hasta ejecutar la integración.** `autor-tests` escribió 19 `it` (varios son `it.each`) en tres
+  archivos: `list-work-orders.int.spec.ts` (8 en 3 `describe` anidados), `get-work-order-detail.int.spec.ts` (7 en 2) y
+  `work-orders-access.int.spec.ts` (4 en 1; el agente había informado 9 en el primero, el recuento real es 8), más `test/shared/contract/work-order.ts` (claves exactas y búsqueda de
+  importes) y `test/shared/factories/work-order-db.ts` (datos y limpieza). Escenarios 22 y 23 citados desde
+  `authorization.int.spec.ts`. Verificación: `verificar.mjs --rapido` ✅ (tsc de pruebas incluido, unitarias
+  1614/1614, fronteras) en el contenedor aislado sin base; lint ✅; formato: tres archivos salían sin formatear y se
+  les aplicó `prettier --write` (cambio solo de espacios y comas, comprobado), ahora ✅. **Las pruebas de integración
+  no se ejecutaron**: las corre el desarrollador en el paso 8. Dudas del autor (a decidir con el contrato si algún
+  `it` falla): nombre del paso `MATERIAL` (`<material> <calidad>`), texto de `details.message`, `category` `TWO_D` de un
+  `.pdf`, forma de `thumbnailUrl`, `code` sin relleno con ids de más de cuatro dígitos, ids de fábrica y encargado como
+  texto, escenario 5 probado con `IN_CONSTRUCTION`, y una `FINISHED` con marca que es `delayed: true` y cae en `delayed=false`.
+  Observaciones del paso 6 cubiertas: ids `0`, `-1` y `2147483648` en 404, y `page=9007199254740991` en 200 vacío (si da
+  500 se corrige el código). Paso 8 sin iniciar.
+- 2026-12-21 — Decisiones del desarrollador sobre las observaciones del paso 6: (1) `workOrderId` conserva el pipe compartido,
+  sin validación positiva local: el contrato solo exige que sea entero; (2) `page` enorme mantiene el comportamiento del
+  contrato (200 con `items: []`): se comprueba en integración y, si da error, se corrige sin límites arbitrarios que
+  el contrato no define. Paso 8 sin iniciar ni figurar como pendiente de aprobación.
+- 2026-12-21 — **Paso 7 ejecutado y en verde.** Integración corrida por el desarrollador en el contenedor aislado
+  (`DATABASE_URL` = `postgresql://none:none@127.0.0.1:1/none`, comando `sleep infinity`, PostgreSQL efímero de
+  Testcontainers): `get-work-order-detail` 12, `list-work-orders` 24, `work-orders-access` 17 y
+  `work-order.repository` 47: 4 suites, 100/100. Sin correcciones de código ni de pruebas. `page=9007199254740991`
+  responde 200 con `items: []` y el total real, así que la observación del paso 6 queda resuelta sin tocar el DTO; los
+  ids `0`, `-1` y `2147483648` dan 404 y `abc`, `1.5` y `12abc` dan 400, como decidió el desarrollador. Contenedor
+  detenido. Pendiente del paso 8: `verificar.mjs` completo (la integración de toda la suite la corre el desarrollador).

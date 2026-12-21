@@ -12,54 +12,56 @@ Rutas (bajo `backend/`):
 - `ENT` = `src/subsystems/work-orders/core/domain/entities/work-order.entity.spec.ts`
 - `LIST` = `src/subsystems/work-orders/core/application/use-cases/list-work-orders.use-case.spec.ts`
 - `QUO` = `src/subsystems/quoting/core/application/use-cases/get-work-order-item-data.use-case.spec.ts`
-- `INT` = `test/modules/work-orders/work-orders.int.spec.ts`
+- `INT-L` = `test/modules/work-orders/list-work-orders.int.spec.ts` (listado, filtros, validación de parámetros)
+- `INT-D` = `test/modules/work-orders/get-work-order-detail.int.spec.ts` (detalle, 404 y 400 de la ruta)
+- `INT-A` = `test/modules/work-orders/work-orders-access.int.spec.ts` (401 y 403 de los dos endpoints)
 
 ## Escenario → test
 
 | # | Nivel | Archivo › describe › it | Estado |
 | --- | --- | --- | --- |
-| 1 | I | INT › `GET /work-orders` › sin filtros excluye facturadas y canceladas, más recientes primero (`code`: `OT-` + id, D-9) | ⏳ |
-| 2 | I | INT › `GET /work-orders` › filtra por estado | ⏳ |
+| 1 | I | INT-L › `GET /work-orders` › sin filtros excluye facturadas y canceladas, más recientes primero (`code`: `OT-` + id, D-9) | ✅ |
+| 2 | I | INT-L › `GET /work-orders` › filtra por estado | ✅ |
 | 3 | U | LIST › muestra facturadas o canceladas si se filtran | ✅ |
-| 4 | I | INT › `GET /work-orders` › busca por descripción parcial sin distinguir mayúsculas | ⏳ |
-| 5 | I | INT › `GET /work-orders` › combina estado y descripción | ⏳ |
+| 4 | I | INT-L › `GET /work-orders` › busca por descripción parcial sin distinguir mayúsculas | ✅ |
+| 5 | I | INT-L › `GET /work-orders` › combina estado y descripción | ✅ |
 | 6 | U | LIST › sin coincidencias devuelve lista vacía y total 0 | ✅ |
-| 7 | I | INT › `GET /work-orders` › `order=asc` invierte el orden | ⏳ |
+| 7 | I | INT-L › `GET /work-orders` › `order=asc` invierte el orden | ✅ |
 | 8 | U | ENT › `delayDays` › OT demorada en construcción conserva el estado (D-1, D-6) | ✅ |
-| 9 | I | INT › `GET /work-orders` › indicadores con la demorada identificada | ⏳ |
-| 10 | I | INT › `GET /work-orders/{id}` › devuelve el detalle (D-2) | ⏳ |
-| 11 | I | INT › `GET /work-orders/{id}` › ni la lista ni el detalle traen importes (D-3) | ⏳ |
-| 12 | I | INT › acceso › `JT` y `ERP` acceden (D-4) | ⏳ |
+| 9 | I | INT-L › `GET /work-orders` › indicadores con la demorada identificada | ✅ |
+| 10 | I | INT-D › `GET /work-orders/{id}` › devuelve el detalle (D-2) | ✅ |
+| 11 | I | INT-D › `GET /work-orders/{id}` › ni la lista ni el detalle traen importes (D-3) | ✅ |
+| 12 | I | INT-A › acceso › `JT` y `ERP` acceden (D-4) | ✅ |
 | 13 | U | ENT › `countsAsDelayed` › en los cuatro estados abiertos (D-1) | ✅ |
 | 14 | U | ENT › `delayDays` › sin marca es 0 | ✅ |
 | 15 | → | cubierto por el escenario 11 (INT, sin importes) | — |
-| 16 | I | INT › acceso › `EC` recibe 403 | ⏳ |
-| 17 | I | INT › acceso › `AT` recibe 403 (tabla de roles con el 16) | ⏳ |
-| 18 | I | INT › acceso › `ER` recibe 403 | ⏳ |
-| 19 | I | INT › acceso › `AS` recibe 403 | ⏳ |
-| 20 | I | INT › acceso › con dos roles alcanza con uno | ⏳ |
-| 21 | I | INT › acceso › sin token 401 | ⏳ |
+| 16 | I | INT-A › acceso › `EC` recibe 403 | ✅ |
+| 17 | I | INT-A › acceso › `AT` recibe 403 (tabla de roles con el 16) | ✅ |
+| 18 | I | INT-A › acceso › `ER` recibe 403 | ✅ |
+| 19 | I | INT-A › acceso › `AS` recibe 403 | ✅ |
+| 20 | I | INT-A › acceso › con dos roles alcanza con uno | ✅ |
+| 21 | I | INT-A › acceso › sin token 401 | ✅ |
 | 22 | → | guard global, ya cubierto por `test/modules/identity/authorization.int.spec.ts` (verificar el `it` al escribir) | — |
 | 23 | → | ídem 22 | — |
-| 24 | I | INT › `GET /work-orders/{id}` › inexistente 404 | ⏳ |
-| 25 | I | INT › `GET /work-orders/{id}` › id no entero 400 | ⏳ |
-| 26 | I | INT › validación de parámetros (tabla) › `page` | ⏳ |
-| 27 | I | ídem › `limit` | ⏳ |
-| 28 | I | ídem › `status` | ⏳ |
-| 29 | I | ídem › `delayed` | ⏳ |
-| 30 | I | ídem › `search` | ⏳ |
-| 31 | I | ídem › `order` | ⏳ |
+| 24 | I | INT-D › `GET /work-orders/{id}` › inexistente 404 | ✅ |
+| 25 | I | INT-D › `GET /work-orders/{id}` › id no entero 400 | ✅ |
+| 26 | I | INT-L › validación de parámetros (tabla) › `page` | ✅ |
+| 27 | I | INT-L › `limit` | ✅ |
+| 28 | I | INT-L › `status` | ✅ |
+| 29 | I | INT-L › `delayed` | ✅ |
+| 30 | I | INT-L › `search` | ✅ |
+| 31 | I | INT-L › `order` | ✅ |
 | 32 | U | LIST › pagina con valores por defecto y total global | ✅ |
-| 33 | I | INT › `GET /work-orders` › busca sin distinguir acentos | ⏳ |
+| 33 | I | INT-L › `GET /work-orders` › busca sin distinguir acentos | ✅ |
 | 34 | U | LIST › `delayed=true` solo estados abiertos; la lista devuelve las demoradas de los cuatro estados abiertos (`list-work-orders.use-case.spec.ts`) | ✅ |
 | 35 | U | LIST › `delayed=false` es el complemento | ✅ |
 | 36 | U | LIST › `summary` ignora los filtros | ✅ |
 | 37 | U | LIST › desempata por número | ✅ |
-| 38 | I | INT › `GET /work-orders` › forma exacta del elemento (`code`: D-9) | ⏳ |
-| 39 | I | INT › `GET /work-orders/{id}` › forma exacta del detalle, pieza individual (conjuntos: HU-14.2; `code`: D-9) | ⏳ |
+| 38 | I | INT-L › `GET /work-orders` › forma exacta del elemento (`code`: D-9) | ✅ |
+| 39 | I | INT-D › `GET /work-orders/{id}` › forma exacta del detalle, pieza individual (conjuntos: HU-14.2; `code`: D-9) | ✅ |
 | 40 | U | QUO › plan cotizado de una pieza individual, en orden y sin importes. La parte de componentes se difiere a HU-14.2 (D-10) | ⏳ |
 | 41 | U | QUO › archivos del ítem de una pieza individual, con `componentPath` vacío. La parte de componentes se difiere a HU-14.2 (D-10) | ⏳ |
-| 42 | I | INT › `GET /work-orders/{id}` › historial ascendente, sin la marca | ⏳ |
+| 42 | I | INT-D › `GET /work-orders/{id}` › historial ascendente, sin la marca | ✅ |
 | 43 | — | fuera de HU-19 por D-5: lo cubre DTC-245. El escenario se conserva | — |
 | 44 | U | ENT › `delayDays` › días corridos desde la entrega pactada | ✅ |
 | 45 | U | ENT › `countsAsDelayed` › una finalizada con marca no cuenta como demorada (D-1); la prueba de sus días congelados (D-8a) está sin escribir | ✅ |
@@ -105,6 +107,13 @@ reemplaza a las filas I de la tabla de escenarios, que son HTTP y siguen pendien
 | `work-order-status.vo.spec.ts` | `allCodes()` |
 
 No reemplazan a las filas I (permisos 401/403, 400, 404, formas sobre HTTP): son del paso 7.
+
+## Integración HTTP (paso 7) — 53/53 ✅ (2026-12-21)
+
+Archivos: INT-L (8 `it`), INT-D (7) e INT-A (4), con `test/shared/contract/work-order.ts` y
+`test/shared/factories/work-order-db.ts`. Ejecutadas por el desarrollador en el contenedor aislado (`DATABASE_URL` falsa, PostgreSQL efímero
+de Testcontainers): los 4 archivos de `work-orders` dan 100/100 (53 nuevas más las 47 del repositorio). Los escenarios 22 y 23 los cubre `test/modules/identity/authorization.int.spec.ts` (el
+guard es global). Escenario 5 probado con `IN_CONSTRUCTION` porque hay una sola `PENDING_CONSTRUCTION`.
 
 ## Overrides para el autor-tests
 
