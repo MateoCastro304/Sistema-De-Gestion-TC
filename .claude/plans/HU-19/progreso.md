@@ -1,6 +1,6 @@
 # Progreso — HU-19 Consultar Órdenes de Trabajo
 
-Estado: esperando-usuario: entrega parcial; faltan los conjuntos (HU-14.2) y la aprobación del paso 10
+Estado: esperando-usuario: dependencias (HU-14.2, HU-23, HU-29) y aprobación del paso 10
 Plan aprobado: sí (2026-12-19)
 Rama: feature/DTC-7-consult-work-orders-backend
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-19-consultar-ordenes-de-trabajo.md`
@@ -31,7 +31,7 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 8 | Verificación completa | — | `verificar.mjs` | ✅ | |
 | 9 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` | relectura contra el código | ✅ | |
 | 10 | Revisión independiente | `revision.md` | veredicto del revisor-hu | 🔄 | |
-| 11 | Cierre como entrega parcial (faltan los conjuntos, HU-14.2) | `.claude/plans/HU-19/**` | — | ✅ parcial | |
+| 11 | Cierre (en espera de dependencias: HU-14.2, HU-23 y HU-29; ver "Dependencias y trabajo pendiente") | `.claude/plans/HU-19/**` | — | ⏳ en espera | |
 
 Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
@@ -163,22 +163,38 @@ Puntos registrados (los criterios base y lo que sigue pendiente están en `plan.
     - HU-23 (DTC-10): solo frontend. No hay quien cree OT desde la aplicación.
     - HU-29 (DTC-15): sin rama ni código. Nadie escribe `delayed_at`.
     - DTC-245: solo frontend. El backend de `files` no tiene controllers; los cuatro `GET /files/{fileId}…` no existen.
-    Detalle en la bitácora (inspección) y en "Alcance de la entrega parcial".
+    Detalle en la bitácora (inspección) y en "Dependencias y trabajo pendiente".
 
 Entorno: levantar `make dev-up` antes del primer paso que verifica.
 
-## Alcance de la entrega parcial
+## Dependencias y trabajo pendiente
 
-**Entrega:** la consulta de órdenes de trabajo de **piezas individuales** (`SINGLE_PART`): `GET /work-orders` (filtros, orden,
-paginado, indicadores) y `GET /work-orders/{workOrderId}` (plan cotizado, archivos del ítem con miniatura, historial), con
-`work-order:read` para `JT` y `ERP`, sin datos económicos y con los días de atraso congelados (D-8a).
+**HU-19 queda abierta.** Todo lo hecho está preparado y sin mergear; se completa y se cierra de forma integral cuando estén
+disponibles las historias de las que depende. No hay entrega parcial como estado final (criterio cambiado por decisión del
+usuario, 2026-12-21).
 
-**Pendiente, no entregado:**
-- Consulta de **componentes y ensambles** (ítems `ASSEMBLY` y `REPAIR`): espera HU-14.2 (DTC-230), que todavía no tiene backend.
-- Ver OT reales y su demora real: esperan HU-23 (DTC-10, crea las OT) y HU-29 (DTC-15, escribe la marca).
-- Abrir y descargar archivos: DTC-245 (`/files`), fuera de HU-19.
+**Preparado y verificado (conservado):** consulta de OT de piezas individuales (`SINGLE_PART`): `GET /work-orders` y
+`GET /work-orders/{workOrderId}`, con `work-order:read` para `JT` y `ERP`, sin datos económicos y con los días de atraso congelados
+(D-8a). Resultados en la bitácora (pasos 1 a 10).
 
-**HU-19 no está completamente cerrada ni autorizada para merge.** La decide el desarrollador cuando exista HU-14.2.
+**Qué falta, por historia, y qué habrá que integrar:**
+
+| Historia | Qué falta | Qué integrar en HU-19 cuando esté |
+| --- | --- | --- |
+| HU-14.2 (DTC-230) | El backend: `quoting` solo escribe `SINGLE_PART` y no lee componentes; el detalle de una OT de `ASSEMBLY` o `REPAIR` hoy da `UnsupportedItemType` (`get-work-order-item-data.use-case.ts:49`) | Leer el árbol de componentes por el lector de `quoting` (`WorkOrderItemReader`); sacar esa restricción; `componentCount` real; `componentPath` en `plannedSteps` y `documents`; el orden "primero el ítem, después cada componente"; escenarios y pruebas de conjuntos y reparaciones (D-10) |
+| HU-23 (DTC-10) | El backend: nadie crea OT desde la aplicación (hay solo modelo y contrato) | La dependencia inversa `quoting` → `work-orders` (DA-01 y DA-02: ciclo entre módulos y `fronteras.mjs`); comprobar con una OT real (no de factory) su estado inicial, la entrega pactada congelada (RN38), el historial y el `code`; repetir las pruebas de integración de la consulta contra OT creadas por la orden de compra |
+| HU-29 (DTC-15) | El backend: nadie escribe `delayed_at`; sin código ni rama (el patrón del scheduler está en `develop` con HU-22; ADR-025 en "Propuesta") | Que la marca real se refleje en el listado, el detalle y `summary.delayed`; confirmar que usa el mismo conjunto de estados abiertos que `WorkOrderStatus`; resolver el pendiente 10 (cuándo se ve demorada una OT) y la aclaración normativa de `delayDays` (pendiente 8); verificar zona horaria y reloj |
+
+**Al integrar `develop`** (ya trae el frontend de HU-19, que consume nuestras claves, y el backend de HU-22): los conflictos
+anticipados con `git merge-tree` son `.claude/plans/HU-19/escenarios.md` (add/add con el del frontend), `backend/test/README.md` y
+`docs/arquitectura/backend.md`. Después, volver a correr `verificar.mjs` completo y la integración de `work-orders`.
+
+**Fuera de HU-19:** DTC-245 (`/files`: los cuatro `GET /files/{fileId}…`). No se mezcla ni se implementa acá.
+
+**Pendiente de la aprobación del desarrollador:** el paso 10 (revisión independiente). Sin aprobar.
+
+**Para retomar:** cuando HU-14.2, HU-23 y HU-29 estén en `develop`, integrar `develop`, hacer el trabajo de la tabla, repetir los pasos
+de pruebas, verificación completa, documentación y revisión que correspondan, y recién entonces cerrar el paso 11.
 
 ## Bitácora
 
@@ -379,5 +395,9 @@ paginado, indicadores) y `GET /work-orders/{workOrderId}` (plan cotizado, archiv
   exactas de nuestra respuesta (`WorkOrder`, `summary`, `plannedSteps`, `documents`, `history`), sin diferencias de forma; (c) `git merge-tree`
   (sin tocar nada) anticipa conflictos al integrar `develop`: `.claude/plans/HU-19/escenarios.md` (add/add: el frontend creó el suyo en la misma carpeta),
   `backend/test/README.md` y `docs/arquitectura/backend.md`. Sin resolver.
-- 2026-12-21 — **Paso 11: cierre como entrega parcial.** Entrega: consulta de piezas individuales. Pendiente: componentes y ensambles
-  (HU-14.2). HU-19 no se declara cerrada ni lista para merge. Paso 10 sigue sin aprobar por el desarrollador.
+- 2026-12-21 — **Paso 11: cierre como entrega parcial.** *(Criterio reemplazado por decisión del usuario; ver la entrada siguiente. Se conserva como registro.)*
+  Entrega: consulta de piezas individuales. Pendiente: componentes y ensambles (HU-14.2). Paso 10 sin aprobar.
+- 2026-12-21 — **Criterio del paso 11 cambiado por decisión del usuario.** HU-19 no se cierra como entrega parcial: queda **abierta, preparada y sin mergear**,
+  en espera de HU-14.2, HU-23 y HU-29, para completarla y cerrarla de forma integral. Paso 11 vuelve a ⏳ (en espera); el estado de
+  "entrega parcial" deja de existir como estado final. Se conservan los resultados de pruebas y verificaciones ya hechos. DTC-245 sigue
+  fuera de alcance. El paso 10 sigue pendiente de aprobación explícita. Sin commits ni merge.
