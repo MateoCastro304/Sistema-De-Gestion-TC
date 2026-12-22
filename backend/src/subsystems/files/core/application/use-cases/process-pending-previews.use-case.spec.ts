@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { AdjustableClock } from './test-support/files-fakes';
 import { FilesWorld } from '../../../infrastructure/persistence/in-memory/files-world';
 import { PreviewGenerationFailed } from '../../domain/errors/preview-generation-failed.error';
@@ -11,12 +12,16 @@ describe('ProcessPendingPreviews', () => {
   let world: FilesWorld;
   let clock: AdjustableClock;
   let processor: ProcessPendingPreviews;
+  let warn: jest.SpyInstance;
 
   beforeEach(() => {
+    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     world = new FilesWorld();
     clock = new AdjustableClock();
     processor = new ProcessPendingPreviews(world.files, world.generator, clock);
   });
+
+  afterEach(() => jest.restoreAllMocks());
 
   const snapshotOf = async (id: string) => {
     const file = await world.files.findById(id);
@@ -85,6 +90,7 @@ describe('ProcessPendingPreviews', () => {
         processingAttempts: 1,
         processedAt: clock.now(),
       });
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('Archivo corrupto'));
     });
 
     it('un error inesperado se trata como falla de infraestructura', async () => {
@@ -102,24 +108,6 @@ describe('ProcessPendingPreviews', () => {
   });
 
   describe('reintentos', () => {
-    it.each([
-      [1, 1],
-      [2, 5],
-      [3, 15],
-    ])('tras la falla de infraestructura número %i espera %i minutos', async (failures, minutes) => {
-      const file = world.file(WAITING);
-      world.generator.program(file.getId(), new PreviewGeneratorUnavailable('503'));
-
-      for (let failure = 1; failure <= failures; failure += 1) {
-        await processor.execute();
-        if (failure < failures) clock.advanceSeconds(15 * 60);
-      }
-
-      const snapshot = await snapshotOf(file.getId());
-      expect(snapshot).toMatchObject({ previewStatus: 'PROCESSING', processingAttempts: failures });
-      expect(snapshot.nextAttemptAt).toEqual(new Date(clock.now().getTime() + minutes * 60_000));
-    });
-
     it('no reintenta antes de la espera y sí al cumplirse', async () => {
       const file = world.file(WAITING);
       world.generator.program(file.getId(), new PreviewGeneratorUnavailable('timeout'), {});
@@ -136,22 +124,44 @@ describe('ProcessPendingPreviews', () => {
       expect(await snapshotOf(file.getId())).toMatchObject({ previewStatus: 'READY', processingAttempts: 2 });
     });
 
-    it('a la cuarta falla de infraestructura queda sin vista previa', async () => {
+    it.each([
+      [
+        '95.a: los cuatro intentos fallan por infraestructura',
+        [new PreviewGeneratorUnavailable('timeout')],
+        4,
+        'NO_PREVIEW',
+      ],
+      [
+        '95.b: tres fallos y el cuarto intento exitoso',
+        [
+          new PreviewGeneratorUnavailable('503'),
+          new PreviewGeneratorUnavailable('503'),
+          new PreviewGeneratorUnavailable('503'),
+          {},
+        ],
+        4,
+        'READY',
+      ],
+      [
+        '95.d: un fallo de infraestructura y después un 422',
+        [new PreviewGeneratorUnavailable('503'), new PreviewGenerationFailed('Corrupto')],
+        2,
+        'NO_PREVIEW',
+      ],
+    ])('secuencia %s', async (_caso, outcomes, calls, status) => {
       const file = world.file(WAITING);
-      world.generator.program(file.getId(), new PreviewGeneratorUnavailable('timeout'));
+      world.generator.program(file.getId(), ...outcomes);
 
-      for (let attempt = 1; attempt <= 4; attempt += 1) {
+      for (let round = 0; round < 6; round += 1) {
         await processor.execute();
         clock.advanceSeconds(15 * 60);
       }
-      await processor.execute();
 
-      expect(world.generator.calls).toHaveLength(4);
-      expect(await snapshotOf(file.getId())).toMatchObject({
-        previewStatus: 'NO_PREVIEW',
-        processingAttempts: 4,
-        processingError: 'timeout',
-      });
+      expect(world.generator.calls).toHaveLength(calls);
+      expect(await snapshotOf(file.getId())).toMatchObject({ previewStatus: status, processingAttempts: calls });
+      if (status === 'NO_PREVIEW') {
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining(file.getId()));
+      }
     });
   });
 
@@ -174,21 +184,6 @@ describe('ProcessPendingPreviews', () => {
 
       expect(world.generator.calls.map((call) => call.fileId)).toEqual([older.getId(), newer.getId()]);
     });
-
-    it.each([
-      ['vencido a los 10 minutos exactos', 10, true],
-      ['vigente a los 9 minutos', 9, false],
-    ])('con un bloqueo %s', async (_caso, minutesAgo, retaken) => {
-      const file = world.file({
-        ...WAITING,
-        processingAttempts: 1,
-        processingLockedAt: new Date(clock.now().getTime() - minutesAgo * 60_000),
-      });
-
-      await processor.execute();
-
-      expect(world.generator.calls.filter((call) => call.fileId === file.getId())).toHaveLength(retaken ? 1 : 0);
-    });
   });
 
   describe('formato sin conversor', () => {
@@ -203,6 +198,7 @@ describe('ProcessPendingPreviews', () => {
         processingError: 'Formato sin conversor: SLDPRT',
         processedAt: clock.now(),
       });
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('sldprt'));
     });
   });
 

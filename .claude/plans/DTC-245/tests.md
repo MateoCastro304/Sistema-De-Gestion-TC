@@ -22,10 +22,10 @@ depende de algo que todavía no existe en el backend (ver "Fuera de este plan").
 | 9 | U | `files/core/domain/entities/stored-file.entity.spec.ts` › linkToPart › rechaza el archivo de una pieza ajena al árbol; la I está en 108 | ✅ |
 | 10 | U | `files/core/domain/entities/stored-file.entity.spec.ts` › linkToPart › acepta otro ítem de la misma pieza sin cambiar `partId` | ✅ |
 | 11 | I | `files/get-file-preview.int.spec.ts` › GET /files/{fileId}/preview › devuelve la forma exacta (PDF) | ✅ |
-| 12 | U | `files/core/application/use-cases/get-file-preview.use-case.spec.ts` › formato de la vista por extensión (`it.each`: dwg, dxf) | ✅ |
-| 13 | U | idem › formato de la vista por extensión (`it.each`: step, stp, iges, igs → GLB) | ✅ |
-| 14 | U | idem › formato de la vista por extensión (`it.each`: stl, obj → GLB) | ✅ |
-| 15 | U | idem › formato de la vista por extensión (`it.each`: jpg, jpeg, png → IMAGE) | ✅ |
+| 12 | U | `files/core/domain/entities/stored-file.entity.spec.ts` › claves de los derivados (`it.each`: pdf, dwg, dxf → PDF) | ✅ |
+| 13 | U | idem › claves de los derivados (`it.each`: step, stp, iges, igs → GLB) | ✅ |
+| 14 | U | idem › claves de los derivados (`it.each`: stl, obj → GLB) | ✅ |
+| 15 | U | idem › claves de los derivados (`it.each`: jpg, jpeg, png → IMAGE) | ✅ |
 | 16 | U | `files/core/application/use-cases/process-pending-previews.use-case.spec.ts` › conversión fallida › `NO_PREVIEW`, error guardado y en el log | ✅ |
 | 17 | U | `files/core/application/use-cases/get-file-preview.use-case.spec.ts` › `NO_PREVIEW` › `PreviewNotAvailable` | ✅ |
 | 18 | U | `files/core/application/use-cases/download-file.use-case.spec.ts` › entrega el original en `NO_PREVIEW` | ✅ |
@@ -46,10 +46,10 @@ depende de algo que todavía no existe en el backend (ver "Fuera de este plan").
 | 33 | I | `files/get-file.int.spec.ts` › GET /files/{fileId} › devuelve el recurso con sus 10 claves | ✅ |
 | 34 | U | `files/core/application/use-cases/get-file.use-case.spec.ts` › `thumbnailUrl` es null si no está `READY` | ✅ |
 | 35 | U | `files/core/domain/entities/stored-file.entity.spec.ts` › `getCategory` por extensión (`it.each`); `xlsx` → `OTHER`: HU-23 | ✅ |
-| 36 | → | `quoting/request-document-upload.int.spec.ts` › POST … › admite la extensión en mayúsculas | — |
-| 37 | → | `quoting/request-document-upload.int.spec.ts` › POST … › `it.each` de grupo y extensión | — |
+| 36 | → | `quoting/core/domain/document-policy.spec.ts` › extensiones › compara sin distinguir mayúsculas y devuelve minúsculas | ✅ |
+| 37 | → | `quoting/core/domain/document-policy.spec.ts` › extensiones (`it.each` de grupo y extensión) | ✅ |
 | 38 | → | `quoting/request-document-upload.int.spec.ts` › validación de los datos del archivo › extensión de otro grupo | — |
-| 39 | → | `quoting/request-document-upload.int.spec.ts` › validación de los datos del archivo › un solo PDF de la solicitud | — |
+| 39 | → | `quoting/core/application/use-cases/request-document-upload.use-case.spec.ts` › rechaza un segundo PDF de la solicitud en `type` | ✅ |
 | 40 | → | cubierto por 3 (límite exacto en el `it.each`) | — |
 | 41 | → | cubierto por 3 | — |
 | 42 | → | `quoting/request-document-upload.int.spec.ts` › rechaza un tamaño de 0 o -1 bytes | — |
@@ -61,8 +61,8 @@ depende de algo que todavía no existe en el backend (ver "Fuera de este plan").
 | 48 | → | `quoting/request-document-upload.int.spec.ts` › POST … › devuelve `file` y `upload` | — |
 | 49 | → | `quoting/request-document-upload.int.spec.ts` › rutas, permisos y orden de evaluación | — |
 | 50 | → | `quoting/request-document-upload.int.spec.ts` › POST … › 404 si la solicitud no existe | — |
-| 51 | → | cubierto por 49 (solicitud `CONCLUDED`) | — |
-| 52 | → | cubierto por 49 (solicitud `DISMISSED`) | — |
+| 51 | → | `quoting/core/application/use-cases/request-document-upload.use-case.spec.ts` › rechaza una solicitud `CONCLUDED` | ✅ |
+| 52 | → | idem › rechaza una solicitud `DISMISSED` | ✅ |
 | 53 | → | cubierto por 48 | — |
 | 54 | → | `quoting/request-document-upload.int.spec.ts` › responde 403 con la sesión de %s al subir y al confirmar | — |
 | 55 | → | cubierto por 49 (sin token) | — |
@@ -89,9 +89,9 @@ depende de algo que todavía no existe en el backend (ver "Fuera de este plan").
 | 76 | I | `quoting/register-quote-item.int.spec.ts` › `documentIds` › 404 `FILE_NOT_FOUND` con un UUID inexistente (ext) | ✅ |
 | 77 | — | sin test propio: ninguna operación modifica un archivo; cada subida crea otro `id` (8, 48) | — |
 | 78 | 👀 | RNF17: el hash del original descargado coincide con el subido; se verifica a mano contra SeaweedFS local | ⏳ |
-| 79 | U | `quoting/core/application/use-cases/request-document-upload.use-case.spec.ts` › `it.each` PURCHASE_ORDER y QUOTE_DOCUMENT → 400 sobre `type` (ext) | ✅ |
-| 80 | U | `quoting/core/application/use-cases/confirm-document-upload.use-case.spec.ts` › un archivo de cotización no es de la solicitud (ext) | ✅ |
-| 81 | → | cubierto por 43, 42 y 45 (`it.each` de la validación); 81.a (el `mimeType` es informativo) en `request-document-upload.use-case.spec.ts` | — |
+| 79 | U | `quoting/infrastructure/http/dto/quote-request.request.dto.spec.ts` › RequestDocumentUploadRequestDto › rechaza un `type` inválido (`PURCHASE_ORDER` y `QUOTE_DOCUMENT` entre ellos) (ext) | ✅ |
+| 80 | → | `files/core/application/use-cases/confirm-file-upload.use-case.spec.ts` › rechaza un id inexistente o de otra entidad (un archivo de una cotización no es de la solicitud) | ✅ |
+| 81 | → | cubierto por 43, 42 y 45; 81.a (el `mimeType` es informativo) en `quoting/core/application/use-cases/request-document-upload.use-case.spec.ts` › el mimeType es informativo | ✅ |
 | 82 | → | `quoting/confirm-document-upload.int.spec.ts` › reintento › confirma el mismo registro si el original se sube después del 409 | — |
 | 83 | I | `quoting/confirm-document-upload.int.spec.ts` › rechazos › el tamaño distinto descarta el registro y el objeto (ext: 404 posterior) | ✅ |
 | 84 | I | `quoting/confirm-document-upload.int.spec.ts` › rechazos › 409 `QUOTATION_REQUEST_CLOSED` (`it.each`: CONCLUDED, DISMISSED) (ext) | ✅ |
@@ -104,14 +104,14 @@ depende de algo que todavía no existe en el backend (ver "Fuera de este plan").
 | 91 | — | sin test de integración: el orden de la confirmación queda sin probar de punta a punta (decisión del desarrollador: no hace falta cubrir todo) | — |
 | 92 | — | sin test de integración: ídem 91 para las lecturas | — |
 | 93 | U | `files/core/application/use-cases/process-pending-previews.use-case.spec.ts` › resultado del conversor (`it.each` 93.a a 93.d) | ✅ |
-| 94 | U | idem › espera entre intentos con un reloj fijo (`it.each` 94.a a 94.c) | ✅ |
-| 95 | U | idem › secuencias de intentos (`it.each` 95.a a 95.d) | ✅ |
+| 94 | U | `files/core/domain/entities/stored-file.entity.spec.ts` › esperas de 1, 5 y 15 minutos; en `process-pending-previews.use-case.spec.ts` › no reintenta antes de la espera y sí al cumplirse | ✅ |
+| 95 | U | `files/core/application/use-cases/process-pending-previews.use-case.spec.ts` › secuencias 95.a, 95.b y 95.d (`it.each`); 95.c › no reintenta antes de la espera y sí al cumplirse | ✅ |
 | 96 | U | idem › SLDPRT pasa a `NO_PREVIEW` sin llamar al conversor, con su `processing_error` y su advertencia | ✅ |
 | 97 | U | `files/core/application/use-cases/get-file-preview.use-case.spec.ts` y `get-file-printable.use-case.spec.ts` › SLDPRT antes y después del primer ciclo (`it.each`) | ✅ |
 | 98 | I | `files/process-previews.int.spec.ts` › recuperación › retoma el bloqueo vencido y no el vigente (`it.each` 98.a, 98.b) | ✅ |
 | 99 | I | `files/process-previews.int.spec.ts` › cola › qué se toma y qué no, un archivo por vez y sin duplicados con dos ejecuciones a la vez (`it.each` 99.a a 99.d) | ✅ |
 | 100 | → | cubierto por 1 (el `confirm` responde `PROCESSING` y el archivo termina `READY`) | — |
-| 101 | U | `files/core/application/use-cases/process-pending-previews.use-case.spec.ts` › con el conversor caído el original se sigue descargando | ✅ |
+| 101 | U | `files/core/application/use-cases/download-file.use-case.spec.ts` › entrega el original con la vista previa en `READY`, `PROCESSING` y `NO_PREVIEW` | ✅ |
 | 102 | U | `files/core/application/use-cases/get-file-printable.use-case.spec.ts` › 3D sin imprimible, en `PROCESSING` y en `NO_PREVIEW` (`it.each`) | ✅ |
 | 103 | U | `files/core/domain/value-objects/file-viewer.vo.spec.ts` › matriz de acceso (`it.each` 103.a a 103.e, 103.n, 103.o, 103.p; JT: HU-19) · I: `files/get-file.int.spec.ts` › acceso por rol (`it.each`: ERP y EC permitidos; AT, ER y AS: 404 en los cuatro `GET`, igual que un inexistente: 104) | ✅ |
 | 104 | → | cubierto por 103 (`it.each` de roles sin acceso frente a un inexistente) | — |
@@ -120,7 +120,7 @@ depende de algo que todavía no existe en el backend (ver "Fuera de este plan").
 | 107 | → HU-14.2 | componentes de conjunto | — |
 | 108 | → | `quoting/register-quote-item.int.spec.ts` › 409 `FILE_BELONGS_TO_OTHER_PART` (existente, HU-14.1); 108.a y 108.c a 108.e en `files/core/domain/entities/stored-file.entity.spec.ts` › linkToPart (U); 108.b y 108.d → HU-14.2 | ✅ |
 | 109 | → HU-14.2 | `PATCH` con componentes | — |
-| 110 | U | `quoting/core/application/use-cases/modify-quote-item.use-case.spec.ts` › quitar un archivo no cambia su `partId` (110.a); 110.b en `stored-file.entity.spec.ts`; 110.c → HU-14.2 (ext) | ✅ |
+| 110 | U | 110.a: ningún código desasocia el `partId` de un archivo (D-86), no hay qué probar; 110.b en `files/core/domain/entities/stored-file.entity.spec.ts`; 110.c → HU-14.2 (ext) | ✅ |
 | 111 | U | `files/core/application/use-cases/link-files-to-part.use-case.spec.ts` › `documentIds` (`it.each` 111.a a 111.e) (ext) | ✅ |
 | 112 | I | `files/download-file.int.spec.ts` › GET …/download › no deja auditoría si no se concede (`it.each` 112.b a 112.d); 112.a en 21; 112.e: `files/infrastructure/http/files.response.spec.ts` (U) | ✅ |
 | 113 | → | cubierto por 33 y por `get-file-views.use-case.spec.ts` (`THUMBNAIL_TTL_SECONDS`) | — |
@@ -171,8 +171,8 @@ validaciones de la confirmación y de las lecturas (91 y 92) y el token vencido 
 
 | | Previsto | Real |
 | --- | --- | --- |
-| Unitarias | ~95 (con los `it.each` de 12 a 15, 93 a 97, 102, 103 y 111) | |
-| Integración (nuevos) | 15 | |
+| Unitarias | ~95 (con los `it.each` de 12 a 15, 93 a 97, 102, 103 y 111) | sin conteo exacto por tarea; el backend pasa 1661 |
+| Integración (nuevos) | 15 | 15 (cada `it.each` cuenta como uno) |
 
 Los 15 de integración (cada `it.each` cuenta como uno):
 

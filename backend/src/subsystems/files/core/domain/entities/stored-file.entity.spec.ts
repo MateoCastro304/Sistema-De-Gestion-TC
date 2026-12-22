@@ -343,10 +343,16 @@ describe('StoredFile (vistas previas)', () => {
     it.each([
       ['pdf', 'preview.pdf'],
       ['dwg', 'preview.pdf'],
+      ['dxf', 'preview.pdf'],
       ['step', 'preview.glb'],
+      ['stp', 'preview.glb'],
+      ['iges', 'preview.glb'],
+      ['igs', 'preview.glb'],
+      ['stl', 'preview.glb'],
       ['obj', 'preview.glb'],
       ['png', 'preview.png'],
       ['jpg', 'preview.jpg'],
+      ['jpeg', 'preview.jpeg'],
     ])('.%s escribe la vista en %s', (extension, preview) => {
       const targets = newFile({ extension }).previewTargets();
 

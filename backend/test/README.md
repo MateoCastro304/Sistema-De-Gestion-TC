@@ -74,7 +74,7 @@ El archivo exporta además los nombres de los dos contenedores, `UPLOADS_BUCKET`
 | Detener las conversiones hasta soltarlas | `hold()`, que devuelve la función que las suelta |
 | Volver al estado inicial | `reset()` |
 
-Los reintentos y los bloqueos de la cola dependen de la hora, así que `MutableClock` (`shared/fakes/mutable-clock.ts`) es un reloj que la prueba mueve con `advance(ms)` o `set(fecha)`; se pasa como `{ provide: ClockPort, useValue: clock }`. Las filas de la cola se arman con `createRequestFile()` y los campos de `file.factory.ts` (`processingLockedAt`, `nextAttemptAt`, `processingAttempts`).
+Los reintentos y los bloqueos de la cola dependen de la hora, así que `MutableClock` (`shared/fakes/mutable-clock.ts`) es un reloj que la prueba mueve con `advance(ms)` o `set(fecha)`; se pasa como `{ provide: ClockPort, useValue: clock }`. Las filas de la cola se arman con `createFile()`, que acepta además `processingLockedAt`, `nextAttemptAt` y `processingAttempts` (`createRequestFile()` no).
 
 El fake guarda claves y tamaños, no contenido: no comprueba las URL firmadas ni su vencimiento, ni reproduce fallas de S3. El adaptador real tiene sus pruebas unitarias en `src/subsystems/files/infrastructure/external/`.
 

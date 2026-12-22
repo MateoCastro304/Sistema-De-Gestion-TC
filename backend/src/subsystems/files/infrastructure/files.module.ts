@@ -4,6 +4,7 @@ import converterConfig from '../../../config/converter.config';
 import storageConfig from '../../../config/storage.config';
 import { ClockPort } from '../../../shared/clock/clock.port';
 import { SystemClock } from '../../../shared/clock/system-clock';
+import { EnsureFileOwned } from '../core/application/use-cases/ensure-file-owned.use-case';
 import { DownloadFile } from '../core/application/use-cases/download-file.use-case';
 import { GetFilePreview } from '../core/application/use-cases/get-file-preview.use-case';
 import { GetFilePrintable } from '../core/application/use-cases/get-file-printable.use-case';
@@ -52,6 +53,7 @@ import { PurgeUnconfirmedFilesScheduler } from './scheduler/purge-unconfirmed-fi
     GetFilePreview,
     GetFilePrintable,
     DownloadFile,
+    EnsureFileOwned,
     { provide: FileDownloadLog, useClass: PrismaFileDownloadLog },
     GetFileViews,
     LinkFilesToPart,
@@ -80,6 +82,6 @@ import { PurgeUnconfirmedFilesScheduler } from './scheduler/purge-unconfirmed-fi
       inject: [converterConfig.KEY, ConfigService, FileStoragePort],
     },
   ],
-  exports: [RegisterFileUpload, ConfirmFileUpload, ListConfirmedFiles, GetFileViews, LinkFilesToPart],
+  exports: [RegisterFileUpload, ConfirmFileUpload, EnsureFileOwned, ListConfirmedFiles, GetFileViews, LinkFilesToPart],
 })
 export class FilesModule {}

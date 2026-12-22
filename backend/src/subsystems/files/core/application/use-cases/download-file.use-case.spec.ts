@@ -40,6 +40,17 @@ describe('DownloadFile', () => {
     ]);
   });
 
+  it('dos descargas del mismo archivo dejan dos registros', async () => {
+    const world = new FilesWorld();
+    const file = world.file();
+    const download = build(world);
+
+    await download.execute({ fileId: file.getId(), viewer: READER, userId: USER_ID });
+    await download.execute({ fileId: file.getId(), viewer: READER, userId: USER_ID });
+
+    expect(world.downloads.entries).toHaveLength(2);
+  });
+
   it.each([
     ['no existe', (world: FilesWorld) => ({ id: '00000000-0000-4000-8000-00000000ffff', viewer: READER, world })],
     [

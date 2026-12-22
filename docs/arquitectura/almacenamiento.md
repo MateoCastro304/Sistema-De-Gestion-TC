@@ -100,6 +100,9 @@ nuevo.
 | Vigencia de la URL de subida | 30 minutos | `StoredFile.UPLOAD_URL_SECONDS` |
 | Plazo para confirmar | 24 horas | `StoredFile.UNCONFIRMED_RETENTION_HOURS` |
 | Vigencia de la URL de la miniatura | 1 hora | `THUMBNAIL_TTL_SECONDS` ([file-view.ts](../../backend/src/subsystems/files/core/application/use-cases/file-view.ts)) |
+| Clave de los derivados | `derivatives/<id>/thumbnail.png`, `derivatives/<id>/preview.<pdf\|glb\|ext>` y `derivatives/<id>/printable.pdf`; los escribe el conversor | `StoredFile.previewTargets` (mismo archivo) |
+| Vigencia de la URL de la vista web y del PDF imprimible | 1 hora | `PREVIEW_URL_TTL_SECONDS` (`file-view.ts`) |
+| Vigencia de la URL de descarga del original | 5 minutos | `DOWNLOAD_URL_TTL_SECONDS` (`file-view.ts`) |
 | Expiración del bucket de subidas | 1 día | [`lifecycle-subidas.json`](../../infrastructure/docker/seaweed/lifecycle-subidas.json) |
 
 `<id>` es el UUID del registro (`file.id`). Los valores salen del código: si cambian, manda el archivo citado.
@@ -169,7 +172,7 @@ ejemplo, en `infrastructure/docker/.env.example` y `.env.storage.example`. Las q
 | Variable | Para qué | En dev |
 | --- | --- | --- |
 | `S3_ENDPOINT` | Dónde se conecta el **backend** | `http://seaweed:8333` (el nombre del servicio en la red de Docker) |
-| `S3_PUBLIC_ENDPOINT` | El host que va dentro de las URL firmadas, las que abre el **navegador**. Sin definir, vale lo mismo que `S3_ENDPOINT` | `http://localhost:8333` (el navegador no resuelve `seaweed`) |
+| `S3_PUBLIC_ENDPOINT` | El host que va dentro de las URL firmadas, las que abre el **navegador** (miniatura, vista, imprimible y descarga). Las URL que firma el backend para el **conversor** (leer el original, escribir los derivados) usan `S3_ENDPOINT`, porque el conversor está en la red interna. Sin definir, vale lo mismo que `S3_ENDPOINT` | `http://localhost:8333` (el navegador no resuelve `seaweed`) |
 | `S3_FORCE_PATH_STYLE` | El bucket va en la ruta (`localhost:8333/bucket/clave`) y no en el subdominio | `true` (SeaweedFS lo necesita; en AWS va sin definir) |
 | `S3_REGION` | La pide el SDK | `us-east-1` (SeaweedFS la ignora) |
 
@@ -235,9 +238,9 @@ responde `AccessDenied`.
 
 - **S3 en producción.** SeaweedFS y los backups existen solo en desarrollo; el despliegue en AWS depende de
   [ADR-009](../decisiones/009-deploy-infrastructure.md).
-- **Vistas previas, impresión y descarga.** El contrato describe un proceso aparte que genera las miniaturas y las
-  vistas web; la cola y los conversores necesitan su propio ADR (P-09). Hoy los archivos se confirman en
-  `PROCESSING`.
+- **El servicio de conversión.** La cola, la lectura (vista web, imprimible y descarga) y el adaptador HTTP al
+  conversor existen ([ADR-017](../decisiones/017-cola-y-conversor-de-vistas-previas.md)); falta el servicio que
+  convierte. Sin `FILE_CONVERTER_URL`, los archivos confirmados esperan en `PROCESSING`.
 - **Otros dueños de archivos.** Hoy solo `quoting` registra archivos, para la documentación de las solicitudes. El
   documento de la orden de compra (§3.16 del contrato vigente) todavía no está en el backend.
 - **La aprobación de las decisiones del almacenamiento.** El emulador local, los buckets, las credenciales y los

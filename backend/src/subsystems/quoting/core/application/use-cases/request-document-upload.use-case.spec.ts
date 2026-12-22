@@ -47,6 +47,14 @@ describe('RequestDocumentUpload', () => {
     ]);
   });
 
+  it('el mimeType es informativo: lo que se valida es la extensión', async () => {
+    withRequest('PENDING');
+
+    await useCase.execute(input({ type: 'DRAWING', fileName: 'plano.dwg', mimeType: 'text/plain' }));
+
+    expect(documents.registered.map((d) => [d.fileName, d.extension])).toEqual([['plano.dwg', 'dwg']]);
+  });
+
   it('rechaza un segundo PDF de la solicitud en `type`', async () => {
     withRequest('PENDING');
     documents.occupied = true;

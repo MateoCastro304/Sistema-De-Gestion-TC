@@ -41,6 +41,9 @@ export type DocumentRegistration =
 export abstract class RequestDocuments {
   abstract register(document: NewRequestDocument): Promise<DocumentRegistration>;
 
+  /** Falla con el 404 del archivo si no existe o no es de la solicitud, haya confirmado o no su subida. */
+  abstract ensureBelongs(requestId: number, documentId: string): Promise<void>;
+
   abstract confirm(requestId: number, documentId: string): Promise<RequestDocument>;
 
   /** Solo los de subida confirmada. */

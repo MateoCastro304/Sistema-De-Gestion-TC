@@ -32,6 +32,19 @@ describe('GetFilePreview', () => {
     });
   });
 
+  it('cada pedido firma una URL nueva, con su propio vencimiento', async () => {
+    const world = new FilesWorld();
+    const clock = new AdjustableClock();
+    const file = world.file({ previewFormat: 'PDF', previewKey: 'derivatives/x/preview.pdf' });
+    const preview = new GetFilePreview(new VisibleFileFinder(world.files), world.storage, clock);
+
+    const first = await preview.execute({ fileId: file.getId(), viewer: READER });
+    clock.advanceSeconds(60);
+    const second = await preview.execute({ fileId: file.getId(), viewer: READER });
+
+    expect(second.expiresAt.getTime() - first.expiresAt.getTime()).toBe(60_000);
+  });
+
   it('mientras se procesa responde PREVIEW_NOT_READY', async () => {
     const world = new FilesWorld();
     const file = world.file({ previewStatus: 'PROCESSING' });

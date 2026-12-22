@@ -24,6 +24,8 @@ export class ConfirmDocumentUpload {
     if (!request) {
       throw new QuoteRequestNotFound();
     }
+    // El 404 del archivo va antes que el 409 de la solicitud cerrada.
+    await this.documents.ensureBelongs(input.requestId, input.documentId);
     request.ensureAcceptsDocuments();
     return this.documents.confirm(input.requestId, input.documentId);
   }

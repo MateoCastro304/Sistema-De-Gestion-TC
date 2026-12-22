@@ -3,7 +3,7 @@ import type { QuoteRequestStatus } from '../../domain/entities/quote-request.ent
 import { QuoteRequestClosed } from '../../domain/errors/quote-request-closed.error';
 import { QuoteRequestNotFound } from '../../domain/errors/quote-request-not-found.error';
 import { ConfirmDocumentUpload } from './confirm-document-upload.use-case';
-import { FakeRequestDocuments, storedRequest } from './test-support/quoting-fakes';
+import { FakeRequestDocuments, ForeignDocument, storedRequest } from './test-support/quoting-fakes';
 
 describe('ConfirmDocumentUpload', () => {
   let requests: InMemoryQuoteRequestRepository;
@@ -26,7 +26,7 @@ describe('ConfirmDocumentUpload', () => {
   });
 
   it.each<QuoteRequestStatus>(['CONCLUDED', 'DISMISSED'])(
-    'rechaza una solicitud %s sin confirmar nada (DD-11)',
+    'rechaza una solicitud %s sin confirmar nada',
     async (status) => {
       requests.seed(storedRequest(2, status));
       const confirm = jest.spyOn(documents, 'confirm');
@@ -35,4 +35,11 @@ describe('ConfirmDocumentUpload', () => {
       expect(confirm).not.toHaveBeenCalled();
     },
   );
+
+  it('el archivo que no es de la solicitud se rechaza antes que la solicitud cerrada', async () => {
+    requests.seed(storedRequest(2, 'CONCLUDED'));
+    documents.foreign.add('ajeno');
+
+    await expect(useCase.execute({ requestId: 2, documentId: 'ajeno' })).rejects.toThrow(ForeignDocument);
+  });
 });
