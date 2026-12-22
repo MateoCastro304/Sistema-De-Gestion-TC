@@ -1092,6 +1092,9 @@ table { border-collapse: collapse; width: 100%; }
   display: grid; align-items: start; gap: 14px 16px;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
 }
+/* La lista de encargados flota sobre los filtros de abajo, no los empuja. */
+.manager-filter { position: relative; }
+.manager-filter .inline-list { position: absolute; top: 100%; left: 0; z-index: 20; min-width: 100%; width: max-content; max-width: min(380px, 90vw); }
 
 /* Botones al pie de un formulario. */
 .form-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }

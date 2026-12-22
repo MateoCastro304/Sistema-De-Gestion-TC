@@ -46,12 +46,12 @@ export async function listFactoryOptions(): Promise<FactoryFilterOption[]> {
 }
 
 /**
- * Encargados de una fábrica, con los inactivos, para el filtro "Cliente" (CU-15):
- * el contrato pide `factoryId` junto con `managerId`, así que se busca dentro de la fábrica elegida.
+ * Encargados de todas las fábricas, con los inactivos, para el filtro "Cliente" (CU-15):
+ * se busca por lo escrito y cada uno trae su fábrica, que viaja junto con `managerId`.
  */
-export async function searchManagerOptions(factoryId: string, search: string): Promise<ManagerFilterOption[]> {
+export async function searchManagerOptions(search: string): Promise<ManagerFilterOption[]> {
   const { data } = await http.get<Page<ManagerFilterOption>>('/managers', {
-    params: { factoryId, includeInactive: true, search: search || undefined, limit: 100 },
+    params: { includeInactive: true, search: search || undefined, limit: 20 },
   })
   return data.items
 }

@@ -55,12 +55,12 @@ export function useFactoryFilterOptions() {
   return useQuery({ queryKey: quotationKeys.factoryOptions(), queryFn: listFactoryOptions })
 }
 
-/** Opciones del filtro "Cliente": los encargados de la fábrica elegida; sin fábrica no se pide nada. */
-export function useManagerFilterOptions(factoryId: string | undefined, search: string) {
+/** Opciones del filtro "Cliente": los encargados que coinciden con lo escrito; se piden solo con la lista abierta. */
+export function useManagerFilterOptions(search: string, enabled: boolean) {
   return useQuery({
-    queryKey: quotationKeys.managerOptions(factoryId ?? '', search),
-    queryFn: () => searchManagerOptions(factoryId ?? '', search),
-    enabled: Boolean(factoryId),
+    queryKey: quotationKeys.managerOptions(search),
+    queryFn: () => searchManagerOptions(search),
+    enabled,
     placeholderData: keepPreviousData,
   })
 }

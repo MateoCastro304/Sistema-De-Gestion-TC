@@ -400,6 +400,8 @@ export interface ManagerFilterOption {
   factoryId: string
   firstName: string
   lastName: string
+  /** Resumen de su fábrica (solo en `GET /managers`). */
+  factory: { id: string; legalName: string }
 }
 
 // ── Ítems: cuerpos de alta y modificación (§3.13) ───────────────────────

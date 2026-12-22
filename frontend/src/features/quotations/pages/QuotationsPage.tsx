@@ -6,7 +6,6 @@ import { Button, PageHero, Pagination, SearchField } from '@/shared/components/u
 import fotoHero from '@/assets/foto-brida.webp'
 import {
   useFactoryFilterOptions,
-  useManagerFilterOptions,
   useQuotationResponsibles,
   useQuotations,
 } from '../api/quotations.queries'
@@ -45,7 +44,6 @@ export function QuotationsPage() {
     toListParams(applied, page, DEFAULT_PAGE_SIZE),
   )
   const factories = useFactoryFilterOptions()
-  const managers = useManagerFilterOptions(filters.factoryId || undefined, '')
   const responsibles = useQuotationResponsibles()
 
   const quotations = data?.items ?? []
@@ -116,7 +114,6 @@ export function QuotationsPage() {
         onChange={changeFilters}
         onClear={clearFilters}
         factories={factories.data ?? []}
-        managers={managers.data ?? []}
         responsibles={responsibles.data ?? []}
         rangeInvalid={rangeInvalid}
       />

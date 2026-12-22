@@ -2,11 +2,11 @@ import { FieldLabel, Input, Select } from '@/shared/components/ui'
 import type { SelectOption } from '@/shared/components/ui'
 import type {
   FactoryFilterOption,
-  ManagerFilterOption,
   QuotationResponsible,
   QuotationStatus,
 } from '../types/quotation'
 import { fullName, QUOTATION_STATUS } from '../utils/format'
+import { ManagerFilter } from './ManagerFilter'
 import {
   DRAWING_MAX_LENGTH,
   hasActiveFilters,
@@ -15,11 +15,10 @@ import {
 
 interface QuotationFiltersProps {
   value: QuotationFilterState
-  /** Cambia uno o varios filtros a la vez (al cambiar de fábrica se limpia el encargado). */
+  /** Cambia uno o varios filtros a la vez (al elegir un encargado se completa su fábrica). */
   onChange: (patch: Partial<QuotationFilterState>) => void
   onClear: () => void
   factories: FactoryFilterOption[]
-  managers: ManagerFilterOption[]
   responsibles: QuotationResponsible[]
   /** El rango "desde / hasta" está al revés: el aviso va en el campo "hasta". */
   rangeInvalid: boolean
@@ -43,17 +42,12 @@ export function QuotationFilters({
   onChange,
   onClear,
   factories,
-  managers,
   responsibles,
   rangeInvalid,
 }: QuotationFiltersProps) {
   const factoryOptions: SelectOption[] = [
     { value: '', label: 'Todas las fábricas' },
     ...factories.map((f) => ({ value: f.id, label: f.legalName })),
-  ]
-  const managerOptions: SelectOption[] = [
-    { value: '', label: 'Todos los encargados' },
-    ...managers.map((m) => ({ value: m.id, label: `${m.firstName} ${m.lastName}`.trim() })),
   ]
   const responsibleOptions: SelectOption[] = [
     { value: '', label: 'Todos los responsables' },
@@ -72,17 +66,14 @@ export function QuotationFilters({
       </div>
 
       <div className="filters__grid">
-        <div className="form-field">
-          <FieldLabel htmlFor="filter-manager">Cliente</FieldLabel>
-          <Select
-            id="filter-manager"
-            value={value.managerId}
-            onChange={(managerId) => onChange({ managerId })}
-            options={managerOptions}
-            // El contrato pide la fábrica junto con el encargado.
-            disabled={value.factoryId === ''}
-          />
-        </div>
+        <ManagerFilter
+          id="filter-manager"
+          value={value.managerId}
+          // El contrato pide la fábrica junto con el encargado.
+          onSelect={(manager) =>
+            onChange(manager ? { managerId: manager.id, factoryId: manager.factoryId } : { managerId: '' })
+          }
+        />
 
         <div className="form-field">
           <FieldLabel htmlFor="filter-factory">Fábrica</FieldLabel>

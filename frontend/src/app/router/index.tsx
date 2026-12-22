@@ -157,15 +157,6 @@ export const router = createBrowserRouter([
                     ],
                   },
                   {
-                    // Consultar cotizaciones (CU-15, DTC-3): listado y detalle de solo lectura. ERP y EC
-                    // (módulo `quotations`).
-                    path: '/cotizaciones',
-                    children: [
-                      { index: true, element: <QuotationsPage /> },
-                      { path: ':id', element: <QuotationDetailPage /> },
-                    ],
-                  },
-                  {
                     // Consultar cotizaciones (CU-15, DTC-3): listado y detalle de solo lectura.
                     // ERP y EC (módulo `quotations`).
                     path: '/cotizaciones',

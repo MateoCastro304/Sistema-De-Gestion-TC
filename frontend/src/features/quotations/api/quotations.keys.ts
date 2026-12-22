@@ -10,6 +10,5 @@ export const quotationKeys = {
   list: (params: QuotationListParams) => [...quotationKeys.all, 'list', params] as const,
   responsibles: () => [...quotationKeys.all, 'responsibles'] as const,
   factoryOptions: () => [...quotationKeys.all, 'factory-options'] as const,
-  managerOptions: (factoryId: string, search: string) =>
-    [...quotationKeys.all, 'manager-options', factoryId, search] as const,
+  managerOptions: (search: string) => [...quotationKeys.all, 'manager-options', search] as const,
 }

@@ -1,6 +1,6 @@
 # Progreso del front — HU-15 Consultar cotizaciones
 
-Estado: esperando-aprobacion (paso 8)
+Estado: cerrada
 Plan aprobado: sí (2026-12-18)
 Rama: feature/DTC-243-consult-quotations-frontend
 HU: `docs/dominio/historias-de-usuario/sprint3/hu-15-consultar-cotizaciones.md` (Jira: DTC-3; subtarea de frontend: DTC-243)
@@ -29,18 +29,26 @@ Mocks → tests → pantalla. Se quitan los pasos que no aplican; nunca se junta
 | 5 | Pantallas y conexión: `QuotationsPage`, `QuotationDetailPage`, rutas, ítem "Cotizaciones" del menú, `index.ts` | `features/quotations/pages/**`, `index.ts`, `app/router/index.tsx`, `app/layouts/AppLayout.tsx` | `verificar.mjs --front --rapido --e2e e2e/quotations/consult` (verde) | ✅ | 2026-12-19 |
 | 6 | Verificación completa | — | `verificar.mjs --front` | ✅ | 2026-12-19 |
 | 7 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/frontend-estructura.md`, `frontend-mocks.md`, `docs/testing/pruebas-frontend.md`, `features/quotations/README.md` | relectura contra el código | ✅ | 2026-12-22 |
-| 8 | Revisión independiente | `revision-front.md` | veredicto del revisor-front | ⏳ | |
-| 9 | Cierre: `tests-front.md` y `progreso-front.md` finales, resumen | `.claude/plans/HU-15/**` | — | ⏳ | |
+| 8 | Revisión independiente (vuelta 1: requiere cambios; correcciones 8a a 8c) | `revision-front.md` | veredicto del revisor-front | ✅ | 2026-12-22 |
+| 8a | Quitar la ruta `/cotizaciones` repetida | `app/router/index.tsx` | `--front --rapido --e2e e2e/quotations/consult` | ✅ | 2026-12-22 |
+| 8b | Filtro «Cliente» como buscador siempre habilitado (opción b) | `components/ManagerFilter.tsx`, `QuotationFilters.tsx`, `QuotationsPage.tsx`, api, `styles/styles.css`, README, `frontend-mocks.md` | `--front --rapido --e2e e2e/quotations/consult` | ✅ | 2026-12-22 |
+| 8c | `tests-front.md` con los 50 escenarios y conteos | `tests-front.md`, `pruebas-frontend.md` | relectura | ✅ | 2026-12-22 |
+| 8d | Verificación completa (la corrección tocó `styles/` y `app/`) | — | `verificar.mjs --front` | ✅ | 2026-12-22 |
+| 8e | Nueva revisión (vuelta 2 de 3): requiere cambios, 1 punto (7) | `revision-front.md` | veredicto del revisor-front | ✅ | 2026-12-22 |
+| 8f | Corregir la fila "Opciones" del README de la feature | `features/quotations/README.md` | relectura + `--front --rapido --e2e e2e/quotations/consult` | ✅ | 2026-12-22 |
+| 8g | Nueva revisión (vuelta 3 de 3): lista para cerrar | `revision-front.md` | veredicto del revisor-front | ✅ | 2026-12-22 |
+| 9 | Cierre: `tests-front.md` y `progreso-front.md` finales, resumen | `.claude/plans/HU-15/**` | — | ✅ | 2026-12-22 |
 
 Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 ## Decisiones del desarrollador
 
 - 2026-12-18 — "aprobado" el plan con sus tres propuestas: (1) el listado muestra moneda y precio final (contrato D-120 y Jira); (2) el detalle cubre lo del escenario 13 más los avisos por estado, sin historial, orden de compra, órdenes de trabajo ni desglose; (3) el filtro "Cliente" usa su propio buscador sobre `GET /managers?includeInactive=true&search=`.
+- 2026-12-22 — Tras la revisión vuelta 1, el desarrollador eligió la opción (b) para «Cliente»: siempre habilitado, con todos los encargados y su fábrica; al elegir uno se completa la fábrica.
 
 ## Pendientes
 
-- `npm install` en `frontend/`: `three` y `pdfjs-dist` están en `package.json` pero no instalados, y `verificar.mjs --front --rapido` falla en el lint de `features/files` (DTC-245), no en esta HU. Hasta instalarlos no se deja la marca de verificación.
+- Ninguno.
 
 ## Bitácora
 
@@ -55,3 +63,12 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-19 · Paso 5 hecho: QuotationsPage, QuotationDetailPage, rutas /cotizaciones y /cotizaciones/:id, ítem de menú, readOnly en DraftItems y CommercialConditions. E2E 17/17. Rótulos del E2E corregidos al prototipo; filtro por fábrica usa OxyCAM porque GET /factories (mock de customers) no tiene Lácteos Sierras ni Metalúrgica Tecnovial (ids de fábrica distintos entre customers.db y requests.db: desvío previo, no tocado).
 - 2026-12-19 · Paso 6 hecho: verificar.mjs --front completa en verde: lint, build y 332/332 E2E (incluye CU-23 purchase-order).
 - 2026-12-22 · Paso 7 hecho: README de quotations, frontend-estructura, frontend-mocks (consulta HU-15 y desvío de fábricas) y pruebas-frontend (fila y árbol). Ajuste previo: columna Estado del listado a 190 px (pedido del usuario).
+- 2026-12-22 · Revisión vuelta 1: requiere cambios (puntos 1, 5 y 6). Decisión del desarrollador: filtro "Cliente" vuelve a lo aprobado, opción (b): siempre habilitado, con todos los encargados y su fábrica, con búsqueda; al elegir uno se completa la fábrica. Pasos agregados: 8a router (hecho), 8b filtro Cliente, 8c tests-front.md con los 50 escenarios y conteo, 8d nueva revisión.
+
+- 2026-12-22 · Paso 8b hecho: combobox `ManagerFilter` siempre habilitado; al elegir un encargado se completa la fábrica. E2E consult 17/17. Tocó `styles/styles.css`.
+- 2026-12-22 · Paso 8c hecho: `tests-front.md` con los 50 escenarios (23 con test, 27 sin test con motivo); fila de `pruebas-frontend.md` corregida.
+- 2026-12-22 · Paso 8d hecho: `verificar.mjs --front` completa en verde: lint, build y 332/332 E2E.
+- 2026-12-22 · Paso 8e hecho: revisión vuelta 2, requiere cambios en 1 punto (7): la fila "Opciones" del README sigue describiendo los encargados por fábrica. Pasos agregados: 8f (README) y 8g (vuelta 3).
+- 2026-12-22 · Paso 8f hecho: fila "Opciones" del README al día con el filtro «Cliente».
+- 2026-12-22 · Paso 8g hecho: revisión vuelta 3, lista para cerrar.
+- 2026-12-22 · Paso 9 hecho: HU cerrada. Revisión vuelta 3: lista para cerrar. Sin commitear: router, filtro «Cliente», README, docs y planes posteriores a `e4eeb0c`.
