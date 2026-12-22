@@ -18,12 +18,14 @@ import { detail, ROUTES } from '../../support/routes'
  *   6 COT-117-1 · 27/10 · OxyCAM · Vencido · Federico Paz
  *  15 COT-107-1 · 26/10 · Agro Pampa · Borrador · Federico Paz
  *   4 COT-119-1 · 20/10 · OxyCAM · Adjudicado · Federico Paz
+ *  16 COT-118-2 · 15/10 · OxyCAM · Cotizado · Daniel Castro (misma solicitud que COT-118-1, número de orden mayor)
  *   5 COT-118-1 · 15/10 · OxyCAM · Adjudicado parcial · Daniel Castro
+ * Las fechas de emisión de las cotizaciones son relativas a hoy en la semilla: ningún test las afirma.
  */
 
 const ALL_CODES = [
   'COT-116-1', 'COT-121-1', 'COT-120-2', 'COT-120-1', 'COT-113-1', 'COT-112-1', 'COT-111-1', 'COT-110-2',
-  'COT-110-1', 'COT-109-1', 'COT-108-1', 'COT-117-1', 'COT-107-1', 'COT-119-1', 'COT-118-1',
+  'COT-110-1', 'COT-109-1', 'COT-108-1', 'COT-117-1', 'COT-107-1', 'COT-119-1', 'COT-118-2', 'COT-118-1',
 ]
 
 const COT_121_1 = 1 // Borrador de fpaz
@@ -76,7 +78,7 @@ test.describe('[DTC-3][CU-15] Consultar cotizaciones: listado y filtros', { tag:
   test('filtra por fábrica', async ({ page }) => {
     await openList(page)
     await chooseOption(page.getByLabel('Fábrica', { exact: true }), /^OxyCAM$/)
-    await expectCodes(page, ['COT-121-1', 'COT-120-2', 'COT-120-1', 'COT-117-1', 'COT-119-1', 'COT-118-1'])
+    await expectCodes(page, ['COT-121-1', 'COT-120-2', 'COT-120-1', 'COT-117-1', 'COT-119-1', 'COT-118-2', 'COT-118-1'])
   })
 
   test('filtra por número de plano: parcial, todas las revisiones, sin distinguir mayúsculas, espacios ni guiones', async ({
@@ -108,7 +110,7 @@ test.describe('[DTC-3][CU-15] Consultar cotizaciones: listado y filtros', { tag:
     await expectCodes(page, ['COT-116-1', 'COT-121-1', 'COT-120-2', 'COT-113-1', 'COT-112-1', 'COT-107-1'])
 
     await chooseOption(status, /^Cotizado$/)
-    await expectCodes(page, ['COT-120-1', 'COT-111-1', 'COT-110-2', 'COT-110-1', 'COT-109-1', 'COT-108-1'])
+    await expectCodes(page, ['COT-120-1', 'COT-111-1', 'COT-110-2', 'COT-110-1', 'COT-109-1', 'COT-108-1', 'COT-118-2'])
 
     await chooseOption(status, /^Vencido$/)
     await expectCodes(page, ['COT-117-1'])
@@ -124,14 +126,14 @@ test.describe('[DTC-3][CU-15] Consultar cotizaciones: listado y filtros', { tag:
     await openList(page)
     // COT-120-1 la creó Daniel Castro aunque la solicitud COT-120 está asignada a Federico Paz.
     await chooseOption(page.getByLabel('Responsable', { exact: true }), /Daniel Castro/)
-    await expectCodes(page, ['COT-116-1', 'COT-120-1', 'COT-111-1', 'COT-110-2', 'COT-110-1', 'COT-118-1'])
+    await expectCodes(page, ['COT-116-1', 'COT-120-1', 'COT-111-1', 'COT-110-2', 'COT-110-1', 'COT-118-2', 'COT-118-1'])
     await expect(row(page, 'COT-120-2')).toHaveCount(0)
   })
 
   test('filtra por descripción de la solicitud, sin distinguir mayúsculas ni acentos', async ({ page }) => {
     await openList(page)
     await searchField(page).fill('EJE')
-    await expectCodes(page, ['COT-113-1', 'COT-111-1', 'COT-110-2', 'COT-110-1', 'COT-118-1'])
+    await expectCodes(page, ['COT-113-1', 'COT-111-1', 'COT-110-2', 'COT-110-1', 'COT-118-2', 'COT-118-1'])
 
     await searchField(page).fill('transmision')
     await expectCodes(page, ['COT-107-1'])
@@ -161,7 +163,7 @@ test.describe('[DTC-3][CU-15] Consultar cotizaciones: listado y filtros', { tag:
     await openList(page)
     await chooseOption(page.getByLabel('Fábrica', { exact: true }), /OxyCAM/)
     await chooseOption(page.getByLabel('Estado', { exact: true }), /^Cotizado$/)
-    await expectCodes(page, ['COT-120-1'])
+    await expectCodes(page, ['COT-120-1', 'COT-118-2'])
   })
 
   test('sin resultados avisa "No hay cotizaciones para esos filtros." y "Limpiar filtros" las vuelve a mostrar', async ({

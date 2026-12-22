@@ -16,7 +16,7 @@ Archivo único: `e2e/quotations/consult/consult.e2e.spec.ts`, con los `describe`
 | --- | --- | --- | --- |
 | 1 | E2E | `consult.e2e.spec.ts` › listado › consulta inicial: todas, con borradores, de la más reciente a la más antigua y las columnas | ✅ |
 | 2 | E2E | ídem (la semilla tiene empates de fecha: COT-120-2 / COT-120-1 y COT-110-2 / COT-110-1) | ✅ |
-| 3 | — | Sin test: la semilla tiene 15 cotizaciones y la página es de 20; el `Pagination` es compartido y no se ejercita acá | — |
+| 3 | — | Sin test: la semilla tiene 16 cotizaciones y la página es de 20; el `Pagination` es compartido y no se ejercita acá | — |
 | 4 | — | Sin test: ídem 3 (no hay segunda página con la semilla) | — |
 | 5 | E2E | ídem › filtros › por fábrica y encargado cliente | ✅ |
 | 6 | E2E | ídem › filtros › por fábrica | ✅ |

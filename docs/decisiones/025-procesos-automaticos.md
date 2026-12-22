@@ -102,6 +102,6 @@ Para (b) ya hay una regla: el dominio no llama a `new Date()` y pide la hora a `
 - [Arquitectura del backend §Reloj y zona horaria](../arquitectura/backend.md#reloj-y-zona-horaria).
 - Molde: `backend/src/subsystems/files/infrastructure/scheduler/` (el *scheduler* y su prueba) y `files.module.spec.ts`.
 - Auditoría DevOps: AUD-38 (decisiones implementadas sin ADR) y AUD-14 (actualización de dependencias). Este ADR usa el número 025 porque la auditoría reservó del 017 al 024.
-- **Pendiente:** cómo llega `APP_TIMEZONE` al decorador `@Cron`, que se evalúa al cargar la clase y no recibe `ConfigService`. Se resuelve al implementar la HU-22, con el mismo valor por defecto que `SystemClock`.
+- **Resuelto en la HU-22:** el decorador `@Cron` se evalúa al cargar la clase y no recibe `ConfigService`, así que lee `process.env.APP_TIMEZONE`, con `DEFAULT_TIME_ZONE` (el mismo valor por defecto que `SystemClock`) si no está definida. Funciona porque el `env_file` de Docker Compose carga las variables antes de que arranque el proceso.
 - **Pendiente:** una regla de lint que impida `new Date()` en `core/` (fuera de `SystemClock`), para no depender solo de la revisión.
 - **Pendiente:** al aceptar este ADR, sumar la pauta (puntos 3 a 12) a la arquitectura del backend.

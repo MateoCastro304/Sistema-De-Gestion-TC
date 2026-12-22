@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import { ClockPort } from '../../../../../shared/clock/clock.port';
 import type { QuoteRequest } from '../../domain/entities/quote-request.entity';
+import { ExpiredOffersPolicy } from '../../domain/expired-offers-policy';
 import { ListQuoteRequestsQuery, QuoteRequestRepository } from '../../domain/ports/quote-request.repository';
 import { RequestDocument, RequestDocuments } from '../../domain/ports/request-documents.port';
+import { RequestOffer, RequestOffersReader } from '../../domain/ports/request-offers-reader.port';
 import { RequesterDirectory } from '../../domain/ports/requester-directory.port';
 import type { DocumentType } from '../../domain/value-objects/document-type';
 import { QuoteRequestAssembler, QuoteRequestParties } from '../quote-request-assembler';
@@ -13,6 +16,7 @@ export type QuoteRequestSummary = QuoteRequestParties & {
   request: QuoteRequest;
   /** Cantidad de documentos confirmados por grupo. */
   documentCounts: Record<DocumentType, number>;
+  expiredOffersWarning: boolean;
 };
 
 export type QuoteRequestSummaryPage = {
@@ -29,22 +33,38 @@ export class ListQuoteRequests {
     private readonly assembler: QuoteRequestAssembler,
     private readonly documents: RequestDocuments,
     private readonly requesters: RequesterDirectory,
+    private readonly offers: RequestOffersReader,
+    private readonly clock: ClockPort,
   ) {}
 
   async execute(query: ListQuoteRequestsInput): Promise<QuoteRequestSummaryPage> {
     // El nombre del encargado y el de la fábrica son del cliente: se resuelven antes de filtrar.
     const matchingRequesters = query.search?.trim() ? await this.requesters.findMatching(query.search) : [];
     const { items, total } = await this.requests.list({ ...query, matchingRequesters });
-    const documents = await this.documents.listConfirmed(items.map((request) => request.getId()));
+    const requestIds = items.map((request) => request.getId());
+    const [documents, offers] = await Promise.all([
+      this.documents.listConfirmed(requestIds),
+      this.offers.ofRequests(requestIds),
+    ]);
+    const today = this.clock.today();
 
     const summaries = await Promise.all(
       items.map(async (request) => ({
         request,
         ...(await this.assembler.partiesOf(request)),
         documentCounts: this.countByType(documents, request.getId()),
+        expiredOffersWarning: ExpiredOffersPolicy.applies(
+          request.getStatus(),
+          this.offersOf(offers, request.getId()),
+          today,
+        ),
       })),
     );
     return { items: summaries, total, page: query.page, limit: query.limit };
+  }
+
+  private offersOf(offers: RequestOffer[], requestId: number): RequestOffer[] {
+    return offers.filter((offer) => offer.requestId === requestId);
   }
 
   private countByType(documents: RequestDocument[], requestId: number): Record<DocumentType, number> {

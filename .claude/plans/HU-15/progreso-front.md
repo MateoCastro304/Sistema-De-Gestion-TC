@@ -72,3 +72,4 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-22 · Paso 8f hecho: fila "Opciones" del README al día con el filtro «Cliente».
 - 2026-12-22 · Paso 8g hecho: revisión vuelta 3, lista para cerrar.
 - 2026-12-22 · Paso 9 hecho: HU cerrada. Revisión vuelta 3: lista para cerrar. Sin commitear: router, filtro «Cliente», README, docs y planes posteriores a `e4eeb0c`.
+- 2026-12-22 · Merge de `develop` en la rama (conflictos en `routes.ts` y `frontend-estructura.md` resueltos). `develop` sumó COT-118-2 a la semilla (HU-62) y fechas relativas a hoy (HU-19): 12 de los 17 E2E de consulta fallaron. El autor-e2e actualizó `consult.e2e.spec.ts` a la semilla de 16; 17/17 en verde.

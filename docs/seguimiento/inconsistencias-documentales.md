@@ -37,7 +37,7 @@ Diferencias entre documentos, o entre un documento y el código, que todavía no
 | DOC-34 | Comandos, rutas y referencias viejos en ADR-010, ADR-012, `CONTRIBUTING.MD`, la plantilla de PR y la suite de integración | Abierta |
 | DOC-35 | Stack del `CLAUDE.md` frente a lo implementado | Abierta |
 | DOC-36 | `factory.code` en las solicitudes de cotización: contrato frente a la base sin la columna | Resuelta (07/12/2026) con el fix de fábricas |
-| DOC-37 | Alta de solicitudes y su documentación: tipos de `factoryId` y `managerId` y mensajes de error sin definir en el contrato | Abierta: contradicción del contrato con D-79, pendiente de corregir |
+| DOC-37 | Alta de solicitudes y su documentación: tipos de `factoryId` y `managerId` y mensajes de error sin definir en el contrato | Tipos: resuelta en el contrato (actualización documental del 21/12/2026): el alta acepta el entero o el entero como texto, D-79. Mensajes: sin definir en el contrato |
 | DOC-38 | Confirmación de una subida: el contrato encola los derivados y la implementación no | Abierta: pendiente en DTC-245 y del ADR de P-09; fuera de HU-13 |
 | DOC-39 | Otras diferencias de HU-13 con el contrato y las reglas | Abierta: a–d decididas, pendientes en la documentación normativa; e–f sin decisión |
 | DOC-40 | Número de la solicitud antes de registrarla: prototipo frente al contrato | Abierta |
@@ -53,6 +53,7 @@ Diferencias entre documentos, o entre un documento y el código, que todavía no
 | DOC-51 | Historial de un borrador eliminado: RN49 frente a D-126 | Decidida en el contrato (D-126) |
 | DOC-52 | Archivos para el Jefe de Taller: DTC-245 en Jira frente al contrato V4 | Abierta |
 | DOC-53 | Huecos del contrato V4 en los componentes de conjunto (DTC-230, CU-14.2) | Abierta: los mocks del front siguen una propuesta decidida por el desarrollador (17/12/2026) |
+| DOC-54 | `deletedQuotationCodes` en la desestimación: D-103 y D-126 frente a D-127 en el contrato V4 | Abierta |
 
 > Las «decididas en el contrato» tienen una decisión del [contrato vigente](../api-contract/), pero los documentos de origen (historias, reglas, prototipo) todavía dicen otra cosa. Se borran cuando esos documentos se alinean.
 
@@ -168,7 +169,7 @@ El [contrato del Sprint 3](../api-contract/API_CONTRACT_SPRINT_3.md) (§3.11) de
 
 ### DOC-37 · Tipos y mensajes de error del alta de solicitudes
 
-**Tipos.** El [contrato del Sprint 3](../api-contract/API_CONTRACT_SPRINT_3.md) declara `factoryId` y `managerId` como `Integer` en el cuerpo de `POST /quotation-requests` (tabla y ejemplo), mientras que las respuestas y D-79 los definen como texto. La implementación sigue a D-79: acepta solo texto, y un cuerpo con números, como el del ejemplo, responde `400 VALIDATION_ERROR` en `managerId`. **Contradicción del contrato con D-79, pendiente de corregir:** la tabla y el ejemplo de la entrada deben declarar texto.
+**Tipos.** El [contrato del Sprint 3](../api-contract/API_CONTRACT_SPRINT_3.md) declara `factoryId` y `managerId` como `Integer` en el cuerpo de `POST /quotation-requests` (tabla y ejemplo), mientras que las respuestas y D-79 los definen como texto. La implementación acepta el entero y el entero como texto (D-79), y un cuerpo con números, como el del ejemplo, es válido. **Resuelto (actualización documental del 21/12/2026):** la tabla del contrato declara `Integer | String`; las respuestas siguen devolviendo texto.
 
 **Mensajes.** El contrato no define el mensaje de `details` para estos casos, y la implementación usa los siguientes:
 
@@ -381,3 +382,9 @@ Detectados al especificar HU-14.2 (DTC-230) contra [API_CONTRACT_SPRINT_4.md](..
 - **f. Mensajes de un componente sin definir.** `deliveryDays` en un componente (la línea 5928 da solo el ejemplo de `quantity`) y `type`/`part` en el `PATCH` de un componente (líneas 6029-6032, sin `message`). **Propuesta:** «Un componente no tiene cantidad ni plazo propios: indicá la cantidad por conjunto» y «El tipo de ítem y la pieza no se modifican» (el del ítem, líneas 6043-6044).
 - **g. Aviso de «revisar los costos de lote».** HU-14.2 (escenarios 7 y 8) y CU-14.2 A3 (línea 747) dicen «el sistema advierte»; el contrato (líneas 5616-5617 y 6106-6108) dice que es del cliente. **Propuesta:** aclarar en la HU que el aviso lo muestra la pantalla.
 - **h. `details` de `QUOTATION_NOT_DRAFT`, `ASSEMBLY_WITHOUT_COMPONENTS` e `ITEM_WITHOUT_COST`.** El contrato (líneas 5956 y 5975-5980) no lo dice. **Propuesta:** sin `details`.
+
+### DOC-54 · `deletedQuotationCodes` en la desestimación
+
+En [`API_CONTRACT_SPRINT_4.md`](../api-contract/API_CONTRACT_SPRINT_4.md), D-103 (línea 8444) dice que `dismissal` suma `deletedQuotationCodes` y D-126 (línea 8467) dice que la solicitud conserva «los números en `deletedQuotationCodes`». D-127 (línea 8468, 17/12/2026) decide que `dismissal` no trae ese campo y dice que modifica D-103 y D-126; la tabla de `dismissal` de §3.11 (línea 3533) y el párrafo del historial (línea 7748) siguen D-127. Las filas de D-103 y D-126 conservan su texto original. El prototipo V4.0 muestra «Se eliminaron los borradores …» en la entrada «Desestimada» del historial (línea 8516), dato que según D-127 no se guarda.
+
+**A resolver:** decidir si se actualizan las filas de D-103 y D-126 para reflejar D-127 y si el prototipo mantiene esa línea del historial.

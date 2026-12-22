@@ -26,6 +26,8 @@ import {
   RequesterKey,
   RequesterProfile,
 } from '../../../core/domain/ports/requester-directory.port';
+import { RequestHistoryReader, RequestHistoryRecord } from '../../../core/domain/ports/request-history-reader.port';
+import { RequestOffer, RequestOffersReader } from '../../../core/domain/ports/request-offers-reader.port';
 import { StaffDirectory, StaffRef } from '../../../core/domain/ports/staff-directory.port';
 
 /** Piezas en memoria. Registra lo que se pidió, para que los specs lo comprueben. */
@@ -215,6 +217,22 @@ export class FakeQuotationListReader extends QuotationListReader {
 
   async responsibleIds(): Promise<number[]> {
     return this.responsibles;
+  }
+}
+
+export class FakeRequestOffersReader extends RequestOffersReader {
+  offers: RequestOffer[] = [];
+
+  async ofRequests(requestIds: number[]): Promise<RequestOffer[]> {
+    return this.offers.filter((offer) => requestIds.includes(offer.requestId));
+  }
+}
+
+export class FakeRequestHistoryReader extends RequestHistoryReader {
+  readonly byRequest = new Map<number, RequestHistoryRecord[]>();
+
+  async ofRequest(requestId: number): Promise<RequestHistoryRecord[]> {
+    return this.byRequest.get(requestId) ?? [];
   }
 }
 

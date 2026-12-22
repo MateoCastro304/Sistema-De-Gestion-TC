@@ -175,6 +175,8 @@ const MODULE_PATHS: Record<AppModule, string> = {
   purchaseOrders: '/cotizaciones/:id/orden-de-compra',
   quotations: '/cotizaciones',
   quoting: '/cotizar',
+  // Consulta de órdenes de trabajo (CU-19): JT y ERP.
+  workOrders: '/ordenes-de-trabajo',
 }
 
 /**
@@ -210,10 +212,12 @@ export function canOpen(pathname: string, roles: readonly Rol[]): boolean {
 
 /**
  * La primera pantalla que permiten esos roles (CU-53, escenario 1): el
- * primer panel con alguna tarjeta, en el orden del menú. `null` si no tienen
- * ningún módulo (Jefe de Taller, Encargado de Reportes).
+ * primer panel con alguna tarjeta, en el orden del menú; sin panel, las
+ * órdenes de trabajo (el Jefe de Taller, CU-19). `null` si no tienen ningún
+ * módulo (Encargado de Reportes).
  */
 export function homePathFor(roles: readonly Rol[]): string | null {
   const panel = Object.values(PANELS).find((p) => visibleItems(p, roles).length > 0)
-  return panel?.to ?? null
+  if (panel) return panel.to
+  return canAccess(roles, 'workOrders') ? MODULE_PATHS.workOrders : null
 }

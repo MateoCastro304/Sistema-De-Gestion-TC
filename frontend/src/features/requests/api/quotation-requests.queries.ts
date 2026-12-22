@@ -42,11 +42,27 @@ async function uploadDocument(requestId: number, { type, file }: DocumentToUploa
  * Listado de solicitudes con búsqueda y página. `keepPreviousData` deja la
  * tabla anterior mientras llega la nueva, así no parpadea al tipear.
  */
-export function useQuotationRequests(params: QuotationRequestListParams) {
+export function useQuotationRequests(params: QuotationRequestListParams, enabled = true) {
   return useQuery({
     queryKey: quotationRequestKeys.list(params),
     queryFn: () => listQuotationRequests(params),
+    enabled,
     placeholderData: keepPreviousData,
+  })
+}
+
+/**
+ * Si ese Encargado de Cotización tiene solicitudes asignadas: decide si "Sólo
+ * las asignadas a mí" arranca activado (§3.11, D-99). Pide una sola fila
+ * porque alcanza con el `total`. Con `undefined` (no es EC) no pide nada.
+ */
+export function useHasAssignedRequests(assigneeId: number | undefined) {
+  const params: QuotationRequestListParams = { assigneeId, limit: 1 }
+  return useQuery({
+    queryKey: quotationRequestKeys.list(params),
+    queryFn: () => listQuotationRequests(params),
+    select: (page) => page.total > 0,
+    enabled: assigneeId !== undefined,
   })
 }
 
