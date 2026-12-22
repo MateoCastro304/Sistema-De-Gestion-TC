@@ -27,9 +27,6 @@ import { findRequestRow, personName, type RequestRow } from './requests.db'
  * en `quotation-requests.mocks.ts`.
  */
 
-/** Días corridos que tienen que pasar desde el último vencimiento para el aviso (D-100). */
-const EXPIRED_OFFERS_DAYS = 5
-
 /** `mrios` (ERP): registra las órdenes de compra de la semilla, que adjudican las cotizaciones. */
 const PURCHASE_ORDER_USER = 2
 
@@ -45,26 +42,18 @@ function addDays(date: string, days: number): string {
   return current.toISOString().slice(0, 10)
 }
 
-/** Días corridos de `from` a `to` (`AAAA-MM-DD`). */
-function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T12:00:00.000Z`) - Date.parse(`${from}T12:00:00.000Z`)) / 86_400_000)
-}
-
 /**
- * "Ofertas vencidas" (§3.11, D-100): en `IN_QUOTATION`, con todas sus
- * cotizaciones vencidas y la fecha del día (la de Córdoba) más de 5 días
- * corridos después del vencimiento más reciente.
+ * "Ofertas vencidas" (§3.11, D-100, D-117): en `IN_QUOTATION`, con al menos una
+ * cotización y todas vencidas: `EXPIRED`, o `QUOTED` con el vencimiento anterior
+ * a la fecha del día (la de Córdoba). Sin días de gracia.
  */
 export function hasExpiredOffersWarning(requestId: number): boolean {
   if (requestStatus(requestId) !== 'IN_QUOTATION') return false
   const quotations: RequestQuotationSummary[] = requestQuotationSummaries(requestId)
-  if (quotations.length === 0 || quotations.some((q) => q.status !== 'EXPIRED')) return false
-  const lastExpiry = quotations
-    .map((q) => q.expiresAt)
-    .filter((date): date is string => date !== null)
-    .sort()
-    .at(-1)
-  return lastExpiry !== undefined && daysBetween(lastExpiry, todayInCordoba()) > EXPIRED_OFFERS_DAYS
+  const today = todayInCordoba()
+  const isExpired = ({ status, expiresAt }: RequestQuotationSummary) =>
+    status === 'EXPIRED' || (status === 'QUOTED' && expiresAt !== null && expiresAt.slice(0, 10) < today)
+  return quotations.length > 0 && quotations.every(isExpired)
 }
 
 /**

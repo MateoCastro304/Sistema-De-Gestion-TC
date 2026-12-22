@@ -67,7 +67,8 @@ export interface QuotationRequest {
     factoryId: string
     id: string
     firstName: string
-    lastName: string
+    /** `null` en un encargado cargado sin apellido (contrato §3.10). */
+    lastName: string | null
     mail: string | null
     phone: string | null
     active: boolean
@@ -90,7 +91,8 @@ export interface QuotationRequest {
   dismissal: RequestDismissal | null
   /**
    * Aviso "Ofertas vencidas": en `IN_QUOTATION` con todas sus cotizaciones
-   * vencidas hace más de 5 días (D-100). La pantalla lo muestra solo al EC.
+   * vencidas (`EXPIRED`, o `QUOTED` con el vencimiento pasado), sin días de gracia
+   * (D-100, D-117). La pantalla lo muestra solo al EC.
    */
   expiredOffersWarning: boolean
   /** Cambios de estado de la solicitud y de sus cotizaciones, del más antiguo al más reciente (D-101). */
