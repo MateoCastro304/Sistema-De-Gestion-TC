@@ -25,8 +25,8 @@ backend/test/
 │   (technical-catalog/process-type/ usa <verbo>-<recurso>: post-process-type, get-process-type, get-exchange-rate)
 └── shared/
     ├── harness/    global-setup, global-teardown, container-registry, test-app
-    ├── contract/   envelopes.ts → expectData / expectError / expectNoContent · errors.ts → expectErrorCode (status, `error`, `code` y `details` exactos) · <recurso>.ts → la forma exacta de un recurso (por ejemplo `quotation.ts`)
-    ├── factories/  <entidad>.factory.ts → a<Entidad>Body() y create<Entidad>()
+    ├── contract/   envelopes.ts → expectData / expectError / expectNoContent · errors.ts → expectErrorCode (status, `error`, `code` y `details` exactos) · <recurso>.ts → la forma exacta de un recurso (por ejemplo `quotation.ts` y `work-order.ts`)
+    ├── factories/  <entidad>.factory.ts → a<Entidad>Body() y create<Entidad>() · <subsistema>-db.ts → limpieza y estado previo compuesto de un subsistema (por ejemplo `work-order-db.ts`)
     └── fakes/      file-storage.fake.ts → FakeFileStorage, en lugar del almacenamiento de archivos
 ```
 

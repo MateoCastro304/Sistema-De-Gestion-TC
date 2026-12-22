@@ -83,8 +83,8 @@ Cada test hace una **petición HTTP real** a la aplicación completa y verifica,
 | --- | --- | --- |
 | Base de datos | `test/shared/harness/global-setup.ts`, `global-teardown.ts` | Levanta un PostgreSQL 16 efímero con Testcontainers, **uno por corrida**, aplica las migraciones con `prisma migrate deploy` y corre el seed mínimo con `prisma db seed` (los estados de la tabla `status`) |
 | Aplicación | `test/shared/harness/test-app.ts` | `startTestApp([overrides])`, `stopTestApp()` y `getPrisma()`. Usa `AppModule` con `configureApp()`, la misma configuración HTTP que `main.ts`. Los `overrides` reemplazan el proveedor de un puerto que sale del proceso (por ejemplo, el almacenamiento S3 con `FILE_STORAGE_OVERRIDE`; ver la [guía de almacenamiento](../arquitectura/almacenamiento.md#6-pruebas)) |
-| Contrato | `test/shared/contract/envelopes.ts` | `expectData`, `expectError` y `expectNoContent` con las reglas de `docs/api-contract/openapi/` |
-| Datos | `test/shared/factories/<entidad>.factory.ts` | `a<Entidad>Body()` arma el cuerpo de la petición con los nombres del contrato; `create<Entidad>()` guarda el estado previo con Prisma |
+| Contrato | `test/shared/contract/envelopes.ts`, `<recurso>.ts` | `expectData`, `expectError` y `expectNoContent` con las reglas de `docs/api-contract/openapi/`; `<recurso>.ts` (por ejemplo `work-order.ts`) fija las claves exactas de un recurso |
+| Datos | `test/shared/factories/<entidad>.factory.ts`, `<subsistema>-db.ts` | `a<Entidad>Body()` arma el cuerpo de la petición con los nombres del contrato; `create<Entidad>()` guarda el estado previo con Prisma; `<subsistema>-db.ts` (por ejemplo `work-order-db.ts`) limpia las tablas del subsistema y arma el contexto previo compuesto |
 
 La configuración está en `backend/test/jest-integration.config.ts`. La suite corre en serie (`maxWorkers: 1`).
 
@@ -174,6 +174,7 @@ Según [ADR-010](../decisiones/010-continuous-integration.md):
 | `customers`, fábricas | Entidad, objetos de valor y los 5 casos de uso | `create-factory`, `reactivate-factory`, `factories`, `update-factory` y `delete-factory` (`*.int.spec.ts`) | — |
 | `customers`, encargados | Entidad y los 5 casos de uso | `managers.int.spec.ts` y `list-managers.int.spec.ts` | — |
 | `supplier` | Entidad y los 5 casos de uso | `suppliers/int/` y `suppliers/api/` | Integración repartida en dos carpetas y dos configuraciones, con escenarios duplicados ([A-06](../seguimiento/pendientes-actuales.md#a-06--p2--unificar-los-tests-de-proveedores-y-quitar-el-nivel-de-api)) |
+| `work-orders` | Objetos de valor, casos de uso de listado y detalle, DTO, mapper de respuesta y módulo | `list-work-orders`, `get-work-order-detail`, `work-orders-access` y `work-order.repository` (`*.int.spec.ts`) | Solo la consulta; la ejecución, los remitos y las facturas no tienen pruebas porque no existen |
 | `shared` | `cuit.spec.ts` | — | `Mail` y `Phone` sin spec |
 
 En conjunto hay hoy unas 230 pruebas unitarias contra unas 60 de integración, sin contar las de `suppliers/api/`. Es decir, alrededor de 80/20.
