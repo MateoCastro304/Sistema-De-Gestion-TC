@@ -130,7 +130,8 @@ interface TableProps<T> {
   /**
    * Si está, tocar la fila abre esa URL (el detalle), igual que su
    * botón "Ver". Sólo mouse: el teclado y el lector de pantalla usan
-   * el "Ver". Si también hay `onRowClick`, gana `onRowClick`.
+   * el "Ver". Si también hay `onRowClick`, gana `onRowClick`. Vale en
+   * las dos variantes (`onRowClick`, solo en `cards`).
    */
   rowHref?: (row: T) => string
 }
@@ -231,7 +232,7 @@ export function Table<T>({
     )
   }
 
-  /* ---------- Variante original: intacta ---------- */
+  /* ---------- Variante original (con `rowHref`, la fila abre el detalle) ---------- */
   return (
     <div className="table-card">
       <div className="table-card__scroll">
@@ -253,8 +254,24 @@ export function Table<T>({
                 </td>
               </tr>
             ) : (
-              data.map((row) => (
-                <tr key={rowKey(row)} className="table__row">
+              data.map((row) => {
+                // `rowHref` también vale acá: tocar la fila abre el detalle,
+                // y un click en un botón o enlace de la fila hace solo lo suyo.
+                const href = rowHref?.(row)
+                return (
+                <tr
+                  key={rowKey(row)}
+                  className={cn('table__row', href && 'table__row--clickable')}
+                  onClick={
+                    href
+                      ? (e) => {
+                          const control = (e.target as HTMLElement).closest(INTERACTIVE)
+                          if (control && control !== e.currentTarget) return
+                          void navigate(href)
+                        }
+                      : undefined
+                  }
+                >
                   {columns.map((col, i) => (
                     <td
                       key={i}
@@ -268,7 +285,8 @@ export function Table<T>({
                     </td>
                   ))}
                 </tr>
-              ))
+                )
+              })
             )}
           </tbody>
         </table>

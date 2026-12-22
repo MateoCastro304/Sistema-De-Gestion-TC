@@ -1097,7 +1097,8 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 /* Detalle en dos columnas: los datos a la izquierda y la tarjeta de
    registro a la derecha. Abajo de 768px se apilan. */
 .detail-layout { display: grid; grid-template-columns: 2fr 1fr; gap: var(--rp-gap); align-items: start; }
-.detail-main, .detail-aside { display: flex; flex-direction: column; gap: var(--rp-gap); }
+/* min-width: una tabla ancha se desplaza dentro de su tarjeta y no ensancha el detalle en celular. */
+.detail-main, .detail-aside { display: flex; flex-direction: column; gap: var(--rp-gap); min-width: 0; }
 /* Las tarjetas del detalle son un poco más compactas que las del alta:
    28px de aire y título de 19px, como en el prototipo. */
 .detail-main .card, .detail-aside .card { padding: 28px; gap: 22px; }
@@ -2010,6 +2011,26 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .request-docs--dark .request-docs__processing { color: #d4d9e4; }
 .card--dark .request-docs__empty { font-size: 14px; color: #d4d9e4; }
 
+/* Detalle de la solicitud (CU-67): la documentación en grupos y el historial. */
+.request-docs-groups { display: flex; flex-direction: column; gap: 18px; }
+.request-docs-group { display: flex; flex-direction: column; gap: 8px; }
+.history-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.history-list__item { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 16px; padding: 12px 0; border-top: 1px solid var(--rp-linea); font-size: 14px; color: var(--rp-texto); }
+.history-list__item:first-child { border-top: 0; padding-top: 0; }
+.history-list__when { font-weight: 600; color: var(--rp-texto-sec); }
+.history-list__what strong { color: var(--rp-navy); }
+.history-list__note { grid-column: 2; font-size: 13.5px; color: var(--rp-texto-sec); }
+@media (max-width: 760px) {
+  .history-list__item { grid-template-columns: minmax(0, 1fr); }
+  .history-list__note { grid-column: 1; }
+}
+
+/* Listado de solicitudes: los adjuntos de cada grupo, solo en la ficha de celular. */
+.request-attachments { display: none; }
+@media (max-width: 1080px) {
+  .request-attachments { display: inline; }
+}
+
 /* Fila de un ítem. */
 .quotation-item { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .quotation-item__number { font-size: 15px; font-weight: 800; color: var(--rp-azul); }
@@ -2499,3 +2520,75 @@ button.item-types__type { font-family: inherit; cursor: pointer; }
 .oc-file { position: relative; align-self: flex-start; cursor: pointer; }
 .oc-file__input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .issue-summary + .form-notice { margin-top: 18px; }
+
+/* ── Órdenes de trabajo (CU-19) ── */
+/* Indicadores del taller: tarjetas que filtran el listado. */
+.stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px; }
+.stat-card { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; border: 1px solid var(--rp-linea); border-radius: var(--rp-r-tarjeta); background: #fff; text-align: left; cursor: pointer; transition: border-color .2s ease, box-shadow .2s ease; }
+.stat-card:hover { border-color: var(--rp-acento); box-shadow: 0 6px 18px rgba(23, 38, 69, .08); }
+.stat-card--on { border-color: var(--rp-azul); box-shadow: inset 0 0 0 1px var(--rp-azul); }
+.stat-card__value { font-size: 34px; font-weight: 800; line-height: 1; color: var(--rp-navy); }
+.stat-card__label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--rp-texto-sec); }
+.stat-card--alerta .stat-card__value { color: var(--rp-peligro); }
+@media (max-width: 900px) { .stat-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .stat-card { padding: 14px 16px; } .stat-card__value { font-size: 28px; } }
+/* Etiqueta de estado (prototipo, Sprint 4): cada tono con su color. */
+.status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: var(--rp-r-etiqueta); font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: var(--rp-navy); background: var(--rp-suave); }
+.status-badge--ambar { color: #7a5a12; background: #fbf1d9; }
+.status-badge--azul { color: #0f3483; background: #e8edf8; }
+.status-badge--verde { color: #1f7a45; background: #e6f4ec; }
+.status-badge--neutral { color: #555b66; background: #eceef2; }
+.status-badge--peligro { color: var(--rp-peligro); background: var(--rp-peligro-fondo); }
+.table__td .status-badge + .status-badge, .table__td .badge + .badge { margin-left: 6px; }
+/* Historial en la columna del costado: una sola columna. */
+.detail-aside .history-list__item { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.detail-aside .history-list__note { grid-column: 1; }
+/* Sprint 4 · lectura (prototipo): en Órdenes de trabajo el texto secundario era muy claro y chico.
+   Más tamaño y gris más oscuro (contraste AA). Se activa con .main--legible (AppLayout). */
+.main--legible { --rp-texto: #1d2330; --rp-texto-sec: #3a404b; }
+.main--legible .table__td, .main--legible .table__cell { font-size: 15.5px; color: #14181f; }
+.main--legible .table__th { font-size: 12.5px; }
+.main--legible .table__cell--mono { font-size: 15px; color: #14181f; }
+.main--legible .table__cell--vacio { color: #6b7280; }
+.main--legible .cell-stack__sub, .main--legible .cell-stack__sub .cell-icon__text { font-size: 14px; color: #262b35; }
+.main--legible .filters__title { font-size: 13px; }
+.main--legible .field__label, .main--legible .request-summary__label { font-size: 12.5px; color: #3a404b; }
+.main--legible .card--dark .field__label, .main--legible .card--dark .request-summary__label { color: #b4bfd6; }
+.main--legible .field__value { font-size: 16.5px; }
+.main--legible .field__value--muted { color: #3a404b; }
+.main--legible .quotation-item__detail, .main--legible .quotation-item__part-name { font-size: 15px; color: #1d2330; }
+.main--legible .quotation-item__discount { font-size: 12.5px; }
+.main--legible .request-docs__name { font-size: 15px; }
+.main--legible .request-docs__meta { font-size: 13.5px; color: #3a404b; }
+.main--legible .request-docs--dark .request-docs__meta { color: #b4bfd6; }
+.main--legible .history-list__item { font-size: 15.5px; color: #14181f; }
+.main--legible .history-list__when { color: #262b35; }
+.main--legible .history-list__note { font-size: 14.5px; color: #262b35; }
+.main--legible .form-field__hint, .main--legible .card__subtitle, .main--legible .item-muted { font-size: 14.5px; color: #262b35; }
+.main--legible .status-badge, .main--legible .badge { font-size: 12.5px; }
+.main--legible .stat-card__label { font-size: 13px; color: #3a404b; }
+.main--legible .pagination__summary { font-size: 15px; color: #3a404b; }
+.main--legible .page-header__subtitle { font-size: 16.5px; color: #e6e9f0; }
+.main--legible .quotation-summary__expiry, .main--legible .card--dark .request-summary__row span { color: #dfe4ee; }
+.main--legible .link-btn { font-size: 14px; }
+.main--legible .form-field__label { font-size: 13.5px; }
+.main--legible .quotation-item__total, .main--legible .quotation-item__acum, .main--legible .table__td > b { white-space: nowrap; }
+.main--legible .table__th, .main--legible .table__td { padding-left: 16px; padding-right: 16px; }
+.main--legible .table__cell--desc { min-width: 220px; max-width: 360px; font-size: 16px; font-weight: 700; color: var(--rp-navy); line-height: 1.4; -webkit-line-clamp: 2; }
+/* Listados de Solicitudes, Cotizaciones y Órdenes de trabajo: formato de la versión anterior del
+   prototipo (N.º en azul fuerte, cliente en negrita, descripción destacada, estado en color, botón Ver). */
+.main.main--lista .table__th { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: #172645; background: #f5f6f9; padding: 15px 18px; }
+.main.main--lista .table__td { padding: 16px 18px; vertical-align: middle; font-size: 14.5px; color: #172645; }
+.main.main--lista .table__row { cursor: pointer; }
+.main.main--lista .table__row > td { transition: background .2s ease, box-shadow .2s ease; }
+.main.main--lista .table__row:hover > td { background: #f6f8fc; }
+.main.main--lista .table__row:hover > td:first-child { box-shadow: inset 4px 0 0 #3b5998; }
+.main.main--lista .table__td > b, .main.main--lista .table__td > b.table__cell--mono { font-family: inherit; font-size: 15px; font-weight: 800; color: #0f3483; white-space: nowrap; }
+.main.main--lista .cell-stack > :first-child { font-size: 15px; font-weight: 700; color: #172645; }
+.main.main--lista .cell-stack__sub, .main.main--lista .cell-stack__sub .cell-icon__text { font-size: 13px; font-weight: 600; color: #6b7280; }
+.main.main--lista .cell-stack__sub svg { color: #3b5998; }
+.main.main--lista .table__cell--desc { min-width: 260px; max-width: 520px; font-size: 15.5px; font-weight: 600; line-height: 1.5; color: #172645; -webkit-line-clamp: 3; }
+.main.main--lista .table__cell--fecha { font-size: 14px; font-weight: 500; color: #3a404b; white-space: nowrap; }
+.main.main--lista .table__cell--persona { font-size: 14px; font-weight: 600; color: #172645; white-space: nowrap; }
+.main.main--lista .status-badge { font-size: 11.5px; padding: 5px 10px; border-radius: 4px; letter-spacing: .06em; }
+.main.main--lista .table__ver { border: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border-radius: 6px; background: #eef1f7; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; color: #0f3483; transition: background .2s ease, color .2s ease; }
+.main.main--lista .table__ver:hover { background: #0f3483; color: #fff; }

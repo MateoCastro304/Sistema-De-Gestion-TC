@@ -1,6 +1,6 @@
 # Plan de tests — HU-67 Consultar Solicitudes de Cotización
 
-Escrito por: principal. Ubica cada escenario de `escenarios.md` (65) en un nivel y un archivo. No se quitan ni
+Escrito por: principal. Ubica cada escenario de `escenarios-back.md` (65) en un nivel y un archivo. No se quitan ni
 se reescriben escenarios.
 
 Archivos de integración (los escribe el autor-tests):

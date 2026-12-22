@@ -291,6 +291,21 @@ make prod-logs
 make prod-down
 ```
 
+### One Compose Project per Environment
+
+Compose groups containers, networks and volumes by project name. Each environment has its own, so one never replaces the containers of another:
+
+| Environment | Project         | Web URL                 |
+| ----------- | --------------- | ----------------------- |
+| Development | `torneria`      | `http://localhost`      |
+| Test        | `torneria-test` | `http://localhost:8082` |
+| Production  | `torneria-prod` | port 80                 |
+
+- The name is set with `name:` in each compose file, so it also applies when running `docker compose` without the Makefile.
+- **Do not rename a project that is in use**: volumes are prefixed with it (`torneria-prod_postgres_prod_data`), so the database would start empty while the data stays in the old volume.
+- `container_name` is unique across the whole host. A service defined in the base file needs its own `container_name` in each environment file.
+- Development and test can run at the same time. Development and production cannot, on the same machine: both use port 80.
+
 ### Database Management
 
 ```bash
@@ -532,6 +547,21 @@ depends_on:
 ```
 
 This ensures the database is ready before the application attempts to connect. The backend also waits for `migrate` to finish successfully (`condition: service_completed_successfully`), and `web` waits for the backend to be healthy, so `http://localhost` does not answer `502` while Nest is still starting. The development `frontend` service does not depend on any health check (see the Frontend Service section above).
+
+## Container Logs
+
+Docker stores what each container writes to stdout and stderr in files on the host. The base compose file limits them with the `x-logging` block: 5 files of 10 MB, so 50 MB per container at most. When the limit is reached, Docker deletes the oldest file. Without a limit, the logs can fill the disk, and PostgreSQL stops writing.
+
+- **Adding a service**: if it is deployed, define it in `docker-compose.yaml` with `logging: *logging`. YAML anchors do not work across files, so a service defined only in an override file has to repeat the block.
+- **Recreating a container deletes its logs**; restarting it does not. Before redeploying after a failure, save them: `docker logs <container> > <file> 2>&1`.
+- **Changing the limit** only affects containers created afterwards.
+- `frontend`, `seaweed`, `backup` and the tools have no limit: they are defined only in the development file.
+
+Check the limit of a container:
+
+```bash
+docker inspect -f '{{json .HostConfig.LogConfig}}' <container>
+```
 
 ## Troubleshooting
 

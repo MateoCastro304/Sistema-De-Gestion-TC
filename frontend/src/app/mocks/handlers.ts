@@ -14,6 +14,7 @@ import { quotationRequestHandlers } from '@/features/requests/api/quotation-requ
 import { quotationHandlers } from '@/features/quotations/api/quotations.mocks'
 import { partHandlers } from '@/features/parts/api/parts.mocks'
 import { fileHandlers } from '@/features/files/api/files.mocks'
+import { workOrderHandlers } from '@/features/work-orders/api/work-orders.mocks'
 
 /**
  * Los endpoints del Sprint 1 piden sesión y rol (contrato del Sprint 2, §7.2,
@@ -84,4 +85,6 @@ export const handlers = [
   ...quotationRequestHandlers,
   ...quotationHandlers,
   ...fileHandlers,
+  // Sprint 4
+  ...workOrderHandlers,
 ]

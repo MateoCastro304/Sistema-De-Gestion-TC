@@ -26,7 +26,7 @@ const MANAGERS = '/managers'
 /** Cuántos encargados muestra el buscador "Encargado cliente". */
 export const REQUESTER_SEARCH_LIMIT = 8
 
-/** Listado de solicitudes: búsqueda y página, del número más alto al más bajo. */
+/** Listado de solicitudes: búsqueda, asignado y página, de la más reciente a la más antigua (CU-67). */
 export async function listQuotationRequests(
   params?: QuotationRequestListParams,
 ): Promise<Page<QuotationRequestSummary>> {

@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test'
 /**
  * Sesión (Sprint 2): iniciar sesión (CU-53), cerrar sesión (CU-52) y el
  * acceso según el rol. Usuarios de `users.db.ts`, todos con la contraseña
- * Castro1977: wcastro (AS), mrios (ERP), rsanchez (JT), hfunes (bloqueado)
+ * Castro1977: wcastro (AS), mrios (ERP), gtorres (ER), hfunes (bloqueado)
  * y ogimenez (dado de baja).
  *
  * Pantalla de ingreso esperada (la del prototipo): título "Ingresar",
@@ -90,8 +90,8 @@ test.describe('[CU-53] Iniciar sesión', { tag: '@sprint2' }, () => {
 
   test('un rol sin módulos ve el inicio vacío', async ({ page }) => {
     await page.goto(ROUTES.login)
-    await login(page, 'rsanchez', DEMO_PASSWORD)
-    await expect(page.getByRole('heading', { name: 'Hola, Raúl' })).toBeVisible()
+    await login(page, 'gtorres', DEMO_PASSWORD)
+    await expect(page.getByRole('heading', { name: 'Hola, Gabriela' })).toBeVisible()
     await expect(page.getByText('Todavía no hay módulos disponibles para tu rol.')).toBeVisible()
   })
 

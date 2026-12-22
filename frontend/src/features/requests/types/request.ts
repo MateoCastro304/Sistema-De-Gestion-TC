@@ -1,7 +1,7 @@
 /**
- * Solicitud de cotización (CU-13), con la forma del contrato del Sprint 3
- * (§3.11). Por ahora la usa solo la cotización (CU-14) para mostrar la
- * solicitud y su documentación; el alta, el listado y el detalle son de HU-13.
+ * Solicitud de cotización (CU-13), con la forma del contrato vigente (§3.11,
+ * Sprint 4). La muestran su detalle (CU-67) y la cotización (CU-14), que
+ * muestra la solicitud y su documentación.
  */
 
 /** `QuotationRequestStatus`: lo calcula el backend a partir de sus cotizaciones (RN45). */
@@ -86,7 +86,59 @@ export interface QuotationRequest {
   documents: RequestDocument[]
   /** Por número de orden. */
   quotations: RequestQuotationSummary[]
-  /** Si fue desestimada. En este sprint no se puede desestimar (CU-62); la semilla trae una. */
-  dismissal: { date: string; reason: string; by: PersonName } | null
+  /** La desestimación, si la hubo (D-103); `null` en los demás estados. */
+  dismissal: RequestDismissal | null
+  /**
+   * Aviso "Ofertas vencidas": en `IN_QUOTATION` con todas sus cotizaciones
+   * vencidas hace más de 5 días (D-100). La pantalla lo muestra solo al EC.
+   */
+  expiredOffersWarning: boolean
+  /** Cambios de estado de la solicitud y de sus cotizaciones, del más antiguo al más reciente (D-101). */
+  history: RequestHistoryEntry[]
   createdAt: string
+}
+
+export interface RequestDismissal {
+  /** ISO 8601: fecha y hora. */
+  at: string
+  reason: string
+  /** El Encargado de Cotización que la desestimó. */
+  by: PersonName
+}
+
+/** Una cotización que impide desestimar la solicitud: adjudicada o Cotizada vigente (§3.11, `409`). */
+export interface BlockingQuotation {
+  id: number
+  code: string
+  status: RequestQuotationSummary['status']
+  /** `AAAA-MM-DD`; `null` hasta que se emite. */
+  expiresAt: string | null
+}
+
+/**
+ * Resultado de `POST …/dismissal` (CU-62): la solicitud ya desestimada o, con
+ * un `409 QUOTATION_REQUEST_NOT_DISMISSABLE`, el motivo y las cotizaciones que
+ * lo impiden.
+ */
+export type DismissalResult =
+  | { dismissed: true; request: QuotationRequest }
+  | { dismissed: false; message: string; blockingQuotations: BlockingQuotation[] }
+
+/** `HistoryActor` (§4, "Historial de estados"). */
+export type HistoryActor = 'USER' | 'SYSTEM'
+
+/** Un cambio de estado del historial de la solicitud (§4 y §3.11). */
+export interface RequestHistoryEntry {
+  /** ISO 8601. */
+  at: string
+  /** `null` si el cambio es de la solicitud; si no, el número de la cotización (`COT-120-1`). */
+  quotationCode: string | null
+  /** `null` en la creación. Es un estado de la solicitud o de la cotización, según `quotationCode`. */
+  from: string | null
+  to: string
+  actor: HistoryActor
+  /** `null` con `actor` `SYSTEM`. */
+  user: PersonName | null
+  /** El motivo, cuando la operación lo pide (la desestimación). */
+  reason: string | null
 }

@@ -1,5 +1,6 @@
 import type { ItemPart, Part } from '@/features/parts'
 import type { PersonName, QuotationRequestStatus, RequestDocument } from '@/features/requests'
+import type { WorkOrderStatus } from '@/domain/workOrders'
 
 /**
  * Cotización (CU-14 Registrar), con la forma del contrato vigente (§3.12 a
@@ -169,16 +170,8 @@ export interface QuotationComponent {
   costs?: ItemCosts
 }
 
-/** `WorkOrderStatus` (§2). En el Sprint 4 una OT nace en uno de los dos primeros y no avanza. */
-export type WorkOrderStatus =
-  | 'PENDING_MATERIAL_PURCHASE'
-  | 'MATERIAL_ORDERED'
-  | 'PENDING_CONSTRUCTION'
-  | 'IN_CONSTRUCTION'
-  | 'FINISHED'
-  | 'DELIVERED'
-  | 'INVOICED'
-  | 'CANCELLED'
+/** `WorkOrderStatus` (§2), en `domain/` porque también lo usa la consulta de OT (CU-19). */
+export type { WorkOrderStatus }
 
 /** La orden de trabajo de un ítem adjudicado, como viene en la cotización (§3.16). */
 export interface WorkOrderSummary {

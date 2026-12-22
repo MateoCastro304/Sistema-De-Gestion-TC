@@ -1,5 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule, SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
 import { PrismaClientProvider } from '../../../shared/infrastructure/prisma/prisma-client.provider';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
@@ -48,6 +49,24 @@ describe('QuotingModule', () => {
     expect(module.get(RequestDocuments)).toBeInstanceOf(FilesRequestDocumentsAdapter);
     expect(module.get(RequestOffersReader)).toBeInstanceOf(PrismaRequestOffersReader);
     expect(module.get(RequestHistoryReader)).toBeInstanceOf(PrismaRequestHistoryReader);
+    await module.close();
+  });
+
+  it('deja programado el vencimiento de ofertas todos los días a las 00:05 de Córdoba', async () => {
+    const module = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, load: [() => ({ JWT_SECRET: 'solo-test' })] }),
+        ScheduleModule.forRoot(),
+        NoDatabaseModule,
+        QuotingModule,
+      ],
+    }).compile();
+    await module.init();
+
+    const job = module.get(SchedulerRegistry).getCronJob('expire-overdue-quotations');
+
+    expect(job.cronTime.source).toBe('5 0 * * *');
+    expect(job.cronTime.timeZone).toBe('America/Argentina/Cordoba');
     await module.close();
   });
 });

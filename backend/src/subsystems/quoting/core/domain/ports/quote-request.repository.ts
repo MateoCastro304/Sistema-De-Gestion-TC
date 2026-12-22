@@ -1,4 +1,5 @@
-import type { QuoteRequest } from '../entities/quote-request.entity';
+import type { QuoteRequest, QuoteRequestStatus } from '../entities/quote-request.entity';
+import type { StatusChange } from '../value-objects/status-change.vo';
 import type { RequesterKey } from './requester-directory.port';
 
 export type ListQuoteRequestsQuery = {
@@ -45,4 +46,10 @@ export abstract class QuoteRequestRepository {
 
   /** Guarda el estado de la solicitud, y nada más. */
   abstract save(request: QuoteRequest): Promise<void>;
+
+  /**
+   * Guarda el cambio de estado y lo registra en el historial (RN49), solo si la solicitud sigue en el estado de
+   * partida: es una escritura condicional. Devuelve si escribió.
+   */
+  abstract saveStatusChange(requestId: number, change: StatusChange<QuoteRequestStatus>): Promise<boolean>;
 }

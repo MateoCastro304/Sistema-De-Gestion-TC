@@ -10,6 +10,7 @@ import { TechnicalCatalogModule } from '../../technical-catalog/infrastructure/t
 import { ApplyCommercialConditions } from '../core/application/use-cases/apply-commercial-conditions.use-case';
 import { CreateQuotation } from '../core/application/use-cases/create-quotation.use-case';
 import { DeleteQuotation } from '../core/application/use-cases/delete-quotation.use-case';
+import { ExpireOverdueQuotations } from '../core/application/use-cases/expire-overdue-quotations.use-case';
 import { IssueQuotation } from '../core/application/use-cases/issue-quotation.use-case';
 import { ModifyQuotationGeneralData } from '../core/application/use-cases/modify-quotation-general-data.use-case';
 import { GetQuotationDetail } from '../core/application/use-cases/get-quotation-detail.use-case';
@@ -60,11 +61,13 @@ import { IdentityAssigneeDirectoryAdapter } from './acl/identity-assignee-direct
 import { QuotationAssigneesController } from './http/controllers/quotation-assignees.controller';
 import { QuotationRequestDocumentsController } from './http/controllers/quotation-request-documents.controller';
 import { QuotationRequestsController } from './http/controllers/quotation-requests.controller';
+import { ExpireOverdueQuotationsScheduler } from './scheduler/expire-overdue-quotations.scheduler';
 
 /**
  * Solicitudes de cotización (CU-13) y cotizaciones: su alta, lectura, listado, modificación, baja y emisión (CU-14),
  * sus ítems, sus condiciones comerciales y la búsqueda de las piezas de la fábrica (CU-14.1). Lo que necesita de otros
- * subsistemas pasa por sus puertos, con un adaptador en `acl/` sobre los casos de uso que ellos exportan.
+ * subsistemas pasa por sus puertos, con un adaptador en `acl/` sobre los casos de uso que ellos exportan. Programa el
+ * control diario de vencimiento de ofertas (CU-22).
  */
 @Module({
   imports: [CustomersModule, FilesModule, IdentityModule, SuppliersModule, TechnicalCatalogModule],
@@ -89,6 +92,8 @@ import { QuotationRequestsController } from './http/controllers/quotation-reques
     ApplyCommercialConditions,
     CreateQuotation,
     DeleteQuotation,
+    ExpireOverdueQuotations,
+    ExpireOverdueQuotationsScheduler,
     GetQuotationDetail,
     IssueQuotation,
     ListQuotationResponsibles,

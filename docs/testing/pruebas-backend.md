@@ -62,7 +62,7 @@ Es una **referencia para orientarse, no un umbral** que haga fallar la CI. Sirve
 
 - **Ubicación y ejecución.** Van en `*.spec.ts` al lado del archivo que prueban y se corren con `npm test`. La configuración está en `backend/package.json`, con `rootDir: src`.
 - **Dependencias.** Los casos de uso se prueban con los **repositorios en memoria** de `infrastructure/persistence/in-memory/`, que implementan el mismo puerto que el repositorio de Prisma. No se mockea Prisma.
-- **Reloj.** Una prueba que depende de la fecha fija el reloj. Con el `ClockPort` de `shared/` ([arquitectura](../arquitectura/backend.md#reloj-y-zona-horaria)) se inyecta un reloj de prueba: en integración, `CLOCK_OVERRIDE` (`test/shared/factories/clock.factory.ts`) fija el día de hoy; en unitarios, el `FakeClock` de `QuotingWorld`, que acepta la fecha.
+- **Reloj.** Una prueba que depende de la fecha fija el reloj. Con el `ClockPort` de `shared/` ([arquitectura](../arquitectura/backend.md#reloj-y-zona-horaria)) se inyecta un reloj de prueba: en integración, `CLOCK_OVERRIDE` (`test/shared/factories/clock.factory.ts`) fija el día de hoy, y `MutableClock` (`test/shared/fakes/mutable-clock.fake.ts`) permite cambiarlo entre corridas de una misma prueba; en unitarios, el `FakeClock` de `QuotingWorld`, que acepta la fecha.
 - **Specs que hoy existen y sirven de molde:**
   - entidades: `supplier.spec.ts`, `category.spec.ts`, `factory.spec.ts`, `manager.spec.ts`;
   - objeto de valor: `shared/domain/cuit.spec.ts`;
