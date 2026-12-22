@@ -106,6 +106,24 @@ export interface RequestDismissal {
   by: PersonName
 }
 
+/** Una cotización que impide desestimar la solicitud: adjudicada o Cotizada vigente (§3.11, `409`). */
+export interface BlockingQuotation {
+  id: number
+  code: string
+  status: RequestQuotationSummary['status']
+  /** `AAAA-MM-DD`; `null` hasta que se emite. */
+  expiresAt: string | null
+}
+
+/**
+ * Resultado de `POST …/dismissal` (CU-62): la solicitud ya desestimada o, con
+ * un `409 QUOTATION_REQUEST_NOT_DISMISSABLE`, el motivo y las cotizaciones que
+ * lo impiden.
+ */
+export type DismissalResult =
+  | { dismissed: true; request: QuotationRequest }
+  | { dismissed: false; message: string; blockingQuotations: BlockingQuotation[] }
+
 /** `HistoryActor` (§4, "Historial de estados"). */
 export type HistoryActor = 'USER' | 'SYSTEM'
 

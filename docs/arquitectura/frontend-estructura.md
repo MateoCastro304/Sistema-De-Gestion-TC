@@ -70,7 +70,7 @@ Las carpetas vacías se mantienen con un `.gitkeep` para que la estructura exist
 - **Con pantallas, mocks y tests:** `auth` y todos los de `catalogs/` (`panels`, `categories`, `customers`, `suppliers`, `employees`, `users`, `process-types` y `materials`).
 - **Con las primeras pantallas:** `quotations` (CU-14 Registrar cotización: "Cotizar" y la carga del borrador; CU-14.1 Registrar ítem de cotización: el alta, la modificación y la baja de ítems; CU-14.3 Aplicar condiciones comerciales; ver [su README](../../frontend/src/features/quotations/README.md)).
 - **Sin pantallas propias:** `parts`, con las búsquedas de piezas (por número de plano y sin plano) que usa la carga del ítem de cotización (CU-14.1). El historial de una pieza (CU-16) es de otra historia. Y `files` (DTC-245): la miniatura de un archivo, la ventana "Ver en grande" con los visores de PDF (pdf.js), 3D (three.js) e imagen, "Descargar original" e "Imprimir"; la usan "Plano del ítem" y la documentación de la solicitud en la cotización ([su README](../../frontend/src/features/files/README.md)).
-- **Solicitudes (`requests`):** el listado y el alta con su documentación (CU-13), y el detalle de una solicitud (CU-67), cuya consulta también usa la cotización.
+- **Solicitudes (`requests`):** el listado y el alta con su documentación (CU-13), el detalle de una solicitud (CU-67), cuya consulta también usa la cotización, y su desestimación (CU-62).
 - **Órdenes de trabajo (`work-orders`):** la consulta (CU-19): el listado con los indicadores del taller y el detalle de solo lectura, sin importes; las acciones de cada estado se muestran como "A futuro" ([su README](../../frontend/src/features/work-orders/README.md)).
 - **Solo el esqueleto:** `reports`.
 

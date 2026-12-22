@@ -651,6 +651,15 @@ export const quotationsDb = {
           ],
         }),
     ]),
+    // HU-62, escenario 5: una Cotizada vigente junto a la adjudicada parcial deja a
+    // COT-118 En cotización, y las dos impiden desestimarla. Va al final para no
+    // correr los identificadores de cotizaciones e ítems que usan los tests. Usa
+    // OXY-PL-210 y no OXY-0001, cuyas cotizaciones emitidas cuenta HU-14.1 (esc. 30).
+    quotation(118, 2, 'QUOTED', DCASTRO, 'ARS', 1385.5, 10, RECENTLY_CREATED, RECENTLY_QUOTED, [
+      item(PARTS.oxyPl210, 'Eje porta buje', 2, 15,
+        material(2, 'Acero', '1045', 'Barra redonda', SUPPLIERS.hierrosFerreyra, 6, 2900),
+        [process(1, PROCESS_TYPES.cnc, 'Torneado CNC', 1, 2547)]),
+    ], conditions('Cheque a 60 días')),
   ] as QuotationRow[],
   nextId: quotationSeq,
   nextItemId: itemSeq,

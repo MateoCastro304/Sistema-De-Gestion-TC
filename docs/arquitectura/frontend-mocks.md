@@ -52,7 +52,7 @@ los junta todos:
 | Usuarios           | `catalogs/users/api/users.{db,mocks}.ts`                       | `/users`                                      |
 | Tipos de proceso   | `catalogs/process-types/api/process-types.{db,mocks}.ts`       | `/process-types`, `/exchange-rate`            |
 | Materiales         | `catalogs/materials/api/materials.{db,mocks}.ts`               | `/materials`, `/materials/names`              |
-| Solicitudes        | `requests/api/requests.{db,mocks}.ts` y `requests/api/quotation-requests.mocks.ts` | `/quotation-requests` (listado, alta y detalle), `/quotation-requests/{id}/documents` (y `…/{fileId}/confirm`), `/quotation-assignees` |
+| Solicitudes        | `requests/api/requests.{db,mocks}.ts` y `requests/api/quotation-requests.mocks.ts` | `/quotation-requests` (listado, alta y detalle), `/quotation-requests/{id}/dismissal`, `/quotation-requests/{id}/documents` (y `…/{fileId}/confirm`), `/quotation-assignees` |
 | Piezas             | `parts/api/parts.{db,mocks}.ts`                                | `/factories/{id}/parts`, `/factories/{id}/parts/without-drawing` |
 | Archivos           | `files/api/files.{db,mocks}.ts` y `files/api/mock-assets/`     | `/files/{id}`, `/files/{id}/preview`, `/files/{id}/printable`, `/files/{id}/download` |
 | Órdenes de trabajo | `work-orders/api/work-orders.{db,mocks}.ts` (las OT salen de los ítems de `quotations.db.ts`) | `/work-orders`, `/work-orders/{id}` |
@@ -297,8 +297,24 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   y 50.000 × 4), y 9 = COT-112-1, con un ítem de 100.000 × 3 (redondeo a 33.333,33).
 - **El estado de la solicitud no se guarda:** se calcula con sus cotizaciones (RN45):
   sin cotizaciones, Pendiente; todas en estado final y al menos una adjudicada,
-  Concretada; si no, En cotización. Desestimada solo por la marca de la semilla
-  (COT-115): desestimar es CU-62.
+  Concretada; si no, En cotización. Desestimada cuando la solicitud tiene
+  `dismissal` (COT-115 en la semilla, o al desestimarla, CU-62).
+- **Desestimar (HU-62):** `POST /quotation-requests/{id}/dismissal`
+  (`requests.mocks.ts`) valida el motivo (vacío o más de 500 caracteres), responde
+  `409 QUOTATION_REQUEST_CLOSED` si ya está Concretada o Desestimada y
+  `409 QUOTATION_REQUEST_NOT_DISMISSABLE` con `blockingQuotations` si tiene una
+  adjudicada o una Cotizada vigente (vence hoy o después en Córdoba). Si se
+  admite, elimina los borradores y las piezas que quedan sin ítems (sus archivos
+  quedan sin pieza) y guarda `dismissal`. Si el borrador eliminado era el que
+  pasó la solicitud a En cotización, la desestimación guarda ese cambio
+  (`dismissal.inQuotation`) para que el historial lo conserve (D-126).
+  Con la clave `castro-mock-dismissal-failure` en `localStorage` responde `500`
+  y no cambia nada (lo usan los tests E2E).
+- **Semilla de HU-62:** COT-118-2, Cotizada vigente (fechas relativas a hoy) junto
+  a COT-118-1 Adjudicado parcial: COT-118 queda En cotización y no se puede
+  desestimar. Va al final de `quotations.db.ts` para no correr los ids de
+  cotizaciones e ítems, y usa OXY-PL-210 para no cambiar las cotizaciones
+  emitidas de OXY-0001 que cuenta HU-14.1.
 - **El número de la cotización** sale del último número usado de la solicitud
   (`lastSequence`), que nunca baja: eliminar un borrador no libera su número.
 - **Precios:** los ítems se calculan como dice D-71, redondeando a dos decimales
