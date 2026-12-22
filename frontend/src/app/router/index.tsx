@@ -34,7 +34,9 @@ import {
   ItemPage,
   NewQuotationPage,
   PurchaseOrderPage,
+  QuotationDetailPage,
   QuotationDraftPage,
+  QuotationsPage,
 } from '@/features/quotations'
 import { WorkOrdersPage, WorkOrderDetailPage } from '@/features/work-orders'
 
@@ -157,9 +159,17 @@ export const router = createBrowserRouter([
                     ],
                   },
                   {
+                    // Consultar cotizaciones (CU-15, DTC-3): listado y detalle de solo lectura.
+                    // ERP y EC (módulo `quotations`).
+                    path: '/cotizaciones',
+                    children: [
+                      { index: true, element: <QuotationsPage /> },
+                      { path: ':id', element: <QuotationDetailPage /> },
+                    ],
+                  },
+                  {
                     // Registrar la orden de compra de una cotización (CU-23, DTC-10). Solo el ERP
-                    // (módulo `purchaseOrders`). El detalle /cotizaciones/:id, adonde vuelve al
-                    // terminar, es de HU-15: hasta entonces responde "no existe".
+                    // (módulo `purchaseOrders`). Al terminar vuelve al detalle /cotizaciones/:id (CU-15).
                     path: '/cotizaciones/:id/orden-de-compra',
                     element: <PurchaseOrderPage />,
                   },
