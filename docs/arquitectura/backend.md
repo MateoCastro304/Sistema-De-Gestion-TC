@@ -66,7 +66,7 @@ El backend es un **monolito modular**. El código de negocio vive en `backend/sr
 | `supplier` | Proveedores | Implementado |
 | `identity` | Usuarios, roles, sesiones y empleados | Contratado en el Sprint 2 |
 | `quoting` | Solicitudes, cotizaciones e ítems | En implementación: de la solicitud, el alta, el listado, el detalle, los usuarios asignables y la subida de documentación; de la cotización, el alta, la consulta (lista con filtros y responsables), la modificación, la baja y la emisión, sus ítems, sus condiciones comerciales y la búsqueda de piezas de la fábrica |
-| `work-orders` | Órdenes de trabajo, ejecución, remitos y facturas | Propuesto |
+| `work-orders` | Órdenes de trabajo, ejecución, remitos y facturas | En implementación: la consulta de órdenes de trabajo (listado con filtros y detalle, solo lectura); la ejecución, los remitos y las facturas, sin implementar |
 | `reporting` | Reportes y consultas gerenciales, solo lectura | Propuesto |
 | `files` | Archivos y su almacenamiento en S3 | En implementación: el registro, la confirmación y la limpieza de subidas, y asociar archivos a una pieza y describirlos con su miniatura firmada; derivados, vistas previas, impresión y descarga, sin implementar |
 
