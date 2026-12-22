@@ -59,8 +59,8 @@ Rutas (bajo `backend/`):
 | 37 | U | LIST › desempata por número | ✅ |
 | 38 | I | INT-L › `GET /work-orders` › forma exacta del elemento (`code`: D-9) | ✅ |
 | 39 | I | INT-D › `GET /work-orders/{id}` › forma exacta del detalle, pieza individual (conjuntos: HU-14.2; `code`: D-9) | ✅ |
-| 40 | U | QUO › plan cotizado de una pieza individual, en orden y sin importes. La parte de componentes se difiere a HU-14.2 (D-10) | ⏳ |
-| 41 | U | QUO › archivos del ítem de una pieza individual, con `componentPath` vacío. La parte de componentes se difiere a HU-14.2 (D-10) | ⏳ |
+| 40 | U | QUO › plan cotizado de una pieza individual, en orden y sin importes. La parte de componentes se difiere a HU-14.2 (D-10) | ✅ |
+| 41 | U | QUO › archivos del ítem de una pieza individual, con `componentPath` vacío. La parte de componentes se difiere a HU-14.2 (D-10) | ✅ |
 | 42 | I | INT-D › `GET /work-orders/{id}` › historial ascendente, sin la marca | ✅ |
 | 43 | — | fuera de HU-19 por D-5: lo cubre DTC-245. El escenario se conserva | — |
 | 44 | U | ENT › `delayDays` › días corridos desde la entrega pactada | ✅ |

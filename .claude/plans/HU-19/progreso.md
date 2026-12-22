@@ -1,6 +1,6 @@
 # Progreso — HU-19 Consultar Órdenes de Trabajo
 
-Estado: esperando-aprobacion (paso 8)
+Estado: esperando-aprobacion (paso 10)
 Plan aprobado: sí (2026-12-19)
 Rama: feature/DTC-7-consult-work-orders-backend
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-19-consultar-ordenes-de-trabajo.md`
@@ -27,9 +27,9 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 5 | Persistencia: repositorio Prisma + mapper | `work-orders/infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ✅ | 2026-12-19 |
 | 5b | D-8a: congelar `delayDays`, reloj compartido, mapper y pruebas de entidad, detalle y escenario 34 | `work-orders/core/**`, `work-orders/infrastructure/persistence/**`, `shared/clock/**`, relojes falsos, `backend/test/**` (autor-tests) | `verificar.mjs --rapido` e integración del repositorio | ✅ | 2026-12-21 |
 | 6 | HTTP y módulo (necesita el paso 5b) | `work-orders/infrastructure/**`, `app.module.ts` | `verificar.mjs --rapido` | ✅ | 2026-12-21 |
-| 7 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ✅ (en revisión) | |
-| 8 | Verificación completa | — | `verificar.mjs` | ⏳ | |
-| 9 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` | relectura contra el código | ⏳ | |
+| 7 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ✅ | 2026-12-21 |
+| 8 | Verificación completa | — | `verificar.mjs` | ✅ | |
+| 9 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` | relectura contra el código | ✅ | |
 | 10 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ⏳ | |
 | 11 | Cierre (pendiente mientras falten los conjuntos, HU-14.2) | `.claude/plans/HU-19/**` | — | ⏳ | |
 
@@ -321,3 +321,16 @@ Entorno: levantar `make dev-up` antes del primer paso que verifica.
   responde 200 con `items: []` y el total real, así que la observación del paso 6 queda resuelta sin tocar el DTO; los
   ids `0`, `-1` y `2147483648` dan 404 y `abc`, `1.5` y `12abc` dan 400, como decidió el desarrollador. Contenedor
   detenido. Pendiente del paso 8: `verificar.mjs` completo (la integración de toda la suite la corre el desarrollador).
+- 2026-12-21 — Paso 7 aprobado. **Paso 8 en curso.** Parte que corre el principal en el contenedor aislado (sin base):
+  `npm run lint` ✅ y `format:check` ✅ sobre todo el backend; tsc de código y de pruebas, unitarias 1614/1614 y
+  fronteras ✅ (`--rapido`). Falta la integración de toda la suite (`test:int:all`), que corre el desarrollador
+  con `node scripts/verificar.mjs` contra el contenedor aislado.
+- 2026-12-21 — **Paso 8 terminado: verificación completa en verde.** `node scripts/verificar.mjs` ejecutado por el
+  desarrollador contra el contenedor aislado (`DATABASE_URL` = `postgresql://none:none@127.0.0.1:1/none`, comando
+  `sleep infinity`): tsc de código ✅, tsc de pruebas ✅, lint ✅, formato ✅, unitarias 1614/1614 ✅, integración
+  807/807 ✅ (toda la suite, 130 s), fronteras ✅. Marca guardada. Contenedor detenido. Sin correcciones.
+  Paso 9 (documentación descriptiva) sin iniciar.
+- 2026-12-21 — **Paso 9 terminado: documentación descriptiva.** `docs/arquitectura/backend.md` (estado de `work-orders`:
+  consulta en implementación), `docs/testing/pruebas-backend.md` (filas Contrato y Datos, fila `work-orders` en el
+  estado actual) y `backend/test/README.md` (`contract/work-order.ts` y `<subsistema>-db.ts`). Sin tocar normativos ni
+  desvíos conocidos. Paso 10 (revisión independiente) sin iniciar.
