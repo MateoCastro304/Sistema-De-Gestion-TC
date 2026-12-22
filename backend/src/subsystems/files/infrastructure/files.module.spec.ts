@@ -6,6 +6,10 @@ import { PrismaClientProvider } from '../../../shared/infrastructure/prisma/pris
 import { ConfirmFileUpload } from '../core/application/use-cases/confirm-file-upload.use-case';
 import { GetFileViews } from '../core/application/use-cases/get-file-views.use-case';
 import { LinkFilesToPart } from '../core/application/use-cases/link-files-to-part.use-case';
+import { DownloadFile } from '../core/application/use-cases/download-file.use-case';
+import { GetFile } from '../core/application/use-cases/get-file.use-case';
+import { GetFilePreview } from '../core/application/use-cases/get-file-preview.use-case';
+import { GetFilePrintable } from '../core/application/use-cases/get-file-printable.use-case';
 import { ProcessPendingPreviews } from '../core/application/use-cases/process-pending-previews.use-case';
 import { ListConfirmedFiles } from '../core/application/use-cases/list-confirmed-files.use-case';
 import { RegisterFileUpload } from '../core/application/use-cases/register-file-upload.use-case';
@@ -40,6 +44,10 @@ describe('FilesModule', () => {
     expect(module.get(GetFileViews)).toBeDefined();
     expect(module.get(LinkFilesToPart)).toBeDefined();
     expect(module.get(ProcessPendingPreviews)).toBeDefined();
+    expect(module.get(GetFile)).toBeDefined();
+    expect(module.get(GetFilePreview)).toBeDefined();
+    expect(module.get(GetFilePrintable)).toBeDefined();
+    expect(module.get(DownloadFile)).toBeDefined();
     await module.close();
   });
 
