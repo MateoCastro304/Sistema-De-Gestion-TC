@@ -68,7 +68,7 @@ El backend es un **monolito modular**. El código de negocio vive en `backend/sr
 | `quoting` | Solicitudes, cotizaciones e ítems | En implementación: de la solicitud, el alta, el listado, el detalle, los usuarios asignables y la subida de documentación; de la cotización, el alta, la consulta (lista con filtros y responsables), la modificación, la baja y la emisión, sus ítems, sus condiciones comerciales y la búsqueda de piezas de la fábrica |
 | `work-orders` | Órdenes de trabajo, ejecución, remitos y facturas | Propuesto |
 | `reporting` | Reportes y consultas gerenciales, solo lectura | Propuesto |
-| `files` | Archivos y su almacenamiento en S3 | En implementación: el registro, la confirmación y la limpieza de subidas, y asociar archivos a una pieza y describirlos con su miniatura firmada; derivados, vistas previas, impresión y descarga, sin implementar |
+| `files` | Archivos y su almacenamiento en S3 | En implementación: el registro, la confirmación y la limpieza de subidas, asociar archivos a una pieza y describirlos con su miniatura firmada, la cola de vistas previas (`ProcessPendingPreviews`, con un adaptador HTTP al conversor, que todavía no existe) y la lectura por HTTP (`GET /files/{id}`, `/preview`, `/printable` y `/download`, con auditoría de la descarga). Quedan sin implementar los archivos de las órdenes de compra y los informes (`QUOTE_DOCUMENT`) |
 
 ### Anatomía de un subsistema
 
@@ -308,8 +308,11 @@ graph TD
 1. **Pedir la subida:** el dueño valida el archivo y su entidad; `files` crea el registro sin confirmar y devuelve una URL firmada.
 2. **Subir:** el navegador envía el contenido directo a S3, al contenedor de subidas.
 3. **Confirmar:** el dueño valida su entidad; `files` comprueba que el original esté y que su tamaño coincida, lo copia al contenedor definitivo y marca el registro como confirmado.
+4. **Procesar la vista previa:** el archivo confirmado queda en `PROCESSING` y entra a la cola, que es la propia tabla `file` ([ADR-017](../decisiones/017-cola-y-conversor-de-vistas-previas.md)). `ProcessPendingPreviews` toma de a uno con `FOR UPDATE SKIP LOCKED`, llama al conversor por el puerto `PreviewGeneratorPort` (el conversor lee el original y escribe los derivados directo en S3) y deja el archivo en `READY` o `NO_PREVIEW`. Una falla definitiva (`422` del conversor) no se reintenta; una de infraestructura se reintenta hasta 4 intentos en total, con esperas de 1, 5 y 15 minutos. Un bloqueo de más de 10 minutos se retoma. Sin `FILE_CONVERTER_URL`, el procesamiento no toma archivos ni escribe la base: esperan en `PROCESSING`.
 
 Las llamadas a S3 van **fuera** de la transacción. El control de permisos lo hacen los guards.
+
+La **lectura** sí es de `files`: tiene su propio `FilesController` con los cuatro `GET /files/**`, abierto a cualquier usuario con sesión. Quién ve cada archivo lo decide `FileViewer` (permiso `file:read`) y quien no lo ve recibe el mismo `404` que un archivo inexistente. Las URL son firmadas: miniatura, vista y PDF imprimible 1 hora; descarga 5 minutos.
 
 De esta forma, el `entity_id` polimórfico de la tabla `file` se valida en la aplicación, como exige la convención del esquema, y `files` no depende de nadie ([ADR-014](../decisiones/014-subsistemas.md#subsistema-files)).
 
@@ -319,7 +322,10 @@ Los buckets, las claves, los vencimientos y cómo mirar el almacenamiento en loc
 
 El vencimiento de cotizaciones (CU-22) y la detección de órdenes demoradas (CU-29) se disparan por tiempo, con `@nestjs/schedule` ([ADR-001](../decisiones/001-backend-framework.md)). Ninguna de las dos está implementada.
 
-La tarea implementada es la limpieza de subidas sin confirmar de `files` (`PurgeUnconfirmedFiles`): corre cada hora y elimina el original subido y el registro de las que tienen 24 horas o más.
+Las tareas implementadas son las de `files`:
+
+- `PurgeUnconfirmedFiles`: corre cada hora y elimina el original subido y el registro de las subidas sin confirmar que tienen 24 horas o más.
+- `ProcessPendingPreviews`: corre cada 5 segundos, sin superponerse (`waitForCompletion`), y además se dispara sin esperarla al confirmar una subida. Un solo proceso hace una conversión por vez.
 
 - El disparador vive en `infrastructure/scheduler/` y es un **adaptador de entrada**, igual que un controller: solo invoca casos de uso.
 - Los casos de uso son **idempotentes**: ejecutarlos dos veces el mismo día no duplica efectos.
@@ -359,8 +365,8 @@ Los errores se agrupan en familias. Las familias son clases abstractas de `share
 | Familia | HTTP | Ejemplo |
 | --- | --- | --- |
 | `ValidationError` | 400 | Datos de una solicitud de cotización inválidos (`InvalidQuoteRequestData`). Es la única familia que lleva `details`. Extiende `DomainValidationError`, así los filtros de módulo que ya reconocen ese tipo la tratan como 400 |
-| `NotFoundError` | 404 | Solicitud de cotización inexistente (`QuoteRequestNotFound`); archivo inexistente (`FileNotFound`) |
-| `ConflictError` | 409 | Solicitud cerrada (`QuoteRequestClosed`); confirmar un archivo que no se subió (`FileNotUploaded`) |
+| `NotFoundError` | 404 | Solicitud de cotización inexistente (`QuoteRequestNotFound`); archivo inexistente, sin confirmar o que el usuario no puede ver (`FileNotFound`); archivo sin PDF imprimible (`PrintableNotAvailable`) |
+| `ConflictError` | 409 | Solicitud cerrada (`QuoteRequestClosed`), también al confirmar un documento; confirmar un archivo que no se subió (`FileNotUploaded`); vista previa que todavía no está lista o que el archivo no tiene (`PreviewNotReady`, `PreviewNotAvailable`) |
 | `ForbiddenActionError` | 403 | Pendiente. Acción no permitida al rol, cuando depende del recurso |
 | `BusinessRuleError` | 422 | Solicitante dado de baja (`RequesterInactive`); el archivo subido no tiene el tamaño declarado (`FileSizeMismatch`) |
 | `LockedError` | 423 | Pendiente. Usuario bloqueado por intentos fallidos (RNF08) |
@@ -487,7 +493,7 @@ El estado de cada decisión está en el encabezado de su ADR, y no se repite ac�
 | DA-02 | Creación de la OT al adjudicar (RN33, C8) | Puerto síncrono o evento en el mismo proceso. La recomendación es síncrono, porque C8 es atómica |
 | DA-03 | Convenciones transversales de la API | Nombres de filtros (`name`, `nameContains`, `search`), activos por defecto, límite de página (100 en el contrato, 1000 en `openapi.yaml`), versionado y `restore`. La baja con `DELETE` ya está decidida |
 | DA-04 | Autenticación y RBAC | Dónde viven los guards, cómo se verifica la sesión en cada pedido y en qué capa se ocultan los campos que JT no ve |
-| DA-05 | Configuración tipada | Los `registerAs` de `config/jwt.config.ts` y `database.config.ts` no se cargan; `storage.config.ts` lo carga `files`. La alternativa es que cada adaptador lea y valide sus propias variables |
+| DA-05 | Configuración tipada | Los `registerAs` de `config/jwt.config.ts` y `database.config.ts` no se cargan; `storage.config.ts` y `converter.config.ts` los carga `files`. La alternativa es que cada adaptador lea y valide sus propias variables |
 | DA-06 | PDF, correo, WhatsApp y registro de envíos | Si son puertos de salida de `quoting` o un subsistema `notifications`. Falta además la entidad que registra los envíos (RNF21, [modelo §4](../dominio/05-modelo-de-dominio.md#4-observaciones-para-el-diseño)) |
 | DA-07 | Reforzar ESLint | Hoy no hay regla contra imports entre subsistemas, `application` puede importar excepciones HTTP de `@nestjs/common` y los imports relativos (`../../persistence/...`) evaden la regla de `http` |
 | DA-08 | Objetos de valor de identificador | `CategoryId`, `FactoryId` y `ManagerId` existen, se usan a medias y lanzan `Error` genérico. Falta decidir si se adoptan o se eliminan |

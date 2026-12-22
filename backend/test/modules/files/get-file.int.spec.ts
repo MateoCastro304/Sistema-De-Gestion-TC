@@ -158,11 +158,27 @@ describe('GET /files/{fileId}', () => {
 
   describe('errores comunes de los cuatro GET', () => {
     it.each([
-      ['un fileId que no es UUID', 400, 'Bad Request', 'INVALID_PATH_PARAMETER', (_ids: Ids) => 'no-es-un-uuid', true],
-      ['un fileId inexistente', 404, 'Not Found', 'FILE_NOT_FOUND', (_ids: Ids) => UNKNOWN_FILE_ID, true],
-      ['un archivo cuya subida no se confirmó', 404, 'Not Found', 'FILE_NOT_FOUND', (ids: Ids) => ids.unconfirmed, true],
-      ['un pedido sin sesión', 401, 'Unauthorized', 'UNAUTHENTICATED', (ids: Ids) => ids.confirmed, false],
-    ])('responde según el contrato ante %s', async (_name, status, errorName, code, pickId, withSession) => {
+      [
+        'un fileId que no es UUID',
+        400,
+        'Bad Request',
+        'INVALID_PATH_PARAMETER',
+        [{ field: 'fileId', message: expect.any(String) }],
+        (_ids: Ids) => 'no-es-un-uuid',
+        true,
+      ],
+      ['un fileId inexistente', 404, 'Not Found', 'FILE_NOT_FOUND', undefined, (_ids: Ids) => UNKNOWN_FILE_ID, true],
+      [
+        'un archivo cuya subida no se confirmó',
+        404,
+        'Not Found',
+        'FILE_NOT_FOUND',
+        undefined,
+        (ids: Ids) => ids.unconfirmed,
+        true,
+      ],
+      ['un pedido sin sesión', 401, 'Unauthorized', 'UNAUTHENTICATED', undefined, (ids: Ids) => ids.confirmed, false],
+    ])('responde según el contrato ante %s', async (_name, status, errorName, code, details, pickId, withSession) => {
       const confirmed = await createFile({ quoteRequestId: requestId, uploadedByUserId: api.userId });
       const unconfirmed = await createRequestFile({
         requestId,
@@ -176,7 +192,7 @@ describe('GET /files/{fileId}', () => {
         const res = withSession ? await api.get(url) : await request(app.getHttpServer()).get(url);
 
         expectErrorCode(res, status, errorName, code);
-        expect(res.body.details).toBeUndefined();
+        expect(res.body.details).toEqual(details);
       }
       expect(await snapshotFilesDb()).toEqual(before);
     });

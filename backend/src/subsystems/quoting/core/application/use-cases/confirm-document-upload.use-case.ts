@@ -8,7 +8,10 @@ export type ConfirmDocumentUploadInput = {
   documentId: string;
 };
 
-/** Confirma que el documento se subió: desde ahí aparece en la solicitud. */
+/**
+ * Confirma que el documento se subió: desde ahí aparece en la solicitud. Con la solicitud cerrada se rechaza igual
+ * que el alta (DD-11) y no se descarta nada: el registro y el original quedan como estaban.
+ */
 @Injectable()
 export class ConfirmDocumentUpload {
   constructor(
@@ -17,9 +20,11 @@ export class ConfirmDocumentUpload {
   ) {}
 
   async execute(input: ConfirmDocumentUploadInput): Promise<RequestDocument> {
-    if (!(await this.requests.findById(input.requestId))) {
+    const request = await this.requests.findById(input.requestId);
+    if (!request) {
       throw new QuoteRequestNotFound();
     }
+    request.ensureAcceptsDocuments();
     return this.documents.confirm(input.requestId, input.documentId);
   }
 }

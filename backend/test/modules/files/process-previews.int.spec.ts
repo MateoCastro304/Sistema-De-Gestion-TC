@@ -92,7 +92,11 @@ describe('Procesamiento de las vistas previas', () => {
       const preview = await api.get(`/files/${created.file.id}/preview`);
 
       expect(created.file).toMatchObject({ status: 'PROCESSING', thumbnailUrl: null });
-      expect(expectData(confirmed, 200)).toMatchObject({ id: created.file.id, status: 'PROCESSING', thumbnailUrl: null });
+      expect(expectData(confirmed, 200)).toMatchObject({
+        id: created.file.id,
+        status: 'PROCESSING',
+        thumbnailUrl: null,
+      });
       const stored = await getPrisma().file.findUniqueOrThrow({ where: { id: created.file.id } });
       expect(stored.thumbnailKey).toMatch(new RegExp(`^derivatives/${stored.id}/`));
       expect(stored.previewKey).toMatch(new RegExp(`^derivatives/${stored.id}/`));

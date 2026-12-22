@@ -53,6 +53,11 @@ Diferencias entre documentos, o entre un documento y el código, que todavía no
 | DOC-51 | Historial de un borrador eliminado: RN49 frente a D-126 | Decidida en el contrato (D-126) |
 | DOC-52 | Archivos para el Jefe de Taller: DTC-245 en Jira frente al contrato V4 | Abierta |
 | DOC-53 | Huecos del contrato V4 en los componentes de conjunto (DTC-230, CU-14.2) | Abierta: los mocks del front siguen una propuesta decidida por el desarrollador (17/12/2026) |
+| DOC-54 | Un archivo de una sola pieza frente a los componentes de un conjunto: D-94 y RN47 frente a HU-14.2 | Decidida por el desarrollador (18/12/2026), pendiente en la normativa |
+| DOC-55 | Tipos de archivo que lee el Jefe de Taller: D-110 y D-123 frente a la decisión del desarrollador | Decidida por el desarrollador (18/12/2026), pendiente en el contrato |
+| DOC-56 | SLDPRT: el contrato y la task frente a ADR-017 | Abierta |
+| DOC-57 | `files` con endpoints HTTP propios: ADR-014 frente al contrato y a DTC-245 | Decidida por el desarrollador (22/12/2026), pendiente en ADR-014 |
+| DOC-58 | Textos del contrato sobre `INVALID_PATH_PARAMETER`, la confirmación con la solicitud cerrada y el orden de los chequeos | Decididas por el desarrollador (18/12/2026), pendientes en el contrato |
 
 > Las «decididas en el contrato» tienen una decisión del [contrato vigente](../api-contract/), pero los documentos de origen (historias, reglas, prototipo) todavía dicen otra cosa. Se borran cuando esos documentos se alinean.
 
@@ -381,3 +386,36 @@ Detectados al especificar HU-14.2 (DTC-230) contra [API_CONTRACT_SPRINT_4.md](..
 - **f. Mensajes de un componente sin definir.** `deliveryDays` en un componente (la línea 5928 da solo el ejemplo de `quantity`) y `type`/`part` en el `PATCH` de un componente (líneas 6029-6032, sin `message`). **Propuesta:** «Un componente no tiene cantidad ni plazo propios: indicá la cantidad por conjunto» y «El tipo de ítem y la pieza no se modifican» (el del ítem, líneas 6043-6044).
 - **g. Aviso de «revisar los costos de lote».** HU-14.2 (escenarios 7 y 8) y CU-14.2 A3 (línea 747) dicen «el sistema advierte»; el contrato (líneas 5616-5617 y 6106-6108) dice que es del cliente. **Propuesta:** aclarar en la HU que el aviso lo muestra la pantalla.
 - **h. `details` de `QUOTATION_NOT_DRAFT`, `ASSEMBLY_WITHOUT_COMPONENTS` e `ITEM_WITHOUT_COST`.** El contrato (líneas 5956 y 5975-5980) no lo dice. **Propuesta:** sin `details`.
+
+### DOC-54 · Un archivo de una sola pieza frente a los componentes de un conjunto
+
+Un archivo queda asociado a **una** pieza (D-94, [contrato V4](../api-contract/API_CONTRACT_SPRINT_4.md) línea 6409) y se vincula a todos los ítems que lo usan (RN47). HU-14.2 deja que el conjunto y sus componentes compartan los planos, pero el contrato responde `409 FILE_BELONGS_TO_OTHER_PART` si el archivo ya es de otra pieza, sin decir qué pasa con las piezas de los componentes del mismo conjunto.
+
+**Decisión del desarrollador (18/12/2026), implementada:** un archivo se vincula a un ítem si no tiene pieza, si es de la pieza del ítem o si su pieza es del mismo árbol (el ítem raíz y todos sus componentes, en cualquier nivel). El `partId` del archivo sigue siendo el de la primera pieza. De una pieza ajena al árbol, `409`. Rige también en el `PATCH`, con el árbol que resulta de él.
+
+**Propuesta:** agregarlo a D-94 y a RN47.
+
+### DOC-55 · Tipos de archivo que lee el Jefe de Taller
+
+El contrato V4 le da al `JT` los archivos vinculados al ítem de una orden de trabajo y a sus componentes (D-110, D-123) sin distinguir el tipo. **Decisión del desarrollador (18/12/2026), implementada para cuando exista el acceso:** el `JT` lee solo planos, fotografías de pieza patrón y diseños 3D (`DRAWING`, `PATTERN_PHOTO`, `MODEL_3D`); nunca lo comercial (`REQUEST_PDF`, `PURCHASE_ORDER`, `QUOTE_DOCUMENT`), que le da `404` y la orden de trabajo no lista. El acceso del `JT` queda para HU-19: hoy `file:read` lo tienen solo `ERP` y `EC`.
+
+**Propuesta:** agregar el filtro por tipo a D-110 y a §3.15 del contrato.
+
+### DOC-56 · SLDPRT: el contrato y la task frente a ADR-017
+
+El contrato V4 (línea 6429) y DTC-245 listan SLDPRT entre los formatos que se convierten a `THREE_D` con GLB, con la excepción de P-10 (línea 8490: «sin conversor, esos archivos quedan en `NO_PREVIEW` y solo se descargan»). [ADR-017](../decisiones/017-cola-y-conversor-de-vistas-previas.md) (línea 34) decide que SLDPRT **no tiene vista previa** y no pasa por el conversor. Implementado así: el primer ciclo del procesamiento lo pasa a `NO_PREVIEW` con el error fijo «Formato sin conversor: SLDPRT» y un aviso en el log.
+
+**Propuesta:** cerrar P-10 en el contrato con la decisión de ADR-017 y sacar SLDPRT de la fila de conversión de la línea 6429.
+
+### DOC-57 · `files` con endpoints HTTP propios
+
+[ADR-014](../decisiones/014-subsistemas.md) (línea 63) dice que `files` «no tiene endpoints HTTP propios». El contrato (§3.15) define `GET /files/{fileId}`, `/preview`, `/printable` y `/download`, y la task DTC-245 los incluye. **Decisión del desarrollador (22/12/2026):** `files` tiene su propio `FilesController` con esos cuatro `GET`; el alta y la confirmación siguen por el subsistema dueño.
+
+**Propuesta:** en ADR-014, «`files` no tiene alta ni confirmación HTTP propias; sí expone la lectura de un archivo (`GET /files/**`)».
+
+### DOC-58 · Textos del contrato sobre la lectura y la confirmación de archivos
+
+- **a. `INVALID_PATH_PARAMETER`.** El catálogo (línea 7952) dice «Identificador de la ruta que no es un entero»; en `/files/{fileId}` y en `…/documents/{fileId}/confirm` es un UUID. **Propuesta:** «que no es un entero ni un UUID válido».
+- **b. Confirmar con la solicitud cerrada.** El `409 QUOTATION_REQUEST_CLOSED` figura solo para `POST /quotations` y `POST …/documents` (línea 8018 y siguientes) y `…/confirm` no lo declara (líneas 6641-6647). **Decisión del desarrollador (18/12/2026), implementada:** `confirm` responde el mismo `409` y no descarta nada. **Propuesta:** agregarlo a `…/confirm` y al catálogo.
+- **c. Orden de los chequeos de la confirmación y de la lectura.** El contrato no lo fija. Implementado: en `POST …/documents` y `…/confirm`, 401, 403, 400 de forma, 404, 409, S3; en `GET /files/**`, 401, 400 por UUID inválido y 404 (el mismo para el inexistente y el que el rol no puede ver, nunca 403). Hoy `…/confirm` con la solicitud cerrada y un archivo inexistente responde `409`, no `404` (el estado se chequea antes de leer el archivo). **Propuesta:** agregar «Orden de las validaciones» a esos endpoints, y decidir si el estado de la solicitud va antes o después de la existencia del archivo.
+
