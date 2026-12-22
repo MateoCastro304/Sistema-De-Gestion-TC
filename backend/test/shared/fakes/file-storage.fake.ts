@@ -22,8 +22,14 @@ export class FakeFileStorage implements FileStoragePort {
   readonly signedReads: { key: string; ttlSeconds: number }[] = [];
   /** Descargas firmadas que se pidieron: la clave, su vigencia en segundos y el nombre con que se descarga. */
   readonly signedDownloads: { key: string; ttlSeconds: number; fileName: string }[] = [];
+  /** URL internas de lectura que se pidieron para el conversor, con su vigencia en segundos. */
+  readonly signedInternalReads: { key: string; ttlSeconds: number }[] = [];
+  /** URL internas de escritura que se pidieron para el conversor, con su vigencia en segundos. */
+  readonly signedInternalWrites: { key: string; ttlSeconds: number }[] = [];
 
   reset(): void {
+    this.signedInternalReads.length = 0;
+    this.signedInternalWrites.length = 0;
     this.uploads.clear();
     this.kept.clear();
     this.createdCopies.length = 0;
@@ -96,6 +102,18 @@ export class FakeFileStorage implements FileStoragePort {
   signedReadUrl(key: string, ttlSeconds: number): Promise<string> {
     this.signedReads.push({ key, ttlSeconds });
     return Promise.resolve(`https://files.test/${key}`);
+  }
+
+  /** URL interna de lectura para el conversor: `http://storage.internal/<key>?op=read`. */
+  signedInternalReadUrl(key: string, ttlSeconds: number): Promise<string> {
+    this.signedInternalReads.push({ key, ttlSeconds });
+    return Promise.resolve(`http://storage.internal/${key}?op=read`);
+  }
+
+  /** URL interna de escritura para el conversor: `http://storage.internal/<key>?op=write`. */
+  signedInternalWriteUrl(key: string, ttlSeconds: number): Promise<string> {
+    this.signedInternalWrites.push({ key, ttlSeconds });
+    return Promise.resolve(`http://storage.internal/${key}?op=write`);
   }
 
   /** La descarga firmada sale como `https://files.test/<key>`; guarda la vigencia y el nombre que se pidieron. */

@@ -52,4 +52,17 @@ export abstract class FileRepository {
 
   /** Deshace la reserva. Si otro archivo ya ocupó su lugar, queda reservado. */
   abstract releaseFromPurge(id: string): Promise<void>;
+
+  /**
+   * Toma el próximo archivo de la cola de vistas previas (ADR-017): el más antiguo al que le toca procesarse
+   * (`StoredFile.isDueForPreview`). Lo deja con el intento empezado (cuenta un intento y lo bloquea), en una sola
+   * escritura que dos réplicas del backend no pueden ganar a la vez. Devuelve `null` si no hay ninguno.
+   */
+  abstract claimNextPendingPreview(now: Date): Promise<StoredFile | null>;
+
+  /**
+   * Guarda el resultado de un intento: estado, derivados, error, intentos, bloqueo y espera. Solo si el archivo sigue
+   * sin resolver; devuelve `false` si ya lo había resuelto otro.
+   */
+  abstract saveProcessing(file: StoredFile): Promise<boolean>;
 }

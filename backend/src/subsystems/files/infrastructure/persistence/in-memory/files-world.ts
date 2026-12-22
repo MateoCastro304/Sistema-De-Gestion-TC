@@ -1,4 +1,11 @@
-import { FileDocumentType, FilePreviewStatus, StoredFile } from '../../../core/domain/entities/stored-file.entity';
+import {
+  FileDocumentType,
+  FilePreviewFormat,
+  FilePreviewStatus,
+  StoredFile,
+} from '../../../core/domain/entities/stored-file.entity';
+import { InMemoryFileDownloadLog } from './in-memory-file-download-log';
+import { InMemoryPreviewGenerator } from './in-memory-preview-generator';
 import { InMemoryFileRepository } from './in-memory-file.repository';
 import { InMemoryFileStorage } from './in-memory-file-storage';
 
@@ -17,6 +24,12 @@ export type FileFixture = {
   previewStatus: FilePreviewStatus;
   thumbnailKey: string | null;
   printableKey: string | null;
+  previewFormat: FilePreviewFormat | null;
+  previewKey: string | null;
+  createdAt: Date;
+  processingLockedAt: Date | null;
+  nextAttemptAt: Date | null;
+  processingAttempts: number;
 };
 
 /**
@@ -26,6 +39,8 @@ export type FileFixture = {
 export class FilesWorld {
   readonly files = new InMemoryFileRepository();
   readonly storage = new InMemoryFileStorage();
+  readonly downloads = new InMemoryFileDownloadLog();
+  readonly generator = new InMemoryPreviewGenerator();
   private sequence = 0;
 
   /** Un archivo confirmado y con vista previa lista, de la solicitud `REQUEST_ID` y sin pieza. Ya está guardado. */
@@ -44,9 +59,15 @@ export class FilesWorld {
       previewStatus: 'READY',
       thumbnailKey: `files/${id}/thumbnail.png`,
       printableKey: null,
+      previewFormat: null,
+      previewKey: null,
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+      processingLockedAt: null,
+      nextAttemptAt: null,
+      processingAttempts: 0,
       ...overrides,
     };
-    const createdAt = new Date('2026-01-01T00:00:00Z');
+    const { createdAt } = fixture;
     const file = StoredFile.reconstruct({
       id: fixture.id,
       bucket: 'test-files',
@@ -64,6 +85,11 @@ export class FilesWorld {
       partId: fixture.partId,
       thumbnailKey: fixture.thumbnailKey,
       printableKey: fixture.printableKey,
+      previewFormat: fixture.previewFormat,
+      previewKey: fixture.previewKey,
+      processingLockedAt: fixture.processingLockedAt,
+      nextAttemptAt: fixture.nextAttemptAt,
+      processingAttempts: fixture.processingAttempts,
     });
     void this.files.add(file);
     return file;

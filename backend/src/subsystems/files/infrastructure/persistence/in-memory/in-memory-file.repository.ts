@@ -104,6 +104,29 @@ export class InMemoryFileRepository extends FileRepository {
     return Promise.resolve();
   }
 
+  /** Como la base: toma el más antiguo al que le toca y lo deja con el intento empezado. */
+  claimNextPendingPreview(now: Date): Promise<StoredFile | null> {
+    const next = this.all()
+      .filter((file) => file.isDueForPreview(now))
+      .sort((a, b) => a.toSnapshot().createdAt.getTime() - b.toSnapshot().createdAt.getTime())[0];
+    if (!next) {
+      return Promise.resolve(null);
+    }
+    next.beginPreviewAttempt(now);
+    this.rows.set(next.getId(), next.toSnapshot());
+    return Promise.resolve(StoredFile.reconstruct(next.toSnapshot()));
+  }
+
+  /** Como la base: solo guarda si el archivo sigue sin resolver. */
+  saveProcessing(file: StoredFile): Promise<boolean> {
+    const row = this.rows.get(file.getId());
+    if (!row || row.processedAt !== null) {
+      return Promise.resolve(false);
+    }
+    this.rows.set(file.getId(), file.toSnapshot());
+    return Promise.resolve(true);
+  }
+
   private all(): StoredFile[] {
     return [...this.rows.values()].filter((row) => !this.claimed.has(row.id)).map((row) => StoredFile.reconstruct(row));
   }
