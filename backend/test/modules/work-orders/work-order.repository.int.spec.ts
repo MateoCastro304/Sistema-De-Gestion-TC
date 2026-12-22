@@ -459,24 +459,6 @@ describe('PrismaWorkOrderRepository', () => {
       expect(result).toEqual({ orders: [], total: 0 });
     });
 
-    it.each<[boolean, OrderKey[]]>([
-      [true, ['ordered', 'construction']],
-      [false, ['purchase', 'pending', 'tieLow', 'tieMid', 'tieHigh', 'finished', 'delivered', 'invoiced', 'cancelled']],
-    ])('separa las demoradas en estados abiertos de su complemento (countsAsDelayed: %s)', async (value, expected) => {
-      const result = await repository.search(
-        {
-          statuses: ALL_STATUSES,
-          delay: { countsAsDelayed: value, openStatuses: OPEN_STATUSES },
-          quoteItemIds: ownItemIds(),
-        },
-        'asc',
-        { page: 1, limit: 100 },
-      );
-
-      expect(orderIds(result.orders)).toEqual(idsOf(expected));
-      expect(result.total).toBe(expected.length);
-    });
-
     it('no filtra por ítem cuando no recibe la lista', async () => {
       const stored = await getPrisma().workOrder.count({
         where: { status: { scope: 'WORK_ORDER', name: { in: ALL_STATUSES } } },
@@ -490,55 +472,8 @@ describe('PrismaWorkOrderRepository', () => {
   });
 
   describe('search: orden y paginación', () => {
-    it.each<['asc' | 'desc', OrderKey[]]>([
-      ['asc', ASCENDING],
-      ['desc', [...ASCENDING].reverse()],
-    ])('ordena por alta y desempata por id en sentido %s', async (order, expected) => {
-      const result = await repository.search({ statuses: ALL_STATUSES, quoteItemIds: ownItemIds() }, order, {
-        page: 1,
-        limit: 100,
-      });
-
-      expect(orderIds(result.orders)).toEqual(idsOf(expected));
-    });
-
-    it.each<[number, OrderKey[]]>([
-      [1, ['construction', 'tieLow']],
-      [2, ['tieMid', 'tieHigh']],
-    ])('filtra antes de paginar (página %i)', async (page, expected) => {
-      const result = await repository.search({ statuses: ['IN_CONSTRUCTION'], quoteItemIds: ownItemIds() }, 'asc', {
-        page,
-        limit: 2,
-      });
-
-      expect(orderIds(result.orders)).toEqual(idsOf(expected));
-      expect(result.total).toBe(4);
-    });
-
-    it('informa en cada página el total de todas, sin repetir ni saltear órdenes', async () => {
-      const filter = { statuses: ALL_STATUSES, quoteItemIds: ownItemIds() };
-
-      const pages: Awaited<ReturnType<PrismaWorkOrderRepository['search']>>[] = [];
-      for (const page of [1, 2, 3]) {
-        pages.push(await repository.search(filter, 'asc', { page, limit: 4 }));
-      }
-
-      expect(pages.map((result) => result.total)).toEqual([11, 11, 11]);
-      expect(pages.map((result) => result.orders.length)).toEqual([4, 4, 3]);
-      expect(pages.flatMap((result) => orderIds(result.orders))).toEqual(idsOf(ASCENDING));
-    });
-
-    it('devuelve una página vacía fuera de rango, con el total', async () => {
-      const result = await repository.search({ statuses: ALL_STATUSES, quoteItemIds: ownItemIds() }, 'asc', {
-        page: 4,
-        limit: 4,
-      });
-
-      expect(result).toEqual({ orders: [], total: 11 });
-    });
-
     it.each<LargeListCase>([
-      ...[100, 32767, 70000].map((size): LargeListCase => ({
+      ...[32767, 70000].map((size): LargeListCase => ({
         size,
         scenario: 'solo ítems, ascendente',
         order: 'asc',

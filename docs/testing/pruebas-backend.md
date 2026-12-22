@@ -20,6 +20,7 @@ El backend tiene **solo dos niveles de prueba**.
 No hay más niveles:
 
 - **No hay un nivel de API separado.** El contrato HTTP se verifica dentro del test de integración, junto con la base. Los tests `suppliers/api/` y la configuración `test:api` son una excepción heredada, pendiente de unificar ([A-06](../seguimiento/pendientes-actuales.md#a-06--p2--unificar-los-tests-de-proveedores-y-quitar-el-nivel-de-api)).
+- **Excepción: integración directa al repositorio de `work-orders`.** `test/modules/work-orders/work-order.repository.int.spec.ts` llama a `PrismaWorkOrderRepository` sin pasar por HTTP, y solo para lo que por HTTP no se puede verificar de forma razonable: las listas de ids de ítem de 32.767 y 70.000 elementos, los ids fuera del rango de 32 bits, y los estados desconocidos o de otro alcance. El orden, la paginación, el total y el filtro de demora se prueban por HTTP y en los unitarios, no ahí.
 - **No hay pruebas E2E del backend.**
 - **No hay catálogo de casos de prueba con identificadores propios.** Lo que se prueba sale de los criterios de aceptación de la historia, del caso de uso y del contrato.
 
@@ -174,7 +175,7 @@ Según [ADR-010](../decisiones/010-continuous-integration.md):
 | `customers`, fábricas | Entidad, objetos de valor y los 5 casos de uso | `create-factory`, `reactivate-factory`, `factories`, `update-factory` y `delete-factory` (`*.int.spec.ts`) | — |
 | `customers`, encargados | Entidad y los 5 casos de uso | `managers.int.spec.ts` y `list-managers.int.spec.ts` | — |
 | `supplier` | Entidad y los 5 casos de uso | `suppliers/int/` y `suppliers/api/` | Integración repartida en dos carpetas y dos configuraciones, con escenarios duplicados ([A-06](../seguimiento/pendientes-actuales.md#a-06--p2--unificar-los-tests-de-proveedores-y-quitar-el-nivel-de-api)) |
-| `work-orders` | Objetos de valor, casos de uso de listado y detalle, DTO, mapper de respuesta y módulo | `list-work-orders`, `get-work-order-detail`, `work-orders-access` y `work-order.repository` (`*.int.spec.ts`) | Solo la consulta; la ejecución, los remitos y las facturas no tienen pruebas porque no existen |
+| `work-orders` | Objetos de valor, casos de uso de listado y detalle, DTO, mapper de respuesta y módulo | `list-work-orders`, `get-work-order-detail` y `work-orders-access` (`*.int.spec.ts`), más `work-order.repository` (excepción, sin HTTP: ver los niveles de prueba) | Solo la consulta; la ejecución, los remitos y las facturas no tienen pruebas porque no existen |
 | `shared` | `cuit.spec.ts` | — | `Mail` y `Phone` sin spec |
 
 En conjunto hay hoy unas 230 pruebas unitarias contra unas 60 de integración, sin contar las de `suppliers/api/`. Es decir, alrededor de 80/20.
