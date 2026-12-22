@@ -33,7 +33,7 @@ import logoMarino from '@/assets/logo-castro-navy.png'
  * El menú va agrupado y cada ítem es un panel de tarjetas, no un
  * listado: "Clientes" lleva a Encargados, Fábricas y Rubros; "Gestión",
  * a Proveedores. Un listado marca en el menú el panel del que cuelga.
- * Un ítem que no es un panel (Cotizaciones › Solicitudes) lleva directo a
+ * Un ítem que no es un panel (Cotizaciones › Solicitudes y Cotizaciones) lleva directo a
  * su listado: se ve si los roles lo pueden abrir y queda marcado en sus
  * pantallas de abajo.
  */
@@ -44,7 +44,10 @@ const panelItem = (panel: Panel, icon: ComponentType): NavItem => ({ to: panel.t
 const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'Cotizaciones',
-    items: [{ to: '/solicitudes', label: 'Solicitudes', icon: IconSolicitud }],
+    items: [
+      { to: '/solicitudes', label: 'Solicitudes', icon: IconSolicitud },
+      { to: '/cotizaciones', label: 'Cotizaciones', icon: IconCotizacion },
+    ],
   },
   {
     label: 'Catálogos',
@@ -342,6 +345,14 @@ function IconEngranaje() {
   return (
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M10 7a3 3 0 1 1 0 6a3 3 0 1 1 0-6M10 2.5V5M10 15v2.5M2.5 10H5M15 10h2.5M4.7 4.7l1.8 1.8M13.5 13.5l1.8 1.8M4.7 15.3l1.8-1.8M13.5 6.5l1.8-1.8" />
+    </svg>
+  )
+}
+
+function IconCotizacion() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 2.5h7l3.5 3.5v11.5H5zM12 2.5V6h3.5M8 11.5l1.8 1.8L13 10" />
     </svg>
   )
 }

@@ -6,6 +6,8 @@ import { formatAmount, formatPercentage } from '../utils/format'
 const NO_ITEMS_NOTE = 'Disponible cuando la cotización tenga al menos un ítem.'
 
 interface CommercialConditionsProps {
+  /** El detalle de la consulta (CU-15): sin el botón de carga ni siquiera en un borrador. */
+  readOnly?: boolean
   quotation: Quotation
 }
 
@@ -15,9 +17,9 @@ interface CommercialConditionsProps {
  * botón se ve deshabilitado, con su nota (prototipo; decisión del
  * desarrollador).
  */
-export function CommercialConditions({ quotation }: CommercialConditionsProps) {
+export function CommercialConditions({ quotation, readOnly = false }: CommercialConditionsProps) {
   const navigate = useNavigate()
-  const editable = quotation.status === 'DRAFT'
+  const editable = quotation.status === 'DRAFT' && !readOnly
   const conditions = quotation.commercialConditions
   const hasItems = quotation.items.length > 0
   const discountedItems = quotation.items.filter((item) => item.discount)

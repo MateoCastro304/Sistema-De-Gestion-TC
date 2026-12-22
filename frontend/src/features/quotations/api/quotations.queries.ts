@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { partKeys } from '@/features/parts'
 import { requestKeys } from '@/features/requests'
 import type {
@@ -8,6 +8,7 @@ import type {
   PurchaseOrderCreate,
   PurchaseOrderDocument,
   Quotation,
+  QuotationListParams,
   QuotationUpdate,
 } from '../types/quotation'
 import {
@@ -18,14 +19,51 @@ import {
   deleteQuotation,
   getQuotation,
   issueQuotation,
+  listFactoryOptions,
+  listQuotations,
+  listResponsibles,
   registerPurchaseOrder,
   requestPurchaseOrderDocumentUpload,
   saveCommercialConditions,
+  searchManagerOptions,
   updateItem,
   updateQuotation,
   uploadPurchaseOrderDocumentContent,
 } from './quotations.api'
 import { quotationKeys } from './quotations.keys'
+
+/**
+ * Consulta de cotizaciones (CU-15), filtrada y paginada por el backend.
+ * `keepPreviousData` deja la página anterior a la vista mientras llega la nueva.
+ */
+export function useQuotations(params: QuotationListParams, enabled = true) {
+  return useQuery({
+    queryKey: quotationKeys.list(params),
+    queryFn: () => listQuotations(params),
+    placeholderData: keepPreviousData,
+    enabled,
+  })
+}
+
+/** Opciones del filtro "Responsable". */
+export function useQuotationResponsibles() {
+  return useQuery({ queryKey: quotationKeys.responsibles(), queryFn: listResponsibles })
+}
+
+/** Opciones del filtro "Fábrica" (con las inactivas). */
+export function useFactoryFilterOptions() {
+  return useQuery({ queryKey: quotationKeys.factoryOptions(), queryFn: listFactoryOptions })
+}
+
+/** Opciones del filtro "Cliente": los encargados de la fábrica elegida; sin fábrica no se pide nada. */
+export function useManagerFilterOptions(factoryId: string | undefined, search: string) {
+  return useQuery({
+    queryKey: quotationKeys.managerOptions(factoryId ?? '', search),
+    queryFn: () => searchManagerOptions(factoryId ?? '', search),
+    enabled: Boolean(factoryId),
+    placeholderData: keepPreviousData,
+  })
+}
 
 export function useQuotation(id: number) {
   return useQuery({

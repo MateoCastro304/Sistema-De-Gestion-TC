@@ -1080,6 +1080,19 @@ table { border-collapse: collapse; width: 100%; }
 .form-notice p { margin: 0; }
 .form-notice svg { width: 20px; height: 20px; flex-shrink: 0; margin-top: 1px; color: var(--rp-acento); }
 
+/* Filtros de un listado (cotizaciones): una tarjeta con su título, el enlace
+   "Limpiar filtros" y una grilla de campos que se acomoda al ancho. */
+.filters { gap: 14px; padding: 18px 22px; }
+.filters__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.filters__title {
+  margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--rp-acento);
+}
+.filters__grid {
+  display: grid; align-items: start; gap: 14px 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+}
+
 /* Botones al pie de un formulario. */
 .form-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
 /* Al pie de la tarjeta del alta van separados por una línea (prototipo). */

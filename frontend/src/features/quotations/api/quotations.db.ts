@@ -19,6 +19,8 @@ import type {
   Quotation,
   QuotationComponent,
   QuotationItem,
+  QuotationListItem,
+  QuotationResponsible,
   QuotationStatus,
   QuotationTotals,
   SparePart,
@@ -850,6 +852,38 @@ export function toQuotation(row: QuotationRow, withBreakdown: boolean): Quotatio
     totals: totalsOf(items, row.commercialConditions),
     purchaseOrder: row.purchaseOrder,
   }
+}
+
+/** Una fila de `GET /quotations` (CU-15). Sin ítems, `finalPrice` es `null`. */
+export function toListItem(row: QuotationRow): QuotationListItem {
+  const quotation = toQuotation(row, false)
+  const { request } = quotation
+  return {
+    id: row.id,
+    code: quotation.code,
+    status: row.status,
+    request: {
+      id: request.id,
+      code: request.code,
+      requestDate: request.requestDate,
+      description: request.description,
+    },
+    manager: request.manager,
+    factory: { id: request.factory.id, legalName: request.factory.legalName, code: request.factory.code },
+    responsible: quotation.responsible,
+    currency: row.currency,
+    itemCount: row.items.length,
+    finalPrice: row.items.length ? quotation.totals.finalPrice : null,
+    expiresAt: row.expiresAt,
+  }
+}
+
+/** Los usuarios que crearon alguna cotización, aunque hoy estén de baja, por nombre y apellido (`GET /quotation-responsibles`). */
+export function quotationResponsibles(): QuotationResponsible[] {
+  const ids = [...new Set(quotationsDb.quotations.map((q) => q.responsibleUserId))]
+  return ids
+    .map((id) => personName(id))
+    .sort((a, b) => `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, 'es'))
 }
 
 /** Las cotizaciones de una solicitud, como las resume `GET /quotation-requests/{id}`. */
