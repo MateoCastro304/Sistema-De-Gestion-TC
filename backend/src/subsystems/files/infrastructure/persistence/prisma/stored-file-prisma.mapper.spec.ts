@@ -49,6 +49,13 @@ describe('StoredFilePrismaMapper', () => {
       partId: null,
       thumbnailKey: null,
       printableKey: null,
+      previewFormat: null,
+      previewKey: null,
+      processedAt: null,
+      processingError: null,
+      processingAttempts: 0,
+      processingLockedAt: null,
+      nextAttemptAt: null,
     });
   });
 

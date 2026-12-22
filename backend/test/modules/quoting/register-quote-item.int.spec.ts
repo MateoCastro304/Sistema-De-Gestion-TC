@@ -308,5 +308,22 @@ describe('POST /quotations/:quotationId/items', () => {
       expectErrorCode(res, 404, 'Not Found', code);
       expect(await snapshotQuotingDb()).toEqual(before);
     });
+
+    it('responde 404 FILE_NOT_FOUND si un documentIds no existe aunque otro sí, y no vincula ni registra nada', async () => {
+      const { quote, quoteRequest } = await createQuotationContext(api.userId);
+      const file = await createFile({ quoteRequestId: quoteRequest.id, uploadedByUserId: api.userId });
+      const before = await snapshotQuotingDb();
+
+      const res = await api
+        .post(`/quotations/${quote.id}/items`)
+        .send(aQuoteItemBody(refs, { documentIds: [file.id, MISSING_FILE_ID] }));
+
+      expectErrorCode(res, 404, 'Not Found', 'FILE_NOT_FOUND');
+      expect(res.body.details).toBeUndefined();
+      expect(await snapshotQuotingDb()).toEqual(before);
+      expect((await getPrisma().file.findUniqueOrThrow({ where: { id: file.id } })).partId).toBeNull();
+      expect(await getPrisma().part.count()).toBe(0);
+      expect(await getPrisma().quoteItem.count()).toBe(0);
+    });
   });
 });

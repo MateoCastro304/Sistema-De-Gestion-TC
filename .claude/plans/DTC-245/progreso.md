@@ -1,7 +1,7 @@
 # Progreso — DTC-245 Archivos y previsualizaciones (task técnica, backend)
 
-Estado: plan
-Plan aprobado: no
+Estado: esperando-aprobacion (paso 2)
+Plan aprobado: sí (22/12/2026)
 Rama: feature/back-preview
 HU: `docs/dominio/historias-de-usuario/sprint3/task-archivos-y-previsualizaciones.md` (Jira: DTC-245; no es una HU: la usan HU-13 y HU-14.1)
 Contrato vigente: `docs/api-contract/API_CONTRACT_SPRINT_4.md` (§3.15; D-83 a D-95, D-110 y D-123)
@@ -20,7 +20,7 @@ Rutas bajo `backend/src/subsystems/files/` salvo que se indique otra. Un paso po
 
 | # | Paso | Archivos previstos | Verificación del corte | Estado | Aprobado |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Dominio: `StoredFile` (procesamiento con reintentos y bloqueo, SLDPRT sin conversor, vista, imprimible, `linkToPart` con el árbol de piezas), `FileViewer` (quién ve qué tipo de archivo), errores nuevos (`PreviewNotReady`, `PreviewNotAvailable`, `PrintableNotAvailable`) + specs | `core/domain/entities/stored-file.entity.ts` y su spec, `core/domain/value-objects/file-viewer.vo.ts` y su spec, `core/domain/errors/*.error.ts` | `verificar.mjs --rapido` | ⏳ | |
+| 1 | Dominio: `StoredFile` (procesamiento con reintentos y bloqueo, SLDPRT sin conversor, vista, imprimible, `linkToPart` con el árbol de piezas), `FileViewer` (quién ve qué tipo de archivo), errores nuevos (`PreviewNotReady`, `PreviewNotAvailable`, `PrintableNotAvailable`) + specs | `core/domain/entities/stored-file.entity.ts` y su spec, `core/domain/value-objects/file-viewer.vo.ts` y su spec, `core/domain/errors/*.error.ts` | `verificar.mjs --rapido` | ✅ | |
 | 2 | Puertos y casos de uso con fakes en memoria: `PreviewGeneratorPort`, `FileDownloadLog`; se amplían `FileRepository` y `FileStoragePort`; `GetFile`, `GetFilePreview`, `GetFilePrintable`, `DownloadFile`, `ProcessPendingPreviews`; `LinkFilesToPart` recibe el árbol y `quoting` le pasa la pieza del ítem | `core/domain/ports/**`, `core/application/use-cases/**` (specs incluidas), `infrastructure/persistence/in-memory/**`, `quoting/infrastructure/acl/files-item-documents.adapter.ts` | `verificar.mjs --rapido` | ⏳ | |
 | 3 | Esquema: `file` suma `processing_attempts`, `processing_locked_at`, `next_attempt_at`; índice parcial a mano sobre los pendientes (`upload_confirmed_at IS NOT NULL AND processed_at IS NULL`). El desarrollador corre `make migrate-create name=file_preview_queue` y `make migrate-dev` | `backend/prisma/schema.prisma` (y el SQL de la migración) | migraciones al día (`init.mjs`) | ⏳ | |
 | 4 | Persistencia Prisma: tomar el próximo pendiente con `FOR UPDATE SKIP LOCKED` en una sola sentencia, guardar el resultado del procesamiento, auditoría de descargas, mapper | `infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ⏳ | |
@@ -76,6 +76,16 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
   28. Regla de árbol en el `PATCH`: vale el árbol que resulta del `PATCH`; un componente que se quita en el mismo `PATCH` no cuenta y uno nuevo sí.
   29. `documentIds` solo acepta los cuatro grupos de la solicitud; un archivo `PURCHASE_ORDER` o `QUOTE_DOCUMENT` da `404 FILE_NOT_FOUND`.
 - 18/12/2026 — Tests de integración: «Son demasiados de integración. No importa no cubrir el 100% de los escenarios. Bajalo a 15». `tests.md` quedó con 15 tests de integración nuevos (cada `it.each` cuenta como uno); el orden de validaciones de la confirmación y de las lecturas (91, 92) y el token vencido (89) quedan sin test de integración.
+- 22/12/2026 — Plan aprobado («Aprobar plan»; «Aprobado, empezá con el paso 1»), incluido que `files` tenga su propio `FilesController` con los `GET /files/**` (ADR-014 dice lo contrario: se propone el texto nuevo en el paso 10, sin editar el ADR sin autorización). Cola de tareas y conversor Python fuera de este plan.
+- 22/12/2026 — Paso 1 hecho: `StoredFile` (cola, intentos, SLDPRT, vista, imprimible, árbol de piezas), `FileViewer`, 4 errores y sus specs. `verificar.mjs --rapido` no queda en verde por un fake del autor-tests que importa el puerto del paso 2; unitarios de `files` y `quoting`, formato y lint de `files/core/domain` en verde. Se ajustó el spec del mapper de Prisma por los campos nuevos del snapshot.
+- 22/12/2026 — El autor-tests terminó (15 `it` nuevos en `files/` y `quoting/`, más fakes y factories). Sus dudas y adónde van:
+  1. Importa `ProcessPendingPreviews` desde `files/core/application/use-cases/process-pending-previews.use-case` con `execute()` sin argumentos: el paso 2 usa ese nombre y esa ruta.
+  2. El fake de `FileStoragePort` no tiene las URL de lectura y escritura del conversor: el paso 2 define sus nombres y firmas y se los pasa a quien mantenga el fake.
+  3. El intento inmediato de `ConfirmFileUpload` puede escribir en la fila después de los `snapshotQuotingDb` de `confirm-document-upload` y `purge-unconfirmed-files`: se decide en el paso 6 y se le pregunta al desarrollador en ese corte.
+  4. Los vencimientos de 1 h y 5 min se comparan contra el reloj real con ±5 s: el paso 2 los toma de `ClockPort.now()` y se revisa en el paso 8.
+  5. El bloqueo se prueba con 11 min vencido y 5 min vigente: sirve con los 10 min de ADR-017.
+  6. Las columnas nuevas de `file` (`processingAttempts`, `processingLockedAt`, `nextAttemptAt`) compilan recién tras la migración del paso 3.
+  7. `ProcessPendingPreviews` lleva una guarda en el proceso: una segunda ejecución concurrente sale sin hacer nada, así queda una sola conversión a la vez (escenario 99.b).
 - El filtro de tipos del `JT` (`DRAWING`, `MODEL_3D`, `PATTERN_PHOTO`; no `REQUEST_PDF`) sigue sin estar en el contrato; se registra como inconsistencia y se propone el cambio (no se edita).
 
 ## Pendientes
