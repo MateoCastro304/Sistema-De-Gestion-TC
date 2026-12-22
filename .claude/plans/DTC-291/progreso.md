@@ -1,0 +1,65 @@
+# Progreso — DTC-291 Servicio conversor de archivos (task técnica, backend)
+
+Estado: esperando-aprobacion (paso 3)
+Plan aprobado: sí (22/12/2026)
+Rama: feature/back-preview
+HU: `docs/dominio/historias-de-usuario/sprint4/task-servicio-conversor-de-archivos.md` (Jira: DTC-291, subtarea de DTC-245; no es una HU)
+Contrato vigente: `docs/api-contract/API_CONTRACT_SPRINT_4.md` (§3.15; D-83 a D-90)
+
+<!--
+Las dos primeras líneas las leen los hooks y init.mjs; no se repiten en otro lugar del archivo.
+  - Valores del estado: especificacion | plan | paso N en curso | esperando-aprobacion (paso N)
+    | esperando-usuario: <motivo> | cerrada
+  - La aprobación del plan queda en "no" hasta que el desarrollador lo aprueba; después "sí (<fecha>)".
+    Con "sí", los tests de integración quedan reservados al autor-tests (hook guardia, G10).
+-->
+
+## Pasos
+
+La task es un servicio Python en `services/file-converter/`: los pasos son por capa del servicio. Rutas `app/…` y `tests/…` bajo esa carpeta. «Pytest» es `docker build --target test` y `docker run` de esa imagen (`verificar.mjs` no cubre `services/`).
+
+| # | Paso | Archivos previstos | Verificación del corte | Estado | Aprobado |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Spike (fase 0): probar herramientas, medir tiempo y memoria, registrar la decisión | `.tmp/spike-conversor/**` (sin commitear), `docs/decisiones/026-herramientas-del-conversor.md` (Propuesta) | tabla de tiempos y memoria por formato | ⏳ | |
+| 2 | Núcleo y ejecución aislada: errores, resultado, orquestación, subproceso con límites y carpeta temporal | `pyproject.toml`, `Dockerfile`, `.dockerignore`, `app/config.py`, `app/core/{errors,result,convert}.py`, `app/infrastructure/job_runner.py`, `app/worker.py`, `tests/unit/**` | Pytest | ✅ | 22/12/2026 |
+| 3 | HTTP y almacenamiento: `GET /health`, `POST /convert`, `400/422/503/5xx`, `GET`/`PUT` con host permitido y `Content-Type`, logs | `app/main.py`, `app/api/**`, `app/infrastructure/storage.py`, `tests/unit/**` | Pytest | ⏳ | |
+| 4 | Imagen y PDF (fase 1) | `app/core/pipelines/{image,pdf,thumbnail}.py`, `tests/unit/**` | Pytest | ⏳ | |
+| 5 | DXF y DWG (fase 2) | `app/core/pipelines/{dxf,dwg,drawing_sheet}.py`, `app/infrastructure/tools/dwg2dxf.py`, `Dockerfile`, `tests/unit/**` | Pytest | ⏳ | |
+| 6 | 3D: STL, OBJ, STEP, IGES, Draco y miniatura (fase 3) | `app/core/pipelines/{cad3d,mesh,render}.py`, `app/infrastructure/tools/gltf_transform.py`, `Dockerfile`, `tests/unit/**` | Pytest | ⏳ | |
+| 7 | Compose, variables y Makefile | `infrastructure/docker/docker-compose{,.dev,.prod,.test}.yaml`, `infrastructure/docker/.env.example`, `Makefile` | `docker compose config`; contenedor `healthy` | ⏳ | |
+| 8 | Tests de integración (los escribe un agente aparte; se muestran) | `tests/integration/**`, `tests/fixtures/**` | Pytest | ⏳ | |
+| 9 | CI: tests e imagen del conversor | `.github/workflows/ci.yaml` | los mismos comandos en local | ⏳ | |
+| 10 | Verificación completa y punta a punta | — | Pytest completo, `verificar.mjs --rapido`, un archivo por formato contra el backend | ⏳ | |
+| 11 | Documentación descriptiva y registro de inconsistencias | `services/file-converter/README.md`, `docs/arquitectura/{backend,almacenamiento}.md`, `docs/seguimiento/inconsistencias-documentales.md` | relectura contra el código | ⏳ | |
+| 12 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ⏳ | |
+| 13 | Cierre | `.claude/plans/DTC-291/**` | — | ⏳ | |
+
+Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
+
+## Decisiones del desarrollador
+
+- 22/12/2026 — Rama: «Seguir en esta rama» (`feature/back-preview`; depende del trabajo de DTC-245, que `develop` todavía no tiene).
+- 22/12/2026 — Dudas de especificación: «Red propia, y aprobadas las demás respuestas».
+  1. 3D sin miniatura: se mantiene «sin vista previa» (DTC-245); el spike tiene que lograr el render, por software si hace falta.
+  2. `422` si el parser da error o se cae; `5xx` si se pasa de tiempo o memoria, o falla la herramienta o el almacenamiento.
+  3. Pedido mal formado: `400` (el backend lo reintenta).
+  4. `Content-Type` de los `PUT`: `image/png` la miniatura; `application/pdf`, `model/gltf-binary`, `image/png` o `image/jpeg` la vista.
+  5. Firma el backend (como está hecho). La frase de la task línea 187 se registra en `docs/seguimiento/`; no se tocan la task ni Jira.
+  6. Red propia para el conversor, compartida con el backend (y SeaweedFS en desarrollo); se aparta de ADR-017 y de la task, que dicen `torneria-network`. El servicio solo acepta URL del host del almacenamiento. El filtro de salida real queda para DevOps.
+  7. Miniatura PNG de hasta 480 px en el lado mayor, sin agrandar. PDF de DWG/DXF: la hoja definida en el dibujo; si no tiene, la menor hoja A donde entre 1:1, o una escala normalizada si supera A0.
+  8. En el repo van archivos de prueba chicos y sin datos de clientes; los reales y pesados se usan solo en el spike, sin commitear.
+- 22/12/2026 — «Aprobar plan»: los 13 pasos y las descargas del spike (imágenes `python:3.12-slim` y `node:22-slim`, paquetes de Debian, PyPI, `@gltf-transform/cli` y el fuente de LibreDWG), los tests de integración con un agente aparte, `422` si falla `dwg2dxf` y `5xx` si falla `gltf-transform`, y milímetros para un dibujo sin unidades. Sin muestras en `.tmp/spike-conversor/`, se empieza por los pasos 2 a 4 y el spike queda antes del 5.
+
+## Pendientes
+
+- El archivo de la task tiene un cambio sin commitear (id de Jira DTC-290 → DTC-291 y formato).
+
+## Bitácora
+
+- 22/12/2026 — El autor de tests entregó `tests/integration/` (21 funciones, 60 casos; sin correr, se revisan en el paso 8). A tener en cuenta: el `PUT` tiene que mandar `Content-Length` (paso 3); una imagen de otro formato que su extensión da `422` (paso 4); la vista isométrica no la verifica ningún test (sumar un unitario en el paso 6); el caso DWG se saltea hasta que exista `tests/fixtures/drawing.dwg`, chico y sin datos de clientes; `printableUploadUrl` no se valida.
+
+- 22/12/2026 — Paso 2 hecho (el 1 espera las muestras): `services/file-converter/` con `pyproject.toml` (versiones fijadas), `Dockerfile`, configuración, errores, resultado, `ConvertFile` (un trabajo a la vez, carpeta temporal, log sin URL), `SubprocessJobRunner` y `worker.py`; registro de pipelines vacío. El límite de memoria se controla mirando la memoria residente del trabajo y sus hijos (a confirmar en el spike, junto con un `std::bad_alloc` de C++, que hoy se leería como archivo dañado). Lint, formato y 29 unitarios en verde en la imagen de test. Autor de tests de integración lanzado en segundo plano (no lee `app/`).
+
+- 22/12/2026 — Arranque. Fuente resuelta por nombre (no tiene número de HU). Contrato vigente: Sprint 4. Backend arriba y migraciones al día.
+- 22/12/2026 — Cotejo con Jira: ok (título, sprint 4, alcance, contrato y los 15 escenarios coinciden).
+- 22/12/2026 — `escenarios.md` escrito por el analista-spec (36 escenarios, 10 dudas). Se presentaron al desarrollador con respuesta propuesta para las dudas 1-6 y 9, más dos puntos propios: los archivos de prueba versionados sin datos de clientes y las muestras del spike en `.tmp/spike-conversor/`. Las dudas 7 y 8 quedan cubiertas por el `422` y la 10 por el spike.
