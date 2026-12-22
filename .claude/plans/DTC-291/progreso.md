@@ -1,6 +1,6 @@
 # Progreso — DTC-291 Servicio conversor de archivos (task técnica, backend)
 
-Estado: esperando-aprobacion (paso 3)
+Estado: esperando-aprobacion (paso 4)
 Plan aprobado: sí (22/12/2026)
 Rama: feature/back-preview
 HU: `docs/dominio/historias-de-usuario/sprint4/task-servicio-conversor-de-archivos.md` (Jira: DTC-291, subtarea de DTC-245; no es una HU)
@@ -22,7 +22,7 @@ La task es un servicio Python en `services/file-converter/`: los pasos son por c
 | --- | --- | --- | --- | --- | --- |
 | 1 | Spike (fase 0): probar herramientas, medir tiempo y memoria, registrar la decisión | `.tmp/spike-conversor/**` (sin commitear), `docs/decisiones/026-herramientas-del-conversor.md` (Propuesta) | tabla de tiempos y memoria por formato | ⏳ | |
 | 2 | Núcleo y ejecución aislada: errores, resultado, orquestación, subproceso con límites y carpeta temporal | `pyproject.toml`, `Dockerfile`, `.dockerignore`, `app/config.py`, `app/core/{errors,result,convert}.py`, `app/infrastructure/job_runner.py`, `app/worker.py`, `tests/unit/**` | Pytest | ✅ | 22/12/2026 |
-| 3 | HTTP y almacenamiento: `GET /health`, `POST /convert`, `400/422/503/5xx`, `GET`/`PUT` con host permitido y `Content-Type`, logs | `app/main.py`, `app/api/**`, `app/infrastructure/storage.py`, `tests/unit/**` | Pytest | ⏳ | |
+| 3 | HTTP y almacenamiento: `GET /health`, `POST /convert`, `400/422/503/5xx`, `GET`/`PUT` con host permitido y `Content-Type`, logs | `app/main.py`, `app/api/**`, `app/infrastructure/storage.py`, `tests/unit/**` | Pytest | ✅ | 22/12/2026 |
 | 4 | Imagen y PDF (fase 1) | `app/core/pipelines/{image,pdf,thumbnail}.py`, `tests/unit/**` | Pytest | ⏳ | |
 | 5 | DXF y DWG (fase 2) | `app/core/pipelines/{dxf,dwg,drawing_sheet}.py`, `app/infrastructure/tools/dwg2dxf.py`, `Dockerfile`, `tests/unit/**` | Pytest | ⏳ | |
 | 6 | 3D: STL, OBJ, STEP, IGES, Draco y miniatura (fase 3) | `app/core/pipelines/{cad3d,mesh,render}.py`, `app/infrastructure/tools/gltf_transform.py`, `Dockerfile`, `tests/unit/**` | Pytest | ⏳ | |
@@ -55,6 +55,8 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - El archivo de la task tiene un cambio sin commitear (id de Jira DTC-290 → DTC-291 y formato).
 
 ## Bitácora
+
+- 22/12/2026 — Paso 3 hecho: `app/main.py`, `app/api/{schemas,errors,routes}.py`, `app/infrastructure/storage.py` (solo el host del almacenamiento, sin redirecciones ni proxy, `PUT` con `Content-Length`, sin URL en errores ni logs, original de más de 50 MB `422`). `printableUploadUrl` es opcional. Lint, formato y 64 unitarios en verde; la imagen de producción levanta y responde `/health`, `422` y `400` sin root. El paso 4 suma a su lista `app/core/pipelines/__init__.py` y `pyproject.toml` (si lo aprueba).
 
 - 22/12/2026 — El autor de tests entregó `tests/integration/` (21 funciones, 60 casos; sin correr, se revisan en el paso 8). A tener en cuenta: el `PUT` tiene que mandar `Content-Length` (paso 3); una imagen de otro formato que su extensión da `422` (paso 4); la vista isométrica no la verifica ningún test (sumar un unitario en el paso 6); el caso DWG se saltea hasta que exista `tests/fixtures/drawing.dwg`, chico y sin datos de clientes; `printableUploadUrl` no se valida.
 
