@@ -1,6 +1,6 @@
 # Progreso — HU-19 Consultar Órdenes de Trabajo
 
-Estado: esperando-aprobacion (paso 10)
+Estado: esperando-usuario: decisión sobre la revisión (punto 5)
 Plan aprobado: sí (2026-12-19)
 Rama: feature/DTC-7-consult-work-orders-backend
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-19-consultar-ordenes-de-trabajo.md`
@@ -30,7 +30,7 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 7 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ✅ | 2026-12-21 |
 | 8 | Verificación completa | — | `verificar.mjs` | ✅ | |
 | 9 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` | relectura contra el código | ✅ | |
-| 10 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ⏳ | |
+| 10 | Revisión independiente | `revision.md` | veredicto del revisor-hu | 🔄 | |
 | 11 | Cierre (pendiente mientras falten los conjuntos, HU-14.2) | `.claude/plans/HU-19/**` | — | ⏳ | |
 
 Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
@@ -334,3 +334,20 @@ Entorno: levantar `make dev-up` antes del primer paso que verifica.
   consulta en implementación), `docs/testing/pruebas-backend.md` (filas Contrato y Datos, fila `work-orders` en el
   estado actual) y `backend/test/README.md` (`contract/work-order.ts` y `<subsistema>-db.ts`). Sin tocar normativos ni
   desvíos conocidos. Paso 10 (revisión independiente) sin iniciar.
+- 2026-12-21 — **Paso 10: revisión independiente (revisor-hu).** Veredicto: requiere cambios, 1 punto (5, tests). `work-order.repository.int.spec.ts`
+  es integración sin HTTP (contra `rules/backend-tests.md:17-18`) y repite casos de INT-L y LIST. Salidas: (a) dejar solo lo no
+  visible por HTTP y registrar la excepción en `pruebas-backend.md`; (b) pasar los casos a HTTP y borrar el archivo. Decide el
+  desarrollador. Observaciones sin ❌ en `revision.md`. Sin cambios de código.
+- 2026-12-21 — **Paso 10: corrección del punto 5 (opción a, decidida por el desarrollador).** `autor-tests` recortó
+  `work-order.repository.int.spec.ts` (19 → 14 `it`, 47 → 38 casos expandidos): quedan las listas de 32.767 y 70.000 ids,
+  los ids fuera de rango y los estados desconocidos o de otro alcance; se quitaron complemento de `delayed`, orden,
+  paginación y total. Excepción registrada en `docs/testing/pruebas-backend.md`. Verificación en el host: prettier ✅ y
+  `tsc` de pruebas sin errores en archivos de `work-orders` (solo los de paquetes ausentes en el host, ya conocidos).
+  Falta que el desarrollador corra la integración y `verificar.mjs --rapido`. Paso 10 sigue en 🔄, sin aprobar.
+- 2026-12-21 — **Paso 10: verificación de la corrección.** Primera corrida con un comando mío sin `--experimental-vm-modules`:
+  91/91 fallaron por eso (error de entorno, no del código ni de los tests; descartada). Segunda corrida con
+  `npm run test:int -- test/modules/work-orders` en el contenedor aislado (`DATABASE_URL` falsa confirmada, comando
+  `sleep infinity`): 4 suites, 91/91 ✅ (detalle 12, listado 24, acceso 17, repositorio 38). Contenedor detenido.
+  Pendiente: `verificar.mjs --rapido` (marca) y la aprobación del paso 10. Sin aprobar.
+- 2026-12-21 — **Paso 10: `verificar.mjs --rapido` tras la corrección.** Ejecutado por el desarrollador: tsc de código ✅, tsc de
+  pruebas ✅, unitarias 1614/1614 ✅, fronteras ✅. Marca guardada. Paso 10 sigue en 🔄 hasta que el desarrollador lo apruebe.

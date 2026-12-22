@@ -64,7 +64,7 @@ Rutas (bajo `backend/`):
 | 42 | I | INT-D › `GET /work-orders/{id}` › historial ascendente, sin la marca | ✅ |
 | 43 | — | fuera de HU-19 por D-5: lo cubre DTC-245. El escenario se conserva | — |
 | 44 | U | ENT › `delayDays` › días corridos desde la entrega pactada | ✅ |
-| 45 | U | ENT › `countsAsDelayed` › una finalizada con marca no cuenta como demorada (D-1); la prueba de sus días congelados (D-8a) está sin escribir | ✅ |
+| 45 | U | ENT › `countsAsDelayed` › una finalizada con marca no cuenta como demorada (D-1); sus días congelados (D-8a) están en `work-order.entity.spec.ts:53-57` | ✅ |
 | 46 | U | ENT › no se considera demorada sin la marca, aunque la fecha haya pasado (D-6) | ✅ |
 
 Además, sin escenario propio: LIST › detalle inexistente y actor `SYSTEM` en un cambio sin usuario (en el spec
@@ -77,18 +77,18 @@ PostgreSQL (tabla de abajo), pero el indicador completo todavía no tiene una pr
 
 Datos del escenario 9: los de "Datos fijos" de `escenarios.md` (la demorada es la OT C, `IN_CONSTRUCTION`).
 
-## Integración del repositorio (pasos 5 y 5b) — 47/47 ✅ (36 el 2026-12-19; 47 el 2026-12-21)
+## Integración del repositorio (pasos 5, 5b y 10) — recortada a 38 casos — 38/38 ✅ (2026-12-21; 47/47 antes del recorte)
 
 Archivo: `test/modules/work-orders/work-order.repository.int.spec.ts`, con
-`test/shared/factories/work-order.factory.ts`. Prueba `PrismaWorkOrderRepository` directamente, sin HTTP
-(aceptado por el desarrollador: todavía no hay endpoint), contra el PostgreSQL efímero de Testcontainers. La
+`test/shared/factories/work-order.factory.ts`. Prueba `PrismaWorkOrderRepository` directamente, sin HTTP.
+Desde la revisión (paso 10, punto 5) es una excepción registrada en `docs/testing/pruebas-backend.md`: conserva solo lo que por HTTP no se puede verificar de forma razonable (listas de 32.767 y 70.000 ids, ids fuera del rango de 32 bits, estados desconocidos o de otro alcance). Se eliminaron el complemento de `delayed`, el orden, la paginación y el total (2 + 2 + 2 + 1 + 1 expandidos, más la fila de 100 ids), que ya cubren HTTP y los unitarios. Corre contra el PostgreSQL efímero de Testcontainers. La
 ejecutó el desarrollador a mano.
 
 | Grupo | Qué cubre | Estado |
 | --- | --- | --- |
-| Filtros | Estados; ítems combinado con estado; lista vacía; `delayed` y su complemento; sin lista de ítems | ✅ |
-| Orden y paginación | Ascendente y descendente; desempate por `id`; filtrar antes de paginar; `total`; página fuera de rango | ✅ |
-| Listas extensas | 100, 32.767 y 70.000 ids de ítem; con 70.000, además, demoradas y no demoradas en orden descendente | ✅ |
+| Filtros | Estados; ítems combinado con estado; lista vacía; sin lista de ítems (el complemento de `delayed` se quitó: lo cubre HTTP) | ✅ |
+| Orden y paginación | Solo las listas extensas de 32.767 y 70.000 ids; el orden, la paginación y el total se quitaron (los cubre HTTP) | ✅ |
+| Listas extensas | 32.767 y 70.000 ids de ítem; con 70.000, además, demoradas y no demoradas en orden descendente | ✅ |
 | Contadores y detalle | Cantidad por estado; estados desconocidos o de otro alcance; mapeo de campos; inexistente y fuera de rango | ✅ |
 | Historial | Orden por fecha y por `id`; vacío; estados desconocidos o de otro alcance | ✅ |
 | Fecha de corte (5b) | Primer cambio a `FINISHED` o `CANCELLED` en `findById` y `search` (10 casos: entregada, facturada histórica, cancelada, dos cortes, mismo instante, abierta con corte previo, sin historial, salir de `FINISHED`, otro alcance); cada orden de la página con la suya | ✅ |
@@ -112,7 +112,7 @@ No reemplazan a las filas I (permisos 401/403, 400, 404, formas sobre HTTP): son
 
 Archivos: INT-L (8 `it`), INT-D (7) e INT-A (4), con `test/shared/contract/work-order.ts` y
 `test/shared/factories/work-order-db.ts`. Ejecutadas por el desarrollador en el contenedor aislado (`DATABASE_URL` falsa, PostgreSQL efímero
-de Testcontainers): los 4 archivos de `work-orders` dan 100/100 (53 nuevas más las 47 del repositorio). Los escenarios 22 y 23 los cubre `test/modules/identity/authorization.int.spec.ts` (el
+de Testcontainers): los 4 archivos de `work-orders` dan 100/100 (53 nuevas más las 47 del repositorio, antes del recorte del paso 10; después, 53 + 38 = 91 casos: 91/91 ✅ el 2026-12-21, `npm run test:int -- test/modules/work-orders` en el contenedor aislado). Los escenarios 22 y 23 los cubre `test/modules/identity/authorization.int.spec.ts` (el
 guard es global). Escenario 5 probado con `IN_CONSTRUCTION` porque hay una sola `PENDING_CONSTRUCTION`.
 
 ## Overrides para el autor-tests
