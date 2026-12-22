@@ -3,9 +3,14 @@ import { PreviewGeneratorPort, PreviewResult } from '../../core/domain/ports/pre
 
 /**
  * Cuando `FILE_CONVERTER_URL` no está definida: la aplicación arranca igual y los archivos esperan en `PROCESSING`.
- * Cada intento se devuelve sin gastarse (ADR-017), así que al configurar el conversor se procesan todos.
+ * El procesamiento ni los toma (`isConfigured()` es `false`), así que no escribe la base: al configurar el conversor
+ * se procesan todos, sin intentos gastados (ADR-017).
  */
 export class UnconfiguredPreviewGeneratorAdapter extends PreviewGeneratorPort {
+  isConfigured(): boolean {
+    return false;
+  }
+
   generate(): Promise<PreviewResult> {
     return Promise.reject(new PreviewGeneratorNotConfigured());
   }

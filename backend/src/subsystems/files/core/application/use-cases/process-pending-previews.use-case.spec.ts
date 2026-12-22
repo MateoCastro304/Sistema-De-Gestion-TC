@@ -1,7 +1,6 @@
 import { AdjustableClock } from './test-support/files-fakes';
 import { FilesWorld } from '../../../infrastructure/persistence/in-memory/files-world';
 import { PreviewGenerationFailed } from '../../domain/errors/preview-generation-failed.error';
-import { PreviewGeneratorNotConfigured } from '../../domain/errors/preview-generator-not-configured.error';
 import { PreviewGeneratorUnavailable } from '../../domain/errors/preview-generator-unavailable.error';
 import { ProcessPendingPreviews } from './process-pending-previews.use-case';
 
@@ -208,21 +207,26 @@ describe('ProcessPendingPreviews', () => {
   });
 
   describe('sin conversor configurado', () => {
-    it('el archivo espera en PROCESSING sin gastar intentos y no se sigue con los demás', async () => {
-      const first = world.file({ ...WAITING, createdAt: new Date('2026-01-01T00:00:00Z') });
-      const second = world.file({ ...WAITING, createdAt: new Date('2026-02-01T00:00:00Z') });
-      world.generator.program(first.getId(), new PreviewGeneratorNotConfigured());
+    it('no toma ningún archivo y no escribe nada: esperan en PROCESSING', async () => {
+      const file = world.file(WAITING);
+      const before = await snapshotOf(file.getId());
+      world.generator.configured = false;
 
       await processor.execute();
 
-      expect(world.generator.calls).toHaveLength(1);
-      expect(await snapshotOf(first.getId())).toMatchObject({
-        previewStatus: 'PROCESSING',
-        processingAttempts: 0,
-        processingLockedAt: null,
-        nextAttemptAt: null,
-      });
-      expect(await snapshotOf(second.getId())).toMatchObject({ processingAttempts: 0 });
+      expect(world.generator.calls).toEqual([]);
+      expect(await snapshotOf(file.getId())).toEqual(before);
+    });
+
+    it('al configurarlo, los procesa con todos sus intentos', async () => {
+      const file = world.file(WAITING);
+      world.generator.configured = false;
+      await processor.execute();
+      world.generator.configured = true;
+
+      await processor.execute();
+
+      expect(await snapshotOf(file.getId())).toMatchObject({ previewStatus: 'READY', processingAttempts: 1 });
     });
   });
 

@@ -2,7 +2,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ClockPort } from '../../../../../shared/clock/clock.port';
 import type { StoredFile } from '../../domain/entities/stored-file.entity';
 import { PreviewGenerationFailed } from '../../domain/errors/preview-generation-failed.error';
-import { PreviewGeneratorNotConfigured } from '../../domain/errors/preview-generator-not-configured.error';
 import { FileRepository } from '../../domain/ports/file.repository';
 import { PreviewGeneratorPort } from '../../domain/ports/preview-generator.port';
 
@@ -27,16 +26,15 @@ export class ProcessPendingPreviews {
   ) {}
 
   async execute(): Promise<void> {
-    if (this.running) {
+    // Sin conversor no se toma nada: los archivos esperan en PROCESSING y la base no se escribe.
+    if (this.running || !this.generator.isConfigured()) {
       return;
     }
     this.running = true;
     try {
       let file = await this.files.claimNextPendingPreview(this.clock.now());
       while (file) {
-        if (!(await this.process(file))) {
-          return;
-        }
+        await this.process(file);
         file = await this.files.claimNextPendingPreview(this.clock.now());
       }
     } finally {
@@ -44,8 +42,7 @@ export class ProcessPendingPreviews {
     }
   }
 
-  /** `false` si no se puede seguir con los demás (no hay conversor). */
-  private async process(file: StoredFile): Promise<boolean> {
+  private async process(file: StoredFile): Promise<void> {
     if (!file.hasConverter()) {
       // Se guarda y se descarga, pero no tiene vista previa: no se llama al conversor.
       file.markWithoutConverter(this.clock.now());
@@ -53,7 +50,7 @@ export class ProcessPendingPreviews {
         `El archivo ${file.getId()} (.${file.getExtension()}) no tiene conversor: queda sin vista previa.`,
       );
       await this.files.saveProcessing(file);
-      return true;
+      return;
     }
 
     try {
@@ -65,11 +62,6 @@ export class ProcessPendingPreviews {
       });
       file.completePreview(this.clock.now(), result);
     } catch (error) {
-      if (error instanceof PreviewGeneratorNotConfigured) {
-        file.abandonPreviewAttempt();
-        await this.files.saveProcessing(file);
-        return false;
-      }
       const definitive = error instanceof PreviewGenerationFailed;
       const reason = error instanceof Error ? error.message : String(error);
       this.logger.warn(
@@ -79,6 +71,5 @@ export class ProcessPendingPreviews {
     }
 
     await this.files.saveProcessing(file);
-    return true;
   }
 }

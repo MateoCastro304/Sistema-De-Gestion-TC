@@ -73,6 +73,11 @@ export class FakePreviewGenerator implements PreviewGeneratorPort {
     };
   }
 
+  /** El conversor de las pruebas siempre está configurado. */
+  isConfigured(): boolean {
+    return true;
+  }
+
   async generate(request: FakePreviewRequest): Promise<FakePreviewResult> {
     this.calls.push(request);
     this.inFlight += 1;

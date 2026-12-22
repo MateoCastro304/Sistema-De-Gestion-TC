@@ -30,6 +30,10 @@ describe('HttpPreviewGeneratorAdapter', () => {
     );
   });
 
+  it('informa que está configurado', () => {
+    expect(adapter.isConfigured()).toBe(true);
+  });
+
   it('llama a POST /convert con el original y las tres URL de escritura firmadas por 15 minutos', async () => {
     fetchFn.mockResolvedValue(json(200, { previewFormat: 'GLB', thumbnail: true, printable: true }));
 

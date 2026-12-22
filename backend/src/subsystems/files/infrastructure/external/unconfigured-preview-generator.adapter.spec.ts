@@ -2,7 +2,11 @@ import { PreviewGeneratorNotConfigured } from '../../core/domain/errors/preview-
 import { UnconfiguredPreviewGeneratorAdapter } from './unconfigured-preview-generator.adapter';
 
 describe('UnconfiguredPreviewGeneratorAdapter', () => {
-  it('avisa que no hay conversor, para que el intento no se gaste', async () => {
+  it('informa que no está configurado', () => {
+    expect(new UnconfiguredPreviewGeneratorAdapter().isConfigured()).toBe(false);
+  });
+
+  it('si igual se lo llama, avisa que no hay conversor', async () => {
     await expect(new UnconfiguredPreviewGeneratorAdapter().generate()).rejects.toBeInstanceOf(
       PreviewGeneratorNotConfigured,
     );

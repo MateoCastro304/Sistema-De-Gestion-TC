@@ -6,7 +6,8 @@ import { FileNotUploaded } from '../../domain/errors/file-not-uploaded.error';
 import { FileSizeMismatch } from '../../domain/errors/file-size-mismatch.error';
 import { ConfirmFileUpload } from './confirm-file-upload.use-case';
 import { RegisterFileUpload } from './register-file-upload.use-case';
-import { AdjustableClock } from './test-support/files-fakes';
+import type { ProcessPendingPreviews } from './process-pending-previews.use-case';
+import { AdjustableClock, PreviewProcessingSpy } from './test-support/files-fakes';
 
 const OWNER = { entityType: 'QUOTE_REQUEST' as const, entityId: 1 };
 
@@ -14,6 +15,7 @@ describe('ConfirmFileUpload', () => {
   let files: InMemoryFileRepository;
   let storage: InMemoryFileStorage;
   let clock: AdjustableClock;
+  let previews: PreviewProcessingSpy;
   let register: RegisterFileUpload;
   let confirm: ConfirmFileUpload;
   let fileId: string;
@@ -42,7 +44,8 @@ describe('ConfirmFileUpload', () => {
     storage = new InMemoryFileStorage();
     clock = new AdjustableClock();
     register = new RegisterFileUpload(files, storage, clock);
-    confirm = new ConfirmFileUpload(files, storage, clock);
+    previews = new PreviewProcessingSpy();
+    confirm = new ConfirmFileUpload(files, storage, clock, previews as unknown as ProcessPendingPreviews);
     fileId = await registerPdf();
   });
 
@@ -140,5 +143,39 @@ describe('ConfirmFileUpload', () => {
     await expect(run()).rejects.toThrow('Falló el almacenamiento');
     expect((await files.findById(fileId))?.isConfirmed()).toBe(false);
     expect(storage.objects.size).toBe(1);
+  });
+
+  describe('vista previa', () => {
+    it('al confirmar dispara una pasada de la cola, sin esperarla', async () => {
+      upload(100);
+
+      await run();
+
+      expect(previews.calls).toBe(1);
+    });
+
+    it('si la cola no puede arrancar, la confirmación vale igual y se informa', async () => {
+      upload(100);
+      previews.failWith = new Error('base caída');
+      const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      await expect(run()).resolves.toMatchObject({ id: fileId, status: 'PROCESSING' });
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect((await files.findById(fileId))?.isConfirmed()).toBe(true);
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('base caída'));
+      error.mockRestore();
+    });
+
+    it('no la dispara si ya estaba confirmado ni si la confirmación no prospera', async () => {
+      await expect(run()).rejects.toThrow(FileNotUploaded);
+      upload(100);
+      await run();
+      previews.calls = 0;
+
+      await run();
+
+      expect(previews.calls).toBe(0);
+    });
   });
 });

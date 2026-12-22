@@ -363,19 +363,6 @@ export class StoredFile {
     };
   }
 
-  /**
-   * No se pudo ni intentar (no hay conversor configurado): devuelve el intento y suelta el bloqueo. El archivo
-   * sigue en la cola, sin gastar intentos ni espera.
-   */
-  abandonPreviewAttempt(): void {
-    this.assertPendingPreview();
-    this.fields = {
-      ...this.fields,
-      processingAttempts: Math.max(0, this.fields.processingAttempts - 1),
-      processingLockedAt: null,
-    };
-  }
-
   /** El formato no tiene conversor: pasa directo a `NO_PREVIEW`, sin llamar a nadie y sin gastar intentos. */
   markWithoutConverter(now: Date): void {
     this.assertPendingPreview();

@@ -36,6 +36,10 @@ export class HttpPreviewGeneratorAdapter extends PreviewGeneratorPort {
     super();
   }
 
+  isConfigured(): boolean {
+    return true;
+  }
+
   async generate(request: PreviewRequest): Promise<PreviewResult> {
     const printableKey = request.previewKey.replace(/[^/]+$/, 'printable.pdf');
     const ttl = HttpPreviewGeneratorAdapter.SIGNED_URL_SECONDS;

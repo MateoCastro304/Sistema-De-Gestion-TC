@@ -14,6 +14,12 @@ export class InMemoryPreviewGenerator extends PreviewGeneratorPort {
   private readonly programmed = new Map<string, PreviewReply[]>();
   /** Lo que ocurre dentro de la conversión, para probar qué pasa mientras está en curso. */
   duringGenerate: (() => Promise<void>) | null = null;
+  /** Para simular que no hay conversor configurado. */
+  configured = true;
+
+  isConfigured(): boolean {
+    return this.configured;
+  }
 
   program(fileId: string, ...replies: PreviewReply[]): void {
     this.programmed.set(fileId, [...replies]);

@@ -18,8 +18,13 @@ export type PreviewResult = PreviewOutcome;
  *
  * - `PreviewGenerationFailed`: falla definitiva (formato sin conversión, archivo dañado).
  * - `PreviewGeneratorUnavailable`: falla de infraestructura (caído, ocupado, tiempo agotado).
- * - `PreviewGeneratorNotConfigured`: no hay conversor; no cuenta como intento.
  */
 export abstract class PreviewGeneratorPort {
+  /**
+   * Hay un conversor al que llamar. Sin él, el procesamiento no toma archivos ni escribe la base: esperan en
+   * `PROCESSING` hasta que se configure (ADR-017).
+   */
+  abstract isConfigured(): boolean;
+
   abstract generate(request: PreviewRequest): Promise<PreviewResult>;
 }

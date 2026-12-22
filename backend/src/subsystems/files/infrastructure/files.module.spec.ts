@@ -6,10 +6,13 @@ import { PrismaClientProvider } from '../../../shared/infrastructure/prisma/pris
 import { ConfirmFileUpload } from '../core/application/use-cases/confirm-file-upload.use-case';
 import { GetFileViews } from '../core/application/use-cases/get-file-views.use-case';
 import { LinkFilesToPart } from '../core/application/use-cases/link-files-to-part.use-case';
+import { ProcessPendingPreviews } from '../core/application/use-cases/process-pending-previews.use-case';
 import { ListConfirmedFiles } from '../core/application/use-cases/list-confirmed-files.use-case';
 import { RegisterFileUpload } from '../core/application/use-cases/register-file-upload.use-case';
 import { FileStoragePort } from '../core/domain/ports/file-storage.port';
+import { PreviewGeneratorPort } from '../core/domain/ports/preview-generator.port';
 import { UnconfiguredFileStorageAdapter } from './external/unconfigured-file-storage.adapter';
+import { UnconfiguredPreviewGeneratorAdapter } from './external/unconfigured-preview-generator.adapter';
 import { FilesModule } from './files.module';
 
 /** En lugar de `PrismaModule`: componer el módulo no necesita una base. */
@@ -36,6 +39,7 @@ describe('FilesModule', () => {
     expect(module.get(ListConfirmedFiles)).toBeDefined();
     expect(module.get(GetFileViews)).toBeDefined();
     expect(module.get(LinkFilesToPart)).toBeDefined();
+    expect(module.get(ProcessPendingPreviews)).toBeDefined();
     await module.close();
   });
 
@@ -53,6 +57,24 @@ describe('FilesModule', () => {
     const job = module.get(SchedulerRegistry).getCronJob('purge-unconfirmed-files');
 
     expect(job.cronTime.source).toBe(CronExpression.EVERY_HOUR);
+    await module.close();
+  });
+
+  it('deja programada cada 5 segundos la cola de vistas previas y, sin conversor, la deja esperando', async () => {
+    const module = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
+        ScheduleModule.forRoot(),
+        NoDatabaseModule,
+        FilesModule,
+      ],
+    }).compile();
+    await module.init();
+
+    const job = module.get(SchedulerRegistry).getCronJob('process-pending-previews');
+
+    expect(job.cronTime.source).toBe(CronExpression.EVERY_5_SECONDS);
+    expect(module.get(PreviewGeneratorPort)).toBeInstanceOf(UnconfiguredPreviewGeneratorAdapter);
     await module.close();
   });
 });
