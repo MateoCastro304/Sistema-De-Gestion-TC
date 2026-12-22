@@ -840,20 +840,20 @@ test.describe('[DTC-252][CU-67] Acciones según el estado', { tag: '@sprint4' },
       await expect(action(page, 'Desestimar')).toHaveCount(0)
     })
 
-    test('el EC ve "Cotizar" sin cotizaciones o "+ Nueva cotización" con cotizaciones, y "Desestimar" deshabilitado (HU-62)', async ({
+    test('el EC ve "Cotizar" sin cotizaciones o "+ Nueva cotización" con cotizaciones, y "Desestimar" habilitado', async ({
       page,
     }) => {
       await page.goto(detail.request(123))
       await expect(action(page, 'Cotizar')).toBeVisible()
       await expect(action(page, /Nueva cotización/)).toHaveCount(0)
       await expect(action(page, 'Desestimar')).toBeVisible()
-      await expect(action(page, 'Desestimar')).toBeDisabled()
+      await expect(action(page, 'Desestimar')).toBeEnabled()
       await expect(action(page, 'Modificar')).toHaveCount(0)
 
       await page.goto(detail.request(120))
       await expect(action(page, /Nueva cotización/)).toBeVisible()
       await expect(action(page, 'Cotizar')).toHaveCount(0)
-      await expect(action(page, 'Desestimar')).toBeDisabled()
+      await expect(action(page, 'Desestimar')).toBeEnabled()
       await expect(action(page, 'Modificar')).toHaveCount(0)
     })
   })
@@ -873,6 +873,246 @@ test.describe('[DTC-252][CU-67] Acciones según el estado', { tag: '@sprint4' },
       await expect(action(page, 'Modificar')).toBeDisabled()
       await expect(action(page, /Nueva cotización/)).toHaveCount(0)
     })
+  })
+})
+
+/**
+ * Desestimar solicitud (HU-62, CU-62, solo el Encargado de Cotización). Datos de la semilla, con fechas
+ * relativas a hoy (el reloj no se fija): COT-123 Pendiente sin cotizaciones; COT-121 con su único borrador
+ * COT-121-1; COT-120 con COT-120-1 (Cotizada, vencimiento ya pasado) y el borrador COT-120-2; COT-117 con su
+ * única cotización Vencida; COT-111 y COT-108 con una Cotizada vigente (COT-108-1 vence hoy); COT-118 con
+ * COT-118-1 Adjudicado parcial y COT-118-2 Cotizada vigente.
+ */
+const DISMISSAL_FAILURE_KEY = 'castro-mock-dismissal-failure'
+const FAILURE_TEXT = 'No se pudo desestimar la solicitud. No se guardó ningún cambio: intentá de nuevo.'
+const REASON_REQUIRED = 'Ingresá el motivo de la desestimación'
+
+const dismissDialog = (page: Page) => page.getByRole('dialog', { name: 'Desestimar solicitud' })
+const confirmDismissal = (page: Page) => dismissDialog(page).getByRole('button', { name: 'Desestimar solicitud' })
+
+/** Abre la confirmación desde el encabezado de la solicitud. */
+async function openDismissal(page: Page, requestId: number) {
+  await page.goto(detail.request(requestId))
+  await action(page, 'Desestimar').click()
+  await expect(dismissDialog(page)).toBeVisible()
+}
+
+/** Abre la confirmación, escribe el motivo y desestima. */
+async function dismiss(page: Page, requestId: number, reason = 'El cliente canceló el pedido') {
+  await openDismissal(page, requestId)
+  await dismissDialog(page).getByLabel('Motivo').fill(reason)
+  await confirmDismissal(page).click()
+}
+
+test.describe('[DTC-231][CU-62] Desestimar solicitud', { tag: '@sprint4' }, () => {
+  test.use({ sessionUser: 'fpaz' })
+
+  test('el EC desestima COT-123 (Pendiente): avisa, queda Desestimada con fecha, usuario y motivo, y sin acciones', async ({
+    page,
+  }) => {
+    await dismiss(page, 123)
+
+    await expect(toast(page, 'Solicitud COT-123 desestimada.')).toBeVisible()
+    await expect(dismissDialog(page)).toHaveCount(0)
+    await expect(shown(page, 'Desestimada')).toBeVisible()
+    await expect(shown(page, new RegExp(`Solicitud desestimada el ${shortDate(todayInCordoba())}`))).toBeVisible()
+    await expect(shown(page, /por Federico Paz/)).toBeVisible()
+    await expect(shown(page, /Motivo: El cliente canceló el pedido/)).toBeVisible()
+    await expect(action(page, 'Desestimar')).toHaveCount(0)
+    await expect(action(page, 'Cotizar')).toHaveCount(0)
+    await expect(action(page, /Nueva cotización/)).toHaveCount(0)
+  })
+
+  test('desestimar COT-121 elimina su borrador: el aviso lo nombra y ya no figura en Cotizaciones', async ({ page }) => {
+    await page.goto(detail.request(121))
+    await expect(row(page, 'COT-121-1')).toBeVisible()
+    await action(page, 'Desestimar').click()
+    await dismissDialog(page).getByLabel('Motivo').fill('El cliente ya no necesita la camisa')
+    await confirmDismissal(page).click()
+
+    await expect(toast(page, /Solicitud COT-121 desestimada\. Se eliminó el borrador COT-121-1\./)).toBeVisible()
+    await expect(row(page, 'COT-121-1')).toHaveCount(0)
+  })
+
+  test('con todas las cotizaciones vencidas (COT-117) se desestima y COT-117-1 sigue Vencida', async ({ page }) => {
+    await page.goto(detail.request(117))
+    await expect(row(page, 'COT-117-1')).toContainText(/Vencid[ao]/)
+    await action(page, 'Desestimar').click()
+    await dismissDialog(page).getByLabel('Motivo').fill('El cliente no respondió la oferta')
+    await confirmDismissal(page).click()
+
+    await expect(toast(page, 'Solicitud COT-117 desestimada.')).toBeVisible()
+    await expect(row(page, 'COT-117-1')).toContainText(/Vencid[ao]/)
+  })
+
+  test('sin motivo, o con solo espacios, marca "Ingresá el motivo de la desestimación" y no desestima', async ({ page }) => {
+    await openDismissal(page, 123)
+    await confirmDismissal(page).click()
+    await expect(dismissDialog(page).getByText(REASON_REQUIRED)).toBeVisible()
+    await expect(dismissDialog(page)).toBeVisible()
+
+    await dismissDialog(page).getByLabel('Motivo').fill('   ')
+    await confirmDismissal(page).click()
+    await expect(dismissDialog(page).getByText(REASON_REQUIRED)).toBeVisible()
+    await expect(toast(page, /desestimada\./)).toHaveCount(0)
+
+    await dismissDialog(page).getByRole('button', { name: 'Cancelar' }).click()
+    await expect(dismissDialog(page)).toHaveCount(0)
+    await expect(shown(page, 'Pendiente')).toBeVisible()
+    await expect(action(page, 'Desestimar')).toBeVisible()
+  })
+
+  test('la confirmación advierte que es definitiva y lista el borrador que se elimina y la vencida que se conserva (COT-120)', async ({
+    page,
+  }) => {
+    await openDismissal(page, 120)
+    const dialog = dismissDialog(page)
+    await expect(dialog).toContainText('¿Seguro que querés desestimar la solicitud COT-120?')
+    await expect(dialog).toContainText('La desestimación es definitiva')
+    await expect(dialog).toContainText('COT-120-2 · Borrador')
+    await expect(dialog).toContainText('Se elimina con sus ítems')
+    // COT-120-1 es Cotizada con el vencimiento ya pasado: la confirmación la rotula como vencida.
+    await expect(dialog).toContainText('COT-120-1 · Vencido')
+    await expect(dialog).toContainText('Se conserva sin cambios')
+    await expect(dialog).toContainText('Se elimina el borrador COT-120-2 y las piezas que existen sólo por sus ítems.')
+    await expect(dialog.getByLabel('Motivo')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Cancelar' })).toBeVisible()
+    await expect(confirmDismissal(page)).toBeVisible()
+  })
+
+  test('una Cotizada cuyo vencimiento ya pasó no impide desestimar y se conserva como está (COT-120-1)', async ({ page }) => {
+    await page.goto(detail.request(120))
+    await action(page, 'Desestimar').click()
+    await dismissDialog(page).getByLabel('Motivo').fill('El cliente compró en otro taller')
+    await confirmDismissal(page).click()
+
+    await expect(toast(page, /Solicitud COT-120 desestimada\. Se eliminó el borrador COT-120-2\./)).toBeVisible()
+    await expect(row(page, 'COT-120-2')).toHaveCount(0)
+    await expect(row(page, 'COT-120-1')).toBeVisible()
+    await expect(row(page, 'COT-120-1')).toContainText(/Cotizad[ao]/)
+  })
+
+  test('"Cancelar" no cambia nada: la solicitud y su borrador quedan como estaban', async ({ page }) => {
+    await openDismissal(page, 121)
+    await dismissDialog(page).getByLabel('Motivo').fill('Motivo que no se registra')
+    await dismissDialog(page).getByRole('button', { name: 'Cancelar' }).click()
+
+    await expect(dismissDialog(page)).toHaveCount(0)
+    await expect(toast(page, /desestimada\./)).toHaveCount(0)
+    await expect(row(page, 'COT-121-1')).toBeVisible()
+    await expect(shown(page, 'En cotización')).toBeVisible()
+    await expect(action(page, 'Desestimar')).toBeVisible()
+    await expect(page.getByText(/Solicitud desestimada el/)).toHaveCount(0)
+  })
+
+  test('si falla al registrar avisa que no se guardó ningún cambio, la solicitud queda igual y se puede reintentar', async ({
+    page,
+  }) => {
+    await page.addInitScript((key) => localStorage.setItem(key, '1'), DISMISSAL_FAILURE_KEY)
+    await page.goto(detail.request(123))
+    await action(page, 'Desestimar').click()
+    await dismissDialog(page).getByLabel('Motivo').fill('El cliente canceló el pedido')
+    await confirmDismissal(page).click()
+
+    await expect(toast(page, FAILURE_TEXT)).toBeVisible()
+    await expect(page.getByText(/Solicitud desestimada el/)).toHaveCount(0)
+
+    // Reintento: sin la falla, la misma confirmación desestima.
+    await page.evaluate((key) => localStorage.removeItem(key), DISMISSAL_FAILURE_KEY)
+    if ((await dismissDialog(page).count()) === 0) {
+      await action(page, 'Desestimar').click()
+      await dismissDialog(page).getByLabel('Motivo').fill('El cliente canceló el pedido')
+    }
+    await confirmDismissal(page).click()
+    await expect(toast(page, 'Solicitud COT-123 desestimada.')).toBeVisible()
+  })
+
+  test('el historial suma "Desestimada" con el usuario, la fecha y el motivo', async ({ page }) => {
+    await dismiss(page, 123, 'El cliente canceló el pedido')
+    await expect(toast(page, 'Solicitud COT-123 desestimada.')).toBeVisible()
+
+    await expect(page.getByRole('heading', { name: 'Historial', exact: true })).toBeVisible()
+    const entry = page.getByRole('listitem').filter({ hasText: 'Desestimada' }).filter({ hasText: 'Federico Paz' }).first()
+    await expect(entry).toBeVisible()
+    await expect(entry).toContainText('El cliente canceló el pedido')
+    await expect(entry).toContainText(shortDate(todayInCordoba()))
+  })
+
+  test('el historial ya no muestra la creación del borrador eliminado (COT-121-1)', async ({ page }) => {
+    await page.goto(detail.request(121))
+    // Control: antes de desestimar, el historial nombra al borrador.
+    await expect(page.getByRole('listitem').filter({ hasText: 'COT-121-1' }).first()).toBeVisible()
+
+    await action(page, 'Desestimar').click()
+    await dismissDialog(page).getByLabel('Motivo').fill('El cliente ya no necesita la camisa')
+    await confirmDismissal(page).click()
+    await expect(toast(page, /Solicitud COT-121 desestimada\./)).toBeVisible()
+
+    await expect(page.getByRole('listitem').filter({ hasText: 'COT-121-1' })).toHaveCount(0)
+    await expect(page.getByRole('listitem').filter({ hasText: 'Desestimada' }).first()).toBeVisible()
+  })
+
+  test('el motivo admite hasta 500 caracteres: no deja escribir más y con 500 desestima', async ({ page }) => {
+    await openDismissal(page, 123)
+    const reason = dismissDialog(page).getByLabel('Motivo')
+    await reason.fill('x'.repeat(501))
+    await expect(reason).toHaveValue('x'.repeat(500))
+
+    await confirmDismissal(page).click()
+    await expect(toast(page, 'Solicitud COT-123 desestimada.')).toBeVisible()
+  })
+})
+
+test.describe('[DTC-231][CU-62] No se puede desestimar', { tag: '@sprint4' }, () => {
+  test.use({ sessionUser: 'fpaz' })
+
+  const blockedDialog = (page: Page) => page.getByRole('dialog', { name: 'No se puede desestimar' })
+
+  test('con una cotización Cotizada vigente (COT-111) lo informa con la cotización y "Entendido", sin pedir motivo', async ({
+    page,
+  }) => {
+    await page.goto(detail.request(111))
+    await action(page, 'Desestimar').click()
+
+    const dialog = blockedDialog(page)
+    await expect(dialog).toBeVisible()
+    await expect(dialog).toContainText('La solicitud COT-111 tiene cotizaciones vigentes. Se podrá cerrar cuando venzan.')
+    await expect(dialog).toContainText('COT-111-1')
+    await expect(dismissDialog(page)).toHaveCount(0)
+    await expect(dialog.getByLabel('Motivo')).toHaveCount(0)
+
+    await dialog.getByRole('button', { name: 'Entendido' }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(toast(page, /desestimada\./)).toHaveCount(0)
+    await expect(action(page, 'Desestimar')).toBeVisible()
+  })
+
+  test('con una adjudicada (COT-118: Adjudicado parcial y Cotizada vigente) explica el motivo y lista las dos cotizaciones', async ({
+    page,
+  }) => {
+    await page.goto(detail.request(118))
+    await action(page, 'Desestimar').click()
+
+    const dialog = blockedDialog(page)
+    await expect(dialog).toBeVisible()
+    await expect(dialog).toContainText('La solicitud COT-118 tiene cotizaciones adjudicadas')
+    await expect(dialog).toContainText('el cliente aprobó un trabajo')
+    await expect(dialog).toContainText('Se cierra como Concretada cuando todas sus cotizaciones lleguen a un estado final.')
+    await expect(dialog).toContainText('COT-118-1')
+    await expect(dialog).toContainText('COT-118-2')
+    await expect(dialog.getByRole('button', { name: 'Entendido' })).toBeVisible()
+    await expect(dialog.getByLabel('Motivo')).toHaveCount(0)
+  })
+
+  test('una Cotizada que vence hoy cuenta como vigente y bloquea (COT-108)', async ({ page }) => {
+    await page.goto(detail.request(108))
+    await action(page, 'Desestimar').click()
+
+    const dialog = blockedDialog(page)
+    await expect(dialog).toBeVisible()
+    await expect(dialog).toContainText('La solicitud COT-108 tiene cotizaciones vigentes')
+    await expect(dialog).toContainText('COT-108-1')
+    await expect(dismissDialog(page)).toHaveCount(0)
   })
 })
 
