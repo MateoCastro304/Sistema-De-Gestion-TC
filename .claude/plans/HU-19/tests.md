@@ -127,8 +127,8 @@ Las OT no se pueden crear por la API (CU-23 no está en el backend): se necesita
 
 | | Previsto | Real |
 | --- | --- | --- |
-| Unitarias | 15 aprox. | |
-| Integración | 26 aprox. | |
+| Unitarias | 15 aprox. | 69 `it`/`it.each` en 12 specs (conteo del revisor, 2026-12-21; suite completa 1614/1614) |
+| Integración | 26 aprox. | 33 `it`/`it.each` (19 HTTP en 3 archivos + 14 del repositorio, excepción); 91 casos expandidos, 91/91 ✅ |
 
 La proporción queda cargada a integración porque buena parte de los escenarios son del contrato HTTP
 (permisos, validaciones, formas). Se revisa al escribirlos.

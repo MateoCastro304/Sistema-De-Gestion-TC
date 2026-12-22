@@ -1,6 +1,6 @@
 # Progreso — HU-19 Consultar Órdenes de Trabajo
 
-Estado: esperando-usuario: decisión sobre la revisión (punto 5)
+Estado: esperando-usuario: entrega parcial; faltan los conjuntos (HU-14.2) y la aprobación del paso 10
 Plan aprobado: sí (2026-12-19)
 Rama: feature/DTC-7-consult-work-orders-backend
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-19-consultar-ordenes-de-trabajo.md`
@@ -31,7 +31,7 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 8 | Verificación completa | — | `verificar.mjs` | ✅ | |
 | 9 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` | relectura contra el código | ✅ | |
 | 10 | Revisión independiente | `revision.md` | veredicto del revisor-hu | 🔄 | |
-| 11 | Cierre (pendiente mientras falten los conjuntos, HU-14.2) | `.claude/plans/HU-19/**` | — | ⏳ | |
+| 11 | Cierre como entrega parcial (faltan los conjuntos, HU-14.2) | `.claude/plans/HU-19/**` | — | ✅ parcial | |
 
 Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
@@ -157,7 +157,28 @@ Puntos registrados (los criterios base y lo que sigue pendiente están en `plan.
 15. Resuelto (2026-12-20): ver el punto 7 y `plan.md` §13.1.
 16. Desempate por número (esc. 37): **confirmado** `work_order.id` (BD4-08 y PO).
 
+17. **Dependencias pendientes (inspección de ramas, 2026-12-21, tras `git fetch`).** Ninguna tiene backend disponible:
+    - HU-14.2 (DTC-230): solo frontend en `develop`. `quoting` solo escribe `SINGLE_PART`; el detalle de una OT de conjunto o
+      reparación sigue sin hacerse (`UnsupportedItemType`).
+    - HU-23 (DTC-10): solo frontend. No hay quien cree OT desde la aplicación.
+    - HU-29 (DTC-15): sin rama ni código. Nadie escribe `delayed_at`.
+    - DTC-245: solo frontend. El backend de `files` no tiene controllers; los cuatro `GET /files/{fileId}…` no existen.
+    Detalle en la bitácora (inspección) y en "Alcance de la entrega parcial".
+
 Entorno: levantar `make dev-up` antes del primer paso que verifica.
+
+## Alcance de la entrega parcial
+
+**Entrega:** la consulta de órdenes de trabajo de **piezas individuales** (`SINGLE_PART`): `GET /work-orders` (filtros, orden,
+paginado, indicadores) y `GET /work-orders/{workOrderId}` (plan cotizado, archivos del ítem con miniatura, historial), con
+`work-order:read` para `JT` y `ERP`, sin datos económicos y con los días de atraso congelados (D-8a).
+
+**Pendiente, no entregado:**
+- Consulta de **componentes y ensambles** (ítems `ASSEMBLY` y `REPAIR`): espera HU-14.2 (DTC-230), que todavía no tiene backend.
+- Ver OT reales y su demora real: esperan HU-23 (DTC-10, crea las OT) y HU-29 (DTC-15, escribe la marca).
+- Abrir y descargar archivos: DTC-245 (`/files`), fuera de HU-19.
+
+**HU-19 no está completamente cerrada ni autorizada para merge.** La decide el desarrollador cuando exista HU-14.2.
 
 ## Bitácora
 
@@ -351,3 +372,12 @@ Entorno: levantar `make dev-up` antes del primer paso que verifica.
   Pendiente: `verificar.mjs --rapido` (marca) y la aprobación del paso 10. Sin aprobar.
 - 2026-12-21 — **Paso 10: `verificar.mjs --rapido` tras la corrección.** Ejecutado por el desarrollador: tsc de código ✅, tsc de
   pruebas ✅, unitarias 1614/1614 ✅, fronteras ✅. Marca guardada. Paso 10 sigue en 🔄 hasta que el desarrollador lo apruebe.
+- 2026-12-21 — **Inspección de dependencias (solo lectura) y `git fetch` autorizado.** Primer barrido y segundo, tras actualizar las
+  referencias (`origin/develop` pasó de 19b169b a 5628384; 3 ramas nuevas). Conclusiones sin cambios: ninguna rama tiene backend de
+  HU-14.2, HU-23, HU-29 ni `/files`. Novedades: (a) `develop` trae el backend de HU-22 (vencimiento automático de cotizaciones, con su
+  scheduler) y el frontend de HU-19 y de DTC-231 y DTC-252; (b) el frontend de HU-19 (`features/work-orders`) consume las claves
+  exactas de nuestra respuesta (`WorkOrder`, `summary`, `plannedSteps`, `documents`, `history`), sin diferencias de forma; (c) `git merge-tree`
+  (sin tocar nada) anticipa conflictos al integrar `develop`: `.claude/plans/HU-19/escenarios.md` (add/add: el frontend creó el suyo en la misma carpeta),
+  `backend/test/README.md` y `docs/arquitectura/backend.md`. Sin resolver.
+- 2026-12-21 — **Paso 11: cierre como entrega parcial.** Entrega: consulta de piezas individuales. Pendiente: componentes y ensambles
+  (HU-14.2). HU-19 no se declara cerrada ni lista para merge. Paso 10 sigue sin aprobar por el desarrollador.
