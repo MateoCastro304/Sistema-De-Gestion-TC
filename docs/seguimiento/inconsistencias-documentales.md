@@ -53,6 +53,7 @@ Diferencias entre documentos, o entre un documento y el código, que todavía no
 | DOC-51 | Historial de un borrador eliminado: RN49 frente a D-126 | Decidida en el contrato (D-126) |
 | DOC-52 | Archivos para el Jefe de Taller: DTC-245 en Jira frente al contrato V4 | Abierta |
 | DOC-53 | Huecos del contrato V4 en los componentes de conjunto (DTC-230, CU-14.2) | Abierta: los mocks del front siguen una propuesta decidida por el desarrollador (17/12/2026) |
+| DOC-54 | `deletedQuotationCodes` en la desestimación: D-103 y D-126 frente a D-127 en el contrato V4 | Abierta |
 
 > Las «decididas en el contrato» tienen una decisión del [contrato vigente](../api-contract/), pero los documentos de origen (historias, reglas, prototipo) todavía dicen otra cosa. Se borran cuando esos documentos se alinean.
 
@@ -381,3 +382,9 @@ Detectados al especificar HU-14.2 (DTC-230) contra [API_CONTRACT_SPRINT_4.md](..
 - **f. Mensajes de un componente sin definir.** `deliveryDays` en un componente (la línea 5928 da solo el ejemplo de `quantity`) y `type`/`part` en el `PATCH` de un componente (líneas 6029-6032, sin `message`). **Propuesta:** «Un componente no tiene cantidad ni plazo propios: indicá la cantidad por conjunto» y «El tipo de ítem y la pieza no se modifican» (el del ítem, líneas 6043-6044).
 - **g. Aviso de «revisar los costos de lote».** HU-14.2 (escenarios 7 y 8) y CU-14.2 A3 (línea 747) dicen «el sistema advierte»; el contrato (líneas 5616-5617 y 6106-6108) dice que es del cliente. **Propuesta:** aclarar en la HU que el aviso lo muestra la pantalla.
 - **h. `details` de `QUOTATION_NOT_DRAFT`, `ASSEMBLY_WITHOUT_COMPONENTS` e `ITEM_WITHOUT_COST`.** El contrato (líneas 5956 y 5975-5980) no lo dice. **Propuesta:** sin `details`.
+
+### DOC-54 · `deletedQuotationCodes` en la desestimación
+
+En [`API_CONTRACT_SPRINT_4.md`](../api-contract/API_CONTRACT_SPRINT_4.md), D-103 (línea 8444) dice que `dismissal` suma `deletedQuotationCodes` y D-126 (línea 8467) dice que la solicitud conserva «los números en `deletedQuotationCodes`». D-127 (línea 8468, 17/12/2026) decide que `dismissal` no trae ese campo y dice que modifica D-103 y D-126; la tabla de `dismissal` de §3.11 (línea 3533) y el párrafo del historial (línea 7748) siguen D-127. Las filas de D-103 y D-126 conservan su texto original. El prototipo V4.0 muestra «Se eliminaron los borradores …» en la entrada «Desestimada» del historial (línea 8516), dato que según D-127 no se guarda.
+
+**A resolver:** decidir si se actualizan las filas de D-103 y D-126 para reflejar D-127 y si el prototipo mantiene esa línea del historial.
