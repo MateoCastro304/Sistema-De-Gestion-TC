@@ -1,6 +1,6 @@
 # Plan de tests del front — HU-67 Consultar Solicitudes de Cotización
 
-Escrito por: principal. Ubica cada escenario de `escenarios.md` (el mismo de la HU de backend) en un nivel y
+Escrito por: principal. Ubica cada escenario de `escenarios.md` (el del frontend; el del backend es `escenarios-back.md`) en un nivel y
 un archivo. **No se quitan ni se reescriben escenarios**: si uno sobra, se marca como ya cubierto con la cita,
 y el revisor lo controla.
 
@@ -35,8 +35,8 @@ Archivo: `e2e/requests/quotation-requests/quotation-requests.e2e.spec.ts` (el de
 | 19 | E2E | › `[DTC-252][CU-67] Ofertas vencidas` › el EC ve la etiqueta en el listado y el aviso en el detalle; el ERP no los ve | ✅ |
 | 20 | — | sin test en el navegador: el cálculo de `expiredOffersWarning` es del backend; la pantalla solo muestra el valor que recibe (cubierto por 19) | — |
 | 21 | — | ídem 20 | — |
-| 22 | — | ídem 20 (límite de 5 días) | — |
-| 23 | — | ídem 20 (límite de 6 días) | — |
+| 22 | — | ídem 20 (vencimiento de ayer, sin días de gracia, D-117) | — |
+| 23 | — | ídem 20 (`QUOTED` con `expiresAt` anterior a hoy, D-117) | — |
 | 24 | — | ídem 20 | — |
 | 25 | — | sin test en el navegador: tiempo de respuesta del backend (RNF05) contra los mocks no dice nada | — |
 | 26 | E2E | › `[DTC-252][CU-67] Detalle de la solicitud` › al elegir una solicitud del listado abre su detalle con número, estado, fecha, N.º de pedido, asignado y descripción | ✅ |

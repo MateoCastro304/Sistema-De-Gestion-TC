@@ -25,4 +25,10 @@ export class ListQuoteRequestsRequestDto {
   @IsString({ message: 'Valor inválido' })
   @MaxLength(120, { message: 'Valor inválido' })
   search?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt(PAGE)
+  @Min(1, PAGE)
+  assigneeId?: number;
 }

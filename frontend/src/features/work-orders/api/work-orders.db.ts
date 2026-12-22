@@ -140,7 +140,7 @@ export function toWorkOrder({ quotation, item, position, workOrder }: WorkOrderR
       factoryId: request.manager.factoryId,
       id: request.manager.id,
       firstName: request.manager.firstName,
-      lastName: request.manager.lastName,
+      lastName: request.manager.lastName ?? '',
     },
     part: { ...item.part },
   }

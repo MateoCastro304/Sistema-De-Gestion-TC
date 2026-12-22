@@ -43,6 +43,8 @@ import { PrismaQuotationHeaderReader } from './persistence/prisma/prisma-quotati
 import { PrismaQuotationListReader } from './persistence/prisma/prisma-quotation-list.reader';
 import { PrismaQuotationRepository } from './persistence/prisma/prisma-quotation.repository';
 import { PrismaQuoteRequestRepository } from './persistence/prisma/prisma-quote-request.repository';
+import { PrismaRequestHistoryReader } from './persistence/prisma/prisma-request-history.reader';
+import { PrismaRequestOffersReader } from './persistence/prisma/prisma-request-offers.reader';
 import { QuoteRequestAssembler } from '../core/application/quote-request-assembler';
 import { ConfirmDocumentUpload } from '../core/application/use-cases/confirm-document-upload.use-case';
 import { GetQuoteRequest } from '../core/application/use-cases/get-quote-request.use-case';
@@ -52,6 +54,8 @@ import { RegisterQuoteRequest } from '../core/application/use-cases/register-quo
 import { RequestDocumentUpload } from '../core/application/use-cases/request-document-upload.use-case';
 import { AssigneeDirectory } from '../core/domain/ports/assignee-directory.port';
 import { RequestDocuments } from '../core/domain/ports/request-documents.port';
+import { RequestHistoryReader } from '../core/domain/ports/request-history-reader.port';
+import { RequestOffersReader } from '../core/domain/ports/request-offers-reader.port';
 import { FilesRequestDocumentsAdapter } from './acl/files-request-documents.adapter';
 import { IdentityAssigneeDirectoryAdapter } from './acl/identity-assignee-directory.adapter';
 import { QuotationAssigneesController } from './http/controllers/quotation-assignees.controller';
@@ -102,6 +106,8 @@ import { ExpireOverdueQuotationsScheduler } from './scheduler/expire-overdue-quo
     { provide: QuotationRepository, useClass: PrismaQuotationRepository },
     { provide: QuoteRequestRepository, useClass: PrismaQuoteRequestRepository },
     { provide: QuotationListReader, useClass: PrismaQuotationListReader },
+    { provide: RequestOffersReader, useClass: PrismaRequestOffersReader },
+    { provide: RequestHistoryReader, useClass: PrismaRequestHistoryReader },
     { provide: QuotationHeaderReader, useClass: PrismaQuotationHeaderReader },
     { provide: PartDirectory, useClass: CustomersPartDirectoryAdapter },
     { provide: CatalogDirectory, useClass: CatalogDirectoryAdapter },

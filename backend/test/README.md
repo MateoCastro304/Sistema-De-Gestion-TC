@@ -27,6 +27,7 @@ backend/test/
     ├── harness/    global-setup, global-teardown, container-registry, test-app
     ├── contract/   envelopes.ts → expectData / expectError / expectNoContent · errors.ts → expectErrorCode (status, `error`, `code` y `details` exactos) · <recurso>.ts → la forma exacta de un recurso (por ejemplo `quotation.ts`)
     ├── factories/  <entidad>.factory.ts → a<Entidad>Body() y create<Entidad>()
+    │               quotation-history.factory.ts → filas de historial de estados y cotizaciones con fechas propias (createRequestStatusChange, createQuoteStatusChange, createDatedQuote, setQuoteRequestStatus, clearStatusChanges), para probar la consulta de solicitudes
     └── fakes/      file-storage.fake.ts → FakeFileStorage, en lugar del almacenamiento de archivos · mutable-clock.fake.ts → MutableClock, un reloj al que se le cambia el día · failing-quoting-repositories.fake.ts → repositorios de `quoting` que fallan para los ids elegidos
 ```
 

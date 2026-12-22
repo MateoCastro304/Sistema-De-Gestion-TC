@@ -853,7 +853,7 @@ export function toQuotation(row: QuotationRow, withBreakdown: boolean): Quotatio
         factoryId: request.manager.factoryId,
         id: request.manager.id,
         firstName: request.manager.firstName,
-        lastName: request.manager.lastName,
+        lastName: request.manager.lastName ?? '',
       },
       factory: {
         id: request.factory.id,

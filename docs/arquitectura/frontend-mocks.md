@@ -273,8 +273,8 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   `GET /quotation-requests` responde la lista vacía (lo usan los tests E2E).
 - **Listado y detalle (HU-67):** el listado ordena por fecha de solicitud y después
   por número, los dos de mayor a menor, filtra por `assigneeId` y calcula
-  `expiredOffersWarning` (todas vencidas hace más de 5 días, con la fecha de
-  Córdoba). El detalle arma `history` con la solicitud y sus cotizaciones: la
+  `expiredOffersWarning` (todas vencidas, sin días de gracia: `EXPIRED`, o `QUOTED` con
+  el vencimiento anterior a la fecha de Córdoba, D-117). El detalle arma `history` con la solicitud y sus cotizaciones: la
   registra `createdByUserId` (Mónica Ríos en la semilla), el vencimiento lo hace el
   sistema y la adjudicación, quien registró la orden de compra.
 - **Semilla de HU-67:** COT-103 a COT-106, Pendientes, de Daniel Castro, sin

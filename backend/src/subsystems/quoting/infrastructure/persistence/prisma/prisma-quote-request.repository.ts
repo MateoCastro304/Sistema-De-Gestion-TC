@@ -63,14 +63,23 @@ export class PrismaQuoteRequestRepository extends QuoteRequestRepository {
    * mayúsculas ni acentos. El nombre del encargado y el de la fábrica son de
    * `customers` y no se leen desde acá: llegan resueltos en `matchingRequesters`.
    */
-  async list({ page, limit, search, matchingRequesters = [] }: ListQuoteRequestsQuery): Promise<QuoteRequestPage> {
-    const where = PrismaQuoteRequestRepository.matching(search, matchingRequesters);
+  async list({
+    page,
+    limit,
+    search,
+    assigneeId,
+    matchingRequesters = [],
+  }: ListQuoteRequestsQuery): Promise<QuoteRequestPage> {
+    // Un id que no entra en la columna no es de ningún usuario; consultarlo haría fallar la base.
+    if (assigneeId !== undefined && assigneeId > PrismaQuoteRequestRepository.MAX_ID) return { items: [], total: 0 };
+
+    const where = PrismaQuoteRequestRepository.matching(search, matchingRequesters, assigneeId);
     const client = this.clients.current();
 
     const [keys, counts] = await Promise.all([
       client.$queryRaw<{ id: number }[]>`
         SELECT r."id" FROM "quote_request" r ${where}
-        ORDER BY r."number" DESC
+        ORDER BY r."request_date" DESC, r."number" DESC
         LIMIT ${limit} OFFSET ${(page - 1) * limit}`,
       client.$queryRaw<{ total: bigint }[]>`SELECT count(*) AS total FROM "quote_request" r ${where}`,
     ]);
@@ -79,7 +88,7 @@ export class PrismaQuoteRequestRepository extends QuoteRequestRepository {
       ? await client.quoteRequest.findMany({
           where: { id: { in: keys.map((key) => key.id) } },
           include: { status: true },
-          orderBy: { number: 'desc' },
+          orderBy: [{ requestDate: 'desc' }, { number: 'desc' }],
         })
       : [];
 
@@ -157,23 +166,30 @@ export class PrismaQuoteRequestRepository extends QuoteRequestRepository {
     return status.id;
   }
 
-  private static matching(search: string | undefined, requesters: RequesterKey[]): Prisma.Sql {
-    const text = TextKey.create(search ?? '').getValue();
-    if (!text) return Prisma.empty;
+  private static matching(search: string | undefined, requesters: RequesterKey[], assigneeId?: number): Prisma.Sql {
+    const conditions: Prisma.Sql[] = [];
 
-    // `%`, `_` y `\` se buscan como texto, no como comodines.
-    const pattern = `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
-    return Prisma.sql`WHERE (
-      'cot-' || r."number" LIKE ${pattern}
-      OR lower(immutable_unaccent(coalesce(r."customer_reference", ''))) LIKE ${pattern}
-      OR r."description_key" LIKE ${pattern}
-      OR (r."manager_factory_id", r."manager_customer_id") IN (
-        SELECT * FROM unnest(
-          ${requesters.map((key) => key.factoryId)}::int[],
-          ${requesters.map((key) => key.managerId)}::int[]
+    const text = TextKey.create(search ?? '').getValue();
+    if (text) {
+      // `%`, `_` y `\` se buscan como texto, no como comodines.
+      const pattern = `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+      conditions.push(Prisma.sql`(
+        'cot-' || r."number" LIKE ${pattern}
+        OR lower(immutable_unaccent(coalesce(r."customer_reference", ''))) LIKE ${pattern}
+        OR r."description_key" LIKE ${pattern}
+        OR (r."manager_factory_id", r."manager_customer_id") IN (
+          SELECT * FROM unnest(
+            ${requesters.map((key) => key.factoryId)}::int[],
+            ${requesters.map((key) => key.managerId)}::int[]
+          )
         )
-      )
-    )`;
+      )`);
+    }
+    if (assigneeId !== undefined) {
+      conditions.push(Prisma.sql`r."assigned_user_id" = ${assigneeId}`);
+    }
+
+    return conditions.length > 0 ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}` : Prisma.empty;
   }
 
   private static isNumberTaken(error: unknown): boolean {

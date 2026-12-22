@@ -1,7 +1,7 @@
 import type { BadgeVariant } from '@/shared/components/ui'
 import { formatDateTime } from '@/shared/lib/dates'
 import { formatArs, formatUsd } from '@/shared/lib/money'
-import type { PersonName, QuotationRequest, RequestHistoryEntry, RequestQuotationSummary } from '../types/request'
+import type { QuotationRequest, RequestHistoryEntry, RequestQuotationSummary } from '../types/request'
 import { REQUEST_STATUS_LABEL, type QuotationRequestStatus } from '../types/quotation-request'
 import { formatDay, todayInCordoba } from './dates'
 
@@ -20,8 +20,9 @@ export const QUOTATION_STATUS: Record<RequestQuotationSummary['status'], { label
   PARTIALLY_AWARDED: { label: 'Adjudicado parcial', variant: 'verde' },
 }
 
-export function personFullName(person: Pick<PersonName, 'firstName' | 'lastName'>): string {
-  return `${person.firstName} ${person.lastName}`.trim()
+/** "Nombre Apellido"; sin apellido (`null`), solo el nombre. */
+export function personFullName(person: { firstName: string; lastName: string | null }): string {
+  return `${person.firstName} ${person.lastName ?? ''}`.trim()
 }
 
 const TITLE_DESCRIPTION_LENGTH = 60
@@ -96,10 +97,21 @@ export function requestNotice(request: QuotationRequest, canQuote: boolean): str
   if (request.status === 'CONCLUDED') {
     return 'Solicitud concretada: todas sus cotizaciones están en un estado final y al menos una fue adjudicada. No admite nuevas cotizaciones.'
   }
+  if (request.status === 'DISMISSED') {
+    // Sin el registro de la desestimación no se inventa fecha, usuario ni motivo.
+    return 'Solicitud desestimada. No admite nuevas cotizaciones: un nuevo pedido del cliente se registra como una nueva solicitud.'
+  }
   if (canQuote && request.expiredOffersWarning) {
-    return `Todas las cotizaciones de esta solicitud vencieron hace ${daysSinceLastExpiry(request)} días. Decidí si creás una nueva cotización o si la desestimás.`
+    return `Todas las cotizaciones de esta solicitud ${expiredSince(daysSinceLastExpiry(request))}. Decidí si creás una nueva cotización o si la desestimás.`
   }
   return null
+}
+
+/** "vencieron hace 1 día", "vencieron hace 3 días"; "vencieron hoy" o "están vencidas" si no hay días que contar. */
+function expiredSince(days: number | null): string {
+  if (days === null) return 'están vencidas'
+  if (days <= 0) return 'vencieron hoy'
+  return days === 1 ? 'vencieron hace 1 día' : `vencieron hace ${days} días`
 }
 
 export interface HistoryLine {

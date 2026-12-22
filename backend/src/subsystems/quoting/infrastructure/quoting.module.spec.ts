@@ -8,12 +8,16 @@ import { TransactionManagerPort } from '../../../shared/transaction/transaction-
 import { AssigneeDirectory } from '../core/domain/ports/assignee-directory.port';
 import { QuoteRequestRepository } from '../core/domain/ports/quote-request.repository';
 import { RequestDocuments } from '../core/domain/ports/request-documents.port';
+import { RequestHistoryReader } from '../core/domain/ports/request-history-reader.port';
+import { RequestOffersReader } from '../core/domain/ports/request-offers-reader.port';
 import { RequesterDirectory } from '../core/domain/ports/requester-directory.port';
 import { CustomersRequesterDirectoryAdapter } from './acl/customers-requester-directory.adapter';
 import { FilesRequestDocumentsAdapter } from './acl/files-request-documents.adapter';
 import { IdentityAssigneeDirectoryAdapter } from './acl/identity-assignee-directory.adapter';
 import { QuotationRequestsController } from './http/controllers/quotation-requests.controller';
 import { PrismaQuoteRequestRepository } from './persistence/prisma/prisma-quote-request.repository';
+import { PrismaRequestHistoryReader } from './persistence/prisma/prisma-request-history.reader';
+import { PrismaRequestOffersReader } from './persistence/prisma/prisma-request-offers.reader';
 import { QuotingModule } from './quoting.module';
 
 /** En lugar de `PrismaModule`: componer el módulo no necesita una base. */
@@ -43,6 +47,8 @@ describe('QuotingModule', () => {
     expect(module.get(RequesterDirectory)).toBeInstanceOf(CustomersRequesterDirectoryAdapter);
     expect(module.get(AssigneeDirectory)).toBeInstanceOf(IdentityAssigneeDirectoryAdapter);
     expect(module.get(RequestDocuments)).toBeInstanceOf(FilesRequestDocumentsAdapter);
+    expect(module.get(RequestOffersReader)).toBeInstanceOf(PrismaRequestOffersReader);
+    expect(module.get(RequestHistoryReader)).toBeInstanceOf(PrismaRequestHistoryReader);
     await module.close();
   });
 
