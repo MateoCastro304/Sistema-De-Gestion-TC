@@ -356,7 +356,8 @@ Clase de vista previa de un archivo. Sale de su extensión ([3.15](#315-archivos
 | `OTHER`   | Otro   | `xlsx` (Sprint 4)                                    | Ninguno: se descarga |
 
 Un archivo `OTHER` no se procesa: al confirmarse la subida queda directamente en
-`NO_PREVIEW` y solo se descarga.
+`NO_PREVIEW` y solo se descarga. Un `.sldprt` tampoco tiene conversor (ADR-017) y
+termina en el mismo estado.
 
 ### `PreviewStatus`
 
@@ -6422,25 +6423,30 @@ Así, los planos de una pieza a lo largo del tiempo son los archivos con su
 Al confirmar la subida, el backend encola una tarea. Un proceso aparte (worker)
 genera dos **derivados** por archivo y los guarda junto al original:
 
-| Original                     | `category` | Miniatura (`thumbnailUrl`)          | Vista web (`GET …/preview`) | `previewFormat` |
-| ---------------------------- | ---------- | ----------------------------------- | --------------------------- | --------------- |
-| PDF                          | `TWO_D`    | PNG de la primera página            | El mismo PDF                | `PDF`           |
-| DWG, DXF                     | `TWO_D`    | PNG                                 | PDF generado del dibujo     | `PDF`           |
-| STEP, STP, IGES, IGS, SLDPRT | `THREE_D`  | PNG renderizado en vista isométrica | GLB comprimido con Draco    | `GLB`           |
-| STL, OBJ                     | `THREE_D`  | PNG renderizado                     | GLB                         | `GLB`           |
-| JPG, JPEG, PNG               | `IMAGE`    | PNG reducido                        | La misma imagen             | `IMAGE`         |
-| XLSX (Sprint 4)              | `OTHER`    | No tiene                            | No tiene                    | -               |
+| Original             | `category` | Miniatura (`thumbnailUrl`)            | Vista web (`GET …/preview`) | `previewFormat` |
+| -------------------- | ---------- | ------------------------------------- | --------------------------- | --------------- |
+| PDF                  | `TWO_D`    | PNG de la primera página              | El mismo PDF                | `PDF`           |
+| DWG, DXF             | `TWO_D`    | PNG                                   | PDF generado del dibujo     | `PDF`           |
+| STEP, STP, IGES, IGS | `THREE_D`  | PNG renderizado en vista isométrica ¹ | GLB comprimido con Draco    | `GLB`           |
+| STL, OBJ             | `THREE_D`  | PNG renderizado ¹                     | GLB                         | `GLB`           |
+| SLDPRT               | `THREE_D`  | No tiene                              | No tiene                    | -               |
+| JPG, JPEG, PNG       | `IMAGE`    | PNG reducido                          | La misma imagen             | `IMAGE`         |
+| XLSX (Sprint 4)      | `OTHER`    | No tiene                              | No tiene                    | -               |
+
+¹ Hasta 10 MB (10.485.760 bytes) inclusive se dibuja del modelo; por encima es una
+miniatura genérica, la misma para todos (D-129).
 
 - Mientras procesa, el archivo está en `PROCESSING`. Al terminar pasa a `READY`.
 - Si la conversión falla, pasa a `NO_PREVIEW` y el backend registra el error en
   su log. **El original se sigue pudiendo descargar.**
+- Un archivo que no entra en los límites de tiempo o memoria de la conversión
+  también queda en `NO_PREVIEW`, aunque esté dentro del tamaño máximo (D-129).
 - Los derivados **no se regeneran**.
 - Para los modelos 3D, el backend **puede** generar además un **PDF imprimible**
   con las vistas estándar (frente, lateral e isométrica). Es opcional: si existe,
   `hasPrintable` es `true` (D-85).
-- La herramienta de cola y los conversores son decisiones de implementación que
-  requieren un ADR antes de implementarse (P-09). El contrato fija solo los
-  estados y los formatos de salida.
+- La cola y los conversores son decisiones de implementación (ADR-017 y
+  ADR-026). El contrato fija solo los estados y los formatos de salida.
 
 #### El recurso archivo
 
@@ -8473,6 +8479,7 @@ Sprint 4; se conservan tal cual. Cuando una decisión reemplaza a una anterior, 
 | D-126 | Un borrador eliminado (a mano o al desestimar) se lleva su historial, también del historial de la solicitud. La solicitud conserva sus propios cambios de estado y la desestimación, los números en `deletedQuotationCodes` | Definido por el equipo (15/12/2026), en la revisión del contrato. Sigue a C3 de `06-maquinas-de-estado.md` (el borrador "deja de existir"). RN49 dice que el historial no se modifica (inconsistencia registrada, DOC-51) |
 | D-127 | `dismissal` no trae `deletedQuotationCodes`: no se guarda qué borradores se eliminaron al desestimar. Modifica D-103 y D-126 | Definido por el equipo (17/12/2026): obligaba a sumar tablas a la base para un dato que no hace falta. El prototipo V4.0 lo muestra en la entrada "Desestimada" del historial (ver 8.3) |
 | D-128 | El informe de una cotización queda guardado como un archivo de tipo `QUOTE_DOCUMENT`, asociado a la cotización, con extensión `pdf` y uno por cada informe generado. No se sube ni se pide por `POST …/documents`: lo genera el backend. Lo ven `ERP` y `EC` por `/files`; el `JT` y los demás roles reciben `404 FILE_NOT_FOUND`. `POST /quotations/{quotationId}/report` sigue devolviendo la URL firmada del PDF. Suma un valor a `DocumentType` y concreta D-108 | Decidido por el desarrollador (18/12/2026): el esquema ya lo prevé (la tabla `quote_document` enlaza a `file`) y el contrato no lo nombraba. Para el Jefe de Taller no hay nada comercial |
+| D-129 | Las vistas previas son decorativas. Un modelo 3D de más de 10 MB (10.485.760 bytes) lleva una miniatura genérica, y un archivo que no entra en los límites de la conversión queda en `NO_PREVIEW` | Definido por el equipo (23/12/2026): la conversión no puede llevarse la mitad de los recursos de la instancia (ADR-026) |
 
 ### 8.2 Puntos abiertos
 
@@ -8486,8 +8493,8 @@ Sprint 4; se conservan tal cual. Cuando una decisión reemplaza a una anterior, 
 | P-06 | Validar las longitudes y los máximos propuestos en D-77 y los plazos de D-84 y D-87                                                                                                                                                                                                          | Validaciones de todo el Sprint 3                        |
 | P-07 | Las fábricas que ya existen no tienen código: hay que asignárselo al migrar, porque es obligatorio y no se modifica                                                                                                                                                                          | Migración del esquema                                   |
 | P-08 | La matriz de permisos da al `JT` el alta de proveedores (CU-33); lo implementado solo la permite a `AT` y `EC`                                                                                                                                                                               | `POST /suppliers`                                       |
-| P-09 | La cola de tareas y el worker son **infraestructura nueva** y requieren un ADR antes de implementarse (CLAUDE.md), igual que la elección de los conversores (ODA File Converter o LibreDWG para DWG; OpenCascade, CadQuery o FreeCAD para STEP e IGES; gltf-transform con Draco para el GLB) | Procesamiento de archivos ([3.15](#315-archivos-files)) |
-| P-10 | SLDPRT es un formato propietario de SolidWorks: hay que confirmar con qué herramienta se convierte. Sin conversor, esos archivos quedan en `NO_PREVIEW` y solo se descargan                                                                                                                  | Vistas previas 3D                                       |
+| P-09 | **Resuelto:** la cola y el conversor están en ADR-017, y las herramientas de cada formato en ADR-026 (Propuesta)                                                                                                                                                                             | Procesamiento de archivos ([3.15](#315-archivos-files)) |
+| P-10 | **Resuelto:** SLDPRT no tiene conversor (ADR-017). Esos archivos quedan en `NO_PREVIEW` y solo se descargan                                                                                                                                                                                  | Vistas previas 3D                                       |
 | P-11 | Forma del desvío de costo en el historial de la pieza: importe (RN40) o porcentaje (prototipo) | `GET …/parts/history` (`costDeviation`), CU-30 |
 | P-12 | Cómo se programan los controles diarios (un planificador dentro del backend o uno externo): es infraestructura nueva y requiere un ADR antes de implementarse | [Procesos programados](#procesos-programados) |
 | P-13 | Historial de las solicitudes y cotizaciones anteriores al Sprint 4: qué se reconstruye al migrar (por ejemplo, el alta con `createdAt` y la emisión con `quotedAt`) | `history`, migración del esquema |

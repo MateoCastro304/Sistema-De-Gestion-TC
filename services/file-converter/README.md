@@ -258,6 +258,9 @@ pie showData
     "Margen" : 77
 ```
 
+`/tmp` es un `tmpfs` sin tamaño máximo: el original y los archivos intermedios también ocupan memoria del
+contenedor y el límite por trabajo no los cuenta, así que el margen real es menor.
+
 Cuánto pide cada etapa, en MB:
 
 | Archivo | Lectura | Compresión | Dibujo |

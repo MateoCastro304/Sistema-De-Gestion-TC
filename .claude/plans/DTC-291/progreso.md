@@ -1,6 +1,6 @@
 # Progreso — DTC-291 Servicio conversor de archivos (task técnica, backend)
 
-Estado: esperando-aprobacion (paso 12)
+Estado: cerrada
 Plan aprobado: sí (22/12/2026)
 Rama: feature/back-preview
 HU: `docs/dominio/historias-de-usuario/sprint4/task-servicio-conversor-de-archivos.md` (Jira: DTC-291, subtarea de DTC-245; no es una HU)
@@ -32,8 +32,9 @@ La task es un servicio Python en `services/file-converter/`: los pasos son por c
 | 9 | CI: tests e imagen del conversor | `.github/workflows/ci.yaml` | los mismos comandos en local | ✅ | 23/12/2026 |
 | 10 | Punta a punta | — | un archivo por formato contra el backend | ✅ | 23/12/2026 |
 | 11 | Documentación descriptiva y registro de inconsistencias | `services/file-converter/README.md`, `docs/arquitectura/{backend,almacenamiento}.md`, `docs/seguimiento/inconsistencias-documentales.md`, `infrastructure/docker/README.md` | relectura contra el código | ✅ | 23/12/2026 |
-| 12 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ⏳ | |
-| 13 | Cierre | `.claude/plans/DTC-291/**` | — | ⏳ | |
+| 12 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ✅ | 23/12/2026 |
+| 12b | Correcciones de la revisión (punto 9) y nueva revisión | `docs/SETUP.md`, `README.md`, `services/file-converter/README.md` | veredicto del revisor-hu | ✅ | 23/12/2026 |
+| 13 | Cierre | `.claude/plans/DTC-291/**` | — | ✅ | 23/12/2026 |
 
 Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
@@ -57,15 +58,22 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 - 23/12/2026 — Memoria: «No podemos consumir la mitad de los recursos en una funcionalidad no escencial». «Para archivos 3D de más de 10MB no generamos previsualizacion pero si realizamos la conversion para que se pueda mostrar» y «Voy con 768 MB, aplicá las etapas separadas». Como el backend exige miniatura para dejar el archivo listo, los de más de 10 MB suben una miniatura genérica. Contenedor de 768 MB y unos 650 MB por trabajo (reemplaza los 1536 MB del paso 6 y el 1 GB de ADR-017).
 
+- 23/12/2026 — Reserva de memoria del conversor en producción: 256 MB (confirmada por el desarrollador).
+
+- 23/12/2026 — Duda 5 de `escenarios.md`, al aprobar el cierre: en un 3D de hasta 10 MB, si dibujar la miniatura se pasa de tiempo o memoria, se sigue respondiendo `5xx` y el backend reintenta.
+
 ## Pendientes
 
-- Sin decidir (duda 5 de `escenarios.md`): en un 3D de hasta 10 MB, si dibujar la miniatura se pasa de tiempo o memoria, hoy responde `5xx` y se pierde el GLB (Dec. 2); la Dec. 1 lo dejaría en `200` con `thumbnail: false`.
-- Con quien decide: textos propuestos para la task, ADR-010, ADR-017 y ADR-026 en DOC-59 a DOC-65; DevOps tiene que revisar la instancia (DOC-60) y la salida de red (DOC-62).
+- La task, DTC-245, el contrato, ADR-010, ADR-017, ADR-026 y Jira quedaron actualizados (23/12/2026). DevOps tiene que confirmar la instancia (DOC-60) y poner el filtro de salida de red (DOC-62).
 - Sin probar: un DWG real de AutoCAD 2010 o posterior (el único de las muestras es relleno).
-- El archivo de la task tiene un cambio sin commitear (id de Jira DTC-290 → DTC-291 y formato).
+- Sin probar: la imagen en arm64; la instancia planificada es `t4g.small`.
 
 ## Bitácora
 
+- 23/12/2026 — Cierre: 47 escenarios ubicados en `tests.md`; 155 unitarios y 70 de integración del conversor en verde (paso 11, sin cambios de código después); verificación completa del backend en verde en el paso 8, sin cambios en `backend/` después. Sin migraciones.
+- 23/12/2026 — Origen de `tests/fixtures/drawing.dwg`: lo copió el desarrollador el 22/12/2026, ante el pedido de un DWG chico y sin datos de clientes.
+- 23/12/2026 — Paso 12b hecho: segunda vuelta del revisor-hu, «lista para cerrar».
+- 23/12/2026 — Paso 12: revisor-hu responde «requiere cambios», punto 9 (`docs/SETUP.md` viejo; la reserva de 256 MB de DOC-60 no está en las decisiones). Detalle y observaciones en `revision.md`.
 - 23/12/2026 — Paso 11 hecho: `services/file-converter/README.md` (con los diagramas de arquitectura, procesos, Strategy y memoria que pidió el desarrollador), `docs/arquitectura/{backend,almacenamiento}.md`, `infrastructure/docker/README.md` y DOC-59 a DOC-65. Los seis diagramas renderizan; el comando de tests del README pasa (225).
 
 - 23/12/2026 — Paso 10 hecho (datos cargados por el desarrollador). Contra el backend, solicitud de prueba COT-6: los 12 formatos quedaron `READY` con su vista (PDF, GLB o IMAGE) y miniatura; `grande.obj` (38 MB) con la genérica; `roto.step`, `sldprt` y un DWG falso R2010 en `NO_PREVIEW`; un DXF de 50.000 líneas falló por memoria (`500`), se reintentó y el conversor siguió sano. Desde la máquina, dos pedidos al backend (un confirmar y un GET) y una vez más en la medición quedaron sin respuesta 30 s; desde dentro del contenedor, 216 pedidos sin demoras, incluso durante una conversión pesada: apunta al reenvío de puertos de Docker Desktop (no probado).

@@ -17,7 +17,7 @@ Tarea técnica que construye el servicio que genera las vistas previas de los ar
 
 ## Alcance
 
-Las fases 0 a 3 de ADR-017. El resultado es un servicio que convierte todos los formatos admitidos, salvo SLDPRT.
+Las fases 0 a 3 de ADR-017. El resultado es un servicio que convierte todos los formatos admitidos, salvo SLDPRT y XLSX.
 
 | Fase                        | Contenido                                                                                                                                                                                                          |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -45,29 +45,36 @@ El adaptador del backend ya lo cumple: este servicio tiene que respetarlo tal cu
 
 **Errores** (el backend los distingue por el código):
 
-| Código | Significado                                                                                                | Qué hace el backend                                                   |
-| ------ | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `422`  | Falla **definitiva**: formato sin conversión o archivo dañado. Cuerpo `{ "message": "..." }` con el motivo | Pasa el archivo a "sin vista previa" y guarda el motivo; no reintenta |
-| `503`  | Ocupado: ya hay un trabajo en curso                                                                        | Reintenta (1, 5 y 15 minutos)                                         |
-| `5xx`  | Falla de infraestructura                                                                                   | Reintenta (1, 5 y 15 minutos)                                         |
+| Código | Significado                                                                                                     | Qué hace el backend                                                   |
+| ------ | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `400`  | Pedido mal formado: falta un campo, un tipo es inválido o una URL es de un host que no es el del almacenamiento | Reintenta (1, 5 y 15 minutos)                                         |
+| `422`  | Falla **definitiva**: formato sin conversión o archivo dañado. Cuerpo `{ "message": "..." }` con el motivo      | Pasa el archivo a "sin vista previa" y guarda el motivo; no reintenta |
+| `503`  | Ocupado: ya hay un trabajo en curso                                                                             | Reintenta (1, 5 y 15 minutos)                                         |
+| `5xx`  | Falla de infraestructura                                                                                        | Reintenta (1, 5 y 15 minutos)                                         |
 
 ## Formatos
 
-| Original             | Miniatura                          | Vista para la web                 | `previewFormat` |
-| -------------------- | ---------------------------------- | --------------------------------- | --------------- |
-| PDF                  | PNG de la primera página           | El mismo PDF                      | `PDF`           |
-| DWG, DXF             | PNG                                | PDF generado del dibujo, a escala | `PDF`           |
-| STEP, STP, IGES, IGS | PNG renderizado (vista isométrica) | GLB comprimido con Draco          | `GLB`           |
-| STL, OBJ             | PNG renderizado                    | GLB                               | `GLB`           |
-| JPG, JPEG, PNG       | PNG reducido                       | La misma imagen                   | `IMAGE`         |
+| Original             | Miniatura                                                        | Vista para la web                 | `previewFormat` |
+| -------------------- | ---------------------------------------------------------------- | --------------------------------- | --------------- |
+| PDF                  | PNG de la primera página                                         | El mismo PDF                      | `PDF`           |
+| DWG, DXF             | PNG                                                              | PDF generado del dibujo, a escala | `PDF`           |
+| STEP, STP, IGES, IGS | PNG renderizado (vista isométrica); genérica por encima de 10 MB | GLB comprimido con Draco          | `GLB`           |
+| STL, OBJ             | PNG renderizado; genérica por encima de 10 MB                    | GLB                               | `GLB`           |
+| JPG, JPEG, PNG       | PNG reducido                                                     | La misma imagen                   | `IMAGE`         |
 
-SLDPRT no tiene conversor (ADR-017): el backend ni lo llama. Si el servicio recibe un SLDPRT, responde `422`.
+SLDPRT y XLSX no tienen conversor: el backend no los manda. Si el servicio recibe uno, responde `422`.
+
+- **Miniatura de un modelo 3D:** hasta 10 MB (10.485.760 bytes) inclusive se dibuja del modelo. Por encima, el modelo se convierte igual y lleva una miniatura genérica, la misma para todos, con `thumbnail: true`.
+- **Tamaño de la miniatura:** PNG de hasta 480 px en el lado mayor; una imagen más chica no se agranda.
+- **PDF de un DWG o DXF:** usa la hoja definida en el dibujo; si no tiene, la menor hoja A donde entre 1:1, o una escala normalizada si supera A0. Un dibujo sin unidades se toma en milímetros.
+- **`Content-Type` de los `PUT`:** `image/png` la miniatura; la vista, `application/pdf`, `model/gltf-binary`, `image/png` o `image/jpeg`.
 
 ## Requisitos no funcionales
 
 - Cada trabajo corre en un **subproceso con límites de tiempo y de memoria**: si el parser nativo se cae o se pasa de los límites, el servicio sigue vivo y responde el error del trabajo.
 - Una **carpeta temporal por trabajo**, borrada siempre al terminar, con éxito o con error.
-- El contenedor corre **sin root**, con el sistema de archivos de solo lectura salvo la carpeta temporal, **sin puertos publicados** y con salida de red solo hacia S3.
+- El contenedor corre **sin root**, con el sistema de archivos de solo lectura salvo la carpeta temporal, **sin puertos publicados** y en una red propia. El servicio solo usa URL del host del almacenamiento; el filtro de salida de red de la instancia queda a cargo de DevOps.
+- Las vistas previas son decorativas y no pueden llevarse la mitad de la instancia: un archivo que no entra en el límite de memoria o de tiempo queda sin vista previa, aunque esté dentro de los 50 MB admitidos (entre los medidos, un STEP de 52 MB, un IGES de 50 MB y un DXF de 50.000 líneas).
 - El servicio **no recibe credenciales de S3**: todo el acceso es por las URL firmadas del pedido.
 - Reintentar un archivo **sobrescribe** los mismos derivados: el servicio escribe siempre en las URL que recibe y no guarda estado entre pedidos.
 - Los logs van por salida estándar (CloudWatch los recoge como los de los demás contenedores) y registran el `fileId`, la extensión, el resultado y el tiempo.
@@ -94,14 +101,16 @@ SLDPRT no tiene conversor (ADR-017): el backend ni lo llama. Si el servicio reci
 - Dado un archivo STEP, STP, IGES o IGS,
 - Cuando el backend lo manda a convertir,
 - Entonces el servicio escribe un GLB comprimido con Draco y una miniatura PNG renderizada en vista isométrica,
-    - Y responde `200` con `previewFormat: "GLB"`.
+    - Y responde `200` con `previewFormat: "GLB"`,
+    - Y si el archivo pesa más de 10 MB, la miniatura es la genérica.
 
 **Escenario 4: Convertir una malla**
 
 - Dado un archivo STL u OBJ,
 - Cuando el backend lo manda a convertir,
 - Entonces el servicio escribe un GLB y una miniatura PNG renderizada,
-    - Y responde `200` con `previewFormat: "GLB"`.
+    - Y responde `200` con `previewFormat: "GLB"`,
+    - Y si el archivo pesa más de 10 MB, la miniatura es la genérica.
 
 **Escenario 5: Convertir una imagen**
 
@@ -116,6 +125,7 @@ SLDPRT no tiene conversor (ADR-017): el backend ni lo llama. Si el servicio reci
 - Cuando el backend lo manda a convertir,
 - Entonces el servicio escribe el GLB y responde `200` con `thumbnail: false`,
     - Y el backend lo deja en "sin vista previa" (no hay miniatura que mostrar).
+    - Si, en cambio, dibujar la miniatura se pasa de tiempo o de memoria, el servicio responde `5xx` y el backend reintenta.
 
 **Escenario 7: Archivo dañado**
 
@@ -126,7 +136,7 @@ SLDPRT no tiene conversor (ADR-017): el backend ni lo llama. Si el servicio reci
 
 **Escenario 8: Formato sin conversor**
 
-- Dado un archivo `.sldprt` o una extensión que no es de ninguno de los pipelines,
+- Dado un archivo `.sldprt`, `.xlsx` o una extensión que no es de ninguno de los pipelines,
 - Cuando el backend lo manda a convertir,
 - Entonces el servicio responde `422`.
 
@@ -141,7 +151,7 @@ SLDPRT no tiene conversor (ADR-017): el backend ni lo llama. Si el servicio reci
 
 - Dado un archivo que hace que el parser nativo falle, se cuelgue o supere el tiempo o la memoria del trabajo,
 - Cuando el backend lo manda a convertir,
-- Entonces el subproceso termina, el servicio responde el error del trabajo (`422` si es del archivo, `5xx` si es de la infraestructura),
+- Entonces el subproceso termina, el servicio responde el error del trabajo (`422` si el parser da error o se cae; `5xx` si se pasa de tiempo o de memoria, o falla la herramienta o el almacenamiento),
     - Y el servicio sigue atendiendo el pedido siguiente,
     - Y la carpeta temporal del trabajo se borra.
 
@@ -176,20 +186,20 @@ SLDPRT no tiene conversor (ADR-017): el backend ni lo llama. Si el servicio reci
 
 - Dado el conjunto de tests del servicio,
 - Cuando corre en CI,
-- Entonces cubre un archivo real por cada formato admitido (salvo SLDPRT), más un archivo dañado y uno de extensión sin conversor,
+- Entonces cubre un archivo real por cada formato admitido (salvo SLDPRT y XLSX), más un archivo dañado y uno de extensión sin conversor, todos chicos y sin datos de clientes,
     - Y la imagen del servicio se construye en el mismo job.
 
 ## Cambios de infraestructura (DevOps)
 
-- Servicio `file-converter` en `infrastructure/docker/docker-compose.yaml`, con `build`, `init: true`, `restart: unless-stopped`, healthcheck sobre `GET /health` y la red `torneria-network`. Sin puertos publicados.
-- Producción: límite propuesto de **1 CPU y 1 GB** (reserva 512 MB). La instancia actual no figura en la documentación: el valor definitivo sale del spike. Propuesta: instancia de al menos 4 GB.
+- Servicio `file-converter` en `infrastructure/docker/docker-compose.yaml`, con `build`, `init: true`, `restart: unless-stopped`, healthcheck sobre `GET /health` y una red propia (`converter-network`), compartida con el backend (y con SeaweedFS en desarrollo). Sin puertos publicados.
+- Producción: límite de **1 CPU y 768 MB** (reserva 256 MB), con unos 650 MB por trabajo ([ADR-026](../../../decisiones/026-herramientas-del-conversor.md)). Con este servicio, los límites de producción suman 2048 MB: DevOps tiene que confirmar la instancia.
 - Variables del backend: `FILE_CONVERTER_URL` y `FILE_CONVERTER_TIMEOUT_MS` (ya existen en `backend/.env.example`); hay que pasarlas por Compose. Variables del conversor: tiempo máximo y límite de memoria por trabajo.
-- El conversor firma contra el endpoint **interno** de S3 (`S3_ENDPOINT`): está en la red de Docker y no ve el público.
+- El backend firma las URL del conversor contra el endpoint **interno** de S3 (`S3_ENDPOINT`): el conversor está en la red de Docker y no ve el público.
 - Monitoreo: cantidad de archivos en `PROCESSING`, antigüedad del más viejo, tasa de "sin vista previa" y memoria del conversor.
 
 ## Pendientes
 
-- **Spike (fase 0):** define la herramienta de DWG (LibreDWG como proceso aparte u ODA File Converter, cuya licencia limita la redistribución), el tiempo y la memoria de un STEP de 50 MB y la miniatura 3D sin pantalla (OSMesa o EGL). Si la miniatura 3D sin pantalla no funciona, el plan B de ADR-017 es dejar el modelo en "sin vista previa" con el visor 3D funcionando igual.
+- **Spike (fase 0):** hecho. Las herramientas y los límites están en [ADR-026](../../../decisiones/026-herramientas-del-conversor.md).
 - **Tiempos:** los del servicio (máximo por trabajo) tienen que ser menores que el timeout del backend (`FILE_CONVERTER_TIMEOUT_MS`, hoy 2 minutos por defecto) y que el bloqueo de 10 minutos de la cola.
 - **Herramientas del repo:** forma de verificar el servicio en `scripts/verificar.mjs`, una regla de código Python en `.claude/rules/` y la actualización de `docs/arquitectura/`; cada una se pide por separado.
 

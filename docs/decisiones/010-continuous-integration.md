@@ -37,10 +37,11 @@ El job del contrato verifica que la especificación OpenAPI esté **bien formada
 
 ### Nivel 2 — Verificaciones de acceso: solo en PR a `main`
 
-| Job                   | Qué verifica                                                                                           |
-| --------------------- | ------------------------------------------------------------------------------------------------------ |
-| `backend-integration` | `npm run test:int`: HTTP → caso de uso → Prisma → PostgreSQL real, contra el contrato OpenAPI           |
+| Job                   | Qué verifica                                                                                                     |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `backend-integration` | `npm run test:int`: HTTP → caso de uso → Prisma → PostgreSQL real, contra el contrato OpenAPI                    |
 | Docker build          | Que las imágenes de producción se construyan desde sus Dockerfiles (detecta Dockerfiles o `.dockerignore` rotos) |
+| `file-converter`      | Lint, formato y tests del conversor dentro de su imagen, y construcción de la imagen de producción               |
 
 `backend-integration` declara `needs: backend`: solo se ejecuta si pasó el job rápido del backend. No tiene sentido gastar minutos en la suite de integración cuando el código no pasa el lint o no compila. Cuando `backend` falla, este job aparece como **skipped** (omitido), no como aprobado.
 
@@ -101,13 +102,14 @@ El job del contrato verifica que la especificación OpenAPI esté **bien formada
 
 ## Estado de implementación
 
-| Elemento                                                    | Estado      |
-| ----------------------------------------------------------- | ----------- |
-| Job `frontend` (Nivel 1)                                    | Implementado |
-| Job `backend` (Nivel 1)                                     | Implementado |
-| Job `openapi-contract` (Nivel 1)                            | Implementado |
-| Job `backend-integration` en PR a `main` (Nivel 2)          | Implementado |
-| Job `docker-build` en PR a `main` (Nivel 2)                 | Implementado |
+| Elemento                                                      | Estado                                                                                                             |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Job `frontend` (Nivel 1)                                      | Implementado                                                                                                       |
+| Job `backend` (Nivel 1)                                       | Implementado                                                                                                       |
+| Job `openapi-contract` (Nivel 1)                              | Implementado                                                                                                       |
+| Job `backend-integration` en PR a `main` (Nivel 2)            | Implementado                                                                                                       |
+| Job `docker-build` en PR a `main` (Nivel 2)                   | Implementado                                                                                                       |
+| Job `file-converter` en PR a `main` (Nivel 2)                 | Implementado                                                                                                       |
 | Protección de `main` que exige pasar las verificaciones de CI | En curso (protección habilitada; las verificaciones obligatorias se seleccionarán después de su primera ejecución) |
 
 ## Evolución futura

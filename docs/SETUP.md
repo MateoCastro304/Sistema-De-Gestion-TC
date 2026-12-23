@@ -162,7 +162,7 @@ El entorno de desarrollo está compuesto por tres servicios principales:
 - **Frontend** — Aplicación React/Vite.
 - **PostgreSQL** — Base de datos de desarrollo.
 
-> Además hay un contenedor `migrate` (aplica las migraciones, carga el seed mínimo y regenera el cliente de Prisma antes de que arranque el backend), Nginx, SeaweedFS (S3 local) con su backup y dos herramientas opcionales, Adminer y Swagger UI (`openapi-docs`): ver [Verificar la documentación OpenAPI](#verificar-la-documentación-openapi).
+> Además hay un contenedor `migrate` (aplica las migraciones, carga el seed mínimo y regenera el cliente de Prisma antes de que arranque el backend), Nginx, SeaweedFS (S3 local) con su backup, el [conversor de vistas previas](../services/file-converter/README.md) y dos herramientas opcionales, Adminer y Swagger UI (`openapi-docs`): ver [Verificar la documentación OpenAPI](#verificar-la-documentación-openapi).
 
 Con el `Makefile` de la raíz del repositorio, todo el flujo de desarrollo se maneja mediante comandos breves.
 
@@ -173,7 +173,7 @@ No hace falta levantar todo siempre. Elegí el comando según lo que estés haci
 | Trabajando en el frontend **con mocks** | `make frontend-up` | Solo el frontend (sin backend ni base de datos) |
 | Trabajando en el frontend contra la API real, o en todo | `make dev-up` | Todo menos Adminer y Swagger |
 | Trabajando en el backend | `make backend-up` | PostgreSQL + migrate + backend (espera a que esté sano) |
-| En el backend, subiendo archivos | `make backend-up` y `make storage-up` | Suma SeaweedFS (S3 local). Cómo usarlo y mirar los buckets: [guía de almacenamiento](arquitectura/almacenamiento.md) |
+| En el backend, subiendo archivos | `make backend-up` y `make storage-up` | Suma SeaweedFS (S3 local) y el conversor de vistas previas. Cómo usarlo y mirar los buckets: [guía de almacenamiento](arquitectura/almacenamiento.md) |
 | Necesitando Adminer o Swagger | `make tools-up` | Adminer (`:8080`) y Swagger UI (`:8081`) |
 | Probando el backup de la base | `make backup-up` | El cron de backup diario (no va con `storage-up`) |
 
@@ -578,7 +578,7 @@ Nunca incluyas este archivo en un commit del repositorio.
 | `make env-reload` | Aplica un `.env` modificado: recrea el backend y reinicia el frontend |
 | `make deps` | Reinstala las dependencias de backend y frontend (tras cambiar un `package-lock.json`) |
 | `make tools-up` / `make tools-stop` | Levanta / detiene Adminer (`:8080`) y Swagger UI (`:8081`) |
-| `make storage-up` | Levanta SeaweedFS (S3 local) y crea los buckets |
+| `make storage-up` | Levanta SeaweedFS (S3 local), crea los buckets y levanta el conversor de vistas previas |
 | `make backup-up` | Levanta el cron de backup diario de la base |
 | `make prod-up` | Inicia el entorno de producción |
 | `make prod-build` | Reconstruye todas las imágenes de producción e inicia el entorno de producción |

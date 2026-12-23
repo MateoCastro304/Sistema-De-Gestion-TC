@@ -22,7 +22,7 @@ son de `backend/`.
 | 10 | U | `tests/unit/test_job_runner.py` › caída, tiempo, memoria y el trabajo siguiente | ✅ |
 | 11 | I | `tests/integration/test_service.py` › convertir dos veces escribe en las mismas URL | ✅ |
 | 12 | I | `tests/integration/test_service.py` › `GET /health` | ✅ |
-| 13 | — | sin test: se revisa en el contenedor levantado (`docker compose config`, `docker inspect`) | 👀 |
+| 13 | — | sin test: se revisa en el contenedor levantado (`docker compose config`, `docker inspect`; hecho el 23/12/2026) | ✅ |
 | 14 | — | sin test automático: punta a punta a mano contra el entorno de desarrollo (hecha el 23/12/2026) | ✅ |
 | 15 | → | los casos de 1 a 5, 7 y 8, con un archivo real por formato, corren en el job de CI | — |
 | 16 | U | `tests/unit/test_storage.py` › un original de más de 52.428.800 bytes da `422` (el tiempo y la memoria con 50 MB se miden en el spike) | ✅ |
@@ -40,9 +40,9 @@ son de `backend/`.
 | 28 | → | caso 10: la carpeta temporal se borra con éxito y con error | — |
 | 29 | U | `tests/unit/test_convert.py` › el log lleva `fileId`, extensión, resultado y tiempo, y ninguna URL firmada | ✅ |
 | 30 | U | `tests/unit/test_config.py` › tiempo por trabajo menor que 120 s | ✅ |
-| 31 | — | sin test: `docker compose config` en el paso de Compose | 👀 |
-| 32 | — | sin test: `docker compose config` con el archivo de producción | 👀 |
-| 33 | — | sin test: `docker compose config` en el paso de Compose | 👀 |
+| 31 | — | sin test: `docker compose config` en el paso de Compose (hecho el 23/12/2026) | ✅ |
+| 32 | — | sin test: `docker compose config` con el archivo de producción (hecho el 23/12/2026; reserva de 256 MB) | ✅ |
+| 33 | — | sin test: `docker compose config` en el paso de Compose y punta a punta (hecho el 23/12/2026) | ✅ |
 | 34 | → | `s3-file-storage.adapter.spec.ts` › firma la %s para el conversor con la dirección interna | — |
 | 35 | — | sin test: el monitoreo es de DevOps y queda fuera de este plan | — |
 | 36 | — | sin test: se ve al correr la CI en el pull request | 👀 |
@@ -83,6 +83,6 @@ plan (antes de que exista `app/`), con la indicación de no leerla. Escribe en `
 
 ## Revisión manual
 
-- 13, 31, 32, 33: configuración de Compose y del contenedor.
-- 14: punta a punta con el backend y SeaweedFS.
-- 36: job de CI en el pull request.
+- 13, 31, 32, 33: configuración de Compose y del contenedor (hecha).
+- 14: punta a punta con el backend y SeaweedFS (hecha).
+- 36: job de CI en el pull request (pendiente: la CI no corrió todavía).
