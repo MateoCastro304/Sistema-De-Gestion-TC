@@ -1,4 +1,4 @@
-export type MaterialRef = { id: number; name: string; quality: string };
+export type MaterialRef = { id: number; name: string; quality: string; active: boolean };
 export type ProcessTypeRef = { id: number; name: string };
 export type SupplierKind = 'MATERIAL' | 'PROCESS' | 'PAINT' | 'REPLACEMENT';
 export type SupplierRef = { id: number; legalName: string; kind: SupplierKind; active: boolean };

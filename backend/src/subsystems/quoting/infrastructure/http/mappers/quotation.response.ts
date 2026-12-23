@@ -34,7 +34,11 @@ export class QuotationResponse {
   }
 
   private static item(item: ItemDetail, includeCosts: boolean) {
-    const supplier = (ref: { id: number; legalName: string }) => ({ id: ref.id, legalName: ref.legalName });
+    const supplier = (ref: { id: number; legalName: string; active: boolean }) => ({
+      id: ref.id,
+      legalName: ref.legalName,
+      active: ref.active,
+    });
     const base = {
       id: item.id,
       position: item.position,
@@ -61,6 +65,7 @@ export class QuotationResponse {
         materialId: item.material.data.materialId,
         name: item.material.ref.name,
         quality: item.material.ref.quality,
+        active: item.material.ref.active,
         presentation: item.material.data.presentation,
         unit: item.material.data.unit,
         supplier: supplier(item.material.supplier),
