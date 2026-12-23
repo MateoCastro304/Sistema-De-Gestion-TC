@@ -13,6 +13,7 @@ import {
   ItemDiscountEntry,
 } from '../value-objects/commercial-conditions.vo';
 import { GeneralData, GeneralDataInput } from '../value-objects/quotation-general-data.vo';
+import { StatusChange } from '../value-objects/status-change.vo';
 
 export type QuotationStatus = 'DRAFT' | 'QUOTED' | 'EXPIRED' | 'AWARDED' | 'PARTIALLY_AWARDED';
 export type QuotationCurrency = 'ARS' | 'USD';
@@ -185,6 +186,20 @@ export class Quotation {
     this._status = 'QUOTED';
     this._quotedAt = today;
     this._expiresAt = BusinessDays.add(today, this._general.validityDays);
+  }
+
+  /**
+   * Vence la oferta (CU-22, RN29, C7): una cotizada cuyo vencimiento es **anterior** a `today` pasa a vencida. El
+   * día del vencimiento todavía es válida (C6). Devuelve el cambio para el historial, hecho por el sistema en `at`, o
+   * `null` si no corresponde (otro estado, o todavía vigente) y la deja como estaba. `today` es `YYYY-MM-DD` en la
+   * zona del negocio.
+   */
+  expire(today: string, at: Date): StatusChange<QuotationStatus> | null {
+    if (this._status !== 'QUOTED' || this._expiresAt === null || this._expiresAt >= today) {
+      return null;
+    }
+    this._status = 'EXPIRED';
+    return StatusChange.bySystem<QuotationStatus>('QUOTED', 'EXPIRED', at);
   }
 
   /** Solo un borrador se elimina (RN31). */

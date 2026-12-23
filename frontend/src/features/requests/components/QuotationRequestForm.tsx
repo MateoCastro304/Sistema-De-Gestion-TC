@@ -47,8 +47,8 @@ interface QuotationRequestFormProps {
   submitting?: boolean
 }
 
-function personName(person: { firstName: string; lastName: string }): string {
-  return `${person.firstName} ${person.lastName}`
+function personName(person: { firstName: string; lastName: string | null }): string {
+  return `${person.firstName} ${person.lastName ?? ''}`.trim()
 }
 
 /**

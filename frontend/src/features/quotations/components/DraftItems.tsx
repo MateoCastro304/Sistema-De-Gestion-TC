@@ -9,6 +9,8 @@ import { itemTypeText } from '../utils/itemText'
 import { DeleteItemModal } from './DeleteItemModal'
 
 interface DraftItemsProps {
+  /** El detalle de la consulta (CU-15): se ven los ítems, sin acciones de carga ni siquiera en un borrador. */
+  readOnly?: boolean
   quotation: Quotation
 }
 
@@ -25,10 +27,10 @@ const itemPath = (quotationId: number, itemId: number | 'nuevo') => `/cotizar/bo
  * Los ítems de la cotización. En un borrador se agregan, se modifican y se
  * eliminan (HU-14.1); emitida, solo se ven.
  */
-export function DraftItems({ quotation }: DraftItemsProps) {
+export function DraftItems({ quotation, readOnly = false }: DraftItemsProps) {
   const navigate = useNavigate()
   const [deleting, setDeleting] = useState<QuotationItem | null>(null)
-  const isDraft = quotation.status === 'DRAFT'
+  const isDraft = quotation.status === 'DRAFT' && !readOnly
   const amount = (value: number) => formatAmount(quotation.currency, value)
   const addItem = () => void navigate(itemPath(quotation.id, 'nuevo'))
 

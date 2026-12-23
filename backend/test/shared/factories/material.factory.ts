@@ -24,6 +24,11 @@ export function createMaterial(name: string, quality: string) {
   });
 }
 
+/** Da de baja un material del catálogo (`isActive: false`), como estado previo de la prueba. */
+export function deactivateMaterial(id: number) {
+  return getPrisma().material.update({ where: { id }, data: { isActive: false } });
+}
+
 /** Cuántos materiales hay con esa combinación de claves. */
 export function countMaterials(name: string, quality: string): Promise<number> {
   return getPrisma().material.count({

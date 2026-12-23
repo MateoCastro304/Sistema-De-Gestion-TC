@@ -8,6 +8,7 @@ import { RegisterQuoteRequest } from '../../../core/application/use-cases/regist
 import { ListQuoteRequestsRequestDto } from '../dto/list-quote-requests.request.dto';
 import { RegisterQuoteRequestRequestDto } from '../dto/register-quote-request.request.dto';
 import { QuoteRequestListResponse, QuoteRequestListResponseBody } from '../quote-request-list.response';
+import { QuoteRequestDetailResponse, QuoteRequestDetailResponseBody } from '../quote-request-detail.response';
 import { QuoteRequestResponse, QuoteRequestResponseBody } from '../quote-request.response';
 
 /** Solicitudes de cotización (contrato §3.11). Registra el ERP; consultan el ERP y el EC. */
@@ -46,7 +47,7 @@ export class QuotationRequestsController {
   async get(
     @Param('requestId', new ParseIntegerPathPipe('requestId', 'El identificador de la solicitud no es válido.'))
     requestId: number,
-  ): Promise<QuoteRequestResponseBody> {
-    return QuoteRequestResponse.from(await this.getQuoteRequest.execute(requestId));
+  ): Promise<QuoteRequestDetailResponseBody> {
+    return QuoteRequestDetailResponse.from(await this.getQuoteRequest.execute(requestId));
   }
 }
