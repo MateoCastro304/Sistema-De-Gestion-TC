@@ -12,7 +12,7 @@ con `docs/api-contract/openapi/`, manda este documento.
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Versión          | Sprint 4                                                                                                                                              |
 | Fecha            | 14/12/2026                                                                                                                                            |
-| Revisión         | 15/12/2026: D-123 a D-126, de la revisión del contrato (archivos de los componentes en la OT, `PATCH` de componentes, `delayed=false` e historial de un borrador eliminado); 17/12/2026: D-127, `dismissal` sin `deletedQuotationCodes` |
+| Revisión         | 15/12/2026: D-123 a D-126, de la revisión del contrato (archivos de los componentes en la OT, `PATCH` de componentes, `delayed=false` e historial de un borrador eliminado); 17/12/2026: D-127, `dismissal` sin `deletedQuotationCodes`; actualización documental del 21/12/2026: el aviso de ofertas vencidas sin días de gracia (D-100, D-117), los tipos de `factoryId` y `managerId` del alta (D-79) y `lastName` del encargado como nulo |
 | Sprint           | DTC Sprint 4 (Jira, proyecto DTC)                                                                                                                     |
 | Versión anterior | `docs/api-contract/API_CONTRACT_SPRINT_3.md` (05/12/2026), incluida completa en esta                                                                  |
 | Fuente de verdad | `docs/prototipo/Castro Torneria - Prototipo (un solo archivo) V4.0.html`                                                                              |
@@ -295,7 +295,7 @@ backend.
 
 Una cotización `QUOTED` cuyo `expiresAt` ya pasó pero que el control diario
 todavía no marcó **se trata como vencida**: no se adjudica y no impide desestimar
-la solicitud (D-117). Modificar una cotización emitida (CU-18) y recotizar una
+la solicitud, y cuenta como vencida para el aviso de ofertas vencidas (D-117). Modificar una cotización emitida (CU-18) y recotizar una
 vencida (CU-64) son de sprints posteriores.
 
 ### `Currency`
@@ -3297,7 +3297,7 @@ El recurso encargado tiene la siguiente estructura:
 | `id`        | String           |  No  | Identificador dentro de su fábrica, como texto (`"2"`)                                              |
 | `factoryId` | String           |  No  | Fábrica a la que pertenece, como texto                                                              |
 | `firstName` | String           |  No  | Nombre                                                                                              |
-| `lastName`  | String           |  No  | Apellido                                                                                            |
+| `lastName`  | String \| `null` |  Sí  | Apellido. Puede ser `null` en encargados cargados sin apellido                                      |
 | `mail`      | String \| `null` |  Sí  | Email                                                                                               |
 | `phone`     | String \| `null` |  Sí  | Teléfono                                                                                            |
 | `isActive`  | Boolean          |  No  | `false` si fue dado de baja (así se llama en lo implementado; el resto de la API usa `active`)      |
@@ -3484,13 +3484,13 @@ El recurso solicitud tiene la siguiente estructura:
 | `requestDate`       | String (fecha)           |  No  | "Fecha de solicitud", `AAAA-MM-DD` (ver [Formato de intercambio](#formato-de-intercambio))                 |
 | `customerReference` | String \| `null`         |  Sí  | "N.º de pedido o nota del cliente". `null`: "Sin número"                                                   |
 | `description`       | String                   |  No  | "Descripción del trabajo solicitado"                                                                       |
-| `manager`           | Object                   |  No  | Encargado cliente solicitante: `factoryId`, `id`, `firstName`, `lastName`, `mail`, `phone` y `active`      |
-| `factory`           | Object                   |  No  | Su fábrica: `id`, `legalName`, `code`, `cuit`, `categoryName`, `paymentTerms` y `active`                   |
+| `manager`           | Object                   |  No  | Encargado cliente solicitante: `factoryId` y `id` (como texto, D-79), `firstName`, `lastName` (String \| `null`), `mail`, `phone` y `active` |
+| `factory`           | Object                   |  No  | Su fábrica: `id` (como texto, D-79), `legalName`, `code`, `cuit`, `categoryName`, `paymentTerms` y `active`                   |
 | `assignee`          | Object                   |  No  | Encargado de Cotización asignado: `id`, `firstName` y `lastName` (los de su empleado)                      |
 | `documents`         | Object[]                 |  No  | Documentación adjunta, puede estar vacía. Ver abajo                                                        |
 | `quotations`        | Object[]                 |  No  | Sus cotizaciones, por número de orden. Ver abajo                                                           |
 | `dismissal`         | Object \| `null`         |  Sí  | La desestimación, si la hubo; `null` en los demás estados. Ver abajo (Sprint 4, D-103)                     |
-| `expiredOffersWarning` | Boolean               |  No  | Aviso "Ofertas vencidas": la solicitud está en `IN_QUOTATION` y todas sus cotizaciones vencieron hace más de 5 días (Sprint 4, D-100) |
+| `expiredOffersWarning` | Boolean               |  No  | Aviso "Ofertas vencidas": la solicitud está en `IN_QUOTATION` y todas sus cotizaciones están vencidas (Sprint 4, D-100, D-117) |
 | `history`           | Object[]                 |  No  | Historial de la solicitud y de sus cotizaciones, del más antiguo al más reciente. Ver abajo (Sprint 4, D-101) |
 | `createdAt`         | String (ISO 8601)        |  No  | Fecha y hora del registro                                                                                  |
 
@@ -3542,15 +3542,14 @@ El prototipo lo muestra en el aviso del detalle: "Solicitud desestimada el
 No admite nuevas cotizaciones: un nuevo pedido del cliente se registra como una
 nueva solicitud."
 
-`expiredOffersWarning` (Sprint 4, CU-67 escenario 19, a confirmar por el Product
-Owner): es `true` cuando la solicitud está en `IN_QUOTATION`, **todas** sus
-cotizaciones están en `EXPIRED` y la fecha del día supera en **más de 5 días
-corridos** al `expiresAt` más reciente de ellas. Con una cotización `DRAFT` o
-`QUOTED`, o vencida hace 5 días o menos, es `false`. Los 5 días son un valor fijo
-de la configuración del backend hasta que exista la administración de parámetros
-(RNF15, CU-66; P-14). El prototipo muestra la etiqueta "Ofertas vencidas" y el
-aviso del detalle solo al EC: "Todas las cotizaciones de esta solicitud vencieron
-hace más de 5 días. Decidí si creás una nueva cotización o la desestimás."
+`expiredOffersWarning` (Sprint 4, CU-67 escenario 19): es `true` cuando la
+solicitud está en `IN_QUOTATION`, tiene al menos una cotización y **todas** están
+vencidas: en `EXPIRED`, o `QUOTED` con `expiresAt` anterior a la fecha del día
+(D-117). Con una cotización `DRAFT` o `QUOTED` vigente es `false`. No hay días de
+gracia (decisión del Product Owner). El prototipo muestra la etiqueta "Ofertas
+vencidas" y el aviso del detalle solo al EC: "Todas las cotizaciones de esta
+solicitud vencieron hace N días. Decidí si creás una nueva cotización o si la
+desestimás.", con N los días desde el vencimiento más reciente.
 
 `history` (Sprint 4, CU-67 escenario 8 y CU-62 escenario 13) sigue el
 [historial de estados](#historial-de-estados) de la sección 4. Reúne los cambios
@@ -3593,8 +3592,8 @@ datos (D-57).
 
 | Campo               | Tipo             | Requerido | Restricciones                                                                                                                   |
 | ------------------- | ---------------- | :-------: | ------------------------------------------------------------------------------------------------------------------------------- |
-| `factoryId`         | Integer          |    Sí     | Fábrica del encargado solicitante                                                                                               |
-| `managerId`         | Integer          |    Sí     | "Encargado cliente". Un encargado activo de esa fábrica (y, por lo tanto, de una fábrica activa)                                |
+| `factoryId`         | Integer \| String |    Sí     | Fábrica del encargado solicitante. Un entero, o ese entero como texto, como lo devuelve [`GET /managers`](#310-encargados-managers) (D-79) |
+| `managerId`         | Integer \| String |    Sí     | "Encargado cliente", con el mismo criterio de tipo que `factoryId`. Un encargado activo de esa fábrica (y, por lo tanto, de una fábrica activa)                                |
 | `requestDate`       | String (fecha)   |    Sí     | "Fecha de solicitud". `AAAA-MM-DD`. No posterior a la fecha del día en Córdoba                                                  |
 | `customerReference` | String \| `null` |    No     | "N.º de pedido o nota del cliente". Hasta 60 caracteres. Vacío se guarda como `null`                                            |
 | `description`       | String           |    Sí     | "Descripción del trabajo solicitado". No vacía. Hasta 1000 caracteres                                                           |
@@ -8450,7 +8449,7 @@ Sprint 4; se conservan tal cual. Cuando una decisión reemplaza a una anterior, 
 | D-97 | La pieza de cada ítem trae `otherItemCount`: cuántos otros ítems, de cualquier cotización y en cualquier estado, tienen la misma pieza                                                                                                                                                                                                                                                                                                                                                                                                                   | La confirmación de la baja de un ítem (HU-14.1, escenarios 99 y 100) dice si la pieza también se elimina (RN47). El cliente no ve los ítems de otros borradores, y `issuedQuotationCount` no cuenta los borradores                                                                                                                 |
 | D-98 | El alcance son las historias del sprint "DTC Sprint 4" de Jira (CU-14.2, 15, 16, 17, 19, 20, 22, 23, 29, 62 y 67) y la tarea de archivos (DTC-245). Los criterios son los de la descripción de cada tarea de Jira | Jira al 14/12/2026. Las HU del Sprint 4 todavía no están en `docs/dominio/historias-de-usuario/` |
 | D-99 | "Sólo las asignadas a mí" es el parámetro `assigneeId` de `GET /quotation-requests`; el cliente envía el id del usuario de la sesión y lo activa por defecto solo si el EC tiene solicitudes asignadas | CU-67 escenario 18, "a confirmar" en Jira; incluido por decisión del equipo (14/12/2026), como en el prototipo V4.0 |
-| D-100 | `expiredOffersWarning`: solicitud en `IN_QUOTATION` con todas sus cotizaciones `EXPIRED` y la fecha del día más de 5 días corridos después del vencimiento más reciente. Los 5 días son configuración del backend | CU-67 escenario 19 y RN45 (días parametrizables, RNF15), "a confirmar" en Jira; incluido por decisión del equipo (14/12/2026). Es el cálculo del prototipo (`vencidaHace`, `AVISO_VENCIDAS_DIAS`) |
+| D-100 | `expiredOffersWarning`: solicitud en `IN_QUOTATION` con al menos una cotización y todas vencidas: `EXPIRED`, o `QUOTED` con `expiresAt` anterior a la fecha del día (D-117). Sin días de gracia | CU-67 escenario 19 y RN45 (días parametrizables, RNF15), "a confirmar" en Jira; incluido por decisión del equipo (14/12/2026). Sin días de gracia por decisión del Product Owner (D-117), que reemplaza el umbral de `AVISO_VENCIDAS_DIAS` del prototipo (`vencidaHace` solo da el texto) |
 | D-101 | El historial de estados (RN49) viaja en `history` del detalle de la solicitud, la cotización y la orden de trabajo; el de la solicitud reúne también los de sus cotizaciones. Un cambio automático tiene `actor` `SYSTEM` | El prototipo muestra "Historial" en los tres detalles, con "Sistema (control diario)". RN49 |
 | D-102 | Desestimar es `POST /quotation-requests/{id}/dismissal` (`EC`), con motivo obligatorio de hasta 500 caracteres. Se rechaza con una cotización adjudicada o `QUOTED` vigente; una `QUOTED` vencida por fecha no lo impide. Elimina los borradores y sus piezas huérfanas en la misma transacción | CU-62, RN45, transiciones T6 y T7. No es una baja (`DELETE`): es una transición con datos propios. El criterio de "vigente" es el del prototipo (`modalDesestimar`) |
 | D-103 | `dismissal` pasa de `date` (fecha) a `at` (fecha y hora) y suma `deletedQuotationCodes` | El prototipo muestra la hora y los borradores eliminados. No rompe: en el Sprint 3 era siempre `null` |
@@ -8498,9 +8497,9 @@ Sprint 4; se conservan tal cual. Cuando una decisión reemplaza a una anterior, 
 | P-11 | Forma del desvío de costo en el historial de la pieza: importe (RN40) o porcentaje (prototipo) | `GET …/parts/history` (`costDeviation`), CU-30 |
 | P-12 | Cómo se programan los controles diarios (un planificador dentro del backend o uno externo): es infraestructura nueva y requiere un ADR antes de implementarse | [Procesos programados](#procesos-programados) |
 | P-13 | Historial de las solicitudes y cotizaciones anteriores al Sprint 4: qué se reconstruye al migrar (por ejemplo, el alta con `createdAt` y la emisión con `quotedAt`) | `history`, migración del esquema |
-| P-14 | Los 5 días del aviso de ofertas vencidas y los 7 días hábiles de validez propuesta son valores fijos hasta la administración de parámetros (RNF15, CU-66) | `expiredOffersWarning`, D-61 |
+| P-14 | Los 7 días hábiles de validez propuesta son un valor fijo hasta la administración de parámetros (RNF15, CU-66). El aviso de ofertas vencidas ya no tiene días (D-100) | D-61 |
 | P-15 | Formato del número de orden de trabajo (`OT-0031`, del prototipo): confirmarlo con el cliente | `code` de la OT |
-| P-16 | El Product Owner tiene que confirmar los escenarios 18 y 19 de CU-67, que la historia marca "a confirmar" | `assigneeId`, `expiredOffersWarning` |
+| P-16 | Resuelto en la documentación: los escenarios 18 y 19 de CU-67 pasan a la historia sin "a confirmar", y el 19 sin días de gracia (D-117). El cotejo de la tarea DTC-252 de Jira sigue pendiente | `assigneeId`, `expiredOffersWarning` |
 
 Los puntos abiertos del Sprint 2 se cerraron el 15/10/2026 con las decisiones
 D-44, D-48, D-49 y D-50.

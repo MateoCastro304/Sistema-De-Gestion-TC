@@ -27,7 +27,9 @@ backend/test/
     ├── harness/    global-setup, global-teardown, container-registry, test-app
     ├── contract/   envelopes.ts → expectData / expectError / expectNoContent · errors.ts → expectErrorCode (status, `error`, `code` y `details` exactos) · <recurso>.ts → la forma exacta de un recurso (por ejemplo `quotation.ts`)
     ├── factories/  <entidad>.factory.ts → a<Entidad>Body() y create<Entidad>()
-    └── fakes/      file-storage.fake.ts → FakeFileStorage, en lugar del almacenamiento de archivos
+    │               quotation-history.factory.ts → filas de historial de estados y cotizaciones con fechas propias (createRequestStatusChange, createQuoteStatusChange, createDatedQuote, setQuoteRequestStatus, clearStatusChanges), para probar la consulta de solicitudes
+    │               material.factory.ts · supplier-factory.ts → además, deactivateMaterial(id) y deactivateSupplier(id), que dan de baja un registro existente (`isActive` en falso) para probar el rechazo y el aviso de bajas en un ítem
+    └── fakes/      file-storage.fake.ts → FakeFileStorage, en lugar del almacenamiento de archivos · mutable-clock.fake.ts → MutableClock, un reloj al que se le cambia el día · failing-quoting-repositories.fake.ts → repositorios de `quoting` que fallan para los ids elegidos
 ```
 
 - **Base de datos:** `global-setup` levanta un PostgreSQL efímero con Testcontainers, aplica las migraciones y corre el seed mínimo (`prisma db seed`: los estados de la tabla `status`, sin datos de demostración). Hay **un contenedor por corrida**.

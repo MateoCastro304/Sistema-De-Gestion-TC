@@ -28,14 +28,17 @@ import { EmployeesPage, NewEmployeePage, EmployeeDetailPage } from '@/features/c
 import { UsersPage, NewUserPage, UserDetailPage } from '@/features/catalogs/users'
 import { CategoriesPage } from '@/features/catalogs/categories'
 import { PanelPage } from '@/features/catalogs/panels'
-import { QuotationRequestsPage, NewQuotationRequestPage } from '@/features/requests'
+import { QuotationRequestsPage, NewQuotationRequestPage, QuotationRequestDetailPage } from '@/features/requests'
 import {
   CommercialConditionsPage,
   ItemPage,
   NewQuotationPage,
   PurchaseOrderPage,
+  QuotationDetailPage,
   QuotationDraftPage,
+  QuotationsPage,
 } from '@/features/quotations'
+import { WorkOrdersPage, WorkOrderDetailPage } from '@/features/work-orders'
 
 export const router = createBrowserRouter([
   // Ingreso (CU-53): fuera del layout, sin menú.
@@ -131,19 +134,20 @@ export const router = createBrowserRouter([
                     ],
                   },
                   {
-                    // Solicitudes de cotización: listado y alta (CU-13, DTC-2).
-                    // El detalle es de otra historia.
+                    // Solicitudes de cotización: listado y alta (CU-13, DTC-2) y
+                    // detalle (CU-67, DTC-252).
                     path: '/solicitudes',
                     children: [
                       { index: true, element: <QuotationRequestsPage /> },
                       { path: 'nueva', element: <NewQuotationRequestPage /> },
+                      { path: ':id', element: <QuotationRequestDetailPage /> },
                     ],
                   },
                   {
                     // Cotizar (CU-14, DTC-1): datos generales de una cotización nueva, carga del
                     // borrador, sus ítems (CU-14.1, DTC-228) y sus condiciones comerciales (CU-14.3, DTC-229). Solo el EC (módulo
                     // `quoting`). El detalle de la solicitud (/solicitudes/:id), adonde vuelven
-                    // Cancelar y Salir, es de HU-13.
+                    // Cancelar y Salir, es de HU-67.
                     path: '/cotizar',
                     children: [
                       { path: 'borrador/:id', element: <QuotationDraftPage /> },
@@ -155,11 +159,27 @@ export const router = createBrowserRouter([
                     ],
                   },
                   {
+                    // Consultar cotizaciones (CU-15, DTC-3): listado y detalle de solo lectura.
+                    // ERP y EC (módulo `quotations`).
+                    path: '/cotizaciones',
+                    children: [
+                      { index: true, element: <QuotationsPage /> },
+                      { path: ':id', element: <QuotationDetailPage /> },
+                    ],
+                  },
+                  {
                     // Registrar la orden de compra de una cotización (CU-23, DTC-10). Solo el ERP
-                    // (módulo `purchaseOrders`). El detalle /cotizaciones/:id, adonde vuelve al
-                    // terminar, es de HU-15: hasta entonces responde "no existe".
+                    // (módulo `purchaseOrders`). Al terminar vuelve al detalle /cotizaciones/:id (CU-15).
                     path: '/cotizaciones/:id/orden-de-compra',
                     element: <PurchaseOrderPage />,
+                  },
+                  {
+                    // Órdenes de trabajo (CU-19, DTC-7): listado y detalle. JT y ERP (módulo `workOrders`).
+                    path: '/ordenes-de-trabajo',
+                    children: [
+                      { index: true, element: <WorkOrdersPage /> },
+                      { path: ':id', element: <WorkOrderDetailPage /> },
+                    ],
                   },
                   // Cualquier otra URL.
                   { path: '*', element: <NotFoundPage /> },

@@ -18,7 +18,7 @@ import { validate } from './config/env.validation';
       isGlobal: true,
       validate,
     }),
-    // Enciende las tareas programadas (la limpieza de subidas sin confirmar de `files`).
+    // Enciende las tareas programadas de los subsistemas (sus `infrastructure/scheduler/`).
     ScheduleModule.forRoot(),
     PrismaModule,
     HealthModule,

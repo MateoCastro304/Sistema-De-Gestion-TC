@@ -12,6 +12,7 @@ export class MaterialPrismaMapper {
       qualityKey: row.qualityKey,
       createdByUserId: row.createdByUserId,
       createdAt: row.createdAt,
+      active: row.isActive,
     });
   }
 

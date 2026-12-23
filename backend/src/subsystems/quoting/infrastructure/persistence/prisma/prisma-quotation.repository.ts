@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaClientProvider } from '../../../../../shared/infrastructure/prisma/prisma-client.provider';
-import { NewQuotation, Quotation } from '../../../core/domain/entities/quotation.entity';
+import { NewQuotation, Quotation, QuotationStatus } from '../../../core/domain/entities/quotation.entity';
 import { QuoteItem } from '../../../core/domain/entities/quote-item.entity';
 import { QuotationNotFound } from '../../../core/domain/errors/quotation-not-found.error';
 import { QuotationRepository } from '../../../core/domain/ports/quotation.repository';
+import { StatusChange } from '../../../core/domain/value-objects/status-change.vo';
 import { QUOTATION_INCLUDE, QuotationPrismaMapper } from './quotation-prisma.mapper';
 
 @Injectable()
@@ -104,6 +105,60 @@ export class PrismaQuotationRepository implements QuotationRepository {
     });
     for (const row of rows) counts.set(row.partId, (counts.get(row.partId) ?? 0) + 1);
     return counts;
+  }
+
+  // `expires_at` es DATE: se compara con el día como fecha, nunca con un instante (ADR-025, punto 7).
+  async findIdsToExpire(today: string): Promise<number[]> {
+    const rows = await this.clients.current().quote.findMany({
+      where: { status: { scope: 'QUOTE', name: 'QUOTED' }, expiresAt: { lt: new Date(`${today}T00:00:00.000Z`) } },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map((row) => row.id);
+  }
+
+  async statusesByRequest(requestId: number): Promise<QuotationStatus[]> {
+    const rows = await this.clients.current().quote.findMany({
+      where: { quoteRequestId: requestId },
+      select: { status: { select: { name: true } } },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map((row) => row.status.name as QuotationStatus);
+  }
+
+  // El `WHERE` sobre el estado de partida hace la escritura condicional: si otra corrida ya la cambió, no escribe nada
+  // y el historial no se duplica. Tiene que correr dentro de la transacción del caso de uso, junto con el historial.
+  async saveStatusChange(quotationId: number, change: StatusChange<QuotationStatus>): Promise<boolean> {
+    const client = this.clients.current();
+    const from = await this.statusId(change.getFrom());
+    const to = await this.statusId(change.getTo());
+
+    const { count } = await client.quote.updateMany({
+      where: { id: quotationId, statusId: from },
+      data: { statusId: to },
+    });
+    if (count === 0) {
+      return false;
+    }
+    await client.quoteStatusChange.create({
+      data: {
+        quoteId: quotationId,
+        fromStatusId: from,
+        toStatusId: to,
+        changedByUserId: change.getChangedByUserId(),
+        changedAt: change.getAt(),
+      },
+    });
+    return true;
+  }
+
+  /** El id del estado, buscado por (scope, name) como fija ADR-016. */
+  private async statusId(name: QuotationStatus): Promise<number> {
+    const status = await this.clients.current().status.findUniqueOrThrow({
+      where: { scope_name: { scope: 'QUOTE', name } },
+      select: { id: true },
+    });
+    return status.id;
   }
 
   private async replaceComponents(itemId: number, item: QuoteItem) {

@@ -64,4 +64,34 @@ describe('Material', () => {
       expect(material.getCreatedByUserId()).toBe(3);
     });
   });
+
+  describe('active', () => {
+    const snapshot = {
+      id: 1,
+      name: 'Acero',
+      quality: '1045',
+      nameKey: 'acero',
+      qualityKey: '1045',
+      createdByUserId: 3,
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+    };
+
+    it('un material nuevo está activo', () => {
+      expect(Material.create({ name: 'Acero', quality: '1045' }, 1).getActive()).toBe(true);
+    });
+
+    it('reconstruye un material dado de baja', () => {
+      expect(Material.reconstruct({ ...snapshot, active: false }).getActive()).toBe(false);
+    });
+
+    it('sin dato en la fila, reconstruye un material activo', () => {
+      expect(Material.reconstruct(snapshot).getActive()).toBe(true);
+    });
+
+    it('conserva la baja al cambiar la grafía del nombre', () => {
+      const material = Material.reconstruct({ ...snapshot, active: false }).withNameSpelling('Acero');
+
+      expect(material.getActive()).toBe(false);
+    });
+  });
 });

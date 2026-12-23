@@ -18,6 +18,7 @@ export type QuoteRequestSummaryResponseBody = {
   factory: { id: string; legalName: string; code: string };
   assignee: QuoteAssigneeResponseBody;
   documentCounts: Record<DocumentType, number>;
+  expiredOffersWarning: boolean;
 };
 
 export type QuoteRequestListResponseBody = {
@@ -38,7 +39,7 @@ export class QuoteRequestListResponse {
   }
 
   private static summaryOf(summary: QuoteRequestSummary): QuoteRequestSummaryResponseBody {
-    const { request, factory, manager, assignee, documentCounts } = summary;
+    const { request, factory, manager, assignee, documentCounts, expiredOffersWarning } = summary;
     const details = request.getDetails();
     return {
       id: request.getId(),
@@ -57,6 +58,7 @@ export class QuoteRequestListResponse {
       factory: { id: String(factory.id), legalName: factory.legalName, code: factory.code },
       assignee: QuoteAssigneeResponse.from(assignee),
       documentCounts,
+      expiredOffersWarning,
     };
   }
 }

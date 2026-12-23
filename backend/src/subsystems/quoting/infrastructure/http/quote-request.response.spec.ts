@@ -101,7 +101,7 @@ describe('QuoteRequestListResponse', () => {
     const documentCounts = { REQUEST_PDF: 0, DRAWING: 1, PATTERN_PHOTO: 0, MODEL_3D: 0 };
 
     const body = QuoteRequestListResponse.from({
-      items: [{ request, ...parties, documentCounts }],
+      items: [{ request, ...parties, documentCounts, expiredOffersWarning: false }],
       total: 1,
       page: 1,
       limit: 20,
@@ -115,6 +115,7 @@ describe('QuoteRequestListResponse', () => {
           factory: { id: '1', legalName: 'EDASA', code: 'EDA' },
           assignee: parties.assignee,
           documentCounts,
+          expiredOffersWarning: false,
         },
       ],
       total: 1,

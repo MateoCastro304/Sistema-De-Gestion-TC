@@ -88,7 +88,7 @@ jobs:
       - run: npx prisma generate
         env:
           DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
-      - run: npm run test:int
+      - run: npm run test:int:all
 
   # Los tests del conversor corren dentro de su imagen, con las herramientas reales, así que este job
   # la construye: por ADR-010 va solo en los pull requests.

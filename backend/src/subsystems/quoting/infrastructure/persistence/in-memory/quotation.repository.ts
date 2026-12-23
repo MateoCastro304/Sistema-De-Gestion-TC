@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { NewQuotation, Quotation } from '../../../core/domain/entities/quotation.entity';
+import { NewQuotation, Quotation, QuotationStatus } from '../../../core/domain/entities/quotation.entity';
+import { StatusChange } from '../../../core/domain/value-objects/status-change.vo';
 import { GeneralData } from '../../../core/domain/value-objects/quotation-general-data.vo';
 import { QuotationRepository } from '../../../core/domain/ports/quotation.repository';
 
@@ -7,12 +8,20 @@ import { QuotationRepository } from '../../../core/domain/ports/quotation.reposi
 @Injectable()
 export class QuotationInMemoryRepository implements QuotationRepository {
   private readonly quotations = new Map<number, Quotation>();
+  /**
+   * El estado guardado de cada cotización. Las entidades que entrega son las mismas que guarda, así que un cambio de
+   * estado sin guardar se vería: este mapa es lo que la base tendría.
+   */
+  private readonly storedStatuses = new Map<number, QuotationStatus>();
+  /** Los cambios de estado registrados, en orden, para que los specs los comprueben. */
+  readonly statusChanges: { quotationId: number; change: StatusChange<QuotationStatus> }[] = [];
   private nextItemId = 1;
   private nextQuotationId = 1000;
 
   /** Deja una cotización ya armada, tal como si estuviera guardada. */
   seed(quotation: Quotation): Quotation {
     this.quotations.set(quotation.getId(), quotation);
+    this.storedStatuses.set(quotation.getId(), quotation.getStatus());
     return quotation;
   }
 
@@ -39,11 +48,13 @@ export class QuotationInMemoryRepository implements QuotationRepository {
       },
     });
     this.quotations.set(created.getId(), created);
+    this.storedStatuses.set(created.getId(), 'DRAFT');
     return created;
   }
 
   async delete(quotationId: number): Promise<void> {
     this.quotations.delete(quotationId);
+    this.storedStatuses.delete(quotationId);
   }
 
   async countByRequest(requestId: number): Promise<number> {
@@ -76,6 +87,7 @@ export class QuotationInMemoryRepository implements QuotationRepository {
       },
     });
     this.quotations.set(saved.getId(), saved);
+    this.storedStatuses.set(saved.getId(), saved.getStatus());
     return saved;
   }
 
@@ -102,5 +114,28 @@ export class QuotationInMemoryRepository implements QuotationRepository {
       }
     }
     return counts;
+  }
+
+  async findIdsToExpire(today: string): Promise<number[]> {
+    return Array.from(this.quotations.values())
+      .filter((quotation) => this.storedStatuses.get(quotation.getId()) === 'QUOTED')
+      .filter((quotation) => quotation.getExpiresAt() !== null && (quotation.getExpiresAt() as string) < today)
+      .map((quotation) => quotation.getId());
+  }
+
+  async statusesByRequest(requestId: number): Promise<QuotationStatus[]> {
+    return Array.from(this.quotations.values())
+      .filter((quotation) => quotation.getQuoteRequestId() === requestId)
+      .map((quotation) => this.storedStatuses.get(quotation.getId()) as QuotationStatus);
+  }
+
+  /** Como la base: escribe solo si la cotización sigue en el estado de partida. */
+  async saveStatusChange(quotationId: number, change: StatusChange<QuotationStatus>): Promise<boolean> {
+    if (this.storedStatuses.get(quotationId) !== change.getFrom()) {
+      return false;
+    }
+    this.storedStatuses.set(quotationId, change.getTo());
+    this.statusChanges.push({ quotationId, change });
+    return true;
   }
 }
