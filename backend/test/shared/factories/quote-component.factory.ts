@@ -9,7 +9,6 @@ type ComponentOverrides = {
   refs: ItemRefs;
   /** "Cantidad por conjunto". */
   quantityPerAssembly: number;
-  description?: string;
 };
 
 /**
@@ -21,7 +20,7 @@ export async function createQuoteComponent(overrides: ComponentOverrides) {
   const prisma = getPrisma();
   const effectiveQuantity = overrides.quantityPerAssembly * overrides.root.quantity;
   const totalCost = 10000 + effectiveQuantity * 1000;
-  const description = overrides.description ?? 'Componente de prueba';
+  const description = 'Componente de prueba';
 
   const component = await prisma.quoteItem.create({
     data: {

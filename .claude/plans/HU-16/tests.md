@@ -10,6 +10,7 @@ Rutas (bajo `backend/`):
 - **A** `src/subsystems/quoting/core/domain/value-objects/part-appearance.vo.spec.ts`
 - **H** `src/subsystems/quoting/core/domain/value-objects/part-history.vo.spec.ts`
 - **UC** `src/subsystems/quoting/core/application/use-cases/get-part-quotation-history.use-case.spec.ts`
+- **D** `src/subsystems/quoting/infrastructure/http/dto/get-part-quotation-history.request.dto.spec.ts`
 - **INT** `test/modules/quoting/part-quotation-history.int.spec.ts`
 
 **E** prueba la comparación del código interno que usan los escenarios 11 y 18.
@@ -28,14 +29,14 @@ Los `it` de INT los nombra el autor-tests.
 | 5 | U | UC › `costDeviation` es siempre `null` | ⏳ |
 | 6 | I | INT › solo cotizaciones emitidas, vencidas y no adjudicadas incluidas | ⏳ |
 | 7 | → | `test/modules/quoting/get-quotation-detail.int.spec.ts` › `GET /quotations/:quotationId` › consulta › "para un EC devuelve el detalle completo…" | — |
-| 8 | I | INT › `workOrderId` de la orden de trabajo del ítem, o `null` | ⏳ |
+| 8 | → | INT › historial del plano con la forma exacta (escenario 3) | — |
 | 9 | → | `src/subsystems/customers/core/domain/value-objects/part-key.vo.spec.ts` › `of()` › "da la misma clave para %p…" (`it.each` con p450, P 450, P-450 ) | — |
 | 10 | I | INT › no trae piezas ni cotizaciones de otra fábrica | ⏳ |
 | 11 | U | L › con un código, trae la pieza sin plano de ese código | ⏳ |
 | 12 | U | UC › sin piezas, `items` vacío; sin cotizaciones, grupos vacíos | ⏳ |
 | 13 | — | sin test: sin endpoint propio, la precarga es del cliente (contrato 5348-5356) | — |
 | 14 | — | sin test: navegación del cliente (contrato 5337-5338) | — |
-| 15 | I | INT › permisos (`it.each` por rol: JT) | ⏳ |
+| 15 | I | INT › `403` al rol `JT` | ⏳ |
 | 16 | U | UC › reúne todas las revisiones y variantes del plano | ⏳ |
 | 17 | U | UC › la variante y la revisión distinguen grupos | ⏳ |
 | 18 | U | L › con un código, trae solo esa pieza | ⏳ |
@@ -43,23 +44,23 @@ Los `it` de INT los nombra el autor-tests.
 | 20 | U | UC › `awarded` y `workOrderId` son por ítem en una adjudicación parcial | ⏳ |
 | 21 | → | `test/modules/quoting/delete-quotation.int.spec.ts` › "elimina las piezas que solo figuraban en la cotización y conserva las compartidas" (RN47) | — |
 | 22 | U | UC › una pieza solo en borradores va con `quotations: []` | ⏳ |
-| 23 | I | INT › estados emitidos (`it.each`: `QUOTED`) | ⏳ |
-| 24 | I | INT › estados emitidos (`it.each`: `EXPIRED`) | ⏳ |
-| 25 | I | INT › estados emitidos (`it.each`: `AWARDED`) | ⏳ |
-| 26 | I | INT › estados emitidos (`it.each`: `PARTIALLY_AWARDED`) | ⏳ |
-| 27 | I | INT › permisos (`EC` solo y con otros roles) | ⏳ |
-| 28 | I | INT › permisos (`it.each`: `ERP`) | ⏳ |
-| 29 | I | INT › permisos (`it.each`: `AT`) | ⏳ |
-| 30 | I | INT › permisos (`it.each`: `ER`) | ⏳ |
-| 31 | I | INT › permisos (`it.each`: `AS`) | ⏳ |
+| 23 | → | INT › solo cotizaciones emitidas (escenario 6): `QUOTED` | — |
+| 24 | → | INT › solo cotizaciones emitidas (escenario 6): `EXPIRED` | — |
+| 25 | → | INT › historial del plano con la forma exacta (escenario 3): `AWARDED` | — |
+| 26 | → | INT › solo cotizaciones emitidas (escenario 6): `PARTIALLY_AWARDED` | — |
+| 27 | → | INT › historial del plano, consultado como `EC`; que otro rol sumado no lo impida es de `RolesGuard` | — |
+| 28 | → | INT › `403` (escenario 15): misma regla de rol | — |
+| 29 | → | INT › `403` (escenario 15): misma regla de rol | — |
+| 30 | → | INT › `403` (escenario 15): misma regla de rol | — |
+| 31 | → | INT › `403` (escenario 15): misma regla de rol | — |
 | 32 | I | INT › sesión: `401` | ⏳ |
-| 33 | I | INT › validación: sin `drawing` | ⏳ |
-| 34 | I | INT › validación: 61 caracteres | ⏳ |
-| 35 | I | INT › validación: 60 caracteres se aceptan | ⏳ |
-| 36 | I | INT › validación: parámetro no declarado | ⏳ |
-| 37 | I | INT › validación: `factoryId` no entero | ⏳ |
+| 33 | U | D › rechaza cuando falta `drawing` | ⏳ |
+| 34 | U | D › rechaza cuando tiene más de 60 caracteres | ⏳ |
+| 35 | U | D › acepta 60 caracteres | ⏳ |
+| 36 | U | D › rechaza un parámetro no definido | ⏳ |
+| 37 | → | `src/shared/http/parse-integer-path.pipe.spec.ts` (el pipe de `factoryId`, ya probado) | — |
 | 38 | I | INT › fábrica inexistente `404` | ⏳ |
-| 39 | I | INT › compara el plano completo, no parcial | ⏳ |
+| 39 | → | INT › historial del plano (escenario 1): la pieza `P-4500` no aparece | — |
 | 40 | → | `src/subsystems/customers/core/domain/value-objects/part-key.vo.spec.ts` › `of()` › "ignora acentos y mayúsculas" | — |
 | 41 | U | H › orden por revisión y variante, vacías primero | ⏳ |
 | 42 | U | A › componente: cantidad efectiva, sin precio, posición del ítem de primer nivel | ⏳ |
@@ -70,9 +71,9 @@ Los `it` de INT los nombra el autor-tests.
 | 47 | U | A › desempate por número de solicitud y de orden | ⏳ |
 | 48 | U | A › dentro de una cotización, por posición del ítem de primer nivel | ⏳ |
 | 49 | U | UC › una `QUOTED` vencida se informa con su estado guardado | ⏳ |
-| 50 | I | INT › `notes` son las de la cotización, no las de la orden de compra | ⏳ |
-| 51 | I | INT › validación: `drawing` con solo espacios o guiones | ⏳ |
-| 52 | I | INT › validación: ese `drawing` con fábrica inexistente responde `400` | ⏳ |
+| 50 | → | INT › historial del plano (escenario 3): `notes` de la cotización, con otras en la orden de compra | — |
+| 51 | U | D › rechaza solo espacios o guiones | ⏳ |
+| 52 | I | INT › el único `400`: `drawing` vacío al normalizar, con una fábrica inexistente | ⏳ |
 
 Niveles: **U** unitario · **I** integración (lo escribe el autor-tests) · **—** sin test, con motivo · **→** ya
 cubierto, con la cita.
@@ -87,11 +88,11 @@ como en `search-parts.int.spec.ts`.
 
 | | Previsto | Real |
 | --- | --- | --- |
-| Unitarias (escenarios) | 16 | |
-| Integración (escenarios) | 27 | |
+| Unitarias (escenarios) | 21 | |
+| Integración (escenarios) | 9 | |
 
-Sin test nuevo: 2 (13, 14). Ya cubiertos: 7 (7, 9, 19, 21, 40, 44, 45). La proporción queda lejos del 70/30
-porque casi todos los de integración son estados, sesión, roles y validaciones HTTP.
+Sin test nuevo: 2 (13, 14). Ya cubiertos: 20 (7, 8, 9, 19, 21, 23, 24, 25, 26, 27, 28, 29, 30, 31, 37, 39, 40, 44, 45, 50).
+En integración hay un solo `400` (decisión del desarrollador): las validaciones de forma se prueban en el DTO.
 
 ## Revisión manual
 

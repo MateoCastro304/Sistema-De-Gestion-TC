@@ -3,8 +3,6 @@ import { getPrisma } from '../harness/test-app';
 type WorkOrderOverrides = {
   /** Ítem de primer nivel adjudicado. */
   quoteItemId: number;
-  /** `AAAA-MM-DD`. Por defecto 2026-11-02. */
-  agreedDeliveryDate?: string;
 };
 
 /** Lejos de los ids de los ítems, para que una prueba no confunda un número de OT con uno de ítem. */
@@ -24,7 +22,7 @@ export async function createWorkOrder(overrides: WorkOrderOverrides) {
       id: FIRST_NUMBER + sequence,
       quoteItemId: overrides.quoteItemId,
       statusId: status.id,
-      agreedDeliveryDate: new Date(overrides.agreedDeliveryDate ?? '2026-11-02'),
+      agreedDeliveryDate: new Date('2026-11-02'),
     },
   });
 }

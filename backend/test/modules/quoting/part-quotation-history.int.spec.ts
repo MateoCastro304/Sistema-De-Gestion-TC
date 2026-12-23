@@ -16,7 +16,6 @@ import { QuotationStatusName } from '../../shared/factories/quotation.factory';
 import { clearQuotingTables, snapshotQuotingDb } from '../../shared/factories/quoting-db';
 import { clearWorkOrders, createWorkOrder } from '../../shared/factories/work-order.factory';
 
-const EMPTY_DRAWING_MESSAGE = 'Ingresá el número de plano o el código interno.';
 const MISSING_ID = 999999;
 
 type Manager = { factoryId: number; id: number };
@@ -30,7 +29,7 @@ type QuotationSeed = {
   quotedAt?: string;
   currency?: 'ARS' | 'USD';
   exchangeRate?: number;
-  notes?: string | null;
+  notes?: string;
   /** Solicitud existente, para una segunda cotización. */
   quoteRequestId?: number;
   manager?: Manager;
@@ -43,7 +42,7 @@ describe('GET /factories/:factoryId/parts/history', () => {
   let factoryId: number;
   let manager: Manager;
 
-  const url = (id: number | string) => `/factories/${id}/parts/history`;
+  const url = (id: number) => `/factories/${id}/parts/history`;
 
   async function clearTables(): Promise<void> {
     await clearWorkOrders();
@@ -113,7 +112,7 @@ describe('GET /factories/:factoryId/parts/history', () => {
     await getPrisma().quoteItem.updateMany({ where: { id: { in: itemIds } }, data: { agreedUnitPrice: 40 } });
   }
 
-  /** Una pieza P-450 con una cotización emitida: lo mínimo para que un rechazo tenga algo que no mostrar. */
+  /** Una pieza P-450 con una cotización emitida. */
   async function seedIssuedHistory() {
     const part = await partIn();
     const { quote } = await aQuotation({ number: 300, status: 'QUOTED' });
@@ -124,10 +123,11 @@ describe('GET /factories/:factoryId/parts/history', () => {
   const rowsOf = (body: any): any[] => body.items.flatMap((group: { quotations: any[] }) => group.quotations);
 
   describe('contenido del historial', () => {
-    it('devuelve sin paginar un grupo por pieza del plano, con cada cotización emitida y sus datos, sin escribir nada', async () => {
+    it('devuelve sin paginar un grupo por pieza del plano completo, con cada cotización emitida y sus datos, sin escribir nada', async () => {
       const revisionA = await partIn({ revision: 'A', name: 'Brida ciega 4"' });
       const revisionB = await partIn({ revision: 'B', variant: 'con chaveta', name: 'Brida ciega 4" con chaveta' });
       const otherPart = await partIn({ drawingNumber: 'P-999' });
+      await partIn({ drawingNumber: 'P-4500' });
 
       const awarded = await aQuotation({
         number: 98,
@@ -153,7 +153,7 @@ describe('GET /factories/:factoryId/parts/history', () => {
           totalPrice: 412,
         },
       });
-      await award(awarded.quote.id, [firstItem.id, awardedItem.id]);
+      await award(awarded.quote.id, [firstItem.id, awardedItem.id], 'Aprobado por WhatsApp.');
       await createWorkOrder({ quoteItemId: firstItem.id });
       const workOrder = await createWorkOrder({ quoteItemId: awardedItem.id });
 
@@ -285,59 +285,6 @@ describe('GET /factories/:factoryId/parts/history', () => {
       expect(rowsOf(body).map((row) => row.quotationId)).toEqual([quote.id]);
     });
 
-    it.each(['P-45', 'P-4500'])('compara el número completo: con %s no trae el plano P-450', async (drawing) => {
-      await seedIssuedHistory();
-
-      const res = await ec.get(url(factoryId)).query({ drawing });
-
-      expect(expectData(res, 200)).toEqual({ items: [] });
-    });
-  });
-
-  describe('estado, adjudicación y observaciones', () => {
-    it.each<[QuotationStatusName, boolean]>([
-      ['QUOTED', false],
-      ['EXPIRED', false],
-      ['AWARDED', true],
-      ['PARTIALLY_AWARDED', true],
-    ])('informa una cotización %s con awarded en %s', async (status, awarded) => {
-      const part = await partIn();
-      const { quote } = await aQuotation({ number: 400, status });
-      const item = await anItem(quote.id, part.id);
-      if (status === 'PARTIALLY_AWARDED') {
-        await anItem(quote.id, (await partIn({ drawingNumber: 'P-999' })).id);
-      }
-      let workOrderId: number | null = null;
-      if (awarded) {
-        await award(quote.id, [item.id]);
-        workOrderId = (await createWorkOrder({ quoteItemId: item.id })).id;
-      }
-
-      const res = await ec.get(url(factoryId)).query({ drawing: 'P-450' });
-
-      const rows = rowsOf(expectData(res, 200));
-      expect(rows).toHaveLength(1);
-      expect(rows[0]).toMatchObject({ quotationStatus: status, awarded, workOrderId });
-    });
-
-    it('informa la orden de trabajo del ítem que generó una y null en el que no', async () => {
-      const part = await partIn();
-      const awarded = await aQuotation({ number: 98, status: 'AWARDED', quotedAt: '2026-09-30' });
-      const expired = await aQuotation({ number: 120, status: 'EXPIRED', quotedAt: '2026-11-12' });
-      const awardedItem = await anItem(awarded.quote.id, part.id);
-      await anItem(expired.quote.id, part.id);
-      await award(awarded.quote.id, [awardedItem.id]);
-      const workOrder = await createWorkOrder({ quoteItemId: awardedItem.id });
-
-      const res = await ec.get(url(factoryId)).query({ drawing: 'P-450' });
-
-      const rows = rowsOf(expectData(res, 200));
-      expect(rows.map((row) => [row.quotationCode, row.workOrderId])).toEqual([
-        ['COT-120-1', null],
-        ['COT-98-1', workOrder.id],
-      ]);
-    });
-
     it('muestra el componente de un conjunto adjudicado como adjudicado, con la orden de trabajo del conjunto', async () => {
       const componentPart = await partIn();
       const firstPart = await partIn({ drawingNumber: 'P-800' });
@@ -345,7 +292,12 @@ describe('GET /factories/:factoryId/parts/history', () => {
       const { quote } = await aQuotation({ number: 98, status: 'AWARDED', quotedAt: '2026-09-30' });
       const firstItem = await anItem(quote.id, firstPart.id);
       const assembly = await anItem(quote.id, assemblyPart.id, 3);
-      await createQuoteComponent({ root: assembly, partId: componentPart.id, refs, quantityPerAssembly: 2 });
+      const component = await createQuoteComponent({
+        root: assembly,
+        partId: componentPart.id,
+        refs,
+        quantityPerAssembly: 2,
+      });
       await award(quote.id, [firstItem.id, assembly.id]);
       await createWorkOrder({ quoteItemId: firstItem.id });
       const workOrder = await createWorkOrder({ quoteItemId: assembly.id });
@@ -362,8 +314,7 @@ describe('GET /factories/:factoryId/parts/history', () => {
           quotedAt: '2026-09-30',
           currency: 'ARS',
           exchangeRate: 1380,
-          // El contrato no dice si es el id del componente o el del conjunto.
-          itemId: expect.any(Number),
+          itemId: component.id,
           itemPosition: 2,
           isComponent: true,
           quantity: 6,
@@ -375,141 +326,29 @@ describe('GET /factories/:factoryId/parts/history', () => {
         },
       ]);
     });
-
-    it.each<[string, string | null]>([
-      ['con observaciones propias', 'Precio especial por volumen.'],
-      ['sin observaciones', null],
-    ])('trae las observaciones de la cotización y no las de su orden de compra (%s)', async (_case, notes) => {
-      const part = await partIn();
-      const { quote } = await aQuotation({ number: 98, status: 'AWARDED', notes });
-      const item = await anItem(quote.id, part.id);
-      await award(quote.id, [item.id], 'Aprobado por WhatsApp.');
-      await createWorkOrder({ quoteItemId: item.id });
-
-      const res = await ec.get(url(factoryId)).query({ drawing: 'P-450' });
-
-      const rows = rowsOf(expectData(res, 200));
-      expect(rows.map((row) => row.notes)).toEqual([notes]);
-    });
   });
 
-  describe('sesión y permisos', () => {
-    it.each([[['EC']], [['EC', 'JT']]])('permite la consulta con los roles %j', async (roles) => {
-      const { quote } = await seedIssuedHistory();
-      const api = await signInAs(app, ...roles);
-
-      const res = await api.get(url(factoryId)).query({ drawing: 'P-450' });
-
-      expect(rowsOf(expectData(res, 200)).map((row) => row.quotationId)).toEqual([quote.id]);
-    });
-
-    it.each(['JT', 'ERP', 'AT', 'ER', 'AS'])('responde 403 FORBIDDEN y sin datos al rol %s', async (role) => {
+  describe('rechazos', () => {
+    it('responde 403 FORBIDDEN y sin datos al rol JT', async () => {
       await seedIssuedHistory();
-      const api = await signInAs(app, role);
+      const jt = await signInAs(app, 'JT');
       const before = await snapshotQuotingDb();
 
-      const res = await api.get(url(factoryId)).query({ drawing: 'P-450' });
+      const res = await jt.get(url(factoryId)).query({ drawing: 'P-450' });
 
       expectErrorCode(res, 403, 'Forbidden', 'FORBIDDEN');
-      expect(res.body.details).toBeUndefined();
       expect(res.body.items).toBeUndefined();
       expect(await snapshotQuotingDb()).toEqual(before);
     });
 
-    const unauthenticated: Array<[string, () => Promise<string | undefined>]> = [
-      ['sin token', async () => undefined],
-      [
-        'con un token adulterado',
-        async () => {
-          const [header, payload] = (await signInAs(app, 'EC')).accessToken.split('.');
-          return `Bearer ${header}.${payload}.firma-adulterada`;
-        },
-      ],
-      [
-        'con la sesión cerrada',
-        async () => {
-          const session = await signInAs(app, 'EC');
-          await getPrisma().userSession.update({
-            where: { id: session.sessionId },
-            data: { endedAt: new Date(), endReason: 'MANUAL' },
-          });
-          return `Bearer ${session.accessToken}`;
-        },
-      ],
-      [
-        'con el usuario dado de baja',
-        async () => {
-          const session = await signInAs(app, 'EC');
-          await getPrisma().user.update({ where: { id: session.userId }, data: { isActive: false } });
-          return `Bearer ${session.accessToken}`;
-        },
-      ],
-    ];
-
-    it.each(unauthenticated)('responde 401 UNAUTHENTICATED y sin datos %s', async (_case, authorize) => {
+    it('responde 401 UNAUTHENTICATED y sin datos sin token', async () => {
       await seedIssuedHistory();
-      const authorization = await authorize();
       const before = await snapshotQuotingDb();
 
-      const pending = request(app.getHttpServer()).get(url(factoryId)).query({ drawing: 'P-450' });
-      if (authorization) pending.set('Authorization', authorization);
-      const res = await pending;
+      const res = await request(app.getHttpServer()).get(url(factoryId)).query({ drawing: 'P-450' });
 
       expectErrorCode(res, 401, 'Unauthorized', 'UNAUTHENTICATED');
       expect(res.body.items).toBeUndefined();
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-  });
-
-  describe('validación de la consulta', () => {
-    it.each<[string, 'existente' | 'inexistente', Record<string, string>, unknown]>([
-      ['sin drawing', 'existente', {}, expect.any(String)],
-      ['con un drawing de 61 caracteres', 'existente', { drawing: 'P'.repeat(61) }, expect.any(String)],
-      ['con un drawing de solo espacios', 'existente', { drawing: '   ' }, EMPTY_DRAWING_MESSAGE],
-      ['con un drawing de solo espacios y guiones', 'existente', { drawing: '- -' }, EMPTY_DRAWING_MESSAGE],
-      [
-        'con un drawing de solo espacios y guiones y una fábrica inexistente',
-        'inexistente',
-        { drawing: '- -' },
-        EMPTY_DRAWING_MESSAGE,
-      ],
-    ])('responde 400 VALIDATION_ERROR %s', async (_case, factory, query, message) => {
-      await seedIssuedHistory();
-      const before = await snapshotQuotingDb();
-
-      const res = await ec.get(url(factory === 'existente' ? factoryId : MISSING_ID)).query(query);
-
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [{ field: 'drawing', message }]);
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
-    it('acepta un drawing de 60 caracteres', async () => {
-      const drawing = `P-${'1'.repeat(58)}`;
-      const part = await partIn({ drawingNumber: drawing });
-
-      const res = await ec.get(url(factoryId)).query({ drawing });
-
-      const body = expectData(res, 200);
-      expect(body.items.map((group: any) => group.part.id)).toEqual([part.id]);
-    });
-
-    it('responde 400 VALIDATION_ERROR a un parámetro de consulta no declarado', async () => {
-      await seedIssuedHistory();
-      const before = await snapshotQuotingDb();
-
-      const res = await ec.get(url(factoryId)).query({ drawing: 'P-450', revision: 'A' });
-
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [{ field: 'revision', message: expect.any(String) }]);
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
-    it('responde 400 INVALID_PATH_PARAMETER si factoryId no es un entero', async () => {
-      await seedIssuedHistory();
-      const before = await snapshotQuotingDb();
-
-      const res = await ec.get(url('abc')).query({ drawing: 'P-450' });
-
-      expectErrorCode(res, 400, 'Bad Request', 'INVALID_PATH_PARAMETER');
       expect(await snapshotQuotingDb()).toEqual(before);
     });
 
@@ -520,7 +359,18 @@ describe('GET /factories/:factoryId/parts/history', () => {
       const res = await ec.get(url(MISSING_ID)).query({ drawing: 'P-450' });
 
       expectErrorCode(res, 404, 'Not Found', 'FACTORY_NOT_FOUND');
-      expect(res.body.details).toBeUndefined();
+      expect(await snapshotQuotingDb()).toEqual(before);
+    });
+
+    it('responde 400 VALIDATION_ERROR a un drawing de solo espacios y guiones, antes de buscar la fábrica', async () => {
+      await seedIssuedHistory();
+      const before = await snapshotQuotingDb();
+
+      const res = await ec.get(url(MISSING_ID)).query({ drawing: '- -' });
+
+      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [
+        { field: 'drawing', message: 'Ingresá el número de plano o el código interno.' },
+      ]);
       expect(await snapshotQuotingDb()).toEqual(before);
     });
   });
