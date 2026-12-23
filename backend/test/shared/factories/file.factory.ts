@@ -80,22 +80,43 @@ type ItemFileOverrides = {
   documentType?: DocumentType;
   originalName?: string;
   extension?: string;
+  /** Estado de la vista previa. Por defecto `READY`. */
+  previewStatus?: 'PROCESSING' | 'READY' | 'NO_PREVIEW';
+  /** Formato de la vista de un archivo `READY`. Por defecto `PDF`. */
+  previewFormat?: 'PDF' | 'GLB' | 'IMAGE';
+  /** Clave del PDF imprimible de un modelo 3D. Por defecto, ninguno. */
+  printableKey?: string | null;
+  /** Subida confirmada. Por defecto sí; con `false` queda sin confirmar. */
+  confirmed?: boolean;
+  /** Intentos de conversión ya hechos. */
+  processingAttempts?: number;
+  /** Instante en que un worker tomó el archivo. */
+  processingLockedAt?: Date | null;
+  /** Instante desde el que se puede reintentar. */
+  nextAttemptAt?: Date | null;
 };
 
 let sequence = 0;
 
-/** Guarda con Prisma un archivo confirmado y con vista previa lista (estado `READY`), como el que usa un ítem. */
+/**
+ * Guarda con Prisma un archivo de una solicitud, como el que usa un ítem. Por defecto, confirmado y con la
+ * vista previa lista (`READY`); con `previewStatus` distinto de `READY` no tiene miniatura ni vista.
+ */
 export async function createFile(overrides: ItemFileOverrides) {
   sequence += 1;
   const extension = overrides.extension ?? 'pdf';
+  const statusName = overrides.previewStatus ?? 'READY';
+  const ready = statusName === 'READY';
+  const confirmed = overrides.confirmed ?? true;
   const previewStatus = await getPrisma().status.findUniqueOrThrow({
-    where: { scope_name: { scope: 'PREVIEW', name: 'READY' } },
+    where: { scope_name: { scope: 'PREVIEW', name: statusName } },
   });
+  const base = `files/test-${sequence}-${Date.now()}`;
 
   return getPrisma().file.create({
     data: {
       s3Bucket: 'test-bucket',
-      s3Key: `files/test-${sequence}-${Date.now()}/original.${extension}`,
+      s3Key: `${base}/original.${extension}`,
       originalName: overrides.originalName ?? `plano-${sequence}.${extension}`,
       extension,
       mimeType: 'application/pdf',
@@ -105,11 +126,24 @@ export async function createFile(overrides: ItemFileOverrides) {
       entityId: overrides.quoteRequestId,
       partId: overrides.partId ?? null,
       uploadedByUserId: overrides.uploadedByUserId,
-      uploadConfirmedAt: new Date(),
+      uploadConfirmedAt: confirmed ? new Date() : null,
       previewStatusId: previewStatus.id,
-      previewFormat: 'PDF',
-      thumbnailKey: `files/test-${sequence}-${Date.now()}/thumbnail.png`,
-      previewKey: `files/test-${sequence}-${Date.now()}/preview.pdf`,
+      previewFormat: ready ? (overrides.previewFormat ?? 'PDF') : null,
+      thumbnailKey: ready ? `${base}/thumbnail.png` : null,
+      previewKey: ready ? `${base}/preview.pdf` : null,
+      printableKey: overrides.printableKey ?? null,
+      ...(overrides.processingAttempts === undefined ? {} : { processingAttempts: overrides.processingAttempts }),
+      ...(overrides.processingLockedAt === undefined ? {} : { processingLockedAt: overrides.processingLockedAt }),
+      ...(overrides.nextAttemptAt === undefined ? {} : { nextAttemptAt: overrides.nextAttemptAt }),
     },
   });
+}
+
+/** Foto de los archivos y de la auditoría de descargas, para comparar antes y después de un pedido rechazado. */
+export async function snapshotFilesDb() {
+  const prisma = getPrisma();
+  return {
+    files: await prisma.file.findMany({ orderBy: { id: 'asc' } }),
+    downloads: await prisma.fileDownload.findMany({ orderBy: { id: 'asc' } }),
+  };
 }

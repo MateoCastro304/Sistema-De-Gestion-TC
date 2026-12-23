@@ -46,4 +46,20 @@ export abstract class FileStoragePort {
    * falla (credenciales, permisos, red) se propaga.
    */
   abstract signedReadUrl(key: string, ttlSeconds: number): Promise<string | null>;
+
+  /**
+   * URL firmada para descargar un objeto del lugar definitivo con el nombre `fileName` (`Content-Disposition:
+   * attachment`), que vence a los `ttlSeconds`. Sin almacenamiento configurado falla: una descarga no se puede
+   * responder sin él.
+   */
+  abstract signedDownloadUrl(key: string, ttlSeconds: number, fileName: string): Promise<string>;
+
+  /**
+   * URL firmada, contra la dirección interna del almacenamiento, para que el conversor lea un objeto del lugar
+   * definitivo sin salir de la red de servicios.
+   */
+  abstract signedInternalReadUrl(key: string, ttlSeconds: number): Promise<string>;
+
+  /** URL firmada, contra la dirección interna, para que el conversor escriba un derivado en el lugar definitivo. */
+  abstract signedInternalWriteUrl(key: string, ttlSeconds: number): Promise<string>;
 }

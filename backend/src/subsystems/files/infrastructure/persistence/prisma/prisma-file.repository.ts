@@ -121,6 +121,52 @@ export class PrismaFileRepository extends FileRepository {
     }
   }
 
+  /**
+   * Una sola sentencia: el `SELECT … FOR UPDATE SKIP LOCKED` elige el más antiguo al que le toca (con espera cumplida y
+   * sin bloqueo vigente) y el `UPDATE` cuenta el intento y lo bloquea. Una réplica que llega en el mismo instante se
+   * salta la fila ya tomada y no hay duplicados. Si el bloqueo venció, el archivo se retoma. Las condiciones repiten
+   * `StoredFile.isDueForPreview`.
+   */
+  async claimNextPendingPreview(now: Date): Promise<StoredFile | null> {
+    const lockExpiredUpTo = StoredFile.lockExpiredUpTo(now);
+    const claimed = await this.clients.current().$queryRaw<{ id: string }[]>`
+      UPDATE "file"
+      SET "processing_attempts" = "processing_attempts" + 1,
+          "processing_locked_at" = ${now},
+          "next_attempt_at" = NULL,
+          "updated_at" = ${now}
+      WHERE "id" = (
+        SELECT f."id"
+        FROM "file" f
+        JOIN "status" s ON s."id" = f."preview_status_id"
+        WHERE f."is_active"
+          AND f."upload_confirmed_at" IS NOT NULL
+          AND f."processed_at" IS NULL
+          AND s."scope" = 'PREVIEW' AND s."name" = 'PROCESSING'
+          AND (f."next_attempt_at" IS NULL OR f."next_attempt_at" <= ${now})
+          AND (f."processing_locked_at" IS NULL OR f."processing_locked_at" <= ${lockExpiredUpTo})
+        ORDER BY f."created_at", f."id"
+        LIMIT 1
+        FOR UPDATE OF f SKIP LOCKED
+      )
+      RETURNING "id"::text AS "id"`;
+    return claimed[0] ? await this.findById(claimed[0].id) : null;
+  }
+
+  /** La condición va en el mismo UPDATE: si otro ya resolvió el archivo, no se escribe. */
+  async saveProcessing(file: StoredFile): Promise<boolean> {
+    try {
+      await this.clients.current().file.update({
+        where: { id: file.getId(), processedAt: null },
+        data: StoredFilePrismaMapper.toProcessingData(file),
+      });
+      return true;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') return false;
+      throw error;
+    }
+  }
+
   private async findActive(where: Prisma.FileWhereInput): Promise<StoredFile[]> {
     const rows = await this.clients.current().file.findMany({
       where: { ...where, isActive: true },

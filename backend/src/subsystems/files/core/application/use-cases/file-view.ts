@@ -26,6 +26,12 @@ export type OwnedFileView = FileView & { entityId: number };
 /** Vigencia de la URL firmada de la miniatura: 1 hora (D-84). */
 export const THUMBNAIL_TTL_SECONDS = 3600;
 
+/** Vigencia de la URL firmada de la vista web y del PDF imprimible: 1 hora (D-84). */
+export const PREVIEW_URL_TTL_SECONDS = 3600;
+
+/** Vigencia de la URL firmada para descargar el original: 5 minutos (D-89). */
+export const DOWNLOAD_URL_TTL_SECONDS = 300;
+
 export class FileViewMapper {
   /** Sin miniatura: la de un archivo recién subido o confirmado, cuya vista previa todavía se procesa. */
   static from(file: StoredFile, thumbnailUrl: string | null = null): OwnedFileView {

@@ -27,6 +27,8 @@ export class FilesItemDocumentsAdapter extends ItemDocuments {
       fileIds: input.documentIds,
       quoteRequestId: input.quoteRequestId,
       partId: input.partId,
+      // Los componentes llegan con HU-14.2: por ahora el árbol del ítem es su sola pieza.
+      treePartIds: [input.partId],
     });
   }
 

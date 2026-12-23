@@ -98,3 +98,25 @@ describe('validate (storage variables)', () => {
     expect(() => validate({ ...baseEnv, ...(driver ? { STORAGE_DRIVER: driver } : {}) })).not.toThrow();
   });
 });
+
+describe('validate (converter variables)', () => {
+  it('accepts the environment without a converter: files wait in PROCESSING', () => {
+    expect(() => validate(baseEnv)).not.toThrow();
+  });
+
+  it('accepts the converter URL with its timeout', () => {
+    expect(() =>
+      validate({ ...baseEnv, FILE_CONVERTER_URL: 'http://file-converter:8090', FILE_CONVERTER_TIMEOUT_MS: '120000' }),
+    ).not.toThrow();
+  });
+
+  it.each([
+    ['FILE_CONVERTER_URL', 'file-converter'],
+    ['FILE_CONVERTER_URL', 'ftp://file-converter'],
+    ['FILE_CONVERTER_TIMEOUT_MS', '500'],
+    ['FILE_CONVERTER_TIMEOUT_MS', '700000'],
+    ['FILE_CONVERTER_TIMEOUT_MS', 'soon'],
+  ])('rejects %s=%s', (name, value) => {
+    expect(() => validate({ ...baseEnv, [name]: value })).toThrow(name);
+  });
+});

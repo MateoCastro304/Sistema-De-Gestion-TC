@@ -13,6 +13,12 @@ services:
     env_file:
       - ./.env.test
 
+  # El entorno de test no procesa vistas previas: el conversor queda apagado salvo que se pida
+  # el perfil "previews" (y se definan FILE_CONVERTER_URL y CONVERTER_ALLOWED_HOSTS en .env.test).
+  file-converter:
+    profiles: ['previews']
+    container_name: torneria-file-converter-test
+
   postgres:
     container_name: torneria-postgres-test
     volumes:

@@ -325,7 +325,8 @@ material es opcional (RN12). El tipo no cambia después del alta.
 ### `DocumentType`
 
 Tipo de un archivo: los cuatro grupos de la documentación de una solicitud
-(HU-13) y, desde el Sprint 4, el documento de una orden de compra (CU-23).
+(HU-13) y, desde el Sprint 4, el documento de una orden de compra (CU-23) y el
+documento de una cotización (CU-20).
 
 | Código           | Rótulo                     | Extensiones admitidas                                | Cantidad                     |
 | ---------------- | -------------------------- | ---------------------------------------------------- | ---------------------------- |
@@ -334,11 +335,14 @@ Tipo de un archivo: los cuatro grupos de la documentación de una solicitud
 | `PATTERN_PHOTO`  | Fotos de pieza patrón      | `jpg`, `jpeg`, `png`                                 | 0 o más por solicitud        |
 | `MODEL_3D`       | Diseños 3D                 | `step`, `stp`, `iges`, `igs`, `sldprt`, `stl`, `obj` | 0 o más por solicitud        |
 | `PURCHASE_ORDER` | Documento de orden de compra | `pdf`, `xlsx`, `jpg`, `jpeg`, `png`                | 0 o 1 por orden de compra    |
+| `QUOTE_DOCUMENT` | Documento de la cotización | `pdf`                                                | 1 por informe generado       |
 
 Las extensiones se comparan sin distinguir mayúsculas. No hay tope de archivos
 por solicitud; cada archivo pesa como máximo **50 MB** (RNF07). IGES, STL y OBJ
 se suman a los formatos de HU-13 (D-59). `PURCHASE_ORDER` no se sube con la
-solicitud sino con la cotización ([3.16](#316-órdenes-de-compra)).
+solicitud sino con la cotización ([3.16](#316-órdenes-de-compra)). `QUOTE_DOCUMENT`
+no se sube: lo genera el backend con el informe de la cotización
+([3.12](#312-cotizaciones), D-128).
 
 ### `FileCategory`
 
@@ -352,7 +356,8 @@ Clase de vista previa de un archivo. Sale de su extensión ([3.15](#315-archivos
 | `OTHER`   | Otro   | `xlsx` (Sprint 4)                                    | Ninguno: se descarga |
 
 Un archivo `OTHER` no se procesa: al confirmarse la subida queda directamente en
-`NO_PREVIEW` y solo se descarga.
+`NO_PREVIEW` y solo se descarga. Un `.sldprt` tampoco tiene conversor (ADR-017) y
+termina en el mismo estado.
 
 ### `PreviewStatus`
 
@@ -4946,7 +4951,7 @@ Ejemplo de HU (escenarios 1, 10 y 11): ítem 1 con costo total 100.000 y cantida
 **Efectos**
 
 - El backend arma el PDF con el servicio de PDF y lo guarda en S3, asociado a la
-  cotización. **La cotización no cambia** (escenario 16).
+  cotización, como un archivo de tipo `QUOTE_DOCUMENT` (D-128). **La cotización no cambia** (escenario 16).
 - Cada pedido genera un PDF nuevo; no se reutiliza uno anterior.
 - Generar el informe no se registra en el historial de la cotización.
 
@@ -6417,25 +6422,30 @@ Así, los planos de una pieza a lo largo del tiempo son los archivos con su
 Al confirmar la subida, el backend encola una tarea. Un proceso aparte (worker)
 genera dos **derivados** por archivo y los guarda junto al original:
 
-| Original                     | `category` | Miniatura (`thumbnailUrl`)          | Vista web (`GET …/preview`) | `previewFormat` |
-| ---------------------------- | ---------- | ----------------------------------- | --------------------------- | --------------- |
-| PDF                          | `TWO_D`    | PNG de la primera página            | El mismo PDF                | `PDF`           |
-| DWG, DXF                     | `TWO_D`    | PNG                                 | PDF generado del dibujo     | `PDF`           |
-| STEP, STP, IGES, IGS, SLDPRT | `THREE_D`  | PNG renderizado en vista isométrica | GLB comprimido con Draco    | `GLB`           |
-| STL, OBJ                     | `THREE_D`  | PNG renderizado                     | GLB                         | `GLB`           |
-| JPG, JPEG, PNG               | `IMAGE`    | PNG reducido                        | La misma imagen             | `IMAGE`         |
-| XLSX (Sprint 4)              | `OTHER`    | No tiene                            | No tiene                    | -               |
+| Original             | `category` | Miniatura (`thumbnailUrl`)            | Vista web (`GET …/preview`) | `previewFormat` |
+| -------------------- | ---------- | ------------------------------------- | --------------------------- | --------------- |
+| PDF                  | `TWO_D`    | PNG de la primera página              | El mismo PDF                | `PDF`           |
+| DWG, DXF             | `TWO_D`    | PNG                                   | PDF generado del dibujo     | `PDF`           |
+| STEP, STP, IGES, IGS | `THREE_D`  | PNG renderizado en vista isométrica ¹ | GLB comprimido con Draco    | `GLB`           |
+| STL, OBJ             | `THREE_D`  | PNG renderizado ¹                     | GLB                         | `GLB`           |
+| SLDPRT               | `THREE_D`  | No tiene                              | No tiene                    | -               |
+| JPG, JPEG, PNG       | `IMAGE`    | PNG reducido                          | La misma imagen             | `IMAGE`         |
+| XLSX (Sprint 4)      | `OTHER`    | No tiene                              | No tiene                    | -               |
+
+¹ Hasta 10 MB (10.485.760 bytes) inclusive se dibuja del modelo; por encima es una
+miniatura genérica, la misma para todos (D-129).
 
 - Mientras procesa, el archivo está en `PROCESSING`. Al terminar pasa a `READY`.
 - Si la conversión falla, pasa a `NO_PREVIEW` y el backend registra el error en
   su log. **El original se sigue pudiendo descargar.**
+- Un archivo que no entra en los límites de tiempo o memoria de la conversión
+  también queda en `NO_PREVIEW`, aunque esté dentro del tamaño máximo (D-129).
 - Los derivados **no se regeneran**.
 - Para los modelos 3D, el backend **puede** generar además un **PDF imprimible**
   con las vistas estándar (frente, lateral e isométrica). Es opcional: si existe,
   `hasPrintable` es `true` (D-85).
-- La herramienta de cola y los conversores son decisiones de implementación que
-  requieren un ADR antes de implementarse (P-09). El contrato fija solo los
-  estados y los formatos de salida.
+- La cola y los conversores son decisiones de implementación (ADR-017 y
+  ADR-026). El contrato fija solo los estados y los formatos de salida.
 
 #### El recurso archivo
 
@@ -6461,7 +6471,7 @@ solicitud ([3.11](#311-solicitudes-de-cotización)) y de cada ítem
 | Campo          | Tipo              | Nulo | Descripción                                                                                         |
 | -------------- | ----------------- | :--: | --------------------------------------------------------------------------------------------------- |
 | `id`           | String (UUID)     |  No  | Identificador único. Es un UUID, no un entero (D-91)                                                |
-| `type`         | `DocumentType`    |  No  | Grupo de la solicitud: PDF de la solicitud, plano, foto de pieza patrón o modelo 3D; o documento de orden de compra (Sprint 4) |
+| `type`         | `DocumentType`    |  No  | Grupo de la solicitud: PDF de la solicitud, plano, foto de pieza patrón o modelo 3D; o documento de orden de compra o de cotización (Sprint 4) |
 | `category`     | `FileCategory`    |  No  | Clase de vista: `TWO_D`, `THREE_D`, `IMAGE` u `OTHER` (Sprint 4). Sale de la extensión              |
 | `fileName`     | String            |  No  | Nombre original, con su extensión                                                                   |
 | `extension`    | String            |  No  | Extensión en minúsculas                                                                             |
@@ -6482,7 +6492,8 @@ Sprint 4, el **Jefe de Taller** (`JT`) ve y descarga los archivos vinculados al
 [`GET /work-orders/{workOrderId}`](#get-work-ordersworkorderid)), porque los
 necesita para fabricar (`07-matriz-rbac.md`, "Ver o descargar planos y diseños
 3D"). Para cualquier otro usuario, o para el `JT` con un archivo que no es de una
-OT, el archivo no existe: `404 FILE_NOT_FOUND`.
+OT, el archivo no existe: `404 FILE_NOT_FOUND`. El documento de una cotización
+(`QUOTE_DOCUMENT`) lo ven `ERP` y `EC`; el `JT` no (D-128).
 
 **Cómo lo usa el prototipo**
 
@@ -8135,7 +8146,7 @@ Ningún cuerpo de petición del Sprint 3 deja de ser válido.
 | `ReportDiscounts`   | Detalle de los descuentos en el informe (RN30)                           |
 | `HistoryActor`      | Quién produjo un cambio de estado: un usuario o el sistema (RN49)        |
 
-Enumerados que **suman valores**: `DocumentType` (`PURCHASE_ORDER`) y
+Enumerados que **suman valores**: `DocumentType` (`PURCHASE_ORDER` y `QUOTE_DOCUMENT`) y
 `FileCategory` (`OTHER`). `ItemType` acepta los tres valores.
 
 ### 7.4 Códigos de error y códigos HTTP
@@ -8466,6 +8477,8 @@ Sprint 4; se conservan tal cual. Cuando una decisión reemplaza a una anterior, 
 | D-125 | `GET /work-orders?delayed=false` devuelve las OT que no cuentan como demoradas: sin la marca, o con la marca en un estado que no es abierto. Es el complemento de `delayed=true` | Definido por el equipo (15/12/2026), en la revisión del contrato. Ninguna OT queda fuera de los dos filtros |
 | D-126 | Un borrador eliminado (a mano o al desestimar) se lleva su historial, también del historial de la solicitud. La solicitud conserva sus propios cambios de estado y la desestimación, los números en `deletedQuotationCodes` | Definido por el equipo (15/12/2026), en la revisión del contrato. Sigue a C3 de `06-maquinas-de-estado.md` (el borrador "deja de existir"). RN49 dice que el historial no se modifica (inconsistencia registrada, DOC-51) |
 | D-127 | `dismissal` no trae `deletedQuotationCodes`: no se guarda qué borradores se eliminaron al desestimar. Modifica D-103 y D-126 | Definido por el equipo (17/12/2026): obligaba a sumar tablas a la base para un dato que no hace falta. El prototipo V4.0 lo muestra en la entrada "Desestimada" del historial (ver 8.3) |
+| D-128 | El informe de una cotización queda guardado como un archivo de tipo `QUOTE_DOCUMENT`, asociado a la cotización, con extensión `pdf` y uno por cada informe generado. No se sube ni se pide por `POST …/documents`: lo genera el backend. Lo ven `ERP` y `EC` por `/files`; el `JT` y los demás roles reciben `404 FILE_NOT_FOUND`. `POST /quotations/{quotationId}/report` sigue devolviendo la URL firmada del PDF. Suma un valor a `DocumentType` y concreta D-108 | Decidido por el desarrollador (18/12/2026): el esquema ya lo prevé (la tabla `quote_document` enlaza a `file`) y el contrato no lo nombraba. Para el Jefe de Taller no hay nada comercial |
+| D-129 | Las vistas previas son decorativas. Un modelo 3D de más de 10 MB (10.485.760 bytes) lleva una miniatura genérica, y un archivo que no entra en los límites de la conversión queda en `NO_PREVIEW` | Definido por el equipo (23/12/2026): la conversión no puede llevarse la mitad de los recursos de la instancia (ADR-026) |
 
 ### 8.2 Puntos abiertos
 
@@ -8479,8 +8492,8 @@ Sprint 4; se conservan tal cual. Cuando una decisión reemplaza a una anterior, 
 | P-06 | Validar las longitudes y los máximos propuestos en D-77 y los plazos de D-84 y D-87                                                                                                                                                                                                          | Validaciones de todo el Sprint 3                        |
 | P-07 | Las fábricas que ya existen no tienen código: hay que asignárselo al migrar, porque es obligatorio y no se modifica                                                                                                                                                                          | Migración del esquema                                   |
 | P-08 | La matriz de permisos da al `JT` el alta de proveedores (CU-33); lo implementado solo la permite a `AT` y `EC`                                                                                                                                                                               | `POST /suppliers`                                       |
-| P-09 | La cola de tareas y el worker son **infraestructura nueva** y requieren un ADR antes de implementarse (CLAUDE.md), igual que la elección de los conversores (ODA File Converter o LibreDWG para DWG; OpenCascade, CadQuery o FreeCAD para STEP e IGES; gltf-transform con Draco para el GLB) | Procesamiento de archivos ([3.15](#315-archivos-files)) |
-| P-10 | SLDPRT es un formato propietario de SolidWorks: hay que confirmar con qué herramienta se convierte. Sin conversor, esos archivos quedan en `NO_PREVIEW` y solo se descargan                                                                                                                  | Vistas previas 3D                                       |
+| P-09 | **Resuelto:** la cola y el conversor están en ADR-017, y las herramientas de cada formato en ADR-026 (Propuesta)                                                                                                                                                                             | Procesamiento de archivos ([3.15](#315-archivos-files)) |
+| P-10 | **Resuelto:** SLDPRT no tiene conversor (ADR-017). Esos archivos quedan en `NO_PREVIEW` y solo se descargan                                                                                                                                                                                  | Vistas previas 3D                                       |
 | P-11 | Forma del desvío de costo en el historial de la pieza: importe (RN40) o porcentaje (prototipo) | `GET …/parts/history` (`costDeviation`), CU-30 |
 | P-12 | Cómo se programan los controles diarios (un planificador dentro del backend o uno externo): es infraestructura nueva y requiere un ADR antes de implementarse | [Procesos programados](#procesos-programados) |
 | P-13 | Historial de las solicitudes y cotizaciones anteriores al Sprint 4: qué se reconstruye al migrar (por ejemplo, el alta con `createdAt` y la emisión con `quotedAt`) | `history`, migración del esquema |
@@ -8553,8 +8566,9 @@ diarios (CU-22 y CU-29).
       las órdenes de trabajo (ADR-016);
     - la fecha de desestimación de la solicitud pasa de fecha a fecha y hora, y
       la solicitud guarda los números de los borradores eliminados;
-    - `document_type_enum` suma `PURCHASE_ORDER`; el documento de la orden de
-      compra es un `file` de la cotización (`entity_type` `QUOTE`, que ya existe).
+    - `document_type_enum` suma `PURCHASE_ORDER` y `QUOTE_DOCUMENT`; el documento de
+      la orden de compra es un `file` de la cotización (`entity_type` `QUOTE`, que
+      ya existe) y el informe de la cotización también es un `file` (D-128).
 - **Subsistemas:** las tablas de orden de compra, orden de trabajo e historial se
   asignan con ADR-014 antes de implementar; la frontera entre `quoting` y
   `work-orders` y la creación de la OT al adjudicar están pendientes (DA-01 y

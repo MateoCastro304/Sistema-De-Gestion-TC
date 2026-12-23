@@ -106,6 +106,9 @@ export const requestDocument = (overrides: Partial<RequestDocument> = {}): Reque
   ...overrides,
 });
 
+/** Lo que lanza `FakeRequestDocuments` cuando el archivo no es de la solicitud (el error real es de `files`). */
+export class ForeignDocument extends Error {}
+
 export class FakeRequestDocuments extends RequestDocuments {
   confirmed: RequestDocument[] = [];
   readonly registered: NewRequestDocument[] = [];
@@ -121,6 +124,13 @@ export class FakeRequestDocuments extends RequestDocuments {
       document: requestDocument({ requestId: document.requestId, type: document.type }),
       upload: { url: 'https://storage.test/doc-1', headers: {}, expiresAt: new Date(0) },
     });
+  }
+
+  /** Archivos que no son de la solicitud: `ensureBelongs` falla como el de `files`. */
+  readonly foreign = new Set<string>();
+
+  ensureBelongs(_requestId: number, documentId: string): Promise<void> {
+    return this.foreign.has(documentId) ? Promise.reject(new ForeignDocument()) : Promise.resolve();
   }
 
   confirm(requestId: number, documentId: string): Promise<RequestDocument> {

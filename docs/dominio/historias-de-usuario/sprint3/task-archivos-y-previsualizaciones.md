@@ -23,8 +23,8 @@ sección 3.15, y las decisiones, en su sección 8 (D-57 a D-59 y D-83 a D-95).
   previa grande y las opciones "Descargar original" e "Imprimir"; si el archivo es
   3D, también "Restablecer vista".
 - Stack: frontend SPA React, backend NestJS, base PostgreSQL y almacenamiento de
-  archivos en S3. La cola de tareas y el worker están pendientes de un ADR (ver
-  "Pendientes").
+  archivos en S3. La cola de tareas y el conversor están definidos en
+  [ADR-017](../../../decisiones/017-cola-y-conversor-de-vistas-previas.md).
 
 ## Principio
 
@@ -88,17 +88,23 @@ conserva además qué archivos usó.
 
 Un worker genera dos derivados por archivo y los guarda junto al original:
 
-| Original                     | Miniatura                           | Vista para la web        |
-| ---------------------------- | ----------------------------------- | ------------------------ |
-| PDF                          | PNG de la primera página            | El mismo PDF             |
-| DWG, DXF                     | PNG                                 | PDF generado del dibujo  |
-| STEP, STP, IGES, IGS, SLDPRT | PNG renderizado (vista isométrica)  | GLB comprimido con Draco |
-| STL, OBJ                     | PNG renderizado                     | GLB                      |
-| JPG, JPEG, PNG               | PNG reducido                        | La misma imagen          |
+| Original             | Miniatura                            | Vista para la web        |
+| -------------------- | ------------------------------------ | ------------------------ |
+| PDF                  | PNG de la primera página             | El mismo PDF             |
+| DWG, DXF             | PNG                                  | PDF generado del dibujo  |
+| STEP, STP, IGES, IGS | PNG renderizado (vista isométrica) ¹ | GLB comprimido con Draco |
+| STL, OBJ             | PNG renderizado ¹                    | GLB                      |
+| SLDPRT               | No tiene                             | No tiene                 |
+| JPG, JPEG, PNG       | PNG reducido                         | La misma imagen          |
+
+¹ Hasta 10 MB (10.485.760 bytes) inclusive se dibuja del modelo; por encima es una miniatura genérica, la
+misma para todos.
 
 - Al terminar, el estado pasa a **listo**.
 - Si la conversión falla, pasa a **sin vista previa** y el error queda en el
   log del backend. El original se sigue pudiendo descargar.
+- Un SLDPRT no tiene conversor: queda sin vista previa. Lo mismo un archivo que no entra en los límites de
+  tiempo o memoria de la conversión, aunque esté dentro de los 50 MB.
 - Los derivados no se regeneran. Un archivo no se modifica: si cambia, se sube
   como un archivo nuevo.
 - Para los modelos 3D, el worker **puede** generar además un PDF imprimible con
@@ -245,7 +251,7 @@ que quedó asociado, o `null`.
 
 - Dado un archivo de cada formato admitido, ya procesado,
 - Cuando se pide su vista,
-- Entonces un PDF devuelve el mismo PDF; un DWG o un DXF, un PDF generado; un STEP, STP, IGES, IGS o SLDPRT, un GLB comprimido con Draco; un STL o un OBJ, un GLB; y una imagen, la misma imagen.
+- Entonces un PDF devuelve el mismo PDF; un DWG o un DXF, un PDF generado; un STEP, STP, IGES o IGS, un GLB comprimido con Draco; un STL o un OBJ, un GLB; y una imagen, la misma imagen. Un SLDPRT queda sin vista previa.
 
 ### Escenario 11: Conversión fallida
 
@@ -298,14 +304,10 @@ que quedó asociado, o `null`.
 
 ## Pendientes
 
-- **Cola de tareas y worker:** son infraestructura nueva y requieren un ADR
-  antes de implementarse, junto con la elección de los conversores (ODA File
-  Converter o LibreDWG para DWG; OpenCascade, CadQuery o FreeCAD sin interfaz
-  para STEP e IGES; gltf-transform con Draco para el GLB). Punto abierto P-09 del
-  contrato.
-- **SLDPRT:** es un formato propietario de SolidWorks y hay que confirmar con
-  qué herramienta se convierte. Sin conversor, esos archivos quedan en "sin
-  vista previa" y solo se descargan (P-10).
+- **Cola de tareas y conversor:** resuelto en
+  [ADR-017](../../../decisiones/017-cola-y-conversor-de-vistas-previas.md); las herramientas de cada formato,
+  en [ADR-026](../../../decisiones/026-herramientas-del-conversor.md). Cierra el punto P-09 del contrato.
+- **SLDPRT:** resuelto en ADR-017: no tiene conversor y queda en "sin vista previa" (P-10).
 - **Plazos propuestos:** los vencimientos de las URLs y las 24 horas de las
   subidas sin confirmar están a validar por el equipo (P-06).
 - **ADR-015 (propuesta):** registra la asociación archivo–pieza y la vinculación

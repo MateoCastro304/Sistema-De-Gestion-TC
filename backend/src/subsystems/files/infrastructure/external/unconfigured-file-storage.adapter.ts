@@ -36,6 +36,18 @@ export class UnconfiguredFileStorageAdapter extends FileStoragePort {
     return Promise.resolve(null);
   }
 
+  signedDownloadUrl(): Promise<string> {
+    return this.fail();
+  }
+
+  signedInternalReadUrl(): Promise<string> {
+    return this.fail();
+  }
+
+  signedInternalWriteUrl(): Promise<string> {
+    return this.fail();
+  }
+
   private fail(): Promise<never> {
     return Promise.reject(new Error(UnconfiguredFileStorageAdapter.MESSAGE));
   }

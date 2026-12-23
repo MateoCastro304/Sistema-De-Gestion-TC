@@ -8,6 +8,8 @@ Este backlog es **la lista de trabajo**: qué falta, con qué prioridad y quién
 
 Los cambios de configuración del repo en GitHub (los hace un admin) están en [config-repo-pendiente.md](config-repo-pendiente.md).
 
+Lo que falta del conversor de vistas previas para producción está en [conversor-pendiente.md](conversor-pendiente.md).
+
 Prioridad: **P1** = bloquea algo u oculta problemas reales · **P2** = debería hacerse en este sprint · **P3** = mejora, cuando haya tiempo.
 
 ---

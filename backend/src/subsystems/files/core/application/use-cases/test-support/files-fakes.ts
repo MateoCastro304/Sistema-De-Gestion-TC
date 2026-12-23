@@ -1,4 +1,5 @@
 import { ClockPort } from '../../../../../../shared/clock/clock.port';
+import type { ProcessPendingPreviews } from '../process-pending-previews.use-case';
 
 /** Reloj que los tests adelantan a mano. */
 export class AdjustableClock extends ClockPort {
@@ -20,3 +21,17 @@ export class AdjustableClock extends ClockPort {
     return new Date(`${date}T23:59:59.999Z`);
   }
 }
+
+/** En lugar de `ProcessPendingPreviews` cuando lo que se prueba no es el procesamiento: cuenta cuántas veces se lo pidió. */
+export class PreviewProcessingSpy {
+  calls = 0;
+  /** Para simular que el procesamiento falla al arrancar. */
+  failWith: Error | null = null;
+
+  execute(): Promise<void> {
+    this.calls += 1;
+    return this.failWith ? Promise.reject(this.failWith) : Promise.resolve();
+  }
+}
+
+export const noPreviews = (): ProcessPendingPreviews => new PreviewProcessingSpy() as unknown as ProcessPendingPreviews;

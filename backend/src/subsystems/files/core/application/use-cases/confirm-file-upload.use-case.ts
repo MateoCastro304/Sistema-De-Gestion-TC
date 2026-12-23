@@ -7,6 +7,7 @@ import { FileSizeMismatch } from '../../domain/errors/file-size-mismatch.error';
 import { FileRepository } from '../../domain/ports/file.repository';
 import { FileStoragePort, KeptObject } from '../../domain/ports/file-storage.port';
 import { OwnedFileView, FileViewMapper } from './file-view';
+import { ProcessPendingPreviews } from './process-pending-previews.use-case';
 
 export type ConfirmFileUploadInput = {
   owner: FileOwner;
@@ -23,6 +24,9 @@ export type ConfirmFileUploadInput = {
  * Cada intento copia a una clave propia y el registro guarda la del único que
  * gana. Así, la copia de un archivo confirmado no la sobrescribe ni la borra
  * ningún otro intento, reemplazo o limpieza.
+ *
+ * Al confirmar, dispara sin esperarla una pasada de la cola de vistas previas (ADR-017): si falla, la confirmación
+ * sigue valiendo y el scheduler retoma el archivo.
  */
 @Injectable()
 export class ConfirmFileUpload {
@@ -32,6 +36,7 @@ export class ConfirmFileUpload {
     private readonly files: FileRepository,
     private readonly storage: FileStoragePort,
     private readonly clock: ClockPort,
+    private readonly previews: ProcessPendingPreviews,
   ) {}
 
   async execute(input: ConfirmFileUploadInput): Promise<OwnedFileView> {
@@ -74,7 +79,15 @@ export class ConfirmFileUpload {
       await this.dropOwnCopy(keptKey);
       return this.currentState(file, new FileNotFound());
     }
+    this.startPreview();
     return FileViewMapper.from(file);
+  }
+
+  /** Sin esperar: la respuesta de la confirmación no depende de que la vista previa termine. */
+  private startPreview(): void {
+    this.previews.execute().catch((error: unknown) => {
+      this.logger.error(`No se pudo iniciar la vista previa tras confirmar: ${String(error)}`);
+    });
   }
 
   /** Primero el contenido: si falla, el registro se conserva. */

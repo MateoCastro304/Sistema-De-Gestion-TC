@@ -42,15 +42,7 @@ backend/test/
 
 ## Fakes
 
-`shared/fakes/` guarda lo que reemplaza a un puerto en las pruebas de integración:
-
-| Archivo | Qué reemplaza | Para qué |
-| --- | --- | --- |
-| `file-storage.fake.ts` (`FakeFileStorage`) | `FileStoragePort` (`files`) | Que las pruebas no usen S3 ni la red |
-| `mutable-clock.fake.ts` (`MutableClock`) | `ClockPort` | Cambiar el día entre corridas con `setToday('YYYY-MM-DD')`; `now()` son las 00:05 de Córdoba de ese día. Se pasa con `clockOverride(clock)` |
-| `failing-quoting-repositories.fake.ts` | `QuotationRepository` y `QuoteRequestRepository` (`quoting`) | Probar que una falla revierte la transacción: son los repositorios reales de Prisma, pero `saveStatusChange` lanza para los ids de `failingIds`. Después de `startTestApp` hay que llamar a `bindFailingRepositories(app)` |
-
-### `FakeFileStorage`
+`shared/fakes/` guarda implementaciones en memoria que reemplazan en las pruebas a un puerto hacia un servicio externo. Hoy hay dos: `file-storage.fake.ts`, con la clase `FakeFileStorage`, que implementa `FileStoragePort` (subsistema `files`), y `preview-generator.fake.ts`, con `FakePreviewGenerator` (ver más abajo). Así las pruebas no usan S3 ni la red.
 
 Cada suite crea su instancia y la pasa al arrancar la aplicación:
 
@@ -71,6 +63,20 @@ La usan las suites de `modules/quoting/` y `modules/files/`. Si la prueba depend
 | Comparar la URL de subida que devuelve la API | `uploadUrl(key)` |
 
 El archivo exporta además los nombres de los dos contenedores, `UPLOADS_BUCKET` (subidas) y `KEPT_BUCKET` (copias definitivas), que también usa `factories/file.factory.ts`. Esa factoría arma dos clases de archivo: `createFile()`, uno confirmado y con la vista previa lista, como el que usa un ítem, y `createRequestFile()`, el de una solicitud recién subido, con la vista previa en `PROCESSING`.
+
+### Conversor de vistas previas y reloj
+
+`FakePreviewGenerator` (`shared/fakes/preview-generator.fake.ts`) reemplaza a `PreviewGeneratorPort`: ninguna prueba llama al servicio de conversión. Sin programar nada, convierte con éxito y devuelve las claves que se le pidieron. Se pasa al arrancar la app: `{ provide: PreviewGeneratorPort, useValue: generator }`. Sin ese override, la app usa el adaptador sin configurar: el procesamiento de la cola no toma archivos ni escribe la base.
+
+| Para | Se usa |
+| --- | --- |
+| Programar la respuesta de un archivo (resultado o error), una por llamada | `program(fileId, ...outcomes)` |
+| Ver las llamadas hechas, o las de un archivo | `calls`, `callsOf(fileId)` |
+| Ver cuántas conversiones corrieron a la vez | `peakInFlight` |
+| Detener las conversiones hasta soltarlas | `hold()`, que devuelve la función que las suelta |
+| Volver al estado inicial | `reset()` |
+
+Los reintentos y los bloqueos de la cola dependen de la hora, así que `MutableClock` (`shared/fakes/mutable-clock.ts`) es un reloj que la prueba mueve con `advance(ms)` o `set(fecha)`; se pasa como `{ provide: ClockPort, useValue: clock }`. Las filas de la cola se arman con `createFile()`, que acepta además `processingLockedAt`, `nextAttemptAt` y `processingAttempts` (`createRequestFile()` no).
 
 El fake guarda claves y tamaños, no contenido: no comprueba las URL firmadas ni su vencimiento, ni reproduce fallas de S3. El adaptador real tiene sus pruebas unitarias en `src/subsystems/files/infrastructure/external/`.
 

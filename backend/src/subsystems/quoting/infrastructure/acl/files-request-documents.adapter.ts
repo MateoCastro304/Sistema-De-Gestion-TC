@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfirmFileUpload } from '../../../files/core/application/use-cases/confirm-file-upload.use-case';
+import { EnsureFileOwned } from '../../../files/core/application/use-cases/ensure-file-owned.use-case';
 import type { OwnedFileView } from '../../../files/core/application/use-cases/file-view';
 import { ListConfirmedFiles } from '../../../files/core/application/use-cases/list-confirmed-files.use-case';
 import { RegisterFileUpload } from '../../../files/core/application/use-cases/register-file-upload.use-case';
@@ -27,6 +28,7 @@ export class FilesRequestDocumentsAdapter extends RequestDocuments {
   constructor(
     private readonly registerFileUpload: RegisterFileUpload,
     private readonly confirmFileUpload: ConfirmFileUpload,
+    private readonly ensureFileOwned: EnsureFileOwned,
     private readonly listConfirmedFiles: ListConfirmedFiles,
   ) {
     super();
@@ -44,6 +46,10 @@ export class FilesRequestDocumentsAdapter extends RequestDocuments {
       return { outcome: 'SLOT_OCCUPIED' };
     }
     return { outcome: 'REGISTERED', document: this.toDocument(result.file), upload: result.upload };
+  }
+
+  async ensureBelongs(requestId: number, documentId: string): Promise<void> {
+    await this.ensureFileOwned.execute({ owner: this.ownerOf(requestId), fileId: documentId });
   }
 
   /** Los errores de la confirmación (archivo inexistente, sin subir o de otro tamaño) pasan tal cual. */

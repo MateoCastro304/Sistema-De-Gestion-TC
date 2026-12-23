@@ -53,7 +53,18 @@ Diferencias entre documentos, o entre un documento y el código, que todavía no
 | DOC-51 | Historial de un borrador eliminado: RN49 frente a D-126 | Decidida en el contrato (D-126) |
 | DOC-52 | Archivos para el Jefe de Taller: DTC-245 en Jira frente al contrato V4 | Abierta |
 | DOC-53 | Huecos del contrato V4 en los componentes de conjunto (DTC-230, CU-14.2) | Abierta: los mocks del front siguen una propuesta decidida por el desarrollador (17/12/2026) |
-| DOC-54 | `deletedQuotationCodes` en la desestimación: D-103 y D-126 frente a D-127 en el contrato V4 | Abierta |
+| DOC-54 | Un archivo de una sola pieza frente a los componentes de un conjunto: D-94 y RN47 frente a HU-14.2 | Decidida por el desarrollador (18/12/2026), pendiente en la normativa |
+| DOC-55 | Tipos de archivo que lee el Jefe de Taller: D-110 y D-123 frente a la decisión del desarrollador | Decidida por el desarrollador (18/12/2026), pendiente en el contrato |
+| DOC-56 | SLDPRT: el contrato y la task frente a ADR-017 | Resuelta (23/12/2026): el contrato, DTC-245 y Jira sacan SLDPRT de la conversión |
+| DOC-57 | `files` con endpoints HTTP propios: ADR-014 frente al contrato y a DTC-245 | Decidida por el desarrollador (22/12/2026), pendiente en ADR-014 |
+| DOC-58 | Textos del contrato sobre `INVALID_PATH_PARAMETER`, la confirmación con la solicitud cerrada y el orden de los chequeos | Decididas por el desarrollador (18/12/2026), pendientes en el contrato |
+| DOC-59 | Red del conversor: la task y ADR-017 frente a lo implementado | Resuelta (23/12/2026): task, ADR-017 y Jira |
+| DOC-60 | Memoria del conversor: la task, ADR-017 y ADR-026 frente a lo implementado | Resuelta (23/12/2026) en la normativa y en Jira; falta que DevOps confirme la instancia |
+| DOC-61 | Miniatura de los modelos 3D grandes: la task frente a la decisión del desarrollador | Resuelta (23/12/2026): contrato (D-129), task, DTC-245 y Jira |
+| DOC-62 | Salida de red del conversor: la task y ADR-017 frente a lo implementado | Abierta: pendiente de DevOps |
+| DOC-63 | Quién firma las URL del conversor: la task se contradice | Resuelta (23/12/2026): task y Jira |
+| DOC-64 | Jobs de la CI: ADR-010 frente al workflow | Resuelta (23/12/2026): ADR-010 |
+| DOC-65 | Herramientas del conversor: ADR-026 frente a lo implementado | Resuelta (23/12/2026): ADR-026, que sigue en estado Propuesta |
 
 > Las «decididas en el contrato» tienen una decisión del [contrato vigente](../api-contract/), pero los documentos de origen (historias, reglas, prototipo) todavía dicen otra cosa. Se borran cuando esos documentos se alinean.
 
@@ -383,8 +394,83 @@ Detectados al especificar HU-14.2 (DTC-230) contra [API_CONTRACT_SPRINT_4.md](..
 - **g. Aviso de «revisar los costos de lote».** HU-14.2 (escenarios 7 y 8) y CU-14.2 A3 (línea 747) dicen «el sistema advierte»; el contrato (líneas 5616-5617 y 6106-6108) dice que es del cliente. **Propuesta:** aclarar en la HU que el aviso lo muestra la pantalla.
 - **h. `details` de `QUOTATION_NOT_DRAFT`, `ASSEMBLY_WITHOUT_COMPONENTS` e `ITEM_WITHOUT_COST`.** El contrato (líneas 5956 y 5975-5980) no lo dice. **Propuesta:** sin `details`.
 
-### DOC-54 · `deletedQuotationCodes` en la desestimación
+### DOC-54 · Un archivo de una sola pieza frente a los componentes de un conjunto
 
-En [`API_CONTRACT_SPRINT_4.md`](../api-contract/API_CONTRACT_SPRINT_4.md), D-103 (línea 8444) dice que `dismissal` suma `deletedQuotationCodes` y D-126 (línea 8467) dice que la solicitud conserva «los números en `deletedQuotationCodes`». D-127 (línea 8468, 17/12/2026) decide que `dismissal` no trae ese campo y dice que modifica D-103 y D-126; la tabla de `dismissal` de §3.11 (línea 3533) y el párrafo del historial (línea 7748) siguen D-127. Las filas de D-103 y D-126 conservan su texto original. El prototipo V4.0 muestra «Se eliminaron los borradores …» en la entrada «Desestimada» del historial (línea 8516), dato que según D-127 no se guarda.
+Un archivo queda asociado a **una** pieza (D-94, [contrato V4](../api-contract/API_CONTRACT_SPRINT_4.md) línea 6409) y se vincula a todos los ítems que lo usan (RN47). HU-14.2 deja que el conjunto y sus componentes compartan los planos, pero el contrato responde `409 FILE_BELONGS_TO_OTHER_PART` si el archivo ya es de otra pieza, sin decir qué pasa con las piezas de los componentes del mismo conjunto.
 
-**A resolver:** decidir si se actualizan las filas de D-103 y D-126 para reflejar D-127 y si el prototipo mantiene esa línea del historial.
+**Decisión del desarrollador (18/12/2026), implementada:** un archivo se vincula a un ítem si no tiene pieza, si es de la pieza del ítem o si su pieza es del mismo árbol (el ítem raíz y todos sus componentes, en cualquier nivel). El `partId` del archivo sigue siendo el de la primera pieza. De una pieza ajena al árbol, `409`. Rige también en el `PATCH`, con el árbol que resulta de él.
+
+**Propuesta:** agregarlo a D-94 y a RN47.
+
+### DOC-55 · Tipos de archivo que lee el Jefe de Taller
+
+El contrato V4 le da al `JT` los archivos vinculados al ítem de una orden de trabajo y a sus componentes (D-110, D-123) sin distinguir el tipo. **Decisión del desarrollador (18/12/2026), implementada para cuando exista el acceso:** el `JT` lee solo planos, fotografías de pieza patrón y diseños 3D (`DRAWING`, `PATTERN_PHOTO`, `MODEL_3D`); nunca lo comercial (`REQUEST_PDF`, `PURCHASE_ORDER`, `QUOTE_DOCUMENT`), que le da `404` y la orden de trabajo no lista. El acceso del `JT` queda para HU-19: hoy `file:read` lo tienen solo `ERP` y `EC`.
+
+**Propuesta:** agregar el filtro por tipo a D-110 y a §3.15 del contrato.
+
+### DOC-56 · SLDPRT: el contrato y la task frente a ADR-017
+
+El contrato V4 (línea 6429) y DTC-245 listan SLDPRT entre los formatos que se convierten a `THREE_D` con GLB, con la excepción de P-10 (línea 8490: «sin conversor, esos archivos quedan en `NO_PREVIEW` y solo se descargan»). [ADR-017](../decisiones/017-cola-y-conversor-de-vistas-previas.md) (línea 34) decide que SLDPRT **no tiene vista previa** y no pasa por el conversor. Implementado así: el primer ciclo del procesamiento lo pasa a `NO_PREVIEW` con el error fijo «Formato sin conversor: SLDPRT» y un aviso en el log.
+
+**Resuelta (23/12/2026):** el contrato (tabla de derivados y P-10), DTC-245 y su tarea de Jira dicen que SLDPRT no tiene conversor y queda sin vista previa.
+
+### DOC-57 · `files` con endpoints HTTP propios
+
+[ADR-014](../decisiones/014-subsistemas.md) (línea 63) dice que `files` «no tiene endpoints HTTP propios». El contrato (§3.15) define `GET /files/{fileId}`, `/preview`, `/printable` y `/download`, y la task DTC-245 los incluye. **Decisión del desarrollador (22/12/2026):** `files` tiene su propio `FilesController` con esos cuatro `GET`; el alta y la confirmación siguen por el subsistema dueño.
+
+**Propuesta:** en ADR-014, «`files` no tiene alta ni confirmación HTTP propias; sí expone la lectura de un archivo (`GET /files/**`)».
+
+### DOC-58 · Textos del contrato sobre la lectura y la confirmación de archivos
+
+- **a. `INVALID_PATH_PARAMETER`.** El catálogo (línea 7952) dice «Identificador de la ruta que no es un entero»; en `/files/{fileId}` y en `…/documents/{fileId}/confirm` es un UUID. **Propuesta:** «que no es un entero ni un UUID válido».
+- **b. Confirmar con la solicitud cerrada.** El `409 QUOTATION_REQUEST_CLOSED` figura solo para `POST /quotations` y `POST …/documents` (línea 8018 y siguientes) y `…/confirm` no lo declara (líneas 6641-6647). **Decisión del desarrollador (18/12/2026), implementada:** `confirm` responde el mismo `409` y no descarta nada. **Propuesta:** agregarlo a `…/confirm` y al catálogo.
+- **c. Orden de los chequeos de la confirmación y de la lectura.** El contrato no lo fija. Implementado: en `POST …/documents` y `…/confirm`, 401, 403, 400 de forma, 404, 409, S3; en `GET /files/**`, 401, 400 por UUID inválido y 404 (el mismo para el inexistente y el que el rol no puede ver, nunca 403). `…/confirm` con la solicitud cerrada y un archivo inexistente responde `404`, no `409`: la existencia del archivo va antes que el estado de la solicitud (decisión del desarrollador, 22/12/2026). **Propuesta:** agregar «Orden de las validaciones» a esos endpoints con ese orden.
+
+### DOC-59 · Red del conversor
+
+La [task del conversor](../dominio/historias-de-usuario/sprint4/task-servicio-conversor-de-archivos.md) (línea 184) y [ADR-017](../decisiones/017-cola-y-conversor-de-vistas-previas.md) (línea 141) ponen `file-converter` en `torneria-network`, donde está la base. El conversor procesa archivos de terceros con código nativo. **Decisión del desarrollador (22/12/2026), implementada:** red propia, `converter-network`, compartida solo con el backend (y con SeaweedFS en desarrollo).
+
+**Resuelta (23/12/2026):** la task, ADR-017 y Jira ponen el conversor en `converter-network`.
+
+### DOC-60 · Memoria del conversor
+
+La task (línea 185) y ADR-017 (línea 142) proponen 1 CPU y 1 GB (reserva 512 MB) y una instancia de al menos 4 GB. [ADR-026](../decisiones/026-herramientas-del-conversor.md) (líneas 44-47) propone 1536 MB por trabajo y 2 GB de contenedor. **Decisión del desarrollador (23/12/2026), implementada:** la vista previa es decorativa y no puede llevarse la mitad de la instancia: contenedor de 768 MB (reserva 256 MB) y 650 MB por trabajo. Con eso no entran en memoria, entre los archivos sintéticos medidos, un STEP de 52 MB, un IGES de 50 MB y un DXF de 50.000 líneas: quedan sin vista previa.
+
+La instancia planificada es una `t4g.small` de 2 GB ([auditoría DevOps](devops/auditoria-devops.md)) y los límites de producción suman justo 2048 MB (backend 512, PostgreSQL 512, web 256, conversor 768). Son topes y no reservas, pero el sistema y Docker también usan memoria.
+
+**Resuelta (23/12/2026):** la task, ADR-017, ADR-026 y Jira dicen 768 MB y 1 CPU. **Pendiente:** DevOps tiene que confirmar la instancia antes de desplegar.
+
+### DOC-61 · Miniatura de los modelos 3D grandes
+
+La task (tabla de formatos, línea 60, y escenarios 3 y 4, líneas 96 y 103) pide una miniatura renderizada del modelo en todos los 3D. **Decisión del desarrollador (23/12/2026), implementada:** se dibuja hasta 10 MB (10.485.760 bytes) inclusive; por encima, el modelo se convierte igual y lleva una miniatura genérica. No es «sin miniatura», porque el backend necesita una para dejar el archivo listo.
+
+**Resuelta (23/12/2026):** la regla está en el contrato (§3.15 y D-129), en las dos tasks y en sus tareas de Jira.
+
+### DOC-62 · Salida de red del conversor
+
+La task (línea 70) y ADR-017 (línea 146) piden salida de red solo hacia S3. Lo implementado lo cumple en la aplicación (`CONVERTER_ALLOWED_HOSTS`, sin redirecciones), pero `converter-network` es una red `bridge` común: un proceso comprometido podría salir a internet. El filtro de salida quedó fuera del alcance de la task.
+
+**Pendiente:** la task, ADR-017 y Jira ya dicen que el filtro de salida queda a cargo de DevOps; falta ponerlo en la instancia.
+
+### DOC-63 · Quién firma las URL del conversor
+
+La task dice en la línea 187 que «el conversor firma contra el endpoint interno de S3», y en el resto que el conversor no recibe credenciales: las URL las firma el backend. Implementado así.
+
+**Resuelta (23/12/2026):** la task y Jira dicen que las URL las firma el backend.
+
+### DOC-64 · Jobs de la CI
+
+[ADR-010](../decisiones/010-continuous-integration.md) lista los jobs del workflow y no está el del conversor, que ADR-017 (línea 147) sí pide. El workflow tiene un job `file-converter` que corre solo en los pull requests, y `docker-build` incluye el servicio.
+
+**Resuelta (23/12/2026):** ADR-010 lista el job `file-converter`.
+
+### DOC-65 · Herramientas del conversor: ADR-026
+
+[ADR-026](../decisiones/026-herramientas-del-conversor.md) es anterior a parte de la implementación:
+
+- La línea 37 dice que `dwg2dxf` ocupa unos 85 MB: compilado sin escritura de DWG ni JSON ocupa 11 MB.
+- Las líneas 90-91 y 98 dan la imagen sin medir y 5 minutos de compilación: la imagen de producción pesa 2,02 GB y LibreDWG compila en una fracción de ese tiempo.
+- No menciona que en los 3D la lectura, la compresión y la miniatura corren en procesos separados, ni la miniatura genérica por encima de 10 MB.
+- La línea 86 sigue vigente: si dibujar la miniatura de un modelo de hasta 10 MB se pasa de memoria o de tiempo, se pierde también el GLB.
+
+**Resuelta (23/12/2026):** ADR-026 tiene los límites, las etapas, la miniatura genérica y los tamaños medidos. Sigue en estado Propuesta.
