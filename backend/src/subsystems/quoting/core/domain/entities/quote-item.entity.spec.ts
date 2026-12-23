@@ -416,10 +416,12 @@ describe('QuoteItem', () => {
         );
       });
 
-      it('permite conservar el mismo materialId dado de baja y modificar otro campo', () => {
+      it('permite conservar el mismo materialId dado de baja y aplica el cambio del otro campo', () => {
         const item = QuoteItem.create(aProps(), catalog);
 
-        expect(() => item.modify({ material: { materialId: 2, unitPrice: 1 } }, inactiveMaterials)).not.toThrow();
+        item.modify({ material: { materialId: 2, unitPrice: 1 } }, inactiveMaterials);
+
+        expect(item.getMaterial()).toMatchObject({ materialId: 2, unitPrice: 1 });
       });
 
       it('no agrega validación del material si el cambio no lo incluye', () => {
