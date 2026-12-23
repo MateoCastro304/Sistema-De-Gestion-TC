@@ -19,6 +19,8 @@ export type MaterialSnapshot = {
   qualityKey: string;
   createdByUserId: number | null;
   createdAt: Date;
+  /** `is_active` de la fila. Sin dato, el material está activo. */
+  active?: boolean;
 };
 
 /**
@@ -37,6 +39,8 @@ export class Material {
     /** Quién lo dio de alta: el usuario de la sesión. */
     private readonly createdByUserId: number | null,
     private readonly createdAt: Date | null,
+    /** Un material dado de baja sigue existiendo, pero no se puede elegir en un ítem nuevo. */
+    private readonly active: boolean = true,
   ) {}
 
   /** Alta. Valida los dos campos y informa cada error por separado. */
@@ -83,6 +87,7 @@ export class Material {
       this.qualityKey,
       this.createdByUserId,
       this.createdAt,
+      this.active,
     );
   }
 
@@ -96,6 +101,7 @@ export class Material {
       snapshot.qualityKey,
       snapshot.createdByUserId,
       snapshot.createdAt,
+      snapshot.active ?? true,
     );
   }
 
@@ -119,5 +125,8 @@ export class Material {
   }
   getCreatedAt(): Date | null {
     return this.createdAt;
+  }
+  getActive(): boolean {
+    return this.active;
   }
 }
