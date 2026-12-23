@@ -29,6 +29,7 @@ backend/test/
     ├── factories/  <entidad>.factory.ts → a<Entidad>Body() y create<Entidad>()
     │               quotation-history.factory.ts → filas de historial de estados y cotizaciones con fechas propias (createRequestStatusChange, createQuoteStatusChange, createDatedQuote, setQuoteRequestStatus, clearStatusChanges), para probar la consulta de solicitudes
     │               material.factory.ts · supplier-factory.ts → además, deactivateMaterial(id) y deactivateSupplier(id), que dan de baja un registro existente (`isActive` en falso) para probar el rechazo y el aviso de bajas en un ítem
+    │               work-order.factory.ts · quote-component.factory.ts → siembran con Prisma una orden de trabajo (createWorkOrder; clearWorkOrders va antes de borrar las cotizaciones) y un componente de un conjunto (createQuoteComponent), que no tienen endpoint. createWorkOrder necesita los estados `WORK_ORDER`, que la base todavía no carga, y el historial de la pieza todavía no informa la orden de trabajo: los casos que la usan fallan
     └── fakes/      file-storage.fake.ts → FakeFileStorage, en lugar del almacenamiento de archivos · mutable-clock.fake.ts → MutableClock, un reloj al que se le cambia el día · failing-quoting-repositories.fake.ts → repositorios de `quoting` que fallan para los ids elegidos
 ```
 
@@ -115,10 +116,14 @@ make backend-test-int
 
 `make backend-test-int` corre `npm run test:int:all`: todas las suites en una sola corrida, con el archivo de cada una en el reporte (`[identity/login] › …`). El grafo de `AppModule` se carga una vez en vez de una por suite, y la corrida tarda aproximadamente la mitad. Cada suite sigue levantando y cerrando su propia app. Las suites no deben declarar `beforeAll`/`afterAll` fuera de su `describe`, y las dos configs (`jest-integration*.config.ts`) deben mantenerse iguales salvo por `testMatch`.
 
-Para un solo archivo (o para filtrar por ruta), `npm run test:int`, desde `make backend-shell`:
+Para un solo archivo o una carpeta, `SUITE=<patrón de ruta>`, que corre `npm run test:int` (un archivo por suite) solo con los que coinciden:
 
 ```bash
-npm run test:int -- --testPathPatterns categories
+make backend-test-int SUITE=categories
+```
+
+```bash
+make backend-test-int SUITE=modules/quoting
 ```
 
 Hace falta Docker. El script usa `node --experimental-vm-modules` porque el runtime de Prisma carga su compilador WASM con `import()` dinámico dentro de la VM de Jest.

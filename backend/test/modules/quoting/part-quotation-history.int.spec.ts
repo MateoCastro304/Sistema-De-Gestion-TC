@@ -258,7 +258,6 @@ describe('GET /factories/:factoryId/parts/history', () => {
       await anItem(partial.quote.id, part.id);
       const otherItem = await anItem(partial.quote.id, otherPart.id);
       await award(partial.quote.id, [otherItem.id]);
-      await createWorkOrder({ quoteItemId: otherItem.id });
 
       const res = await ec.get(url(factoryId)).query({ drawing: 'P-450' });
 
