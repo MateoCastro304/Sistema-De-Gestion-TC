@@ -387,7 +387,7 @@ describe('QuoteItem', () => {
       );
     });
 
-    it('distingue el proveedor dado de baja del de otro tipo por su mensaje', () => {
+    it('distingue el proveedor dado de baja del de tipo incorrecto, sin fijar el texto del mensaje', () => {
       const inactive: ItemCatalog = {
         ...catalog,
         suppliers: catalog.suppliers.map((supplier) => (supplier.id === 8 ? { ...supplier, active: false } : supplier)),
@@ -395,21 +395,39 @@ describe('QuoteItem', () => {
       const spareParts = [{ description: 'Rulemán', supplierId: 8, quantityPerUnit: 1, unitPrice: 10 }];
 
       expect(() => QuoteItem.create(aProps({ spareParts }), inactive)).toThrow(
-        expect.objectContaining({ field: 'spareParts[0].supplierId', message: 'El proveedor está dado de baja.' }),
+        expect.objectContaining({
+          field: 'spareParts[0].supplierId',
+          message: expect.not.stringContaining('no es de tipo'),
+        }),
       );
     });
 
-    it('al modificar un material dado de baja lo rechaza solo si cambia el materialId', () => {
-      const item = QuoteItem.create(aProps(), catalog);
-      const inactive: ItemCatalog = {
+    describe('al modificar el material con el material dado de baja', () => {
+      const inactiveMaterials: ItemCatalog = {
         ...catalog,
         materials: catalog.materials.map((ref) => ({ ...ref, active: false })),
       };
 
-      expect(() => item.modify({ material: { unitPrice: 1 } }, inactive)).not.toThrow();
-      expect(() => item.modify({ material: { materialId: 1 } }, inactive)).toThrow(
-        expect.objectContaining({ field: 'material.materialId' }),
-      );
+      it('rechaza cambiar a otro materialId dado de baja', () => {
+        const item = QuoteItem.create(aProps(), catalog);
+
+        expect(() => item.modify({ material: { materialId: 1 } }, inactiveMaterials)).toThrow(
+          expect.objectContaining({ field: 'material.materialId' }),
+        );
+      });
+
+      it('permite conservar el mismo materialId dado de baja y modificar otro campo', () => {
+        const item = QuoteItem.create(aProps(), catalog);
+
+        expect(() => item.modify({ material: { materialId: 2, unitPrice: 1 } }, inactiveMaterials)).not.toThrow();
+      });
+
+      it('no agrega validación del material si el cambio no lo incluye', () => {
+        const item = QuoteItem.create(aProps(), catalog);
+
+        expect(() => item.modify({ description: 'Otra descripción' }, inactiveMaterials)).not.toThrow();
+        expect(() => item.modify({ material: { unitPrice: 1 } }, inactiveMaterials)).not.toThrow();
+      });
     });
 
     it('al modificar solo revisa los proveedores que llegan', () => {

@@ -258,7 +258,7 @@ export class QuoteItem {
       (path, data) => ItemRules.sparePart(path, data),
     );
 
-    if (changes.material?.materialId !== undefined) {
+    if (changes.material?.materialId !== undefined && changes.material.materialId !== this._material.materialId) {
       QuoteItem.assertMaterialActive(catalog, material.materialId);
     }
     QuoteItem.assertSuppliers(catalog, {
