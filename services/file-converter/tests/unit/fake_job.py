@@ -1,4 +1,4 @@
-"""Un subproceso que se porta como se le pida: `fake_job.py <modo> <original> <carpeta>`."""
+"""Un subproceso que se porta como se le pida: `fake_job.py <modo> <carpeta>`."""
 
 import json
 import os
@@ -47,4 +47,4 @@ def write_result(work_dir: Path, preview: Path) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], Path(sys.argv[3]))
+    main(sys.argv[1], Path(sys.argv[2]))

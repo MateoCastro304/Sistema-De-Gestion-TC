@@ -14,9 +14,12 @@ from app.core.errors import (
     ToolFailed,
     UnsupportedFormat,
 )
+from app.core.pipelines import Pipeline, PipelineRegistry
+from app.core.ports import JobRunner
 from app.core.result import PipelineResult
+from app.infrastructure.allowed_hosts import AllowedHosts
 from app.infrastructure.storage import HttpStorage
-from app.main import assemble, create_app
+from app.main import ConverterApplication, create_app
 
 BODY = {
     "fileId": "0b8f7f0e-0000-4000-8000-000000000001",
@@ -28,14 +31,19 @@ BODY = {
 }
 
 
-class FakeRunner:
+class NeverRunPipeline(Pipeline):
+    def convert(self, source, work_dir):
+        raise AssertionError("no se llama desde el servicio")
+
+
+class FakeRunner(JobRunner):
     def __init__(self, error=None):
         self.error = error
 
-    def run(self, extension, source, work_dir):
+    def run(self, extension, folder):
         if self.error:
             raise self.error
-        preview = work_dir / "preview.pdf"
+        preview = folder.path / "preview.pdf"
         preview.write_bytes(b"pdf")
         return PipelineResult("PDF", preview, "application/pdf", None)
 
@@ -43,8 +51,9 @@ class FakeRunner:
 class Harness:
     def __init__(self, error=None):
         self.requests = []
-        storage = HttpStorage(("seaweed:8333",), transport=httpx.MockTransport(self._handle))
-        self.client = TestClient(assemble(ConvertFile(storage, FakeRunner(error), {"pdf"}), storage))
+        storage = HttpStorage(AllowedHosts(("seaweed:8333",)), transport=httpx.MockTransport(self._handle))
+        converter = ConvertFile(storage, FakeRunner(error), PipelineRegistry({"pdf": NeverRunPipeline()}))
+        self.client = TestClient(ConverterApplication(converter, storage).build())
 
     def _handle(self, request):
         self.requests.append(request.method)

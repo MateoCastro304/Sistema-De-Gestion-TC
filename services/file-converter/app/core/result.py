@@ -15,6 +15,9 @@ class PipelineResult:
     #: `None` si no se pudo generar (solo le pasa a un modelo 3D). Siempre es un PNG.
     thumbnail_path: Path | None
 
+    def files(self) -> tuple[Path, ...]:
+        return tuple(path for path in (self.preview_path, self.thumbnail_path) if path is not None)
+
     def to_dict(self) -> dict[str, str | None]:
         return {
             "previewFormat": self.preview_format,
@@ -40,3 +43,7 @@ class ConversionOutcome:
     thumbnail: bool
     #: El imprimible de los 3D no se genera (fase 4 de ADR-017).
     printable: bool = False
+
+    @classmethod
+    def from_result(cls, result: PipelineResult) -> "ConversionOutcome":
+        return cls(preview_format=result.preview_format, thumbnail=result.thumbnail_path is not None)

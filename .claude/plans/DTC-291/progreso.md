@@ -1,6 +1,6 @@
 # Progreso — DTC-291 Servicio conversor de archivos (task técnica, backend)
 
-Estado: esperando-aprobacion (paso 4)
+Estado: esperando-aprobacion (paso 5)
 Plan aprobado: sí (22/12/2026)
 Rama: feature/back-preview
 HU: `docs/dominio/historias-de-usuario/sprint4/task-servicio-conversor-de-archivos.md` (Jira: DTC-291, subtarea de DTC-245; no es una HU)
@@ -20,10 +20,11 @@ La task es un servicio Python en `services/file-converter/`: los pasos son por c
 
 | # | Paso | Archivos previstos | Verificación del corte | Estado | Aprobado |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Spike (fase 0): probar herramientas, medir tiempo y memoria, registrar la decisión | `.tmp/spike-conversor/**` (sin commitear), `docs/decisiones/026-herramientas-del-conversor.md` (Propuesta) | tabla de tiempos y memoria por formato | ⏳ | |
+| 1 | Spike (fase 0): probar herramientas, medir tiempo y memoria, registrar la decisión | `.tmp/spike-conversor/**` (sin commitear), `docs/decisiones/026-herramientas-del-conversor.md` (Propuesta) | tabla de tiempos y memoria por formato | ✅ | 22/12/2026 |
 | 2 | Núcleo y ejecución aislada: errores, resultado, orquestación, subproceso con límites y carpeta temporal | `pyproject.toml`, `Dockerfile`, `.dockerignore`, `app/config.py`, `app/core/{errors,result,convert}.py`, `app/infrastructure/job_runner.py`, `app/worker.py`, `tests/unit/**` | Pytest | ✅ | 22/12/2026 |
 | 3 | HTTP y almacenamiento: `GET /health`, `POST /convert`, `400/422/503/5xx`, `GET`/`PUT` con host permitido y `Content-Type`, logs | `app/main.py`, `app/api/**`, `app/infrastructure/storage.py`, `tests/unit/**` | Pytest | ✅ | 22/12/2026 |
-| 4 | Imagen y PDF (fase 1) | `app/core/pipelines/{image,pdf,thumbnail}.py`, `tests/unit/**` | Pytest | ⏳ | |
+| 3b | Refactor a POO sin cambiar el comportamiento | `app/core/**`, `app/infrastructure/**`, `app/api/**`, `app/worker.py`, `app/main.py`, `tests/unit/**` | Pytest y contenedor de producción | ✅ | 22/12/2026 |
+| 4 | Imagen y PDF (fase 1) | `app/core/pipelines/{image,pdf,thumbnail,__init__}.py`, `pyproject.toml`, `tests/unit/**` | Pytest | ✅ | 22/12/2026 |
 | 5 | DXF y DWG (fase 2) | `app/core/pipelines/{dxf,dwg,drawing_sheet}.py`, `app/infrastructure/tools/dwg2dxf.py`, `Dockerfile`, `tests/unit/**` | Pytest | ⏳ | |
 | 6 | 3D: STL, OBJ, STEP, IGES, Draco y miniatura (fase 3) | `app/core/pipelines/{cad3d,mesh,render}.py`, `app/infrastructure/tools/gltf_transform.py`, `Dockerfile`, `tests/unit/**` | Pytest | ⏳ | |
 | 7 | Compose, variables y Makefile | `infrastructure/docker/docker-compose{,.dev,.prod,.test}.yaml`, `infrastructure/docker/.env.example`, `Makefile` | `docker compose config`; contenedor `healthy` | ⏳ | |
@@ -50,11 +51,19 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
   8. En el repo van archivos de prueba chicos y sin datos de clientes; los reales y pesados se usan solo en el spike, sin commitear.
 - 22/12/2026 — «Aprobar plan»: los 13 pasos y las descargas del spike (imágenes `python:3.12-slim` y `node:22-slim`, paquetes de Debian, PyPI, `@gltf-transform/cli` y el fuente de LibreDWG), los tests de integración con un agente aparte, `422` si falla `dwg2dxf` y `5xx` si falla `gltf-transform`, y milímetros para un dibujo sin unidades. Sin muestras en `.tmp/spike-conversor/`, se empieza por los pasos 2 a 4 y el spike queda antes del 5.
 
+- 22/12/2026 — «El problema es que enfocaste este servicio a programacion estructurada. La idea sería orientarlo a POO». Aprobado el paso 3b (refactor) antes del 4; los pipelines van con Strategy (ADR-017 dice que cada pipeline «es una función»: se mantienen entrada y salida, cambia la forma).
+
 ## Pendientes
 
 - El archivo de la task tiene un cambio sin commitear (id de Jira DTC-290 → DTC-291 y formato).
 
 ## Bitácora
+
+- 22/12/2026 — Paso 1 (spike) hecho: `docs/decisiones/026-herramientas-del-conversor.md` en estado Propuesta. Herramientas: ezdxf y matplotlib, LibreDWG 0.15, cascadio (sin cadquery-ocp), trimesh, `gltf-transform` y VTK con EGL. Tolerancia del mallado según el tamaño. Propone 1536 MB por trabajo y 2 GB por contenedor (decide DevOps). Sin verificar: DWG reales de 2010 en adelante (`Architectural Blueprint.dwg` no es un DWG real) y tiempos en la EC2. El paso 5 suma `pyproject.toml` y `pipelines/__init__.py`; el 6 necesita `charset-normalizer` (descarga a avisar) y Node en la imagen. Pendiente de aprobación: 5.
+
+- 22/12/2026 — Paso 4 hecho: `Thumbnailer`, `ImagePipeline`, `PdfPipeline` y `PdfRasterizer` (lo reutiliza el paso 5); Pillow 13.0.0 y pypdfium2 5.16.0. La miniatura de un PDF se dibuja con 480 px en el lado mayor aunque la página sea más chica (es vectorial); las fotos se enderezan por EXIF. Lint, formato y 93 unitarios en verde; integración de imagen, PDF, errores y servicio: 51 en verde y 1 en rojo esperado (reconvertir un STL, paso 6). Contenedor de producción en solo lectura convirtió PDF, JPG y PNG.
+
+- 22/12/2026 — Paso 3b hecho: el conversor reorganizado en clases (`JobFolder`, puertos `Storage` y `JobRunner` como clases abstractas, `Pipeline` y `PipelineRegistry`, `JobWorker` y `FailureClassifier`, `JobLimits`, `ExitStatus` y `JobProcess`, `AllowedHosts`, `ErrorResponder`, `ConvertController`, `ConverterApplication`, familias `DefinitiveFailure` e `InfrastructureFailure`). `routes.py` pasó a `controller.py`. Único cambio observable: un pedido con URL no permitida ahora deja su línea de log. Lint, formato y 65 unitarios en verde; contenedor de producción probado. El paso 4 suma a su lista `pipelines/__init__.py` y `pyproject.toml`.
 
 - 22/12/2026 — Paso 3 hecho: `app/main.py`, `app/api/{schemas,errors,routes}.py`, `app/infrastructure/storage.py` (solo el host del almacenamiento, sin redirecciones ni proxy, `PUT` con `Content-Length`, sin URL en errores ni logs, original de más de 50 MB `422`). `printableUploadUrl` es opcional. Lint, formato y 64 unitarios en verde; la imagen de producción levanta y responde `/health`, `422` y `400` sin root. El paso 4 suma a su lista `app/core/pipelines/__init__.py` y `pyproject.toml` (si lo aprueba).
 

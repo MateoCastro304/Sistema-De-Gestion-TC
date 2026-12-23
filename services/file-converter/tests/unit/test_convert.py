@@ -6,7 +6,9 @@ from pathlib import Path
 import pytest
 
 from app.core.convert import ConvertFile, ConvertRequest
-from app.core.errors import ConverterBusy, CorruptFile, UnsupportedFormat
+from app.core.errors import ConverterBusy, CorruptFile, InvalidRequest, UnsupportedFormat
+from app.core.pipelines import Pipeline, PipelineRegistry
+from app.core.ports import JobRunner, Storage
 from app.core.result import ConversionOutcome, PipelineResult
 
 REQUEST = ConvertRequest(
@@ -18,10 +20,15 @@ REQUEST = ConvertRequest(
 )
 
 
-class FakeStorage:
-    def __init__(self):
+class FakeStorage(Storage):
+    def __init__(self, forbidden=()):
+        self.forbidden = forbidden
         self.downloads = []
         self.uploads = []
+
+    def ensure_allowed(self, url):
+        if url in self.forbidden:
+            raise InvalidRequest("otro host")
 
     def download(self, url, destination):
         self.downloads.append(url)
@@ -31,30 +38,37 @@ class FakeStorage:
         self.uploads.append((url, source.read_bytes(), content_type))
 
 
-class FakeRunner:
+class FakeRunner(JobRunner):
     def __init__(self, with_thumbnail=True, error=None, on_run=None):
         self.with_thumbnail = with_thumbnail
         self.error = error
         self.on_run = on_run
         self.work_dirs: list[Path] = []
 
-    def run(self, extension, source, work_dir):
-        self.work_dirs.append(work_dir)
+    def run(self, extension, folder):
+        self.work_dirs.append(folder.path)
         if self.on_run:
             self.on_run()
         if self.error:
             raise self.error
-        preview = work_dir / "preview.glb"
+        preview = folder.path / "preview.glb"
         preview.write_bytes(b"glb")
         thumbnail = None
         if self.with_thumbnail:
-            thumbnail = work_dir / "thumbnail.png"
+            thumbnail = folder.path / "thumbnail.png"
             thumbnail.write_bytes(b"png")
         return PipelineResult("GLB", preview, "model/gltf-binary", thumbnail)
 
 
-def build(storage, runner):
-    return ConvertFile(storage, runner, {"step"})
+class NeverRunPipeline(Pipeline):
+    """`ConvertFile` solo pregunta si hay estrategia: la conversión es del ejecutor."""
+
+    def convert(self, source, work_dir):
+        raise AssertionError("no se llama desde el servicio")
+
+
+def build(storage, runner, extension="step"):
+    return ConvertFile(storage, runner, PipelineRegistry({extension: NeverRunPipeline()}))
 
 
 def test_uploads_both_derivatives_and_removes_the_job_folder():
@@ -89,11 +103,16 @@ def test_a_failed_job_uploads_nothing_and_leaves_no_folder():
     assert not runner.work_dirs[0].exists()
 
 
-def test_an_extension_without_pipeline_is_rejected_before_downloading():
-    storage = FakeStorage()
-
-    with pytest.raises(UnsupportedFormat):
-        ConvertFile(storage, FakeRunner(), {"pdf"}).execute(REQUEST)
+@pytest.mark.parametrize(
+    ("storage", "extension", "error"),
+    [
+        (FakeStorage(), "pdf", UnsupportedFormat),
+        (FakeStorage(forbidden=[REQUEST.preview_upload_url]), "step", InvalidRequest),
+    ],
+)
+def test_a_request_it_cannot_serve_is_rejected_before_downloading(storage, extension, error):
+    with pytest.raises(error):
+        build(storage, FakeRunner(), extension).execute(REQUEST)
 
     assert storage.downloads == []
 

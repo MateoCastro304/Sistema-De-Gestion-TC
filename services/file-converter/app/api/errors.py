@@ -1,4 +1,4 @@
-"""Cada falla a su código HTTP, que es como el backend decide si reintenta (ADR-017)."""
+"""Cada familia de falla a su código HTTP, que es como el backend decide si reintenta (ADR-017)."""
 
 import logging
 
@@ -9,41 +9,42 @@ from fastapi.responses import JSONResponse
 from app.core.errors import (
     ConversionError,
     ConverterBusy,
-    CorruptFile,
+    DefinitiveFailure,
+    InfrastructureFailure,
     InvalidRequest,
-    ResourceLimitExceeded,
     StorageFailed,
-    ToolFailed,
-    UnsupportedFormat,
 )
 
 logger = logging.getLogger("converter")
 
-# `422` es definitivo; todo lo demás, el backend lo vuelve a intentar.
-STATUS_BY_ERROR: dict[type[ConversionError], int] = {
-    InvalidRequest: 400,
-    UnsupportedFormat: 422,
-    CorruptFile: 422,
-    ResourceLimitExceeded: 500,
-    ToolFailed: 500,
-    StorageFailed: 502,
-    ConverterBusy: 503,
-}
 
+class ErrorResponder:
+    # `422` es definitivo; todo lo demás, el backend lo vuelve a intentar. Manda la clase más específica.
+    _STATUS: dict[type[ConversionError], int] = {
+        InvalidRequest: 400,
+        DefinitiveFailure: 422,
+        InfrastructureFailure: 500,
+        StorageFailed: 502,
+        ConverterBusy: 503,
+    }
 
-def register_error_handlers(app: FastAPI) -> None:
-    app.add_exception_handler(ConversionError, _conversion_error)
-    app.add_exception_handler(RequestValidationError, _invalid_body)
+    def register(self, app: FastAPI) -> None:
+        app.add_exception_handler(ConversionError, self.conversion_error)
+        app.add_exception_handler(RequestValidationError, self.invalid_body)
 
+    def status_of(self, error: ConversionError) -> int:
+        return next((self._STATUS[family] for family in type(error).__mro__ if family in self._STATUS), 500)
 
-def _conversion_error(request: Request, error: ConversionError) -> JSONResponse:
-    status = STATUS_BY_ERROR.get(type(error), 500)
-    if status >= 500 and status != 503:
-        logger.warning("falla de infraestructura: %s", error)
-    return JSONResponse({"message": str(error)}, status_code=status)
+    def conversion_error(self, request: Request, error: ConversionError) -> JSONResponse:
+        if isinstance(error, InfrastructureFailure):
+            logger.warning("falla de infraestructura: %s", error)
+        return self._response(self.status_of(error), str(error))
 
+    def invalid_body(self, request: Request, error: RequestValidationError) -> JSONResponse:
+        # En vez del `422` de FastAPI, que el backend tomaría como definitivo. No se repite lo recibido: trae URL.
+        fields = sorted({".".join(str(part) for part in issue["loc"][1:]) or "cuerpo" for issue in error.errors()})
+        return self._response(400, f"Pedido mal formado: {', '.join(fields)}.")
 
-def _invalid_body(request: Request, error: RequestValidationError) -> JSONResponse:
-    # En vez del `422` de FastAPI, que el backend tomaría como definitivo. No se repite lo recibido: trae URL firmadas.
-    fields = sorted({".".join(str(part) for part in issue["loc"][1:]) or "cuerpo" for issue in error.errors()})
-    return JSONResponse({"message": f"Pedido mal formado: {', '.join(fields)}."}, status_code=400)
+    @staticmethod
+    def _response(status: int, message: str) -> JSONResponse:
+        return JSONResponse({"message": message}, status_code=status)

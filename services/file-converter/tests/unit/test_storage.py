@@ -2,9 +2,10 @@ import httpx
 import pytest
 
 from app.core.errors import InvalidRequest, StorageFailed, UnsupportedFormat
+from app.infrastructure.allowed_hosts import AllowedHosts
 from app.infrastructure.storage import HttpStorage
 
-HOSTS = ("seaweed:8333", "bucket.s3.amazonaws.com")
+HOSTS = AllowedHosts(("seaweed:8333", "bucket.s3.amazonaws.com"))
 URL = "http://seaweed:8333/files/original?X-Amz-Signature=secret"
 
 
@@ -17,7 +18,7 @@ def storage(handler=lambda request: httpx.Response(200), **options):
     [URL, "https://bucket.s3.amazonaws.com/key", "https://bucket.s3.amazonaws.com:443/key", "http://SEAWEED:8333/key"],
 )
 def test_accepts_only_the_storage_host(url):
-    storage().check_url(url)
+    HOSTS.ensure_allows(url)
 
 
 @pytest.mark.parametrize(
@@ -36,7 +37,7 @@ def test_accepts_only_the_storage_host(url):
 )
 def test_rejects_any_other_destination(url):
     with pytest.raises(InvalidRequest):
-        storage().check_url(url)
+        HOSTS.ensure_allows(url)
 
 
 def test_saves_the_original(tmp_path):
@@ -55,7 +56,7 @@ def test_an_original_over_the_limit_is_rejected_for_good(tmp_path):
 
 
 def test_the_default_limit_is_the_one_of_the_uploads():
-    assert storage()._max_original_bytes == 52_428_800
+    assert storage().max_original_bytes == 52_428_800
 
 
 def refuse(request):

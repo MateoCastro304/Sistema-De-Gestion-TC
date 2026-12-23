@@ -1,13 +1,20 @@
-"""Registro de pipelines: cada uno es `(archivo_local, carpeta_temporal) -> PipelineResult` (ADR-017).
+"""Los formatos que convierte el servicio. Una extensión que no está responde `422`."""
 
-Agregar un formato es agregar un módulo y una línea acá. Una extensión que no está responde `422`.
-"""
+from app.core.pipelines.base import Pipeline, PipelineRegistry
+from app.core.pipelines.image import ImagePipeline
+from app.core.pipelines.pdf import PdfPipeline, PdfRasterizer
+from app.core.pipelines.thumbnail import Thumbnailer
 
-from collections.abc import Callable
-from pathlib import Path
+_thumbnailer = Thumbnailer()
+_jpeg = ImagePipeline("JPEG", "image/jpeg", _thumbnailer)
 
-from app.core.result import PipelineResult
+PIPELINES = PipelineRegistry(
+    {
+        "pdf": PdfPipeline(PdfRasterizer(), _thumbnailer),
+        "jpg": _jpeg,
+        "jpeg": _jpeg,
+        "png": ImagePipeline("PNG", "image/png", _thumbnailer),
+    }
+)
 
-Pipeline = Callable[[Path, Path], PipelineResult]
-
-PIPELINES: dict[str, Pipeline] = {}
+__all__ = ["PIPELINES", "Pipeline", "PipelineRegistry"]

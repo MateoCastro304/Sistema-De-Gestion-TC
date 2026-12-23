@@ -4,17 +4,16 @@ import logging
 import tempfile
 import threading
 import time
-from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
 
-from app.core.errors import ConversionError, ConverterBusy, UnsupportedFormat
+from app.core.errors import ConversionError, ConverterBusy
+from app.core.job_folder import JobFolder
+from app.core.pipelines import PipelineRegistry
+from app.core.ports import JobRunner, Storage
 from app.core.result import ConversionOutcome, PipelineResult
 
 logger = logging.getLogger("converter")
-
-THUMBNAIL_CONTENT_TYPE = "image/png"
 
 
 @dataclass(frozen=True)
@@ -25,24 +24,19 @@ class ConvertRequest:
     thumbnail_upload_url: str
     preview_upload_url: str
 
-
-class Storage(Protocol):
-    def download(self, url: str, destination: Path) -> None: ...
-
-    def upload(self, url: str, source: Path, content_type: str) -> None: ...
-
-
-class JobRunner(Protocol):
-    def run(self, extension: str, source: Path, work_dir: Path) -> PipelineResult: ...
+    def urls(self) -> tuple[str, ...]:
+        return (self.original_url, self.thumbnail_upload_url, self.preview_upload_url)
 
 
 class ConvertFile:
     """Atiende un trabajo a la vez (ADR-017): hay una sola instancia por proceso."""
 
-    def __init__(self, storage: Storage, runner: JobRunner, extensions: Collection[str]) -> None:
+    _THUMBNAIL_CONTENT_TYPE = "image/png"
+
+    def __init__(self, storage: Storage, runner: JobRunner, pipelines: PipelineRegistry) -> None:
         self._storage = storage
         self._runner = runner
-        self._extensions = extensions
+        self._pipelines = pipelines
         self._busy = threading.Lock()
 
     def execute(self, request: ConvertRequest) -> ConversionOutcome:
@@ -66,24 +60,25 @@ class ConvertFile:
             )
 
     def _convert(self, request: ConvertRequest) -> ConversionOutcome:
-        if request.extension not in self._extensions:
-            raise UnsupportedFormat(f"No hay conversor para la extensión .{request.extension}.")
+        for url in request.urls():
+            self._storage.ensure_allowed(url)
+        self._pipelines.ensure_supports(request.extension)
         if not self._busy.acquire(blocking=False):
             raise ConverterBusy("El conversor está ocupado con otro archivo.")
         try:
-            with tempfile.TemporaryDirectory(prefix="job-") as folder:
-                return self._run_job(request, Path(folder))
+            with tempfile.TemporaryDirectory(prefix="job-") as path:
+                return self._run_job(request, JobFolder(Path(path)))
         finally:
             self._busy.release()
 
-    def _run_job(self, request: ConvertRequest, work_dir: Path) -> ConversionOutcome:
-        source = work_dir / f"original.{request.extension}"
-        self._storage.download(request.original_url, source)
-        job = self._runner.run(request.extension, source, work_dir)
+    def _run_job(self, request: ConvertRequest, folder: JobFolder) -> ConversionOutcome:
+        self._storage.download(request.original_url, folder.original(request.extension))
+        result = self._runner.run(request.extension, folder)
+        self._publish(request, result)
+        return ConversionOutcome.from_result(result)
 
-        # Se sube recién con todo generado: un archivo que falla no deja derivados a medias.
-        self._storage.upload(request.preview_upload_url, job.preview_path, job.preview_content_type)
-        if job.thumbnail_path is not None:
-            self._storage.upload(request.thumbnail_upload_url, job.thumbnail_path, THUMBNAIL_CONTENT_TYPE)
-
-        return ConversionOutcome(preview_format=job.preview_format, thumbnail=job.thumbnail_path is not None)
+    def _publish(self, request: ConvertRequest, result: PipelineResult) -> None:
+        """Se sube recién con todo generado: un archivo que falla no deja derivados a medias."""
+        self._storage.upload(request.preview_upload_url, result.preview_path, result.preview_content_type)
+        if result.thumbnail_path is not None:
+            self._storage.upload(request.thumbnail_upload_url, result.thumbnail_path, self._THUMBNAIL_CONTENT_TYPE)
