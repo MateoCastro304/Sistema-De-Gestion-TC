@@ -9,12 +9,7 @@ import { aPartBody, createPart } from '../../shared/factories/part.factory';
 import { FILE_STORAGE_OVERRIDE } from '../../shared/factories/file.factory';
 import { deactivateMaterial } from '../../shared/factories/material.factory';
 import { deactivateSupplier } from '../../shared/factories/supplier-factory';
-import {
-  aQuoteItemBody,
-  createItemRefs,
-  ItemRefs,
-  withBodyPath,
-} from '../../shared/factories/quote-item.factory';
+import { aQuoteItemBody, createItemRefs, ItemRefs, withBodyPath } from '../../shared/factories/quote-item.factory';
 import { clearQuotingTables, createQuotationContext, snapshotQuotingDb } from '../../shared/factories/quoting-db';
 
 /**
