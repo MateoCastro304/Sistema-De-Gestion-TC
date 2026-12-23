@@ -64,6 +64,7 @@ export class QuotationPrismaMapper {
       quantity: row.quantity,
       // Solo los ítems de primer nivel tienen plazo, y el dominio solo maneja esos (ck_quote_item_root_or_component).
       deliveryDays: row.deliveryDays!,
+      agreedUnitPrice: numOrNull(row.agreedUnitPrice),
       documentIds: row.files.map((file) => file.fileId),
       material: {
         materialId: material.materialId,

@@ -103,6 +103,7 @@ export class QuoteItem {
     private _lastOwnProcessId: number,
     private _lastOutsourcedProcessId: number,
     private _lastSparePartId: number,
+    private _agreedUnitPrice: number | null = null,
   ) {}
 
   /** Los registros del catálogo que usan los componentes que llegan, para resolverlos antes de crear o modificar. */
@@ -188,6 +189,8 @@ export class QuoteItem {
     lastOwnProcessId: number;
     lastOutsourcedProcessId: number;
     lastSparePartId: number;
+    /** El precio pactado en la orden de compra (RN34); `null` si el ítem no se adjudicó. */
+    agreedUnitPrice?: number | null;
   }): QuoteItem {
     return new QuoteItem(
       props.id,
@@ -205,6 +208,7 @@ export class QuoteItem {
       props.lastOwnProcessId,
       props.lastOutsourcedProcessId,
       props.lastSparePartId,
+      props.agreedUnitPrice ?? null,
     );
   }
 
@@ -347,7 +351,38 @@ export class QuoteItem {
       lastOwnProcessId: this._lastOwnProcessId,
       lastOutsourcedProcessId: this._lastOutsourcedProcessId,
       lastSparePartId: this._lastSparePartId,
+      agreedUnitPrice: this._agreedUnitPrice,
     });
+  }
+
+  /**
+   * Adjudica el ítem al precio pactado por unidad (RN33, RN34). Se invoca desde `Quotation.award`, que valida el
+   * precio y el estado. El precio no se vuelve a modificar.
+   */
+  award(agreedUnitPrice: number): void {
+    this._agreedUnitPrice = agreedUnitPrice;
+  }
+
+  isAwarded(): boolean {
+    return this._agreedUnitPrice !== null;
+  }
+
+  /** Precio pactado por unidad; `null` si el ítem no se adjudicó. */
+  getAgreedUnitPrice(): number | null {
+    return this._agreedUnitPrice;
+  }
+
+  /** Precio pactado por la cantidad del ítem; `null` si el ítem no se adjudicó. */
+  getAgreedTotalPrice(): number | null {
+    return this._agreedUnitPrice === null ? null : Money.of(this._agreedUnitPrice).times(this._quantity).toNumber();
+  }
+
+  /**
+   * Si el ítem tiene material cotizado, lo que decide el estado inicial de su orden de trabajo (RN37). Un ítem de una
+   * sola pieza siempre lo tiene; con componentes habrá que mirar también los de todos los niveles.
+   */
+  hasMaterial(): boolean {
+    return true;
   }
 
   getId(): number | null {

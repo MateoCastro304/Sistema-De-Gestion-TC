@@ -16,6 +16,11 @@ export class StatusChange<S extends string> {
     return new StatusChange(from, to, new Date(at.getTime()), null);
   }
 
+  /** Un cambio que hizo un usuario. */
+  static byUser<S extends string>(from: S, to: S, at: Date, userId: number): StatusChange<S> {
+    return new StatusChange(from, to, new Date(at.getTime()), userId);
+  }
+
   getFrom(): S {
     return this.from;
   }

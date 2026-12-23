@@ -44,6 +44,10 @@ describe('QuotingDomainErrorFilter', () => {
     ['FILE_BELONGS_TO_OTHER_PART', 409, 'Conflict'],
     ['QUOTATION_REQUEST_CLOSED', 409, 'Conflict'],
     ['QUOTATION_REQUEST_NOT_FOUND', 404, 'Not Found'],
+    ['QUOTATION_NOT_QUOTED', 409, 'Conflict'],
+    ['QUOTATION_EXPIRED', 409, 'Conflict'],
+    ['FILE_NOT_UPLOADED', 409, 'Conflict'],
+    ['FILE_SIZE_MISMATCH', 422, 'Unprocessable Content'],
     ['QUOTATION_WITHOUT_ITEMS', 422, 'Unprocessable Content'],
     ['PAYMENT_TERMS_REQUIRED', 422, 'Unprocessable Content'],
   ])('traduce %s a %i', (code, status, name) => {
@@ -58,6 +62,20 @@ describe('QuotingDomainErrorFilter', () => {
       { field: 'part.drawingNumber', message: 'mensaje en español' },
     ]);
     expect(respondTo(new CodedError('QUOTATION_NOT_DRAFT')).body).not.toHaveProperty('details');
+  });
+
+  it('informa en `details` todos los datos inválidos cuando el error los trae juntos', () => {
+    const issues = [
+      { field: 'number', message: 'Ingresá el número de la orden de compra' },
+      { field: 'date', message: 'Ingresá la fecha de la orden de compra' },
+    ];
+
+    expect(respondTo(Object.assign(new CodedError('VALIDATION_ERROR', 'number'), { issues })).body.details).toEqual(
+      issues,
+    );
+    expect(respondTo(Object.assign(new CodedError('VALIDATION_ERROR'), { details: issues })).body.details).toEqual(
+      issues,
+    );
   });
 
   it('un code que no figura sale como 500', () => {

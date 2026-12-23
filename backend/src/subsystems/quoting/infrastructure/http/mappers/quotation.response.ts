@@ -1,4 +1,10 @@
-import { ItemDetail, QuotationDetail } from '../../../core/application/use-cases/get-quotation-detail.use-case';
+import { PurchaseOrderDocumentResponse } from '../purchase-order-document.response';
+import {
+  ItemDetail,
+  PurchaseOrderDetail,
+  QuotationDetail,
+  StatusChangeDetail,
+} from '../../../core/application/use-cases/get-quotation-detail.use-case';
 
 /**
  * De la cotización completa al recurso que define el contrato (§3.12 y §3.13). Con `includeCosts` es la versión del
@@ -30,6 +36,37 @@ export class QuotationResponse {
       items: detail.items.map((item) => QuotationResponse.item(item, includeCosts)),
       commercialConditions: hasConditions ? conditions : null,
       totals: detail.totals,
+      purchaseOrder: detail.purchaseOrder ? QuotationResponse.purchaseOrder(detail.purchaseOrder) : null,
+      history: detail.history.map((change) => QuotationResponse.statusChange(change)),
+    };
+  }
+
+  private static purchaseOrder(order: PurchaseOrderDetail) {
+    return {
+      type: order.type,
+      number: order.number,
+      reference: order.reference,
+      date: order.date,
+      document: order.document ? PurchaseOrderDocumentResponse.from(order.document) : null,
+      notes: order.notes,
+      totalAmount: order.totalAmount,
+      registeredAt: order.registeredAt.toISOString(),
+      registeredBy: {
+        id: order.registeredBy.id,
+        firstName: order.registeredBy.firstName,
+        lastName: order.registeredBy.lastName,
+      },
+    };
+  }
+
+  private static statusChange(change: StatusChangeDetail) {
+    return {
+      at: change.at.toISOString(),
+      from: change.from,
+      to: change.to,
+      actor: change.actor,
+      user: change.user,
+      reason: change.reason,
     };
   }
 
@@ -51,6 +88,10 @@ export class QuotationResponse {
       grossTotalPrice: item.pricing.grossTotalPrice,
       unitPrice: item.pricing.unitPrice,
       totalPrice: item.pricing.totalPrice,
+      awarded: item.awarded,
+      agreedUnitPrice: item.agreedUnitPrice,
+      agreedTotalPrice: item.agreedTotalPrice,
+      workOrder: item.workOrder,
     };
     if (!includeCosts) {
       return base;

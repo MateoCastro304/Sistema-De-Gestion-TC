@@ -9,6 +9,8 @@ import {
   REQUEST_ID,
 } from '../../../infrastructure/persistence/in-memory/quoting-world';
 import { QuotationNotFound } from '../../domain/errors/quotation-not-found.error';
+import { purchaseOrderDocument } from '../../../infrastructure/persistence/in-memory/quoting-fakes';
+import { PurchaseOrder } from '../../domain/value-objects/purchase-order.vo';
 
 describe('GetQuotationDetail', () => {
   let world: QuotingWorld;
@@ -25,6 +27,10 @@ describe('GetQuotationDetail', () => {
       world.requesters,
       world.staff,
       world.clock,
+      world.purchaseOrders,
+      world.purchaseOrderDocuments,
+      world.itemWorkOrders,
+      world.quotationHistory,
     );
   });
 
@@ -129,6 +135,164 @@ describe('GetQuotationDetail', () => {
 
     world.quotation({ status: 'QUOTED' });
     expect((await useCase.execute(QUOTATION_ID)).projectedExpiresAt).toBeNull();
+  });
+
+  describe('orden de compra', () => {
+    const DOCUMENT_ID = '0a0e6b2c-6d3f-4b8e-9c1a-1a2b3c4d5e6f';
+
+    /** Una cotización adjudicada: el ítem 1 con su precio pactado y el 2 sin adjudicar. */
+    const awardedQuotation = () => {
+      const quotation = world.quotation({ status: 'PARTIALLY_AWARDED', items: 2 });
+      const [awarded] = quotation.getItems();
+      awarded.award(1500.5);
+      world.purchaseOrders.add({
+        quotationId: QUOTATION_ID,
+        order: PurchaseOrder.reconstruct({
+          type: 'FORMAL',
+          number: '4587',
+          date: '2026-12-14',
+          documentId: DOCUMENT_ID,
+          notes: 'Ajuste pactado por teléfono',
+        }),
+        registeredByUserId: 3,
+        registeredAt: new Date('2026-12-14T13:20:00.000Z'),
+      });
+      return awarded;
+    };
+
+    it('sin orden de compra, la cotización y sus ítems no traen nada de la adjudicación', async () => {
+      world.quotation({ status: 'QUOTED', items: 1 });
+
+      const detail = await useCase.execute(QUOTATION_ID);
+
+      expect(detail.purchaseOrder).toBeNull();
+      expect(detail.items[0]).toMatchObject({
+        awarded: null,
+        agreedUnitPrice: null,
+        agreedTotalPrice: null,
+        workOrder: null,
+      });
+    });
+
+    it('con orden de compra, la describe con su referencia, su documento, quien la registró y el total pactado', async () => {
+      const awarded = awardedQuotation();
+      world.purchaseOrderDocuments.confirmed = [purchaseOrderDocument({ quotationId: QUOTATION_ID, id: DOCUMENT_ID })];
+
+      const { purchaseOrder } = await useCase.execute(QUOTATION_ID);
+
+      expect(purchaseOrder).toEqual({
+        type: 'FORMAL',
+        number: '4587',
+        reference: '4587',
+        date: '2026-12-14',
+        document: expect.objectContaining({ id: DOCUMENT_ID, type: 'PURCHASE_ORDER' }),
+        notes: 'Ajuste pactado por teléfono',
+        totalAmount: awarded.getAgreedTotalPrice(),
+        registeredAt: new Date('2026-12-14T13:20:00.000Z'),
+        registeredBy: { id: 3, firstName: 'Federico', lastName: 'Paz' },
+      });
+    });
+
+    it('una orden informal sin documento se identifica con su referencia interna', async () => {
+      world.quotation({ status: 'AWARDED', items: 1 }).getItems()[0].award(100);
+      world.purchaseOrders.add({
+        quotationId: QUOTATION_ID,
+        order: PurchaseOrder.reconstruct({
+          type: 'INFORMAL',
+          number: null,
+          date: '2026-12-14',
+          documentId: null,
+          notes: null,
+        }),
+        registeredByUserId: 3,
+        registeredAt: new Date('2026-12-14T13:20:00.000Z'),
+      });
+
+      const { purchaseOrder } = await useCase.execute(QUOTATION_ID);
+
+      expect(purchaseOrder).toMatchObject({ number: null, reference: 'OCI-COT-1-1', document: null });
+    });
+
+    it('marca cada ítem como adjudicado o no, con su precio pactado y su orden de trabajo', async () => {
+      const awarded = awardedQuotation();
+      world.itemWorkOrders.workOrders = [
+        {
+          quoteItemId: awarded.getId() as number,
+          id: 51,
+          code: 'OT-0051',
+          status: 'PENDING_MATERIAL_PURCHASE',
+          delayed: false,
+          agreedDeliveryDate: '2026-12-28',
+        },
+      ];
+
+      const { items } = await useCase.execute(QUOTATION_ID);
+
+      expect(items[0]).toMatchObject({
+        awarded: true,
+        agreedUnitPrice: 1500.5,
+        agreedTotalPrice: awarded.getAgreedTotalPrice(),
+        workOrder: {
+          id: 51,
+          code: 'OT-0051',
+          status: 'PENDING_MATERIAL_PURCHASE',
+          delayed: false,
+          agreedDeliveryDate: '2026-12-28',
+        },
+      });
+      expect(items[0].workOrder).not.toHaveProperty('quoteItemId');
+      expect(items[1]).toMatchObject({
+        awarded: false,
+        agreedUnitPrice: null,
+        agreedTotalPrice: null,
+        workOrder: null,
+      });
+    });
+  });
+
+  describe('historial', () => {
+    it('devuelve los cambios de estado, con el usuario o el sistema que los hizo', async () => {
+      world.quotation({ status: 'EXPIRED' });
+      world.quotationHistory.records.set(QUOTATION_ID, [
+        { at: new Date('2026-12-03T12:00:00.000Z'), from: null, to: 'DRAFT', changedByUserId: 3, reason: null },
+        { at: new Date('2026-12-04T15:00:00.000Z'), from: 'DRAFT', to: 'QUOTED', changedByUserId: 3, reason: null },
+        {
+          at: new Date('2026-12-12T03:05:00.000Z'),
+          from: 'QUOTED',
+          to: 'EXPIRED',
+          changedByUserId: null,
+          reason: null,
+        },
+      ]);
+
+      const { history } = await useCase.execute(QUOTATION_ID);
+
+      expect(history).toEqual([
+        {
+          at: new Date('2026-12-03T12:00:00.000Z'),
+          from: null,
+          to: 'DRAFT',
+          actor: 'USER',
+          user: { id: 3, firstName: 'Federico', lastName: 'Paz' },
+          reason: null,
+        },
+        expect.objectContaining({ from: 'DRAFT', to: 'QUOTED', actor: 'USER' }),
+        {
+          at: new Date('2026-12-12T03:05:00.000Z'),
+          from: 'QUOTED',
+          to: 'EXPIRED',
+          actor: 'SYSTEM',
+          user: null,
+          reason: null,
+        },
+      ]);
+    });
+
+    it('sin cambios registrados devuelve una lista vacía', async () => {
+      world.quotation();
+
+      expect((await useCase.execute(QUOTATION_ID)).history).toEqual([]);
+    });
   });
 
   it('rechaza una cotización inexistente', async () => {
