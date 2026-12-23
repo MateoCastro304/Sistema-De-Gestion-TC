@@ -118,9 +118,7 @@ def convert_model(client, storage, open_thumbnail, read_glb):
 
 
 @pytest.mark.parametrize("extension", ["step", "stp", "iges", "igs"])
-def test_cad_model_becomes_a_draco_glb_with_thumbnail(
-    client, storage, make_job, open_thumbnail, read_glb, extension
-):
+def test_cad_model_becomes_a_draco_glb_with_thumbnail(client, storage, make_job, open_thumbnail, read_glb, extension):
     job = make_job(extension)
 
     response = client.post("/convert", json=job.payload)
@@ -133,9 +131,7 @@ def test_cad_model_becomes_a_draco_glb_with_thumbnail(
 
 
 @pytest.mark.parametrize("extension", ["stl", "obj"])
-def test_mesh_becomes_a_glb_with_thumbnail(
-    client, storage, make_job, open_thumbnail, read_glb, extension
-):
+def test_mesh_becomes_a_glb_with_thumbnail(client, storage, make_job, open_thumbnail, read_glb, extension):
     job = make_job(extension)
 
     response = client.post("/convert", json=job.payload)
@@ -163,9 +159,7 @@ def test_large_models_share_a_generic_thumbnail_and_keep_their_own_glb(
 
 
 @pytest.mark.parametrize("extension", ["step", "iges", "stl", "obj"])
-def test_thumbnail_is_drawn_from_the_model_up_to_the_size_limit(
-    make_job, sample, convert_model, extension
-):
+def test_thumbnail_is_drawn_from_the_model_up_to_the_size_limit(make_job, sample, convert_model, extension):
     model = sample(extension)
     at_limit = _pad(extension, model, RENDERED_THUMBNAIL_MAX_BYTES)
     over_limit = _pad(extension, model, RENDERED_THUMBNAIL_MAX_BYTES + 1)

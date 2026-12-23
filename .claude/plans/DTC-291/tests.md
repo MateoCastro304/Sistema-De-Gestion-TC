@@ -23,7 +23,7 @@ son de `backend/`.
 | 11 | I | `tests/integration/test_service.py` › convertir dos veces escribe en las mismas URL | ✅ |
 | 12 | I | `tests/integration/test_service.py` › `GET /health` | ✅ |
 | 13 | — | sin test: se revisa en el contenedor levantado (`docker compose config`, `docker inspect`) | 👀 |
-| 14 | — | sin test automático: punta a punta a mano contra el entorno de desarrollo | 👀 |
+| 14 | — | sin test automático: punta a punta a mano contra el entorno de desarrollo (hecha el 23/12/2026) | ✅ |
 | 15 | → | los casos de 1 a 5, 7 y 8, con un archivo real por formato, corren en el job de CI | — |
 | 16 | U | `tests/unit/test_storage.py` › un original de más de 52.428.800 bytes da `422` (el tiempo y la memoria con 50 MB se miden en el spike) | ✅ |
 | 17 | → | `test/modules/files/download-file.int.spec.ts` › `descarga concedida` › entrega el original con su nombre… | — |

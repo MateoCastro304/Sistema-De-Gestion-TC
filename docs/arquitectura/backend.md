@@ -14,12 +14,13 @@ Este documento describe la arquitectura **objetivo**. Lo que el código actual n
 
 El backend es una API REST hecha con NestJS ([ADR-001](../decisiones/001-backend-framework.md)). Corre como un único proceso detrás de Nginx, que le deriva las rutas `/api/`. Lo usa solo el frontend.
 
-Depende de cinco sistemas:
+Depende de seis sistemas:
 
 | Sistema | Uso | Referencia |
 | --- | --- | --- |
 | PostgreSQL | Base de datos, accedida con Prisma | [ADR-002](../decisiones/002-data-base.md), [ADR-003](../decisiones/003-orm.md) |
 | Servicio de PDF (Python) | Genera los PDF; se llama por HTTP interno | [ADR-004](../decisiones/004-generate-pdf.md) |
+| Conversor de vistas previas (Python) | Genera la miniatura y la vista web de los archivos; se llama por HTTP interno ([README](../../services/file-converter/README.md)) | [ADR-017](../decisiones/017-cola-y-conversor-de-vistas-previas.md) |
 | Amazon S3 | Guarda los archivos | [ADR-009](../decisiones/009-deploy-infrastructure.md) |
 | Proveedor de correo | Envía el informe de cotización | [ADR-007](../decisiones/007-mail-integration.md) |
 | Proveedor de WhatsApp | Envía el informe de cotización | [ADR-008](../decisiones/008-whatsapp-integration.md) |
@@ -31,6 +32,7 @@ flowchart LR
     BE["Backend<br/>NestJS"]
     DB["PostgreSQL"]
     PDF["Servicio PDF<br/>Python"]
+    CONV["Conversor de vistas previas<br/>Python"]
     S3["Amazon S3"]
     MAIL[/Servidor de Correo/]
     WA[/Servidor de Mensajería/]
@@ -39,7 +41,9 @@ flowchart LR
     NG --> BE
     BE --> DB
     BE -->|HTTP interno| PDF
+    BE -->|HTTP interno| CONV
     BE --> S3
+    CONV -->|URL firmadas| S3
     BE -->|Informe de cotización| MAIL
     BE -->|Informe de cotización| WA
 ```
@@ -68,7 +72,7 @@ El backend es un **monolito modular**. El código de negocio vive en `backend/sr
 | `quoting` | Solicitudes, cotizaciones e ítems | En implementación: de la solicitud, el alta, el listado, el detalle, los usuarios asignables y la subida de documentación; de la cotización, el alta, la consulta (lista con filtros y responsables), la modificación, la baja y la emisión, sus ítems, sus condiciones comerciales y la búsqueda de piezas de la fábrica |
 | `work-orders` | Órdenes de trabajo, ejecución, remitos y facturas | Propuesto |
 | `reporting` | Reportes y consultas gerenciales, solo lectura | Propuesto |
-| `files` | Archivos y su almacenamiento en S3 | En implementación: el registro, la confirmación y la limpieza de subidas, asociar archivos a una pieza y describirlos con su miniatura firmada, la cola de vistas previas (`ProcessPendingPreviews`, con un adaptador HTTP al conversor, que todavía no existe) y la lectura por HTTP (`GET /files/{id}`, `/preview`, `/printable` y `/download`, con auditoría de la descarga). Quedan sin implementar los archivos de las órdenes de compra y los informes (`QUOTE_DOCUMENT`) |
+| `files` | Archivos y su almacenamiento en S3 | En implementación: el registro, la confirmación y la limpieza de subidas, asociar archivos a una pieza y describirlos con su miniatura firmada, la cola de vistas previas (`ProcessPendingPreviews`, con un adaptador HTTP al [conversor](../../services/file-converter/README.md)) y la lectura por HTTP (`GET /files/{id}`, `/preview`, `/printable` y `/download`, con auditoría de la descarga). Quedan sin implementar los archivos de las órdenes de compra y los informes (`QUOTE_DOCUMENT`) |
 
 ### Anatomía de un subsistema
 

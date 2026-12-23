@@ -90,12 +90,45 @@ jobs:
           DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
       - run: npm run test:int
 
+  # Los tests del conversor corren dentro de su imagen, con las herramientas reales, así que este job
+  # la construye: por ADR-010 va solo en los pull requests.
+  file-converter:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      # Compilar LibreDWG tarda varios minutos: las capas se guardan entre corridas.
+      - uses: docker/build-push-action@v7
+        with:
+          context: services/file-converter
+          target: test
+          load: true
+          tags: file-converter-test
+          cache-from: type=gha,scope=file-converter
+          cache-to: type=gha,scope=file-converter,mode=max
+      - run: docker run --rm --network none file-converter-test ruff check --no-cache app tests
+      - run: docker run --rm --network none file-converter-test ruff format --no-cache --check app tests
+      - run: docker run --rm --network none file-converter-test pytest -q -p no:cacheprovider
+      - uses: docker/build-push-action@v7
+        with:
+          context: services/file-converter
+          target: production
+          cache-from: type=gha,scope=file-converter
+
   docker-build:
     if: github.event_name == 'pull_request'
-    needs: [backend, frontend]
+    needs: [backend, frontend, file-converter]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - run: docker build --target production -f frontend/Dockerfile frontend
       - run: docker build --target production -f backend/Dockerfile backend
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: services/file-converter
+          target: production
+          cache-from: type=gha,scope=file-converter

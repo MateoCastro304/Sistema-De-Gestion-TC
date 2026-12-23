@@ -123,6 +123,8 @@ nuevo.
   firma incluye el host ([§5](#5-configuración)).
 - Las llamadas al almacenamiento van **fuera de una transacción**, como toda llamada a un servicio externo
   ([backend.md](backend.md#archivos)).
+- El [conversor de vistas previas](../../services/file-converter/README.md) es el otro proceso que lee y escribe:
+  no tiene credenciales ni conoce los buckets, solo usa las URL firmadas que le pasa `files`.
 
 ### Si tu historia tiene archivos
 
@@ -175,6 +177,7 @@ ejemplo, en `infrastructure/docker/.env.example` y `.env.storage.example`. Las q
 | `S3_PUBLIC_ENDPOINT` | El host que va dentro de las URL firmadas, las que abre el **navegador** (miniatura, vista, imprimible y descarga). Las URL que firma el backend para el **conversor** (leer el original, escribir los derivados) usan `S3_ENDPOINT`, porque el conversor está en la red interna. Sin definir, vale lo mismo que `S3_ENDPOINT` | `http://localhost:8333` (el navegador no resuelve `seaweed`) |
 | `S3_FORCE_PATH_STYLE` | El bucket va en la ruta (`localhost:8333/bucket/clave`) y no en el subdominio | `true` (SeaweedFS lo necesita; en AWS va sin definir) |
 | `S3_REGION` | La pide el SDK | `us-east-1` (SeaweedFS la ignora) |
+| `CONVERTER_ALLOWED_HOSTS` | El único `host[:puerto]` al que el **conversor** lee y escribe. Tiene que ser el que llevan las URL que se firman con `S3_ENDPOINT`; si no coincide, responde `400` y el archivo queda sin vista previa | `seaweed:8333` |
 
 Si corrés el backend **fuera de Docker**, `S3_ENDPOINT` es `http://localhost:8333` (ver `backend/.env.example`).
 
@@ -238,9 +241,8 @@ responde `AccessDenied`.
 
 - **S3 en producción.** SeaweedFS y los backups existen solo en desarrollo; el despliegue en AWS depende de
   [ADR-009](../decisiones/009-deploy-infrastructure.md).
-- **El servicio de conversión.** La cola, la lectura (vista web, imprimible y descarga) y el adaptador HTTP al
-  conversor existen ([ADR-017](../decisiones/017-cola-y-conversor-de-vistas-previas.md)); falta el servicio que
-  convierte. Sin `FILE_CONVERTER_URL`, los archivos confirmados esperan en `PROCESSING`.
+- **El PDF imprimible.** El backend lo sabe servir, pero el conversor no lo genera (fase 4 de
+  [ADR-017](../decisiones/017-cola-y-conversor-de-vistas-previas.md)).
 - **Otros dueños de archivos.** Hoy solo `quoting` registra archivos, para la documentación de las solicitudes. El
   documento de la orden de compra (§3.16 del contrato vigente) todavía no está en el backend.
 - **La aprobación de las decisiones del almacenamiento.** El emulador local, los buckets, las credenciales y los

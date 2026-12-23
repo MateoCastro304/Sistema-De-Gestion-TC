@@ -1,9 +1,7 @@
 """Conversión de un PDF."""
 
 
-def test_writes_first_page_thumbnail_and_a_copy_of_the_pdf(
-    client, storage, make_job, open_thumbnail
-):
+def test_writes_first_page_thumbnail_and_a_copy_of_the_pdf(client, storage, make_job, open_thumbnail):
     job = make_job("pdf")
 
     response = client.post("/convert", json=job.payload)

@@ -1,6 +1,6 @@
 # Progreso — DTC-291 Servicio conversor de archivos (task técnica, backend)
 
-Estado: esperando-aprobacion (paso 9)
+Estado: esperando-aprobacion (paso 12)
 Plan aprobado: sí (22/12/2026)
 Rama: feature/back-preview
 HU: `docs/dominio/historias-de-usuario/sprint4/task-servicio-conversor-de-archivos.md` (Jira: DTC-291, subtarea de DTC-245; no es una HU)
@@ -29,9 +29,9 @@ La task es un servicio Python en `services/file-converter/`: los pasos son por c
 | 6 | 3D: STL, OBJ, STEP, IGES, Draco y miniatura (fase 3) | `app/core/pipelines/{cad3d,mesh,render}.py`, `app/infrastructure/tools/gltf_transform.py`, `Dockerfile`, `tests/unit/**`, `pipelines/__init__.py`, `pyproject.toml`, `app/config.py` | Pytest | ✅ | 23/12/2026 |
 | 7 | Etapas 3D en procesos separados, regla de 10 MB, compose, variables y Makefile | `infrastructure/docker/docker-compose{,.dev,.prod,.test}.yaml`, `infrastructure/docker/.env.example`, `Makefile`, `app/core/pipelines/{cad3d,mesh,render,__init__}.py`, `app/infrastructure/tools/isolated_reader.py`, `app/model_worker.py`, `app/config.py`, `tests/unit/**` | Pytest; `docker compose config`; contenedor `healthy` con 768 MB | ✅ | 23/12/2026 |
 | 8 | Tests de integración (los escribe un agente aparte; se muestran) | `tests/integration/**`, `tests/fixtures/**`, `escenarios.md`, `tests.md`, `backend/test/shared/harness/global-setup.ts`, `backend/src/subsystems/files/infrastructure/files.module.spec.ts` | Pytest y `verificar.mjs --rapido` | ✅ | 23/12/2026 |
-| 9 | CI: tests e imagen del conversor | `.github/workflows/ci.yaml` | los mismos comandos en local | ⏳ | |
-| 10 | Verificación completa y punta a punta | — | Pytest completo, `verificar.mjs --rapido`, un archivo por formato contra el backend | ⏳ | |
-| 11 | Documentación descriptiva y registro de inconsistencias | `services/file-converter/README.md`, `docs/arquitectura/{backend,almacenamiento}.md`, `docs/seguimiento/inconsistencias-documentales.md` | relectura contra el código | ⏳ | |
+| 9 | CI: tests e imagen del conversor | `.github/workflows/ci.yaml` | los mismos comandos en local | ✅ | 23/12/2026 |
+| 10 | Punta a punta | — | un archivo por formato contra el backend | ✅ | 23/12/2026 |
+| 11 | Documentación descriptiva y registro de inconsistencias | `services/file-converter/README.md`, `docs/arquitectura/{backend,almacenamiento}.md`, `docs/seguimiento/inconsistencias-documentales.md`, `infrastructure/docker/README.md` | relectura contra el código | ✅ | 23/12/2026 |
 | 12 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ⏳ | |
 | 13 | Cierre | `.claude/plans/DTC-291/**` | — | ⏳ | |
 
@@ -59,14 +59,24 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 ## Pendientes
 
-- Paso 8: sumar el escenario de la regla de 10 MB (`escenarios.md` por el analista-spec, `tests.md`).
-- Paso 8 (aprobado el 23/12/2026): con `FILE_CONVERTER_URL` en el backend de desarrollo, sus pruebas la heredan y las que no reemplazan `PreviewGeneratorPort` llamarían al conversor. Propuesta: `delete process.env.FILE_CONVERTER_URL` en `backend/test/shared/harness/global-setup.ts`.
 - Sin decidir (duda 5 de `escenarios.md`): en un 3D de hasta 10 MB, si dibujar la miniatura se pasa de tiempo o memoria, hoy responde `5xx` y se pierde el GLB (Dec. 2); la Dec. 1 lo dejaría en `200` con `thumbnail: false`.
-- Paso 11: sumar el conversor a `infrastructure/docker/README.md`.
-- Proponer el texto para la task (miniatura renderizada en todo 3D) y para el ADR-026 (límites, etapas, tamaño de imagen).
+- Con quien decide: textos propuestos para la task, ADR-010, ADR-017 y ADR-026 en DOC-59 a DOC-65; DevOps tiene que revisar la instancia (DOC-60) y la salida de red (DOC-62).
+- Sin probar: un DWG real de AutoCAD 2010 o posterior (el único de las muestras es relleno).
 - El archivo de la task tiene un cambio sin commitear (id de Jira DTC-290 → DTC-291 y formato).
 
 ## Bitácora
+
+- 23/12/2026 — Paso 11 hecho: `services/file-converter/README.md` (con los diagramas de arquitectura, procesos, Strategy y memoria que pidió el desarrollador), `docs/arquitectura/{backend,almacenamiento}.md`, `infrastructure/docker/README.md` y DOC-59 a DOC-65. Los seis diagramas renderizan; el comando de tests del README pasa (225).
+
+- 23/12/2026 — Paso 10 hecho (datos cargados por el desarrollador). Contra el backend, solicitud de prueba COT-6: los 12 formatos quedaron `READY` con su vista (PDF, GLB o IMAGE) y miniatura; `grande.obj` (38 MB) con la genérica; `roto.step`, `sldprt` y un DWG falso R2010 en `NO_PREVIEW`; un DXF de 50.000 líneas falló por memoria (`500`), se reintentó y el conversor siguió sano. Desde la máquina, dos pedidos al backend (un confirmar y un GET) y una vez más en la medición quedaron sin respuesta 30 s; desde dentro del contenedor, 216 pedidos sin demoras, incluso durante una conversión pesada: apunta al reenvío de puertos de Docker Desktop (no probado).
+
+- 23/12/2026 — Paso 10 empezado: SeaweedFS y el conversor arriba (`make storage-up`, mismo código que el repo); archivos de prueba armados en la carpeta temporal. Frenado: la base de desarrollo no tiene usuarios ni clientes; falta `make populate`.
+
+- 23/12/2026 — Paso 10 ajustado por el desarrollador: no se repiten los tests ni la verificación del backend («ya pasan todos»); queda la punta a punta.
+
+- 23/12/2026 — A pedido del desarrollador («Sí, formatealos»): `ruff format` sobre 6 archivos de `tests/integration/` (el árbol sintáctico quedó igual) y la CI ahora revisa el formato de `app` y `tests`. Lint, formato y 225 tests en verde.
+
+- 23/12/2026 — Paso 9 hecho: job `file-converter` en la CI (solo PR, por ADR-010): tests en la imagen, lint, formato de `app` y `tests/unit`, e imagen de producción, con las capas cacheadas; `docker-build` incluye el servicio. En local pasan los mismos comandos (225 tests). El workflow no corrió en GitHub.
 
 - 23/12/2026 — Paso 8 hecho: `files.module.spec.ts` borra `FILE_CONVERTER_URL` (aprobado por el desarrollador). Verificación completa del backend en verde: 1666 unitarios y 737 de integración. En la corrida anterior, un hook de `identity-persistence.int.spec.ts` superó los 30 s una vez y no se repitió.
 

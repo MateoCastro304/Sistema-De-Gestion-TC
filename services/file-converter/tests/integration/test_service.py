@@ -28,9 +28,7 @@ def test_rejects_a_request_while_a_job_is_running(client, storage, make_job, hel
     assert other_job.original_target not in storage.downloads
     # El trabajo en curso termina como si nada.
     assert finished.status_code == 200
-    assert storage.put_targets() == sorted(
-        [running_job.thumbnail_target, running_job.preview_target]
-    )
+    assert storage.put_targets() == sorted([running_job.thumbnail_target, running_job.preview_target])
     # Liberado el servicio, el reintento entra.
     assert client.post("/convert", json=other_job.payload).status_code == 200
 
@@ -45,9 +43,7 @@ def test_converting_again_writes_to_the_same_urls(client, storage, make_job, ext
     assert first.status_code == 200
     assert second.status_code == 200
     assert second.json() == first.json()
-    assert storage.put_targets() == sorted(
-        2 * [job.thumbnail_target, job.preview_target]
-    )
+    assert storage.put_targets() == sorted(2 * [job.thumbnail_target, job.preview_target])
     for target in (job.thumbnail_target, job.preview_target):
         before, after = storage.uploads_to(target)
         assert after.content_type == before.content_type

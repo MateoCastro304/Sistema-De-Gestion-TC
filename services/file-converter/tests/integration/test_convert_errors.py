@@ -26,9 +26,7 @@ def _assert_infrastructure_failure(response) -> None:
 
 
 class TestUnconvertibleFile:
-    @pytest.mark.parametrize(
-        "extension", ["pdf", "dwg", "dxf", "step", "iges", "stl", "obj", "jpg", "png"]
-    )
+    @pytest.mark.parametrize("extension", ["pdf", "dwg", "dxf", "step", "iges", "stl", "obj", "jpg", "png"])
     def test_damaged_file(self, client, storage, make_job, extension):
         job = make_job(extension, data=GARBAGE)
 
@@ -56,9 +54,7 @@ class TestUnconvertibleFile:
             ("obj", "png"),
         ],
     )
-    def test_content_of_another_format(
-        self, client, storage, make_job, sample, extension, actual
-    ):
+    def test_content_of_another_format(self, client, storage, make_job, sample, extension, actual):
         job = make_job(extension, data=sample(actual))
 
         response = client.post("/convert", json=job.payload)
@@ -104,9 +100,7 @@ class TestMalformedRequest:
 
     @pytest.mark.parametrize("body", [b"{no es json", b"[]", b'"pdf"'])
     def test_body_that_is_not_a_json_object(self, client, storage, body):
-        response = client.post(
-            "/convert", content=body, headers={"Content-Type": "application/json"}
-        )
+        response = client.post("/convert", content=body, headers={"Content-Type": "application/json"})
 
         _assert_rejected(response, storage)
 
@@ -123,15 +117,11 @@ class TestForeignHost:
 
         _assert_rejected(response, storage, other_storage)
 
-    def test_allowed_host_used_as_credentials(
-        self, client, storage, other_storage, make_job
-    ):
+    def test_allowed_host_used_as_credentials(self, client, storage, other_storage, make_job):
         job = make_job("png")
         other_storage.objects[job.original_target] = job.original
         # Lo que va antes de la arroba no es el host.
-        job.payload["originalUrl"] = (
-            f"http://{storage.host}@{other_storage.host}{job.original_target}"
-        )
+        job.payload["originalUrl"] = f"http://{storage.host}@{other_storage.host}{job.original_target}"
 
         response = client.post("/convert", json=job.payload)
 
@@ -150,9 +140,7 @@ class TestInfrastructureFailure:
         assert storage.uploads == []
 
     @pytest.mark.parametrize("derivative", ["thumbnail_target", "preview_target"])
-    def test_upload_fails_and_the_retry_succeeds(
-        self, client, storage, make_job, derivative
-    ):
+    def test_upload_fails_and_the_retry_succeeds(self, client, storage, make_job, derivative):
         job = make_job("png")
         storage.failures[("PUT", getattr(job, derivative))] = 500
 

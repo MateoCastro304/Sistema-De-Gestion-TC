@@ -58,6 +58,13 @@ Diferencias entre documentos, o entre un documento y el código, que todavía no
 | DOC-56 | SLDPRT: el contrato y la task frente a ADR-017 | Abierta |
 | DOC-57 | `files` con endpoints HTTP propios: ADR-014 frente al contrato y a DTC-245 | Decidida por el desarrollador (22/12/2026), pendiente en ADR-014 |
 | DOC-58 | Textos del contrato sobre `INVALID_PATH_PARAMETER`, la confirmación con la solicitud cerrada y el orden de los chequeos | Decididas por el desarrollador (18/12/2026), pendientes en el contrato |
+| DOC-59 | Red del conversor: la task y ADR-017 frente a lo implementado | Decidida por el desarrollador (22/12/2026), pendiente en la task y ADR-017 |
+| DOC-60 | Memoria del conversor: la task, ADR-017 y ADR-026 frente a lo implementado | Decidida por el desarrollador (23/12/2026), pendiente en la normativa; falta que DevOps revise la instancia |
+| DOC-61 | Miniatura de los modelos 3D grandes: la task frente a la decisión del desarrollador | Decidida por el desarrollador (23/12/2026), pendiente en la task y en Jira |
+| DOC-62 | Salida de red del conversor: la task y ADR-017 frente a lo implementado | Abierta: pendiente de DevOps |
+| DOC-63 | Quién firma las URL del conversor: la task se contradice | Abierta |
+| DOC-64 | Jobs de la CI: ADR-010 frente al workflow | Abierta |
+| DOC-65 | Herramientas del conversor: ADR-026 frente a lo implementado | Abierta: el ADR sigue en estado Propuesta |
 
 > Las «decididas en el contrato» tienen una decisión del [contrato vigente](../api-contract/), pero los documentos de origen (historias, reglas, prototipo) todavía dicen otra cosa. Se borran cuando esos documentos se alinean.
 
@@ -419,3 +426,51 @@ El contrato V4 (línea 6429) y DTC-245 listan SLDPRT entre los formatos que se c
 - **b. Confirmar con la solicitud cerrada.** El `409 QUOTATION_REQUEST_CLOSED` figura solo para `POST /quotations` y `POST …/documents` (línea 8018 y siguientes) y `…/confirm` no lo declara (líneas 6641-6647). **Decisión del desarrollador (18/12/2026), implementada:** `confirm` responde el mismo `409` y no descarta nada. **Propuesta:** agregarlo a `…/confirm` y al catálogo.
 - **c. Orden de los chequeos de la confirmación y de la lectura.** El contrato no lo fija. Implementado: en `POST …/documents` y `…/confirm`, 401, 403, 400 de forma, 404, 409, S3; en `GET /files/**`, 401, 400 por UUID inválido y 404 (el mismo para el inexistente y el que el rol no puede ver, nunca 403). `…/confirm` con la solicitud cerrada y un archivo inexistente responde `404`, no `409`: la existencia del archivo va antes que el estado de la solicitud (decisión del desarrollador, 22/12/2026). **Propuesta:** agregar «Orden de las validaciones» a esos endpoints con ese orden.
 
+### DOC-59 · Red del conversor
+
+La [task del conversor](../dominio/historias-de-usuario/sprint4/task-servicio-conversor-de-archivos.md) (línea 184) y [ADR-017](../decisiones/017-cola-y-conversor-de-vistas-previas.md) (línea 141) ponen `file-converter` en `torneria-network`, donde está la base. El conversor procesa archivos de terceros con código nativo. **Decisión del desarrollador (22/12/2026), implementada:** red propia, `converter-network`, compartida solo con el backend (y con SeaweedFS en desarrollo).
+
+**Propuesta:** en ambos, «en una red propia (`converter-network`), a la que se suma el backend».
+
+### DOC-60 · Memoria del conversor
+
+La task (línea 185) y ADR-017 (línea 142) proponen 1 CPU y 1 GB (reserva 512 MB) y una instancia de al menos 4 GB. [ADR-026](../decisiones/026-herramientas-del-conversor.md) (líneas 44-47) propone 1536 MB por trabajo y 2 GB de contenedor. **Decisión del desarrollador (23/12/2026), implementada:** la vista previa es decorativa y no puede llevarse la mitad de la instancia: contenedor de 768 MB (reserva 256 MB) y 650 MB por trabajo. Con eso no entran en memoria, entre los archivos sintéticos medidos, un STEP de 52 MB, un IGES de 50 MB y un DXF de 50.000 líneas: quedan sin vista previa.
+
+La instancia planificada es una `t4g.small` de 2 GB ([auditoría DevOps](devops/auditoria-devops.md)) y los límites de producción suman justo 2048 MB (backend 512, PostgreSQL 512, web 256, conversor 768). Son topes y no reservas, pero el sistema y Docker también usan memoria.
+
+**Propuesta:** en la task y en ADR-017, «1 CPU y 768 MB (reserva 256 MB)»; en ADR-026, 650 MB por trabajo y 768 MB de contenedor. DevOps tiene que confirmar la instancia antes de desplegar.
+
+### DOC-61 · Miniatura de los modelos 3D grandes
+
+La task (tabla de formatos, línea 60, y escenarios 3 y 4, líneas 96 y 103) pide una miniatura renderizada del modelo en todos los 3D. **Decisión del desarrollador (23/12/2026), implementada:** se dibuja hasta 10 MB (10.485.760 bytes) inclusive; por encima, el modelo se convierte igual y lleva una miniatura genérica. No es «sin miniatura», porque el backend necesita una para dejar el archivo listo.
+
+**Propuesta:** agregar a la tabla de formatos de la task, y a su tarea de Jira (DTC-291): «Por encima de 10 MB la miniatura es genérica, no se dibuja del modelo».
+
+### DOC-62 · Salida de red del conversor
+
+La task (línea 70) y ADR-017 (línea 146) piden salida de red solo hacia S3. Lo implementado lo cumple en la aplicación (`CONVERTER_ALLOWED_HOSTS`, sin redirecciones), pero `converter-network` es una red `bridge` común: un proceso comprometido podría salir a internet. El filtro de salida quedó fuera del alcance de la task.
+
+**Propuesta:** que DevOps sume el filtro de salida en la instancia, o que la task y ADR-017 digan que la restricción es de la aplicación.
+
+### DOC-63 · Quién firma las URL del conversor
+
+La task dice en la línea 187 que «el conversor firma contra el endpoint interno de S3», y en el resto que el conversor no recibe credenciales: las URL las firma el backend. Implementado así.
+
+**Propuesta:** en la línea 187, «El backend firma las URL del conversor contra el endpoint interno de S3».
+
+### DOC-64 · Jobs de la CI
+
+[ADR-010](../decisiones/010-continuous-integration.md) lista los jobs del workflow y no está el del conversor, que ADR-017 (línea 147) sí pide. El workflow tiene un job `file-converter` que corre solo en los pull requests, y `docker-build` incluye el servicio.
+
+**Propuesta:** en la tabla del nivel 2 de ADR-010, una fila «`file-converter` | Lint, formato y tests del conversor dentro de su imagen, y construcción de la imagen de producción».
+
+### DOC-65 · Herramientas del conversor: ADR-026
+
+[ADR-026](../decisiones/026-herramientas-del-conversor.md) es anterior a parte de la implementación:
+
+- La línea 37 dice que `dwg2dxf` ocupa unos 85 MB: compilado sin escritura de DWG ni JSON ocupa 11 MB.
+- Las líneas 90-91 y 98 dan la imagen sin medir y 5 minutos de compilación: la imagen de producción pesa 2,02 GB y LibreDWG compila en una fracción de ese tiempo.
+- No menciona que en los 3D la lectura, la compresión y la miniatura corren en procesos separados, ni la miniatura genérica por encima de 10 MB.
+- La línea 86 sigue vigente: si dibujar la miniatura de un modelo de hasta 10 MB se pasa de memoria o de tiempo, se pierde también el GLB.
+
+**Propuesta:** actualizar esos puntos y la tabla de límites (DOC-60) antes de aceptar el ADR.

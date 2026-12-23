@@ -4,9 +4,7 @@ import pytest
 
 
 @pytest.mark.parametrize("extension", ["dxf", "dwg"])
-def test_writes_a_pdf_of_the_drawing_and_its_thumbnail(
-    client, storage, make_job, open_thumbnail, extension
-):
+def test_writes_a_pdf_of_the_drawing_and_its_thumbnail(client, storage, make_job, open_thumbnail, extension):
     job = make_job(extension)
 
     response = client.post("/convert", json=job.payload)
