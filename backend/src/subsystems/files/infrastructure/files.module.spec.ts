@@ -26,10 +26,16 @@ class NoDatabaseModule {}
 
 describe('FilesModule', () => {
   const driver = process.env.STORAGE_DRIVER;
+  // El compose de desarrollo define el conversor, y estos casos prueban el módulo sin él.
+  const converterUrl = process.env.FILE_CONVERTER_URL;
 
-  beforeEach(() => delete process.env.STORAGE_DRIVER);
+  beforeEach(() => {
+    delete process.env.STORAGE_DRIVER;
+    delete process.env.FILE_CONVERTER_URL;
+  });
   afterAll(() => {
     if (driver !== undefined) process.env.STORAGE_DRIVER = driver;
+    if (converterUrl !== undefined) process.env.FILE_CONVERTER_URL = converterUrl;
   });
 
   it('arma sus casos de uso y, sin STORAGE_DRIVER, el almacenamiento sin configurar', async () => {

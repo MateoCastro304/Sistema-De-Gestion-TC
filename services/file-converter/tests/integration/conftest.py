@@ -169,52 +169,65 @@ def _dxf() -> bytes:
     return stream.getvalue().encode("utf-8")
 
 
-def _solid():
+def _cylinder():
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder
 
     return BRepPrimAPI_MakeCylinder(10.0, 30.0).Shape()
 
 
-def _step(directory: Path) -> bytes:
+def _box():
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+
+    return BRepPrimAPI_MakeBox(40.0, 15.0, 5.0).Shape()
+
+
+def _step(shape, path: Path) -> bytes:
     from OCP.IFSelect import IFSelect_ReturnStatus
     from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
 
-    path = directory / "cylinder.step"
     writer = STEPControl_Writer()
-    writer.Transfer(_solid(), STEPControl_AsIs)
+    writer.Transfer(shape, STEPControl_AsIs)
     assert writer.Write(str(path)) == IFSelect_ReturnStatus.IFSelect_RetDone
     return path.read_bytes()
 
 
-def _iges(directory: Path) -> bytes:
+def _iges(shape, path: Path) -> bytes:
     from OCP.IGESControl import IGESControl_Writer
 
-    path = directory / "cylinder.iges"
     writer = IGESControl_Writer()
-    writer.AddShape(_solid())
+    writer.AddShape(shape)
     writer.ComputeModel()
     assert writer.Write(str(path))
     return path.read_bytes()
 
 
-# Tetraedro con las caras orientadas hacia afuera.
-_VERTICES = ((0, 0, 0), (20, 0, 0), (0, 20, 0), (0, 0, 20))
-_FACES = ((0, 2, 1), (0, 1, 3), (0, 3, 2), (1, 2, 3))
+# Mallas con las caras orientadas hacia afuera: un tetraedro y una barra chata.
+_TETRAHEDRON = (
+    ((0, 0, 0), (20, 0, 0), (0, 20, 0), (0, 0, 20)),
+    ((0, 2, 1), (0, 1, 3), (0, 3, 2), (1, 2, 3)),
+)
+_BAR = (
+    tuple((x, y, z) for z in (0, 5) for y in (0, 15) for x in (0, 40)),
+    (
+        (0, 2, 3), (0, 3, 1), (4, 5, 7), (4, 7, 6), (0, 1, 5), (0, 5, 4),
+        (2, 6, 7), (2, 7, 3), (0, 4, 6), (0, 6, 2), (1, 3, 7), (1, 7, 5),
+    ),
+)
 
 
-def _stl() -> bytes:
-    lines = ["solid tetrahedron"]
-    for face in _FACES:
+def _stl(vertices: tuple, faces: tuple) -> bytes:
+    lines = ["solid model"]
+    for face in faces:
         lines += ["facet normal 0 0 0", "outer loop"]
-        lines += ["vertex {} {} {}".format(*_VERTICES[index]) for index in face]
+        lines += ["vertex {} {} {}".format(*vertices[index]) for index in face]
         lines += ["endloop", "endfacet"]
-    lines.append("endsolid tetrahedron")
+    lines.append("endsolid model")
     return ("\n".join(lines) + "\n").encode("ascii")
 
 
-def _obj() -> bytes:
-    lines = ["v {} {} {}".format(*vertex) for vertex in _VERTICES]
-    lines += ["f {} {} {}".format(*(index + 1 for index in face)) for face in _FACES]
+def _obj(vertices: tuple, faces: tuple) -> bytes:
+    lines = ["v {} {} {}".format(*vertex) for vertex in vertices]
+    lines += ["f {} {} {}".format(*(index + 1 for index in face)) for face in faces]
     return ("\n".join(lines) + "\n").encode("ascii")
 
 
@@ -236,12 +249,12 @@ def sample(tmp_path_factory: pytest.TempPathFactory):
         "pdf": _pdf,
         "dxf": _dxf,
         "dwg": _dwg,
-        "step": lambda: _step(directory),
-        "stp": lambda: _step(directory),
-        "iges": lambda: _iges(directory),
-        "igs": lambda: _iges(directory),
-        "stl": _stl,
-        "obj": _obj,
+        "step": lambda: _step(_cylinder(), directory / "cylinder.step"),
+        "stp": lambda: _step(_cylinder(), directory / "cylinder.stp"),
+        "iges": lambda: _iges(_cylinder(), directory / "cylinder.iges"),
+        "igs": lambda: _iges(_cylinder(), directory / "cylinder.igs"),
+        "stl": lambda: _stl(*_TETRAHEDRON),
+        "obj": lambda: _obj(*_TETRAHEDRON),
         "jpg": lambda: _save_image(_picture(), "JPEG"),
         "jpeg": lambda: _save_image(_picture(), "JPEG"),
         "png": lambda: _save_image(_picture(), "PNG"),
@@ -252,6 +265,22 @@ def sample(tmp_path_factory: pytest.TempPathFactory):
         if extension not in cache:
             cache[extension] = builders[extension]()
         return cache[extension]
+
+    return build
+
+
+@pytest.fixture(scope="session")
+def second_model(tmp_path_factory: pytest.TempPathFactory):
+    """Devuelve un modelo 3D con otra forma que el de `sample`, en la extensión pedida."""
+    directory = tmp_path_factory.mktemp("second_models")
+
+    def build(extension: str) -> bytes:
+        path = directory / f"box.{extension}"
+        if extension in ("step", "stp"):
+            return _step(_box(), path)
+        if extension in ("iges", "igs"):
+            return _iges(_box(), path)
+        return {"stl": _stl, "obj": _obj}[extension](*_BAR)
 
     return build
 

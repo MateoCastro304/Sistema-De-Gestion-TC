@@ -25,6 +25,9 @@ export default async function globalSetup(): Promise<void> {
 
   Object.assign(process.env, TEST_ENV);
   process.env.DATABASE_URL = container.getConnectionUri();
+  // El compose de desarrollo define el conversor, pero las pruebas arrancan sin
+  // él: la app usa el adaptador sin configurar de PreviewGeneratorPort.
+  delete process.env.FILE_CONVERTER_URL;
 
   const env = { ...process.env, DATABASE_URL: container.getConnectionUri() };
   execSync('npx prisma migrate deploy', { env });

@@ -1,6 +1,6 @@
 # Progreso — DTC-291 Servicio conversor de archivos (task técnica, backend)
 
-Estado: esperando-aprobacion (paso 8)
+Estado: esperando-aprobacion (paso 9)
 Plan aprobado: sí (22/12/2026)
 Rama: feature/back-preview
 HU: `docs/dominio/historias-de-usuario/sprint4/task-servicio-conversor-de-archivos.md` (Jira: DTC-291, subtarea de DTC-245; no es una HU)
@@ -28,7 +28,7 @@ La task es un servicio Python en `services/file-converter/`: los pasos son por c
 | 5 | DXF y DWG (fase 2) | `app/core/pipelines/{dxf,dwg,drawing_sheet,__init__}.py`, `app/infrastructure/tools/dwg2dxf.py`, `pyproject.toml`, `Dockerfile`, `tests/unit/**` | Pytest | ✅ | 22/12/2026 |
 | 6 | 3D: STL, OBJ, STEP, IGES, Draco y miniatura (fase 3) | `app/core/pipelines/{cad3d,mesh,render}.py`, `app/infrastructure/tools/gltf_transform.py`, `Dockerfile`, `tests/unit/**`, `pipelines/__init__.py`, `pyproject.toml`, `app/config.py` | Pytest | ✅ | 23/12/2026 |
 | 7 | Etapas 3D en procesos separados, regla de 10 MB, compose, variables y Makefile | `infrastructure/docker/docker-compose{,.dev,.prod,.test}.yaml`, `infrastructure/docker/.env.example`, `Makefile`, `app/core/pipelines/{cad3d,mesh,render,__init__}.py`, `app/infrastructure/tools/isolated_reader.py`, `app/model_worker.py`, `app/config.py`, `tests/unit/**` | Pytest; `docker compose config`; contenedor `healthy` con 768 MB | ✅ | 23/12/2026 |
-| 8 | Tests de integración (los escribe un agente aparte; se muestran) | `tests/integration/**`, `tests/fixtures/**` | Pytest | ⏳ | |
+| 8 | Tests de integración (los escribe un agente aparte; se muestran) | `tests/integration/**`, `tests/fixtures/**`, `escenarios.md`, `tests.md`, `backend/test/shared/harness/global-setup.ts`, `backend/src/subsystems/files/infrastructure/files.module.spec.ts` | Pytest y `verificar.mjs --rapido` | ✅ | 23/12/2026 |
 | 9 | CI: tests e imagen del conversor | `.github/workflows/ci.yaml` | los mismos comandos en local | ⏳ | |
 | 10 | Verificación completa y punta a punta | — | Pytest completo, `verificar.mjs --rapido`, un archivo por formato contra el backend | ⏳ | |
 | 11 | Documentación descriptiva y registro de inconsistencias | `services/file-converter/README.md`, `docs/arquitectura/{backend,almacenamiento}.md`, `docs/seguimiento/inconsistencias-documentales.md` | relectura contra el código | ⏳ | |
@@ -60,12 +60,17 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 ## Pendientes
 
 - Paso 8: sumar el escenario de la regla de 10 MB (`escenarios.md` por el analista-spec, `tests.md`).
-- Paso 8, fuera del plan y sin aprobar: con `FILE_CONVERTER_URL` en el backend de desarrollo, sus pruebas la heredan y las que no reemplazan `PreviewGeneratorPort` llamarían al conversor. Propuesta: `delete process.env.FILE_CONVERTER_URL` en `backend/test/shared/harness/global-setup.ts`.
+- Paso 8 (aprobado el 23/12/2026): con `FILE_CONVERTER_URL` en el backend de desarrollo, sus pruebas la heredan y las que no reemplazan `PreviewGeneratorPort` llamarían al conversor. Propuesta: `delete process.env.FILE_CONVERTER_URL` en `backend/test/shared/harness/global-setup.ts`.
+- Sin decidir (duda 5 de `escenarios.md`): en un 3D de hasta 10 MB, si dibujar la miniatura se pasa de tiempo o memoria, hoy responde `5xx` y se pierde el GLB (Dec. 2); la Dec. 1 lo dejaría en `200` con `thumbnail: false`.
 - Paso 11: sumar el conversor a `infrastructure/docker/README.md`.
 - Proponer el texto para la task (miniatura renderizada en todo 3D) y para el ADR-026 (límites, etapas, tamaño de imagen).
 - El archivo de la task tiene un cambio sin commitear (id de Jira DTC-290 → DTC-291 y formato).
 
 ## Bitácora
+
+- 23/12/2026 — Paso 8 hecho: `files.module.spec.ts` borra `FILE_CONVERTER_URL` (aprobado por el desarrollador). Verificación completa del backend en verde: 1666 unitarios y 737 de integración. En la corrida anterior, un hook de `identity-persistence.int.spec.ts` superó los 30 s una vez y no se repitió.
+
+- 23/12/2026 — Paso 8, casi hecho: escenarios 45 a 47 (Dec. 10), tests de la regla de 10 MB (10 casos) y `global-setup.ts` sin conversor (lo escribió `autor-tests`: el hook G10 no se lo permite a otro). Conversor: lint y 225 tests en verde. **La verificación completa del backend falla**: 1665 de 1666 unitarios; `files.module.spec.ts` espera no tener conversor y hereda `FILE_CONVERTER_URL` del compose. La integración del backend no llegó a correr. Propuesta sin aprobar: borrar la variable en el `beforeEach` de ese spec, como ya hace con `STORAGE_DRIVER`.
 
 - 23/12/2026 — Paso 7 hecho: la lectura 3D corre en su propio proceso (`app/model_worker.py`, `IsolatedReader`); los modelos de más de 10 MB llevan `GenericThumbnail`; 650 MB por trabajo. En un contenedor de 768 MB y 1 CPU convirtieron 8 de 11 casos sin caídas; quedan sin vista previa el STEP de 52 MB, el IGES de 50 MB y el DXF de 50.000 líneas (pico del contenedor 745 MB). Lint, formato, 155 unitarios y 60 de integración en verde. Compose: conversor en `converter-network`, solo lectura, sin puertos, `cap_drop`; dev lo arranca con `dev-up` y `storage-up`, prod con límite de 768 MB y el backend espera a que esté sano, test lo deja en el perfil `previews`. Levantado `healthy` en un proyecto aparte. Sin probar contra el backend (paso 10).
 
