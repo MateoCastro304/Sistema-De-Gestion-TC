@@ -5,8 +5,8 @@ import { QuotingValidationError } from '../errors/quoting-validation.error';
 describe('QuoteItem', () => {
   const catalog: ItemCatalog = {
     materials: [
-      { id: 1, name: 'Acero', quality: '1045' },
-      { id: 2, name: 'Acero', quality: '1045' },
+      { id: 1, name: 'Acero', quality: '1045', active: true },
+      { id: 2, name: 'Acero', quality: '1045', active: true },
     ],
     processTypes: [
       { id: 2, name: 'Torno CNC' },
@@ -373,6 +373,42 @@ describe('QuoteItem', () => {
 
       expect(() => QuoteItem.create(aProps(), inactive)).toThrow(
         expect.objectContaining({ field: 'material.supplierId' }),
+      );
+    });
+
+    it('rechaza un material dado de baja, sobre materialId', () => {
+      const inactive: ItemCatalog = {
+        ...catalog,
+        materials: catalog.materials.map((ref) => (ref.id === 2 ? { ...ref, active: false } : ref)),
+      };
+
+      expect(() => QuoteItem.create(aProps(), inactive)).toThrow(
+        expect.objectContaining({ field: 'material.materialId' }),
+      );
+    });
+
+    it('distingue el proveedor dado de baja del de otro tipo por su mensaje', () => {
+      const inactive: ItemCatalog = {
+        ...catalog,
+        suppliers: catalog.suppliers.map((supplier) => (supplier.id === 8 ? { ...supplier, active: false } : supplier)),
+      };
+      const spareParts = [{ description: 'Rulemán', supplierId: 8, quantityPerUnit: 1, unitPrice: 10 }];
+
+      expect(() => QuoteItem.create(aProps({ spareParts }), inactive)).toThrow(
+        expect.objectContaining({ field: 'spareParts[0].supplierId', message: 'El proveedor está dado de baja.' }),
+      );
+    });
+
+    it('al modificar un material dado de baja lo rechaza solo si cambia el materialId', () => {
+      const item = QuoteItem.create(aProps(), catalog);
+      const inactive: ItemCatalog = {
+        ...catalog,
+        materials: catalog.materials.map((ref) => ({ ...ref, active: false })),
+      };
+
+      expect(() => item.modify({ material: { unitPrice: 1 } }, inactive)).not.toThrow();
+      expect(() => item.modify({ material: { materialId: 1 } }, inactive)).toThrow(
+        expect.objectContaining({ field: 'material.materialId' }),
       );
     });
 

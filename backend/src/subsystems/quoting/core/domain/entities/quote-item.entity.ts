@@ -11,6 +11,9 @@ import { SupplierNotFound } from '../errors/supplier-not-found.error';
 import { QuotingValidationError } from '../errors/quoting-validation.error';
 import { CatalogReferences, ItemCatalog, SupplierKind } from '../ports/catalog-directory.port';
 
+/** Campo donde se informa un material dado de baja. Provisorio: el contrato todavía no lo define. */
+const INACTIVE_MATERIAL_FIELD = 'material.materialId';
+
 export type OwnProcess = OwnProcessData & { id: number };
 export type OutsourcedProcess = OutsourcedProcessData & { id: number };
 export type SparePart = SparePartData & { id: number };
@@ -145,6 +148,7 @@ export class QuoteItem {
       (props.spareParts ?? []).map((data, i) => ItemRules.sparePart(`spareParts[${i}]`, data)),
       0,
     );
+    QuoteItem.assertMaterialActive(catalog, material.materialId);
     QuoteItem.assertSuppliers(catalog, {
       material,
       outsourcedProcesses: outsourcedProcesses.items,
@@ -254,6 +258,9 @@ export class QuoteItem {
       (path, data) => ItemRules.sparePart(path, data),
     );
 
+    if (changes.material?.materialId !== undefined) {
+      QuoteItem.assertMaterialActive(catalog, material.materialId);
+    }
     QuoteItem.assertSuppliers(catalog, {
       material: changes.material?.supplierId === undefined ? undefined : material,
       outsourcedProcesses: changes.outsourcedProcesses === undefined ? undefined : outsourced.items,
@@ -445,6 +452,17 @@ export class QuoteItem {
       })),
     ];
     return checks.filter((check): check is { id: number; kind: SupplierKind; path: string } => check.id !== undefined);
+  }
+
+  /**
+   * El material tiene que estar activo: uno dado de baja sigue existiendo (no es `MATERIAL_NOT_FOUND`), pero no se
+   * puede elegir para un ítem (CU-17, escenario 12). El `field` es provisorio hasta que el contrato lo defina.
+   */
+  private static assertMaterialActive(catalog: ItemCatalog, materialId: number): void {
+    const material = catalog.materials.find((candidate) => candidate.id === materialId);
+    if (material && !material.active) {
+      throw new QuotingValidationError(INACTIVE_MATERIAL_FIELD, 'El material está dado de baja.');
+    }
   }
 
   /** Cada proveedor tiene que estar activo y ser del tipo del componente (RN19, RN20, RN22). */

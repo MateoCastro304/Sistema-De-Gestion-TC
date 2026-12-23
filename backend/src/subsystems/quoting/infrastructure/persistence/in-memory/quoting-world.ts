@@ -39,7 +39,7 @@ export class QuotingWorld {
   readonly clock = new FakeClock();
 
   constructor() {
-    this.catalog.materialRefs.push({ id: 2, name: 'Acero', quality: '1045' });
+    this.catalog.materialRefs.push({ id: 2, name: 'Acero', quality: '1045', active: true });
     this.catalog.processTypeRefs.push({ id: 2, name: 'Mecanizado Torno CNC' });
     this.catalog.supplierRefs.push(
       { id: 9, legalName: 'Hierros Ferreyra', kind: 'MATERIAL', active: true },

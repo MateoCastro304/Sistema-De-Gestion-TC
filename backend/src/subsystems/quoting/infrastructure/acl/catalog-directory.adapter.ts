@@ -26,7 +26,12 @@ export class CatalogDirectoryAdapter extends CatalogDirectory {
     for (const id of new Set(references.materialIds)) {
       try {
         const material = await this.getMaterialById.execute(id);
-        materials.push({ id, name: material.getName(), quality: material.getQuality() });
+        materials.push({
+          id,
+          name: material.getName(),
+          quality: material.getQuality(),
+          active: material.getActive(),
+        });
       } catch (error) {
         throw CatalogDirectoryAdapter.isCode(error, 'MATERIAL_NOT_FOUND') ? new MaterialNotFound(id) : error;
       }

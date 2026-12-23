@@ -12,8 +12,8 @@ import { CommercialConditions, CommercialConditionsInput } from '../value-object
 describe('Quotation', () => {
   const catalog: ItemCatalog = {
     materials: [
-      { id: 1, name: 'Acero', quality: '1045' },
-      { id: 2, name: 'Acero', quality: '1045' },
+      { id: 1, name: 'Acero', quality: '1045', active: true },
+      { id: 2, name: 'Acero', quality: '1045', active: true },
     ],
     processTypes: [
       { id: 2, name: 'Torno CNC' },
