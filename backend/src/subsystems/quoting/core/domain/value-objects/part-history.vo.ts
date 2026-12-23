@@ -19,7 +19,10 @@ export class PartHistory {
     return parts
       .map((part) => {
         const own = appearances.filter((appearance) => appearance.getPartId() === part.id);
-        return new PartHistory(part, own.sort((a, b) => a.compareTo(b)));
+        return new PartHistory(
+          part,
+          own.sort((a, b) => a.compareTo(b)),
+        );
       })
       .sort((a, b) => a.compareVersionTo(b));
   }

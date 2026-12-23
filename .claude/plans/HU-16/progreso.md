@@ -1,6 +1,6 @@
 # Progreso — HU-16 Consultar Historial de Cotizaciones de una Pieza
 
-Estado: esperando-aprobacion (paso 4)
+Estado: esperando-aprobacion (paso 5)
 Plan aprobado: sí (2026-12-23)
 Rama: feature/consult-part-quotation-history-backend
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-16-consultar-historial-de-cotizaciones-de-una-pieza.md`
@@ -23,7 +23,7 @@ Plan por capa. Sin paso de esquema: no hay cambios en `schema.prisma`.
 | 1 | Dominio + specs | `quoting/core/domain/value-objects/{part-appearance,part-history}.vo.ts` (+specs), `customers/core/domain/entities/part.entity.ts` (+spec) | `verificar.mjs --rapido` | ✅ | 2026-12-23 |
 | 2 | Puertos y casos de uso + specs (fakes en memoria) | `quoting/core/domain/ports/{part-history-reader,item-work-orders,part-directory}.port.ts`, `quoting/core/domain/part-search-criteria.ts`, `quoting/core/application/use-cases/get-part-quotation-history.use-case.ts` (+spec), `customers/core/application/use-cases/list-parts-without-drawing.use-case.ts` (+spec), `quoting/infrastructure/acl/customers-part-directory.adapter.ts`, `quoting/infrastructure/persistence/in-memory/{quoting-fakes,in-memory-part-history.reader}.ts` | `verificar.mjs --rapido` | ✅ | 2026-12-23 |
 | 3 | Persistencia: lectura Prisma del historial | `quoting/infrastructure/persistence/prisma/prisma-part-history.reader.ts` | `verificar.mjs --rapido` | ✅ | 2026-12-23 |
-| 4 | HTTP y módulo (espera a HU-23 en `develop`) | `quoting/infrastructure/http/{mappers/part-quotation-history.response.ts,controllers/factory-parts.controller.ts}`, `quoting/infrastructure/quoting.module.ts` (+`acl/work-orders-item-work-orders.adapter.ts` si no llegó con HU-23) | `verificar.mjs --rapido` | ⏳ | |
+| 4 | HTTP y módulo | `quoting/infrastructure/http/{mappers/part-quotation-history.response.ts,controllers/factory-parts.controller.ts}`, `quoting/infrastructure/quoting.module.ts` (+`acl/work-orders-item-work-orders.adapter.ts` si no llegó con HU-23) | `verificar.mjs --rapido` | ✅ | 2026-12-23 |
 | 5 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/modules/quoting/part-quotation-history.int.spec.ts`, `backend/test/shared/**` | `verificar.mjs --rapido` (compilan) | ⏳ | |
 | 6 | Verificación completa | — | `verificar.mjs` | ⏳ | |
 | 7 | Documentación descriptiva (`rules/docs.md`) e inconsistencias | `docs/arquitectura/backend.md`, `backend/test/README.md`, `docs/seguimiento/inconsistencias-documentales.md` | relectura contra el código | ⏳ | |
@@ -49,11 +49,14 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 - 2026-12-23 — Menos tests de integración: un solo `400`; el resto de las validaciones de forma, en el spec del DTO. El DTO se adelanta del paso 4.
 
+- 2026-12-23 — HU-23 no va a estar pronto en `develop`: se sigue sin ella, aunque fallen los tests de integración que dependen de las órdenes de trabajo.
+
 - 2026-12-23 — "Aprobado, realizar paso 1 y 2": aprueba el plan y pide los pasos 1 y 2 seguidos, sin corte entre ambos.
 
 ## Pendientes
 
-- Paso 4: espera a que HU-23 esté en `develop`.
+- Aprobación del paso 5.
+- Al llegar HU-23: reemplazar `acl/pending-item-work-orders.adapter.ts` por el adaptador de `work-orders`.
 - `itemId` de una fila de componente: el del componente (se le avisó al desarrollador y aprobó el paso 3 sin pedir el cambio; el contrato §3.13 no lo dice).
 
 ## Bitácora
@@ -69,3 +72,4 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-23 — Pasos 1 y 2 verificados: `verificar.mjs --rapido` en verde (1770/1770 unitarios).
 - 2026-12-23 — El DTO de la consulta y su spec (adelantados del paso 4) y los tests de integración reducidos a 8 `it`; `verificar.mjs --rapido` en verde (1780/1780).
 - 2026-12-23 — Paso 3 hecho: `prisma-part-history.reader.ts`; `verificar.mjs --rapido` en verde. Lo prueban los tests de integración desde el paso 4.
+- 2026-12-23 — Paso 4 hecho: ruta, respuesta y módulo, con un adaptador provisorio de órdenes de trabajo; `verificar.mjs --rapido` en verde. Una corrida completa dio integración 804/807: fallan tests que siembran órdenes de trabajo.

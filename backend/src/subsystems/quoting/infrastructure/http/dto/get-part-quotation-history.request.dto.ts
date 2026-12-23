@@ -3,7 +3,7 @@ import { IsString, Matches, MaxLength } from 'class-validator';
 const MISSING_MESSAGE = 'Ingresá el número de plano o el código interno.';
 
 /** Algo más que espacios, guiones y marcas de acento: lo que se descarta al comparar un número de plano (RN06). */
-const HAS_CONTENT = /[^\s\-\u2010-\u2015\u0300-\u036f]/;
+const HAS_CONTENT = /[^\s\-\u2010-\u2015\p{M}]/u;
 
 /** Parámetros de consulta de `GET /factories/{factoryId}/parts/history` (contrato §3.13). */
 export class GetPartQuotationHistoryRequestDto {
