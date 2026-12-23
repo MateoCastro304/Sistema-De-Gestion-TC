@@ -2,6 +2,7 @@ import { Part, PartRegistration, PartRegistrationContext } from './part.entity';
 import { PartValidationError } from '../errors/part-validation.error';
 import { PartAlreadyExists } from '../errors/part-already-exists.error';
 import { PartDrawingExists } from '../errors/part-drawing-exists.error';
+import { PartKey } from '../value-objects/part-key.vo';
 
 describe('Part', () => {
   const now = new Date('2026-12-07T12:00:00.000Z');
@@ -207,6 +208,23 @@ describe('Part', () => {
       expect(() => Part.register(withoutDrawing({ name: null }), emptyContext)).toThrow(
         expect.objectContaining({ field: 'part.name' }),
       );
+    });
+  });
+
+  describe('hasInternalCode()', () => {
+    const pieceWithoutDrawing = () =>
+      Part.register(aRegistration({ mode: 'NEW_WITHOUT_DRAWING', drawingNumber: null, revision: null }), emptyContext);
+
+    it.each([['OXY-0001'], ['oxy 0001'], ['oxy0001']])('reconoce su código escrito como %p', (text) => {
+      expect(pieceWithoutDrawing().hasInternalCode(PartKey.of(text))).toBe(true);
+    });
+
+    it.each([['OXY-000'], ['OXY-00011'], ['OXY-0002']])('no reconoce %p', (text) => {
+      expect(pieceWithoutDrawing().hasInternalCode(PartKey.of(text))).toBe(false);
+    });
+
+    it('una pieza con plano no tiene código interno', () => {
+      expect(anExistingPart('B').hasInternalCode(PartKey.of('P-450'))).toBe(false);
     });
   });
 

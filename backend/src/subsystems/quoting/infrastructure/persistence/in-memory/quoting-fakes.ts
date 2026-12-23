@@ -74,9 +74,12 @@ export class FakePartDirectory extends PartDirectory {
     };
   }
 
-  async listWithoutDrawing(factoryId: number) {
+  async listWithoutDrawing(factoryId: number, code?: string) {
     const items = [...this.parts.values()].filter(
-      (part) => part.factoryId === factoryId && part.drawingNumber === null,
+      (part) =>
+        part.factoryId === factoryId &&
+        part.drawingNumber === null &&
+        (code === undefined || part.internalCode === code),
     );
     return { items, nextInternalCode: 'OXY-0001' };
   }
