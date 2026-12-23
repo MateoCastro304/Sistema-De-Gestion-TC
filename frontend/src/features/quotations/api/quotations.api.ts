@@ -1,19 +1,60 @@
 import { http } from '@/shared/api/http'
+import type { Page } from '@/shared/api/pagination'
 import { uploadToSignedUrl } from '@/shared/api/signedUpload'
 import type {
   CommercialConditionsInput,
+  FactoryFilterOption,
   ItemCreate,
   ItemUpdate,
+  ManagerFilterOption,
   PurchaseOrderCreate,
   PurchaseOrderDocument,
   PurchaseOrderDocumentInput,
   PurchaseOrderUploadTicket,
   Quotation,
   QuotationCreate,
+  QuotationListItem,
+  QuotationListParams,
+  QuotationResponsible,
   QuotationUpdate,
 } from '../types/quotation'
 
 const QUOTATIONS = '/quotations'
+const RESPONSIBLES = '/quotation-responsibles'
+
+/**
+ * Consulta de cotizaciones (CU-15): incluye los borradores, de la solicitud más
+ * reciente a la más antigua. Los filtros sin valor no viajan.
+ */
+export async function listQuotations(params?: QuotationListParams): Promise<Page<QuotationListItem>> {
+  const { data } = await http.get<Page<QuotationListItem>>(QUOTATIONS, { params })
+  return data
+}
+
+/** Quienes crearon alguna cotización, para el filtro "Responsable" (CU-15). Sin paginar. */
+export async function listResponsibles(): Promise<QuotationResponsible[]> {
+  const { data } = await http.get<{ items: QuotationResponsible[] }>(RESPONSIBLES)
+  return data.items
+}
+
+/** Fábricas con las inactivas, para el filtro "Fábrica" (CU-15): una cotización puede ser de una fábrica dada de baja. */
+export async function listFactoryOptions(): Promise<FactoryFilterOption[]> {
+  const { data } = await http.get<Page<FactoryFilterOption>>('/factories', {
+    params: { includeInactive: true, limit: 100 },
+  })
+  return data.items
+}
+
+/**
+ * Encargados de todas las fábricas, con los inactivos, para el filtro "Cliente" (CU-15):
+ * se busca por lo escrito y cada uno trae su fábrica, que viaja junto con `managerId`.
+ */
+export async function searchManagerOptions(search: string): Promise<ManagerFilterOption[]> {
+  const { data } = await http.get<Page<ManagerFilterOption>>('/managers', {
+    params: { includeInactive: true, search: search || undefined, limit: 20 },
+  })
+  return data.items
+}
 
 /** Crea la cotización en Borrador con sus datos generales (CU-14, pasos 1 a 6). */
 export async function createQuotation(input: QuotationCreate): Promise<Quotation> {
