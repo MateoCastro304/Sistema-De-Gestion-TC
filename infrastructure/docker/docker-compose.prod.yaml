@@ -5,11 +5,32 @@ services:
       target: production
     env_file:
       - ./.env.prod
+    environment:
+      FILE_CONVERTER_URL: ${FILE_CONVERTER_URL:-http://file-converter:8090}
+      FILE_CONVERTER_TIMEOUT_MS: ${FILE_CONVERTER_TIMEOUT_MS:-120000}
+    depends_on:
+      file-converter:
+        condition: service_healthy
     deploy:
       resources:
         limits:
           cpus: '1'
           memory: 512M
+        reservations:
+          memory: 256M
+
+  file-converter:
+    container_name: torneria-file-converter-prod
+    environment:
+      # Por defecto, el dominio del bucket de archivos en S3.
+      CONVERTER_ALLOWED_HOSTS: ${CONVERTER_ALLOWED_HOSTS:-${S3_BUCKET}.s3.${S3_REGION}.amazonaws.com}
+    deploy:
+      resources:
+        # 768 MB y no 1 GB (ADR-017): la instancia tiene 2 GB. Con esto quedan sin vista previa
+        # los STEP e IGES de unos 50 MB y los planos de decenas de miles de líneas.
+        limits:
+          cpus: '1'
+          memory: 768M
         reservations:
           memory: 256M
 

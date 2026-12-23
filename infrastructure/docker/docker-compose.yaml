@@ -21,6 +21,7 @@ services:
       start_period: 30s
     networks:
       - torneria-network
+      - converter-network
     depends_on:
       postgres:
         condition: service_healthy
@@ -54,6 +55,40 @@ services:
             # base arrancan apenas acepta conexiones, no hasta 10 s después.
       start_interval: 1s
 
+  # Vistas previas de los archivos (ADR-017). Parsea archivos de terceros con código nativo: sin
+  # credenciales, sin puertos, solo lectura y en una red donde no está la base. Lee y escribe
+  # solo con las URL firmadas que le pasa el backend.
+  file-converter:
+    build:
+      context: ../../services/file-converter
+      target: production
+    container_name: torneria-file-converter
+    environment:
+      # host[:puerto] del almacenamiento: a ningún otro lado lee ni escribe.
+      CONVERTER_ALLOWED_HOSTS: ${CONVERTER_ALLOWED_HOSTS:-}
+      # Vacías, valen las del código (90 s y 650 MB por trabajo).
+      CONVERTER_JOB_TIMEOUT_SECONDS: ${CONVERTER_JOB_TIMEOUT_SECONDS:-}
+      CONVERTER_JOB_MEMORY_MB: ${CONVERTER_JOB_MEMORY_MB:-}
+    init: true
+    restart: 'unless-stopped'
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+      start_interval: 1s
+    networks:
+      - converter-network
+
   web:
     container_name: torneria-web
     restart: 'unless-stopped'
@@ -80,4 +115,6 @@ services:
 
 networks:
   torneria-network:
+    driver: bridge
+  converter-network:
     driver: bridge

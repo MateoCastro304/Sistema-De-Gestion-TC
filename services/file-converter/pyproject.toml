@@ -4,16 +4,24 @@ version = "0.1.0"
 description = "Genera las vistas previas de los archivos (ADR-017)."
 requires-python = ">=3.12"
 dependencies = [
+    "cascadio==0.1.1",
+    "charset-normalizer==3.5.3",
+    "ezdxf==1.4.5",
     "fastapi==0.168.4",
     "httpx==0.29.0",
+    "matplotlib==3.11.2",
     "Pillow==13.0.0",
     "psutil==7.2.2",
     "pypdfium2==5.16.0",
+    "trimesh==5.2.6",
     "uvicorn==0.58.0",
+    "vtk==9.6.2",
 ]
 
 [project.optional-dependencies]
 test = [
+    # Los tests de integración arman con esto sus STEP e IGES de prueba.
+    "cadquery-ocp==8.0.1.1.0",
     "pytest==9.2.0",
     "ruff==0.17.8",
 ]

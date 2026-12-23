@@ -18,6 +18,8 @@ services:
     command: npm run start:dev
     environment:
       - TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal
+      - FILE_CONVERTER_URL=${FILE_CONVERTER_URL:-http://file-converter:8090}
+      - FILE_CONVERTER_TIMEOUT_MS=${FILE_CONVERTER_TIMEOUT_MS:-120000}
     # El contenedor esta "up" desde que arranca el shell, pero Nest tarda mucho
     # mas en escuchar: compila TypeScript (SWC) y carga la app. Sin esto, quien
     # depende del backend (nginx, o el frontend por el proxy) le pega a un puerto
@@ -61,6 +63,12 @@ services:
       - '5432:5432'
     volumes:
       - postgres_dev_data:/var/lib/postgresql/data
+
+  # Sin depends_on: se trabaja sin vistas previas igual. Arranca con dev-up y con storage-up.
+  file-converter:
+    container_name: torneria-file-converter-dev
+    environment:
+      CONVERTER_ALLOWED_HOSTS: ${CONVERTER_ALLOWED_HOSTS:-seaweed:8333}
 
   frontend:
     container_name: torneria-frontend-dev
@@ -169,6 +177,8 @@ services:
       - '127.0.0.1:8333:8333'
     networks:
       - torneria-network
+      # El conversor lee y escribe los archivos sin pasar por la red de la base.
+      - converter-network
     # Valida las tres credenciales, asi que es el unico servicio que las ve
     # todas. Las de backup y admin vienen de .env.storage.dev (el Makefile lo
     # pasa con --env-file): el backend carga .env.dev entero y no tiene que verlas.

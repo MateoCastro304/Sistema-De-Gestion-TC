@@ -1,6 +1,6 @@
 # Progreso — DTC-291 Servicio conversor de archivos (task técnica, backend)
 
-Estado: esperando-aprobacion (paso 5)
+Estado: esperando-aprobacion (paso 8)
 Plan aprobado: sí (22/12/2026)
 Rama: feature/back-preview
 HU: `docs/dominio/historias-de-usuario/sprint4/task-servicio-conversor-de-archivos.md` (Jira: DTC-291, subtarea de DTC-245; no es una HU)
@@ -25,9 +25,9 @@ La task es un servicio Python en `services/file-converter/`: los pasos son por c
 | 3 | HTTP y almacenamiento: `GET /health`, `POST /convert`, `400/422/503/5xx`, `GET`/`PUT` con host permitido y `Content-Type`, logs | `app/main.py`, `app/api/**`, `app/infrastructure/storage.py`, `tests/unit/**` | Pytest | ✅ | 22/12/2026 |
 | 3b | Refactor a POO sin cambiar el comportamiento | `app/core/**`, `app/infrastructure/**`, `app/api/**`, `app/worker.py`, `app/main.py`, `tests/unit/**` | Pytest y contenedor de producción | ✅ | 22/12/2026 |
 | 4 | Imagen y PDF (fase 1) | `app/core/pipelines/{image,pdf,thumbnail,__init__}.py`, `pyproject.toml`, `tests/unit/**` | Pytest | ✅ | 22/12/2026 |
-| 5 | DXF y DWG (fase 2) | `app/core/pipelines/{dxf,dwg,drawing_sheet}.py`, `app/infrastructure/tools/dwg2dxf.py`, `Dockerfile`, `tests/unit/**` | Pytest | ⏳ | |
-| 6 | 3D: STL, OBJ, STEP, IGES, Draco y miniatura (fase 3) | `app/core/pipelines/{cad3d,mesh,render}.py`, `app/infrastructure/tools/gltf_transform.py`, `Dockerfile`, `tests/unit/**` | Pytest | ⏳ | |
-| 7 | Compose, variables y Makefile | `infrastructure/docker/docker-compose{,.dev,.prod,.test}.yaml`, `infrastructure/docker/.env.example`, `Makefile` | `docker compose config`; contenedor `healthy` | ⏳ | |
+| 5 | DXF y DWG (fase 2) | `app/core/pipelines/{dxf,dwg,drawing_sheet,__init__}.py`, `app/infrastructure/tools/dwg2dxf.py`, `pyproject.toml`, `Dockerfile`, `tests/unit/**` | Pytest | ✅ | 22/12/2026 |
+| 6 | 3D: STL, OBJ, STEP, IGES, Draco y miniatura (fase 3) | `app/core/pipelines/{cad3d,mesh,render}.py`, `app/infrastructure/tools/gltf_transform.py`, `Dockerfile`, `tests/unit/**`, `pipelines/__init__.py`, `pyproject.toml`, `app/config.py` | Pytest | ✅ | 23/12/2026 |
+| 7 | Etapas 3D en procesos separados, regla de 10 MB, compose, variables y Makefile | `infrastructure/docker/docker-compose{,.dev,.prod,.test}.yaml`, `infrastructure/docker/.env.example`, `Makefile`, `app/core/pipelines/{cad3d,mesh,render,__init__}.py`, `app/infrastructure/tools/isolated_reader.py`, `app/model_worker.py`, `app/config.py`, `tests/unit/**` | Pytest; `docker compose config`; contenedor `healthy` con 768 MB | ✅ | 23/12/2026 |
 | 8 | Tests de integración (los escribe un agente aparte; se muestran) | `tests/integration/**`, `tests/fixtures/**` | Pytest | ⏳ | |
 | 9 | CI: tests e imagen del conversor | `.github/workflows/ci.yaml` | los mismos comandos en local | ⏳ | |
 | 10 | Verificación completa y punta a punta | — | Pytest completo, `verificar.mjs --rapido`, un archivo por formato contra el backend | ⏳ | |
@@ -53,11 +53,25 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 - 22/12/2026 — «El problema es que enfocaste este servicio a programacion estructurada. La idea sería orientarlo a POO». Aprobado el paso 3b (refactor) antes del 4; los pipelines van con Strategy (ADR-017 dice que cada pipeline «es una función»: se mantienen entrada y salida, cambia la forma).
 
+- 23/12/2026 — «Aprobar paso 6»: incluye subir la memoria por trabajo a 1536 MB y descargar `charset-normalizer`.
+
+- 23/12/2026 — Memoria: «No podemos consumir la mitad de los recursos en una funcionalidad no escencial». «Para archivos 3D de más de 10MB no generamos previsualizacion pero si realizamos la conversion para que se pueda mostrar» y «Voy con 768 MB, aplicá las etapas separadas». Como el backend exige miniatura para dejar el archivo listo, los de más de 10 MB suben una miniatura genérica. Contenedor de 768 MB y unos 650 MB por trabajo (reemplaza los 1536 MB del paso 6 y el 1 GB de ADR-017).
+
 ## Pendientes
 
+- Paso 8: sumar el escenario de la regla de 10 MB (`escenarios.md` por el analista-spec, `tests.md`).
+- Paso 8, fuera del plan y sin aprobar: con `FILE_CONVERTER_URL` en el backend de desarrollo, sus pruebas la heredan y las que no reemplazan `PreviewGeneratorPort` llamarían al conversor. Propuesta: `delete process.env.FILE_CONVERTER_URL` en `backend/test/shared/harness/global-setup.ts`.
+- Paso 11: sumar el conversor a `infrastructure/docker/README.md`.
+- Proponer el texto para la task (miniatura renderizada en todo 3D) y para el ADR-026 (límites, etapas, tamaño de imagen).
 - El archivo de la task tiene un cambio sin commitear (id de Jira DTC-290 → DTC-291 y formato).
 
 ## Bitácora
+
+- 23/12/2026 — Paso 7 hecho: la lectura 3D corre en su propio proceso (`app/model_worker.py`, `IsolatedReader`); los modelos de más de 10 MB llevan `GenericThumbnail`; 650 MB por trabajo. En un contenedor de 768 MB y 1 CPU convirtieron 8 de 11 casos sin caídas; quedan sin vista previa el STEP de 52 MB, el IGES de 50 MB y el DXF de 50.000 líneas (pico del contenedor 745 MB). Lint, formato, 155 unitarios y 60 de integración en verde. Compose: conversor en `converter-network`, solo lectura, sin puertos, `cap_drop`; dev lo arranca con `dev-up` y `storage-up`, prod con límite de 768 MB y el backend espera a que esté sano, test lo deja en el perfil `previews`. Levantado `healthy` en un proyecto aparte. Sin probar contra el backend (paso 10).
+
+- 23/12/2026 — Paso 6 hecho: `ModelPipeline` con `CadReader` (cascadio) y `MeshReader` (trimesh), `GltfTransform` y `ModelRenderer` (VTK en un proceso aparte: si se cae, queda el GLB sin miniatura). Los STL y OBJ también salen con Draco: la tabla de formatos de la task dice «GLB» y la de fases «GLB con Draco». Lint, formato, 147 unitarios y los 60 de integración en verde. Muestras reales y archivos de 20 a 52 MB convirtieron con 1 CPU en menos de 25 s con un límite de 1536 MB. Producción en solo lectura convirtió STEP, IGES y STL; la imagen pesa 2,02 GB (dato que falta en el ADR-026). Para el paso 7: con 1536 MB por trabajo, el límite de 1 GB de ADR-017 no alcanza.
+
+- 22/12/2026 — Paso 5 hecho: `DxfPipeline`, `DrawingPlotter`, `SheetSelector`, `DwgPipeline` y `Dwg2Dxf`; ezdxf 1.4.5, matplotlib 3.11.2 y LibreDWG 0.15 compilado en el Dockerfile. El área del plano se mide sobre lo que se traza (la caja de un texto multilínea la inflaba y bajaba la escala) y los DXF binarios se leen aparte. A pedido del desarrollador («Hay que buscar la manera de que la reconstruccion de la imagen no sea tan lenta»): LibreDWG sin escritura ni JSON y con `-O1` (compilar pasa de 217 s a 39 s, mismo DXF) y caché de pip; construcción completa 1 min 28 s, tras un cambio de código 2 s. Lint, formato y 128 unitarios en verde; integración de planos y errores 45 en verde. Producción (516 MB, solo lectura) convirtió DXF y DWG. Pendiente: actualizar en el ADR-026 el tiempo de compilación y el tamaño de `dwg2dxf`; caché de la imagen en CI (paso 9).
 
 - 22/12/2026 — Paso 1 (spike) hecho: `docs/decisiones/026-herramientas-del-conversor.md` en estado Propuesta. Herramientas: ezdxf y matplotlib, LibreDWG 0.15, cascadio (sin cadquery-ocp), trimesh, `gltf-transform` y VTK con EGL. Tolerancia del mallado según el tamaño. Propone 1536 MB por trabajo y 2 GB por contenedor (decide DevOps). Sin verificar: DWG reales de 2010 en adelante (`Architectural Blueprint.dwg` no es un DWG real) y tiempos en la EC2. El paso 5 suma `pyproject.toml` y `pipelines/__init__.py`; el 6 necesita `charset-normalizer` (descarga a avisar) y Node en la imagen. Pendiente de aprobación: 5.
 

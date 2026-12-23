@@ -9,7 +9,7 @@ QUEUE_LOCK_SECONDS = 600
 # Menor que la espera del backend por defecto (FILE_CONVERTER_TIMEOUT_MS, 2 minutos), con lugar para
 # descargar el original y subir los derivados.
 DEFAULT_JOB_TIMEOUT_SECONDS = 90.0
-DEFAULT_JOB_MEMORY_MB = 768
+DEFAULT_JOB_MEMORY_MB = 650
 
 
 class ConfigurationError(Exception):
