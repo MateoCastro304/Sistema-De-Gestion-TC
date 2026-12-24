@@ -165,7 +165,6 @@ export class GetQuotationDetail {
   ): Promise<PurchaseOrderDetail> {
     const { order } = stored;
     const documentId = order.getDocumentId();
-    const total = quotation.getItems().reduce((sum, item) => sum + (item.getAgreedTotalPrice() ?? 0), 0);
     return {
       type: order.getType(),
       number: order.getNumber(),
@@ -173,7 +172,7 @@ export class GetQuotationDetail {
       date: order.getDate(),
       document: documentId ? await this.purchaseOrderDocuments.find(stored.quotationId, documentId) : null,
       notes: order.getNotes(),
-      totalAmount: Math.round(total * 100) / 100,
+      totalAmount: quotation.agreedTotalAmount(),
       registeredAt: stored.registeredAt,
       registeredBy: await this.staff.user(stored.registeredByUserId),
     };

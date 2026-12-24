@@ -1,14 +1,17 @@
-import { DomainError } from '../../../../../shared/domain/errors/domain.error';
+import { ConflictError } from '../../../../../shared/domain/errors/conflict.error';
 
 /** La oferta venció por fecha aunque el control diario todavía no la marcó como vencida (RN29, escenario 17). */
-export class QuotationExpired extends DomainError {
+export class QuotationExpired extends ConflictError {
   readonly code = 'QUOTATION_EXPIRED';
 
-  /** `expiresAt` es `YYYY-MM-DD`. */
-  constructor(readonly expiresAt: string) {
+  /** `quotationCode` es `COT-123-1` y `expiresAt`, `YYYY-MM-DD`. */
+  constructor(
+    quotationCode: string,
+    readonly expiresAt: string,
+  ) {
     super(
-      `La oferta venció el ${QuotationExpired.display(expiresAt)} y no puede adjudicarse, aunque el control diario ` +
-        'todavía no la marcó como Vencido. Si el cliente sigue interesado, el Encargado de Cotización puede recotizarla.',
+      `La oferta de ${quotationCode} venció el ${QuotationExpired.display(expiresAt)} y no puede adjudicarse. ` +
+        'Si el cliente sigue interesado, el Encargado de Cotización puede recotizarla.',
     );
   }
 

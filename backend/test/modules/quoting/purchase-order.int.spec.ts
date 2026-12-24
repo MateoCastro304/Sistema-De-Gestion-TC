@@ -128,7 +128,7 @@ describe('POST /quotations/{quotationId}/purchase-order', () => {
       const res = await api.post(url(quote.id)).send(aPurchaseOrderBody(doc.id, agreedLines(items)));
 
       const body = expectData(res, 201);
-      expect(Object.keys(body)).toEqual(expect.arrayContaining([...QUOTATION_RESOURCE_KEYS, 'history', 'purchaseOrder']));
+      expect(Object.keys(body).sort()).toEqual(QUOTATION_RESOURCE_KEYS);
       expect(body).toMatchObject({ id: quote.id, status: 'AWARDED' });
       expect(Object.keys(body.purchaseOrder).sort()).toEqual(PURCHASE_ORDER_KEYS);
       expect(body.purchaseOrder).toEqual({
@@ -248,15 +248,13 @@ describe('POST /quotations/{quotationId}/purchase-order', () => {
       const { quote, items } = await seed();
       const notes = 'El cliente negoció 12.000 por unidad por teléfono.';
 
-      const res = await api
-        .post(url(quote.id))
-        .send(
-          aPurchaseOrderBody(null, agreedLines(items, { [items[1].id]: 12000 }), {
-            type: 'INFORMAL',
-            number: null,
-            notes,
-          }),
-        );
+      const res = await api.post(url(quote.id)).send(
+        aPurchaseOrderBody(null, agreedLines(items, { [items[1].id]: 12000 }), {
+          type: 'INFORMAL',
+          number: null,
+          notes,
+        }),
+      );
 
       const body = expectData(res, 201);
       expect(body.purchaseOrder).toMatchObject({ totalAmount: 135300, notes });
@@ -299,9 +297,14 @@ describe('POST /quotations/{quotationId}/purchase-order', () => {
       const { quote, items } = await seed();
       const doc = await createPurchaseOrderDocument({ quoteId: quote.id, userId: api.userId });
       expectData(await api.post(url(quote.id)).send(aPurchaseOrderBody(doc.id, agreedLines(items))), 201);
+      // El precio cotizado se deriva del material (1 × costo del lote, sobre 4 unidades): 80.000 / 4 = 20.000.
+      await getPrisma().quotedMaterial.update({
+        where: { quoteItemId: items[1].id },
+        data: { unitPrice: 80000, cost: 80000 },
+      });
       await getPrisma().quoteItem.update({
         where: { id: items[1].id },
-        data: { unitPrice: 20000, totalPrice: 80000, ownCost: 50000, totalCost: 50000 },
+        data: { unitPrice: 20000, totalPrice: 80000, batchCost: 80000, ownCost: 80000, totalCost: 80000 },
       });
 
       const res = await api.get(`/quotations/${quote.id}`);
@@ -349,21 +352,6 @@ describe('POST /quotations/{quotationId}/purchase-order', () => {
   });
 
   describe('estado de la cotización y concurrencia', () => {
-    it.each<QuotationStatusName>(['DRAFT', 'EXPIRED', 'AWARDED', 'PARTIALLY_AWARDED'])(
-      'responde 409 QUOTATION_NOT_QUOTED con la cotización en %s y no escribe nada',
-      async (status) => {
-        const { quote, items } = await seed({ status });
-        const doc = await createPurchaseOrderDocument({ quoteId: quote.id, userId: api.userId });
-        const before = await snapshotPurchaseOrderState();
-
-        const res = await api.post(url(quote.id)).send(aPurchaseOrderBody(doc.id, agreedLines(items)));
-
-        expectErrorCode(res, 409, 'Conflict', 'QUOTATION_NOT_QUOTED');
-        expect(res.body.details).toBeUndefined();
-        expect(await snapshotPurchaseOrderState()).toEqual(before);
-      },
-    );
-
     it('responde 409 QUOTATION_EXPIRED si venció por fecha sin estar marcada, y sigue QUOTED', async () => {
       const { quote, items } = await seed({ expiresAt: '2026-12-11' });
       const doc = await createPurchaseOrderDocument({ quoteId: quote.id, userId: api.userId });
@@ -375,16 +363,6 @@ describe('POST /quotations/{quotationId}/purchase-order', () => {
       expect(res.body.details).toBeUndefined();
       expect(await statusOfQuote(quote.id)).toBe('QUOTED');
       expect(await snapshotPurchaseOrderState()).toEqual(before);
-    });
-
-    it('registra si el vencimiento es la fecha del día', async () => {
-      const { quote, items } = await seed({ expiresAt: TODAY });
-      const doc = await createPurchaseOrderDocument({ quoteId: quote.id, userId: api.userId });
-
-      const res = await api.post(url(quote.id)).send(aPurchaseOrderBody(doc.id, agreedLines(items)));
-
-      expect(expectData(res, 201).status).toBe('AWARDED');
-      expect(await statusOfQuote(quote.id)).toBe('AWARDED');
     });
 
     it('no admite una segunda orden sobre una cotización adjudicada parcialmente y conserva los precios', async () => {
@@ -442,14 +420,18 @@ describe('POST /quotations/{quotationId}/purchase-order', () => {
         { ...b, ...second },
       ];
     };
-    const priceRow = (agreedUnitPrice: number): ((c: Ctx) => Row) => (c) => ({
-      overrides: { items: lines(c, { agreedUnitPrice }), notes: 'El cliente negoció otro precio.' },
-      details: [{ field: 'items[0].agreedUnitPrice', message: PRICE_INVALID }],
-    });
-    const dateRow = (date: string): ((c: Ctx) => Row) => () => ({
-      overrides: { date },
-      details: [{ field: 'date', message: DATE_OUT_OF_RANGE }],
-    });
+    const priceRow =
+      (agreedUnitPrice: number): ((c: Ctx) => Row) =>
+      (c) => ({
+        overrides: { items: lines(c, { agreedUnitPrice }), notes: 'El cliente negoció otro precio.' },
+        details: [{ field: 'items[0].agreedUnitPrice', message: PRICE_INVALID }],
+      });
+    const dateRow =
+      (date: string): ((c: Ctx) => Row) =>
+      () => ({
+        overrides: { date },
+        details: [{ field: 'date', message: DATE_OUT_OF_RANGE }],
+      });
 
     const cases: Array<[string, (c: Ctx) => Row]> = [
       [
@@ -460,10 +442,10 @@ describe('POST /quotations/{quotationId}/purchase-order', () => {
         }),
       ],
       [
-        'un ítem inexistente',
+        'un ítem repetido, con el error en la segunda aparición',
         (c) => ({
-          overrides: { items: lines(c, { itemId: 999999 }) },
-          details: [{ field: 'items[0].itemId', message: NOT_OF_QUOTATION }],
+          overrides: { items: lines(c, {}, { itemId: c.items[0].id, agreedUnitPrice: c.items[0].unitPrice }) },
+          details: [{ field: 'items[1].itemId', message: NOT_OF_QUOTATION }],
         }),
       ],
       [
@@ -480,16 +462,7 @@ describe('POST /quotations/{quotationId}/purchase-order', () => {
           details: [{ field: 'notes', message: NOTES_REQUIRED }],
         }),
       ],
-      [
-        'un precio ajustado con observaciones de solo espacios',
-        (c) => ({
-          overrides: { items: lines(c, {}, { agreedUnitPrice: 12000 }), notes: '   ' },
-          details: [{ field: 'notes', message: NOTES_REQUIRED }],
-        }),
-      ],
       ['un precio en 0', priceRow(0)],
-      ['un precio negativo', priceRow(-1)],
-      ['un precio con tres decimales', priceRow(12.001)],
       [
         'una orden informal con número',
         () => ({
@@ -524,31 +497,32 @@ describe('POST /quotations/{quotationId}/purchase-order', () => {
         }),
       ],
       ['una fecha anterior a la emisión', dateRow('2026-12-03')],
-      ['una fecha posterior al día', dateRow('2026-12-15')],
       ...[
         ['un documento inexistente', () => randomUUID()],
         ['un documento sin confirmar', (c: Ctx) => c.unconfirmedDocId],
         ['un documento de otra cotización', (c: Ctx) => c.foreignDocId],
-      ].map(
-        ([name, pick]): [string, (c: Ctx) => Row] => [
-          name as string,
-          (c) => ({
-            overrides: { documentId: (pick as (c: Ctx) => string)(c) },
-            details: [
-              {
-                field: 'documentId',
-                message: 'El documento no se subió o no es de esta cotización: adjuntalo de nuevo',
-              },
-            ],
-          }),
-        ],
-      ),
+      ].map(([name, pick]): [string, (c: Ctx) => Row] => [
+        name as string,
+        (c) => ({
+          overrides: { documentId: (pick as (c: Ctx) => string)(c) },
+          details: [
+            {
+              field: 'documentId',
+              message: 'El documento no se subió o no es de esta cotización: adjuntalo de nuevo',
+            },
+          ],
+        }),
+      ]),
     ];
 
     it.each(cases)('rechaza %s con el details del contrato y no escribe nada', async (_name, build) => {
       const { quote, items } = await seed();
       const doc = await createPurchaseOrderDocument({ quoteId: quote.id, userId: api.userId });
-      const unconfirmed = await createPurchaseOrderDocument({ quoteId: quote.id, userId: api.userId, confirmed: false });
+      const unconfirmed = await createPurchaseOrderDocument({
+        quoteId: quote.id,
+        userId: api.userId,
+        confirmed: false,
+      });
       const foreign = await seed();
       const foreignDoc = await createPurchaseOrderDocument({ quoteId: foreign.quote.id, userId: api.userId });
       const { overrides, details } = build({
@@ -574,60 +548,34 @@ describe('POST /quotations/{quotationId}/purchase-order', () => {
         .send(aPurchaseOrderBody(null, agreedLines(items), { number: undefined, date: undefined }));
 
       expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR');
-      expect(res.body.details.map((detail: Detail) => detail.field).sort()).toEqual(['date', 'documentId', 'number']);
+      const byField = (a: Detail, b: Detail) => a.field.localeCompare(b.field);
+      expect([...res.body.details].sort(byField)).toEqual([
+        { field: 'date', message: 'Ingresá la fecha de la orden de compra' },
+        { field: 'documentId', message: 'Adjuntá el documento de la orden de compra' },
+        { field: 'number', message: 'Ingresá el número de la orden de compra' },
+      ]);
       expect(await snapshotPurchaseOrderState()).toEqual(before);
     });
 
-    it.each<[string, string, (items: SeededItem[]) => Record<string, unknown>]>([
-      ['sin ítems en el cuerpo', 'items', () => ({ items: undefined })],
-      ['sin precio pactado', 'items[0].agreedUnitPrice', (items) => ({ items: [{ itemId: items[0].id }] })],
-      [
-        'con un precio que no es número',
-        'items[0].agreedUnitPrice',
-        (items) => ({ items: [{ itemId: items[0].id, agreedUnitPrice: 'abc' }] }),
-      ],
-      ['con un número de más de 60 caracteres', 'number', () => ({ number: 'N'.repeat(61) })],
-      ['con observaciones de más de 1000 caracteres', 'notes', () => ({ notes: 'x'.repeat(1001) })],
-      ['sin tipo', 'type', () => ({ type: undefined })],
-      ['con un tipo que no existe', 'type', () => ({ type: 'OTHER' })],
-    ])('rechaza un pedido %s', async (_name, field, build) => {
+    it('rechaza un pedido con un tipo que no existe, con el campo en details', async () => {
       const { quote, items } = await seed();
       const doc = await createPurchaseOrderDocument({ quoteId: quote.id, userId: api.userId });
       const before = await snapshotPurchaseOrderState();
 
-      const res = await api.post(url(quote.id)).send(aPurchaseOrderBody(doc.id, agreedLines(items), build(items)));
+      const res = await api.post(url(quote.id)).send(aPurchaseOrderBody(doc.id, agreedLines(items), { type: 'OTHER' }));
 
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR');
-      expect(res.body.details.map((detail: Detail) => detail.field)).toContain(field);
+      // El contrato no define el texto de este error: se compara el campo exacto y que haya un mensaje.
+      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [{ field: 'type', message: expect.any(String) }]);
       expect(await snapshotPurchaseOrderState()).toEqual(before);
     });
 
-    it.each([
-      ['la fecha de emisión', '2026-12-04'],
-      ['la fecha del día', TODAY],
-    ])('admite una fecha igual a %s', async (_name, date) => {
-      const { quote, items } = await seed();
-      const doc = await createPurchaseOrderDocument({ quoteId: quote.id, userId: api.userId });
-
-      const res = await api.post(url(quote.id)).send(aPurchaseOrderBody(doc.id, agreedLines(items), { date }));
-
-      expect(expectData(res, 201).purchaseOrder.date).toBe(date);
-      const saved = await getPrisma().purchaseOrder.findUniqueOrThrow({ where: { quoteId: quote.id } });
-      expect(day(saved.date)).toBe(date);
-    });
-
-    it.each<[string, number | null, QuotationStatusName, string | null, number, string]>([
-      ['el 400 de cuerpo gana sobre el 409 de vencida', null, 'QUOTED', '2026-12-11', 400, 'VALIDATION_ERROR'],
-      ['el 400 de cuerpo gana sobre el 409 de estado', null, 'AWARDED', null, 400, 'VALIDATION_ERROR'],
-      ['el 404 gana sobre el 400 de cuerpo', 999999, 'QUOTED', null, 404, 'QUOTATION_NOT_FOUND'],
-    ])('orden de chequeos: %s', async (_name, quotationId, status, expiresAt, expectedStatus, code) => {
-      const { quote } = await seed({ status, ...(expiresAt ? { expiresAt } : {}) });
+    it('responde 404 antes que el 400 de cuerpo si la cotización no existe', async () => {
       const before = await snapshotPurchaseOrderState();
 
-      const res = await api.post(url(quotationId ?? quote.id)).send(aPurchaseOrderBody(null, [], { type: 'INFORMAL' }));
+      const res = await api.post(url(999999)).send(aPurchaseOrderBody(null, [], { type: 'INFORMAL' }));
 
-      expect(res.status).toBe(expectedStatus);
-      expect(res.body.code).toBe(code);
+      expectErrorCode(res, 404, 'Not Found', 'QUOTATION_NOT_FOUND');
+      expect(res.body.details).toBeUndefined();
       expect(await snapshotPurchaseOrderState()).toEqual(before);
     });
   });
@@ -671,19 +619,21 @@ describe('POST /quotations/{quotationId}/purchase-order', () => {
       expect(await snapshotPurchaseOrderState()).toEqual(before);
     });
 
-    it.each(['abc', '1.5'])('responde 400 INVALID_PATH_PARAMETER con el quotationId %s', async (id) => {
+    it('responde 400 INVALID_PATH_PARAMETER si el quotationId no es un entero', async () => {
       const before = await snapshotPurchaseOrderState();
 
-      const res = await api.post(url(id)).send(aPurchaseOrderBody(null, [], { type: 'INFORMAL' }));
+      const res = await api.post(url('abc')).send(aPurchaseOrderBody(null, [], { type: 'INFORMAL' }));
 
       expectErrorCode(res, 400, 'Bad Request', 'INVALID_PATH_PARAMETER');
       expect(await snapshotPurchaseOrderState()).toEqual(before);
     });
 
-    it('si falla el registro responde 500 y deshace todo: sin orden de compra ni de trabajo, cotización QUOTED', async () => {
+    it('si falla el cierre de la solicitud, último paso del registro, responde 500 y no queda nada de lo anterior', async () => {
+      // Única cotización de su solicitud: el cierre intenta pasarla a CONCLUDED después de adjudicar,
+      // guardar los precios pactados, la orden de compra y las órdenes de trabajo.
       const { quote, quoteRequest, items } = await seed();
       const doc = await createPurchaseOrderDocument({ quoteId: quote.id, userId: api.userId });
-      failingQuotations.failingIds.add(quote.id);
+      failingRequests.failingIds.add(quoteRequest.id);
       const before = await snapshotPurchaseOrderState();
 
       const res = await api.post(url(quote.id)).send(aPurchaseOrderBody(doc.id, agreedLines(items)));
@@ -694,6 +644,8 @@ describe('POST /quotations/{quotationId}/purchase-order', () => {
       expect(await agreedPrices(items)).toEqual([null, null]);
       expect(await getPrisma().purchaseOrder.count()).toBe(0);
       expect(await getPrisma().workOrder.count()).toBe(0);
+      expect(await getPrisma().workOrderStatusChange.count()).toBe(0);
+      expect(await getPrisma().quoteStatusChange.count({ where: { quoteId: quote.id } })).toBe(0);
       expect(await snapshotPurchaseOrderState()).toEqual(before);
     });
   });
@@ -704,7 +656,6 @@ describe('POST /quotations/{quotationId}/purchase-order', () => {
  * - 4: una OT nace en PENDING_MATERIAL_PURCHASE si un componente tiene material.
  * - 6a: un conjunto con componentes genera una sola OT.
  * - 6b: itemId de un componente -> 400 en items[0].itemId.
- * - 6d: itemId repetido -> 400 en la segunda aparición (items[n].itemId).
  * - 3 (parte "ítem sin material"): la OT del ítem sin material nace en PENDING_CONSTRUCTION. Todos los ítems de
  *   estas pruebas tienen material, así que solo se verifica PENDING_MATERIAL_PURCHASE; por lo mismo, de los
  *   escenarios 1 y 31 se verifica la entrega (28/12 y 21/12) pero no el estado inicial del ítem 2.

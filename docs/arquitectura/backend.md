@@ -65,8 +65,8 @@ El backend es un **monolito modular**. El código de negocio vive en `backend/sr
 | `technical-catalog` | Materiales, tipos de proceso, tipo de cambio y parámetros del negocio | Implementado |
 | `supplier` | Proveedores | Implementado |
 | `identity` | Usuarios, roles, sesiones y empleados | Contratado en el Sprint 2 |
-| `quoting` | Solicitudes, cotizaciones e ítems | En implementación: de la solicitud, el alta, el listado (filtro por responsable, orden por fecha y aviso de ofertas vencidas), el detalle (con la desestimación, el aviso y el historial de cambios de estado), los usuarios asignables y la subida de documentación; de la cotización, el alta, la consulta (lista con filtros y responsables), la modificación, la baja y la emisión, el vencimiento automático, sus ítems, sus condiciones comerciales y la búsqueda de piezas de la fábrica. El historial de la solicitud (`history`, y la desestimación que sale de él) solo se lee, con los puertos `RequestOffersReader` y `RequestHistoryReader`; hoy nada escribe esas filas, así que hasta que lo hagan las HU de alta, de cotización (CU-13, CU-14), de vencimiento y de desestimación el `history` real puede venir vacío y el `dismissal` en `null` |
-| `work-orders` | Órdenes de trabajo, ejecución, remitos y facturas | Propuesto |
+| `quoting` | Solicitudes, cotizaciones e ítems | En implementación: de la solicitud, el alta, el listado (filtro por responsable, orden por fecha y aviso de ofertas vencidas), el detalle (con la desestimación, el aviso y el historial de cambios de estado), los usuarios asignables y la subida de documentación; de la cotización, el alta, la consulta (lista con filtros y responsables), la modificación, la baja y la emisión, el vencimiento automático, sus ítems, sus condiciones comerciales y la búsqueda de piezas de la fábrica; de la orden de compra (CU-23), el registro del documento, su confirmación y el registro de la orden, que adjudica la cotización, fija el precio pactado de cada ítem y crea sus órdenes de trabajo en una sola transacción. La cotización devuelve además su orden de compra, la adjudicación y la orden de trabajo de cada ítem (puerto `ItemWorkOrders`) y su historial de estados (`QuotationHistoryReader`). Los conjuntos y sus componentes todavía no se adjudican: el backend solo maneja ítems de una pieza. El historial de la solicitud (`history`, y la desestimación que sale de él) solo se lee, con los puertos `RequestOffersReader` y `RequestHistoryReader`; hoy nada escribe esas filas, así que hasta que lo hagan las HU de alta, de cotización (CU-13, CU-14), de vencimiento y de desestimación el `history` real puede venir vacío y el `dismissal` en `null` |
+| `work-orders` | Órdenes de trabajo, ejecución, remitos y facturas | En implementación: solo crea la orden de trabajo de un ítem adjudicado con su primer cambio de estado (`CreateWorkOrder`) y la consulta por ítem de cotización (`GetWorkOrdersByQuoteItems`); `quoting` las usa por sus puertos. El resto (consulta, ejecución, remitos y facturas) todavía no existe |
 | `reporting` | Reportes y consultas gerenciales, solo lectura | Propuesto |
 | `files` | Archivos y su almacenamiento en S3 | En implementación: el registro, la confirmación y la limpieza de subidas, y asociar archivos a una pieza y describirlos con su miniatura firmada; derivados, vistas previas, impresión y descarga, sin implementar |
 
@@ -248,7 +248,7 @@ La comunicación entre subsistemas es **síncrona** y tiene cuatro piezas:
 
 ```mermaid
 sequenceDiagram
-    participant UC as quoting/AwardQuote
+    participant UC as quoting/RegisterPurchaseOrder
     participant P as WorkOrderCreator<br/>(puerto, en quoting)
     participant A as WorkOrdersCreatorAdapter<br/>(quoting/infrastructure/acl)
     participant W as work-orders/CreateWorkOrder
@@ -272,7 +272,7 @@ No se usan eventos de dominio. Si en el futuro un mismo hecho tiene varios efect
 | `quoting` | `supplier` | Proveedor de cada componente: que exista, esté activo y sea del tipo que corresponde | RN19, RN20, RN22 |
 | `quoting` | `identity` | Listar los Encargados de Cotización asignables; nombre del asignado a la solicitud y del responsable de la cotización | CU-13, CU-14.1 |
 | `quoting` | `work-orders` | Crear la OT de cada ítem adjudicado | RN33, C8 ([DA-02](#decisiones-pendientes)) |
-| `quoting`, `work-orders` | `files` | Registrar los archivos de solicitudes, piezas, cotizaciones y órdenes; hoy `quoting` registra, confirma y lista la documentación de las solicitudes, y asocia archivos a la pieza del ítem y los describe | [ADR-014](../decisiones/014-subsistemas.md#subsistema-files) |
+| `quoting`, `work-orders` | `files` | Registrar los archivos de solicitudes, piezas, cotizaciones y órdenes; hoy `quoting` registra, confirma y lista la documentación de las solicitudes y de las órdenes de compra, y asocia archivos a la pieza del ítem y los describe | [ADR-014](../decisiones/014-subsistemas.md#subsistema-files) |
 | `work-orders` | `quoting` | Datos del ítem adjudicado, su cotización, su pieza y su cliente, plan cotizado y archivos, para consultar las OT | CU-19, CU-29 ([DA-01](#decisiones-pendientes)) |
 | `work-orders` | `identity` | Validar el empleado responsable de una ejecución propia | Modelo §2.5 |
 | `work-orders` | `technical-catalog`, `supplier` | Proveedor y tipo de proceso reales | RN40 |
@@ -377,9 +377,9 @@ Los errores se agrupan en familias. Las familias son clases abstractas de `share
 
 - **Los filtros de módulo que ya existen siguen como están.** Reemplazarlos es una tarea aparte: no se hace al pasar por un módulo, ni se migran sus errores.
 - **Un error nuevo** extiende una familia, y un controller nuevo no agrega filtro propio.
-- **Un filtro de controller tiene prioridad sobre el global.** Si un error de familia sale por un controller con filtro propio, lo traduce ese filtro y no el global. `QuotingDomainErrorFilter` (cotizaciones, ítems, condiciones comerciales, responsables y piezas de una fábrica) traduce por `code`, así que:
+- **Un filtro de controller tiene prioridad sobre el global.** Si un error de familia sale por un controller con filtro propio, lo traduce ese filtro y no el global. `QuotingDomainErrorFilter` (cotizaciones, ítems, condiciones comerciales, responsables, piezas de una fábrica y orden de compra) traduce por `code`, así que:
   - el `code` tiene que estar en sus listas; si no, responde 500;
-  - el `details` de un `ValidationError` no lo usa: arma `details` con el `field` del error.
+  - el `details` de un `ValidationError` no lo usa: arma `details` con el `field` del error, o con la lista `issues` o `details` cuando el error informa varios datos inválidos juntos (la orden de compra y el archivo de una orden de compra).
 
   Por eso, si un caso de uso que se invoca desde esos controllers empieza a lanzar un error de familia nuevo, se agrega su `code` a ese filtro, con el mismo status que le da su familia.
 

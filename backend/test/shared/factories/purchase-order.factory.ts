@@ -102,9 +102,23 @@ export async function createQuotationToAward(options: QuotationToAwardOptions) {
       description: `Ítem de orden de compra ${itemSequence}`,
     });
     const totalPrice = Math.round(spec.unitPrice * spec.quantity * 100) / 100;
+    // El precio cotizado se deriva de los componentes: un único material de 1 unidad con el costo del lote,
+    // sin procesos propios, tercerizados, pintura ni repuestos, da exactamente `spec.unitPrice` por unidad.
+    await prisma.quotedOwnProcess.deleteMany({ where: { quoteItemId: created.id } });
+    await prisma.quotedOutsourcedProcess.deleteMany({ where: { quoteItemId: created.id } });
+    await prisma.quotedPainting.deleteMany({ where: { quoteItemId: created.id } });
+    await prisma.quotedSparePart.deleteMany({ where: { quoteItemId: created.id } });
+    await prisma.quotedMaterial.update({
+      where: { quoteItemId: created.id },
+      data: { quantity: 1, unitPrice: totalPrice, cost: totalPrice },
+    });
     await prisma.quoteItem.update({
       where: { id: created.id },
       data: {
+        batchCost: totalPrice,
+        unitCost: 0,
+        ownCost: totalPrice,
+        totalCost: totalPrice,
         deliveryDays: spec.deliveryDays,
         unitPrice: spec.unitPrice,
         totalPrice,

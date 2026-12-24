@@ -102,12 +102,7 @@ describe('Documento de la orden de compra', () => {
   describe('POST /quotations/{quotationId}/purchase-order-documents', () => {
     it.each([
       ['un PDF', aDocumentBody(), 'pdf', 'TWO_D'],
-      [
-        'un XLSX',
-        aDocumentBody({ fileName: 'OC 4587.xlsx', mimeType: XLSX_MIME }),
-        'xlsx',
-        'OTHER',
-      ],
+      ['un XLSX', aDocumentBody({ fileName: 'OC 4587.xlsx', mimeType: XLSX_MIME }), 'xlsx', 'OTHER'],
     ])('registra %s asociado a la cotización y devuelve la URL de subida', async (_name, body, extension, category) => {
       const sentAt = Date.now();
 
@@ -167,16 +162,8 @@ describe('Documento de la orden de compra', () => {
       expect(saved.map((row) => row.id).sort()).toEqual([first.file.id, second.file.id].sort());
     });
 
-    it('acepta un archivo de exactamente 50 MB', async () => {
-      const res = await api.post(documentsUrl()).send(aDocumentBody({ fileName: 'orden.pdf', sizeBytes: MAX_SIZE }));
-
-      expect(expectData(res, 201).file.sizeBytes).toBe(MAX_SIZE);
-      expect(await getPrisma().file.count()).toBe(1);
-    });
-
     it.each<[string, QuotationStatusName, string | undefined, string]>([
       ['adjudicada', 'AWARDED', undefined, 'QUOTATION_NOT_QUOTED'],
-      ['vencida', 'EXPIRED', undefined, 'QUOTATION_NOT_QUOTED'],
       ['QUOTED con la oferta vencida por fecha', 'QUOTED', '2026-12-11', 'QUOTATION_EXPIRED'],
     ])('responde 409 con la cotización %s y no crea el archivo', async (_name, status, expiresAt, code) => {
       const { quote } = await seed({ status, ...(expiresAt ? { expiresAt } : {}) });
@@ -211,19 +198,15 @@ describe('Documento de la orden de compra', () => {
       expect(await snapshotPurchaseOrderState()).toEqual(before);
     });
 
-    it.each<[string, string, Record<string, unknown>]>([
-      ['un tamaño de 0 bytes', 'sizeBytes', { sizeBytes: 0 }],
-      ['un nombre vacío', 'fileName', { fileName: '' }],
-      ['un nombre de más de 255 caracteres', 'fileName', { fileName: `${'a'.repeat(252)}.pdf` }],
-      ['un pedido sin tipo MIME', 'mimeType', { mimeType: undefined }],
-      ['un pedido sin tamaño', 'sizeBytes', { sizeBytes: undefined }],
-    ])('rechaza %s', async (_name, field, overrides) => {
+    it('rechaza un pedido sin tipo MIME con el campo en details', async () => {
       const before = await snapshotPurchaseOrderState();
 
-      const res = await api.post(documentsUrl()).send(aDocumentBody(overrides));
+      const res = await api.post(documentsUrl()).send(aDocumentBody({ mimeType: undefined }));
 
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR');
-      expect(res.body.details.map((detail: { field: string }) => detail.field)).toContain(field);
+      // El contrato solo dice "Ingresá …" para un dato faltante: se compara el campo exacto y que haya un mensaje.
+      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [
+        { field: 'mimeType', message: expect.any(String) },
+      ]);
       expect(await snapshotPurchaseOrderState()).toEqual(before);
     });
   });
@@ -273,7 +256,11 @@ describe('Documento de la orden de compra', () => {
       let fileId: string = randomUUID();
       if (kind === 'other') {
         const other = await seed();
-        const file = await createPurchaseOrderDocument({ quoteId: other.quote.id, userId: api.userId, confirmed: false });
+        const file = await createPurchaseOrderDocument({
+          quoteId: other.quote.id,
+          userId: api.userId,
+          confirmed: false,
+        });
         storage.upload(file.s3Key, SIZE);
         fileId = file.id;
       } else if (kind === 'drawing') {

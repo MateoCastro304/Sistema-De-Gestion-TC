@@ -19,10 +19,12 @@ const QUOTATION_KEYS = [
   'currency',
   'exchangeRate',
   'expiresAt',
+  'history',
   'id',
   'items',
   'notes',
   'projectedExpiresAt',
+  'purchaseOrder',
   'quotedAt',
   'request',
   'responsible',
@@ -33,6 +35,9 @@ const QUOTATION_KEYS = [
 ];
 
 const ERP_ITEM_KEYS = [
+  'agreedTotalPrice',
+  'agreedUnitPrice',
+  'awarded',
   'deliveryDays',
   'description',
   'discount',
@@ -48,6 +53,7 @@ const ERP_ITEM_KEYS = [
   'totalPrice',
   'type',
   'unitPrice',
+  'workOrder',
 ].sort();
 
 const EC_ITEM_KEYS = [

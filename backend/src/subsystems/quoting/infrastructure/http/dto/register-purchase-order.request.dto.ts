@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
   Matches,
   ValidateNested,
 } from 'class-validator';
@@ -17,6 +18,8 @@ import type { PurchaseOrderType } from '../../../core/domain/value-objects/purch
 const PURCHASE_ORDER_TYPES: readonly PurchaseOrderType[] = ['FORMAL', 'INFORMAL'];
 const TYPE_MESSAGE = 'Elegí si la orden de compra es formal o informal';
 const TEXT_MESSAGE = 'Tiene que ser un texto';
+const NUMBER_MAX_LENGTH = 60;
+const NOTES_MAX_LENGTH = 1000;
 const DATE_MESSAGE = 'La fecha es inválida: tiene que tener el formato AAAA-MM-DD';
 const DOCUMENT_MESSAGE = 'El documento no se subió o no es de esta cotización: adjuntalo de nuevo';
 const ITEMS_MESSAGE = 'Tiene que adjudicarse al menos un ítem';
@@ -43,6 +46,7 @@ export class RegisterPurchaseOrderRequestDto {
   @IsOptional()
   @Transform(emptyToNull)
   @IsString({ message: TEXT_MESSAGE })
+  @MaxLength(NUMBER_MAX_LENGTH, { message: `Tiene que tener hasta ${NUMBER_MAX_LENGTH} caracteres` })
   number?: string | null;
 
   @IsOptional()
@@ -58,6 +62,7 @@ export class RegisterPurchaseOrderRequestDto {
   @IsOptional()
   @Transform(emptyToNull)
   @IsString({ message: TEXT_MESSAGE })
+  @MaxLength(NOTES_MAX_LENGTH, { message: `Tiene que tener hasta ${NOTES_MAX_LENGTH} caracteres` })
   notes?: string | null;
 
   @IsArray({ message: ITEMS_MESSAGE })

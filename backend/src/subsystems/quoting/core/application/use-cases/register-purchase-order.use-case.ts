@@ -8,6 +8,7 @@ import { QuoteRequestNotFound } from '../../domain/errors/quote-request-not-foun
 import { QuotingValidationError } from '../../domain/errors/quoting-validation.error';
 import { PurchaseOrderDocuments } from '../../domain/ports/purchase-order-documents.port';
 import { PurchaseOrderRepository } from '../../domain/ports/purchase-order.repository';
+import { QuotationHeaderReader } from '../../domain/ports/quotation-header-reader.port';
 import { QuotationRepository } from '../../domain/ports/quotation.repository';
 import { QuoteRequestRepository } from '../../domain/ports/quote-request.repository';
 import { WorkOrderCreator } from '../../domain/ports/work-order-creator.port';
@@ -29,6 +30,7 @@ export type RegisterPurchaseOrderInput = {
 export class RegisterPurchaseOrder {
   constructor(
     private readonly quotations: QuotationRepository,
+    private readonly headers: QuotationHeaderReader,
     private readonly requests: QuoteRequestRepository,
     private readonly orders: PurchaseOrderRepository,
     private readonly documents: PurchaseOrderDocuments,
@@ -50,9 +52,11 @@ export class RegisterPurchaseOrder {
       );
     }
 
+    const quotationCode = (await this.headers.read(input.quotationId)).code;
     const at = this.clock.now();
     await this.transactions.runInTransaction(async () => {
       const outcome = quotation.award({
+        quotationCode,
         order: input.order,
         items: input.items,
         today: this.clock.today(),

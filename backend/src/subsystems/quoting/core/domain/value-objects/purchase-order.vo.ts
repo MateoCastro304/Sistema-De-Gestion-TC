@@ -53,7 +53,7 @@ export class PurchaseOrder {
     }
     if (input.date === null) {
       issues.push({ field: 'date', message: 'Ingresá la fecha de la orden de compra' });
-    } else if (!PurchaseOrder.isInRange(input.date, rules)) {
+    } else if (!PurchaseOrder.isRealDate(input.date) || !PurchaseOrder.isInRange(input.date, rules)) {
       issues.push({ field: 'date', message: PurchaseOrder.invalidDateMessage(rules) });
     }
     if (input.type === 'FORMAL' && input.documentId === null) {
@@ -102,6 +102,12 @@ export class PurchaseOrder {
   private static text(value: string | null): string | null {
     const trimmed = value?.trim() ?? '';
     return trimmed === '' ? null : trimmed;
+  }
+
+  /** Una fecha `YYYY-MM-DD` que existe en el calendario: `2026-11-31` no. */
+  private static isRealDate(date: string): boolean {
+    const parsed = new Date(`${date}T00:00:00.000Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
   }
 
   /** Entre la emisión y el día de hoy, ambos inclusive. Sin emisión, solo se mira el tope. */

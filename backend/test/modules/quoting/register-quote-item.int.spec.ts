@@ -21,10 +21,12 @@ const QUOTATION_KEYS = [
   'currency',
   'exchangeRate',
   'expiresAt',
+  'history',
   'id',
   'items',
   'notes',
   'projectedExpiresAt',
+  'purchaseOrder',
   'quotedAt',
   'request',
   'responsible',
@@ -35,6 +37,9 @@ const QUOTATION_KEYS = [
 ];
 
 const ITEM_KEYS = [
+  'agreedTotalPrice',
+  'agreedUnitPrice',
+  'awarded',
   'costs',
   'deliveryDays',
   'description',
@@ -56,6 +61,7 @@ const ITEM_KEYS = [
   'totalPrice',
   'type',
   'unitPrice',
+  'workOrder',
 ];
 
 const PART_KEYS = ['drawingNumber', 'id', 'internalCode', 'name', 'otherItemCount', 'revision', 'variant'];

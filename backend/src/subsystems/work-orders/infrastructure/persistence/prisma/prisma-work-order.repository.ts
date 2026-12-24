@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaClientProvider } from '../../../../../shared/infrastructure/prisma/prisma-client.provider';
 import { WorkOrder } from '../../../core/domain/entities/work-order.entity';
-import type { WorkOrderStatusCode } from '../../../core/domain/value-objects/work-order-status.vo';
 import { WorkOrderRepository } from '../../../core/domain/ports/work-order.repository';
+import { WORK_ORDER_INCLUDE, WorkOrderPrismaMapper } from './work-order-prisma.mapper';
 
 @Injectable()
 export class PrismaWorkOrderRepository implements WorkOrderRepository {
@@ -17,14 +17,7 @@ export class PrismaWorkOrderRepository implements WorkOrderRepository {
       select: { id: true },
     });
 
-    const row = await client.workOrder.create({
-      data: {
-        quoteItemId: order.getQuoteItemId(),
-        statusId: status.id,
-        agreedDeliveryDate: new Date(`${order.getAgreedDeliveryDate()}T00:00:00.000Z`),
-        createdAt: initial.at,
-      },
-    });
+    const row = await client.workOrder.create({ data: WorkOrderPrismaMapper.toCreateData(order, status.id) });
     await client.workOrderStatusChange.create({
       data: {
         workOrderId: row.id,
@@ -40,18 +33,9 @@ export class PrismaWorkOrderRepository implements WorkOrderRepository {
   async findByQuoteItemIds(quoteItemIds: number[]): Promise<WorkOrder[]> {
     const rows = await this.clients.current().workOrder.findMany({
       where: { quoteItemId: { in: quoteItemIds } },
-      include: { status: { select: { name: true } } },
+      include: WORK_ORDER_INCLUDE,
       orderBy: { id: 'asc' },
     });
-    return rows.map((row) =>
-      WorkOrder.reconstruct({
-        id: row.id,
-        quoteItemId: row.quoteItemId,
-        status: row.status.name as WorkOrderStatusCode,
-        agreedDeliveryDate: row.agreedDeliveryDate.toISOString().slice(0, 10),
-        createdAt: row.createdAt,
-        delayedAt: row.delayedAt,
-      }),
-    );
+    return rows.map((row) => WorkOrderPrismaMapper.toDomain(row));
   }
 }

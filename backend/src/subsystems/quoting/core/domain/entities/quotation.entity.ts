@@ -60,6 +60,8 @@ const NOT_AWARDABLE_ITEM_MESSAGE = 'El ítem no es de esta cotización';
 export type AwardSelection = { itemId: number; agreedUnitPrice: number };
 
 export type AwardInput = {
+  /** El código de la cotización (`COT-123-1`), para el mensaje si la oferta venció. */
+  quotationCode: string;
   order: PurchaseOrderInput;
   items: AwardSelection[];
   /** La fecha del día, `YYYY-MM-DD`, en la zona del negocio. */
@@ -305,7 +307,7 @@ export class Quotation {
       today: input.today,
       priceAdjusted: selected.some(({ item, agreedUnitPrice }) => this.isAdjusted(item, agreedUnitPrice)),
     });
-    this.assertAwardable(input.today);
+    this.assertAwardable(input.today, input.quotationCode);
 
     const awards = selected.map(({ item, agreedUnitPrice }): AwardedItem => {
       item.award(agreedUnitPrice);
@@ -321,7 +323,9 @@ export class Quotation {
     this._status = nextStatus;
     return {
       order,
-      totalAmount: awards.reduce((total, award) => total.plus(Money.of(award.agreedTotalPrice)), Money.zero()).toNumber(),
+      totalAmount: awards
+        .reduce((total, award) => total.plus(Money.of(award.agreedTotalPrice)), Money.zero())
+        .toNumber(),
       awards,
       change: StatusChange.byUser<QuotationStatus>('QUOTED', nextStatus, input.at, input.userId),
     };
@@ -332,12 +336,12 @@ export class Quotation {
    * una cuyo vencimiento ya pasó no se adjudica aunque el control diario no la haya marcado (RN29). `today` es
    * `YYYY-MM-DD` en la zona del negocio.
    */
-  assertAwardable(today: string): void {
+  assertAwardable(today: string, quotationCode: string): void {
     if (this._status !== 'QUOTED') {
       throw new QuotationNotQuoted();
     }
     if (this._expiresAt !== null && this._expiresAt < today) {
-      throw new QuotationExpired(this._expiresAt);
+      throw new QuotationExpired(quotationCode, this._expiresAt);
     }
   }
 
@@ -357,6 +361,13 @@ export class Quotation {
   /** Posición del ítem en la cotización: 1, 2, … */
   positionOf(item: QuoteItem): number {
     return this._items.indexOf(item) + 1;
+  }
+
+  /** Total pactado de la orden de compra: la suma de los totales pactados de los ítems adjudicados. */
+  agreedTotalAmount(): number {
+    return this._items
+      .reduce((total, item) => total.plus(Money.of(item.getAgreedTotalPrice() ?? 0)), Money.zero())
+      .toNumber();
   }
 
   totals(): QuotationTotals {

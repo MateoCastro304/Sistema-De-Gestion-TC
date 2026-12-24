@@ -25,10 +25,9 @@ describe('RegisterPurchaseOrder', () => {
   /** Una cotizada del 04/12/2026 con dos ítems de una pieza, vigente hasta hoy por omisión. */
   const given = (id = QUOTATION_ID, status: QuotationStatus = 'QUOTED', expiresAt = TODAY) => {
     const items = [1, 2].map((position) =>
-      QuoteItem.create(
-        world.itemProps(world.parts.add(FACTORY_ID).id, { quantity: 1 }),
-        world.itemCatalog(),
-      ).withId(id * 10 + position),
+      QuoteItem.create(world.itemProps(world.parts.add(FACTORY_ID).id, { quantity: 1 }), world.itemCatalog()).withId(
+        id * 10 + position,
+      ),
     );
     return world.quotations.seed(
       Quotation.reconstruct({
@@ -75,6 +74,7 @@ describe('RegisterPurchaseOrder', () => {
     world.purchaseOrderDocuments.confirmed = [purchaseOrderDocument({ id: DOCUMENT_ID, quotationId: QUOTATION_ID })];
     useCase = new RegisterPurchaseOrder(
       world.quotations,
+      world.headers,
       world.requests,
       world.purchaseOrders,
       world.purchaseOrderDocuments,

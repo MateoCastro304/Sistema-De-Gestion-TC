@@ -106,6 +106,13 @@ describe('PurchaseOrder', () => {
       ]);
     });
 
+    it.each(['2026-11-31', '2026-02-30', '2026-13-01', '2026-12-4'])(
+      'rechaza %s: no es una fecha del calendario',
+      (date) => {
+        expect(issuesOf(formal({ date })).map((issue) => issue.field)).toEqual(['date']);
+      },
+    );
+
     it('sin fecha de emisión solo exige que no sea posterior a hoy', () => {
       expect(issuesOf(formal({ date: '2020-01-01' }), { quotedAt: null })).toEqual([]);
       expect(issuesOf(formal({ date: '2026-12-15' }), { quotedAt: null })).toHaveLength(1);

@@ -3,6 +3,7 @@ import { ConfirmFileUpload } from '../../../files/core/application/use-cases/con
 import type { OwnedFileView } from '../../../files/core/application/use-cases/file-view';
 import { ListConfirmedFiles } from '../../../files/core/application/use-cases/list-confirmed-files.use-case';
 import { RegisterFileUpload } from '../../../files/core/application/use-cases/register-file-upload.use-case';
+import { DocumentNotFound } from '../../core/domain/errors/document-not-found.error';
 import {
   NewPurchaseOrderDocument,
   PurchaseOrderDocument,
@@ -42,11 +43,17 @@ export class FilesPurchaseOrderDocumentsAdapter extends PurchaseOrderDocuments {
     return { document: this.toDocument(result.file), upload: result.upload };
   }
 
-  /** Los errores de la confirmación (archivo inexistente, sin subir o de otro tamaño) pasan tal cual. */
+  /**
+   * Un archivo de la cotización que no es un documento de orden de compra se trata como inexistente. `files` no deja
+   * leer el tipo de un archivo sin confirmar, así que se lo verifica con el resultado. Los errores de la confirmación
+   * (archivo inexistente, sin subir o de otro tamaño) pasan tal cual.
+   */
   async confirm(quotationId: number, documentId: string): Promise<PurchaseOrderDocument> {
-    return this.toDocument(
-      await this.confirmFileUpload.execute({ owner: this.ownerOf(quotationId), fileId: documentId }),
-    );
+    const file = await this.confirmFileUpload.execute({ owner: this.ownerOf(quotationId), fileId: documentId });
+    if (file.type !== FilesPurchaseOrderDocumentsAdapter.DOCUMENT_TYPE) {
+      throw new DocumentNotFound(documentId);
+    }
+    return this.toDocument(file);
   }
 
   async find(quotationId: number, documentId: string): Promise<PurchaseOrderDocument | null> {

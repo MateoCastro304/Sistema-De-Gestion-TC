@@ -141,11 +141,11 @@ describe('GetQuotationDetail', () => {
     const DOCUMENT_ID = '0a0e6b2c-6d3f-4b8e-9c1a-1a2b3c4d5e6f';
 
     /** Una cotización adjudicada: el ítem 1 con su precio pactado y el 2 sin adjudicar. */
-    const awardedQuotation = () => {
+    const awardedQuotation = async () => {
       const quotation = world.quotation({ status: 'PARTIALLY_AWARDED', items: 2 });
       const [awarded] = quotation.getItems();
       awarded.award(1500.5);
-      world.purchaseOrders.add({
+      await world.purchaseOrders.add({
         quotationId: QUOTATION_ID,
         order: PurchaseOrder.reconstruct({
           type: 'FORMAL',
@@ -175,7 +175,7 @@ describe('GetQuotationDetail', () => {
     });
 
     it('con orden de compra, la describe con su referencia, su documento, quien la registró y el total pactado', async () => {
-      const awarded = awardedQuotation();
+      const awarded = await awardedQuotation();
       world.purchaseOrderDocuments.confirmed = [purchaseOrderDocument({ quotationId: QUOTATION_ID, id: DOCUMENT_ID })];
 
       const { purchaseOrder } = await useCase.execute(QUOTATION_ID);
@@ -195,7 +195,7 @@ describe('GetQuotationDetail', () => {
 
     it('una orden informal sin documento se identifica con su referencia interna', async () => {
       world.quotation({ status: 'AWARDED', items: 1 }).getItems()[0].award(100);
-      world.purchaseOrders.add({
+      await world.purchaseOrders.add({
         quotationId: QUOTATION_ID,
         order: PurchaseOrder.reconstruct({
           type: 'INFORMAL',
@@ -214,7 +214,7 @@ describe('GetQuotationDetail', () => {
     });
 
     it('marca cada ítem como adjudicado o no, con su precio pactado y su orden de trabajo', async () => {
-      const awarded = awardedQuotation();
+      const awarded = await awardedQuotation();
       world.itemWorkOrders.workOrders = [
         {
           quoteItemId: awarded.getId() as number,

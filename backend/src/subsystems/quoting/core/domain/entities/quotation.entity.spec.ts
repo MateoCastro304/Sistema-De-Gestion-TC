@@ -532,7 +532,7 @@ describe('Quotation', () => {
       { itemId: 42, agreedUnitPrice: 12125 },
     ];
     const award = (quotation: Quotation, items = both, orderOverrides: Partial<PurchaseOrderInput> = {}) =>
-      quotation.award({ order: order(orderOverrides), items, today, at, userId: 7 });
+      quotation.award({ quotationCode: 'COT-123-1', order: order(orderOverrides), items, today, at, userId: 7 });
     const issuesOf = (action: () => unknown) => {
       try {
         action();
@@ -661,6 +661,20 @@ describe('Quotation', () => {
       expect(() => award(quotation)).toThrow(QuotationExpired);
       expect(quotation.getStatus()).toBe('QUOTED');
       expect(quotation.getItem(41).isAwarded()).toBe(false);
+    });
+
+    it('el total pactado suma los totales de los ítems adjudicados', () => {
+      const quotation = quoted();
+      award(quotation);
+
+      expect(quotation.agreedTotalAmount()).toBe(135800);
+    });
+
+    it('el total pactado deja afuera los ítems sin adjudicar', () => {
+      const quotation = quoted();
+      award(quotation, [both[0]]);
+
+      expect(quotation.agreedTotalAmount()).toBe(87300);
     });
 
     it('el día del vencimiento todavía se puede adjudicar', () => {
