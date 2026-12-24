@@ -1,4 +1,4 @@
-import { Link, useNavigate, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useCrumbTitle } from '@/app/providers/BreadcrumbContext'
@@ -9,7 +9,8 @@ import { useExchangeRate } from '@/features/catalogs/process-types'
 import { useQuotationRequest, type QuotationRequest } from '@/features/requests'
 import { isApiError } from '@/shared/api/ApiError'
 import { EmptyState } from '@/shared/components/feedback/EmptyState'
-import { Button } from '@/shared/components/ui'
+import { BackLink, Button } from '@/shared/components/ui'
+import { useGoBack } from '@/shared/hooks/useGoBack'
 import { formatDateTime } from '@/shared/lib/dates'
 import { heroPhoto } from '@/shared/lib/heroPhoto'
 import fotoCnc from '@/assets/foto-cnc.webp'
@@ -67,7 +68,7 @@ function isClosed(request: QuotationRequest): boolean {
 
 /** El formulario de datos generales. Se monta con el valor del dólar ya resuelto. */
 function GeneralDataForm({ request, rate }: GeneralDataFormProps) {
-  const navigate = useNavigate()
+  const { goBack, leaveTo } = useGoBack(requestPath(request.id))
   const showToast = useToast()
   const { user } = useSession()
   const create = useCreateQuotation()
@@ -86,7 +87,7 @@ function GeneralDataForm({ request, rate }: GeneralDataFormProps) {
       onSuccess: (created) => {
         const moved = request.status === 'PENDING' ? ' La solicitud pasó a En cotización.' : ''
         showToast('success', `Cotización ${created.code} creada en Borrador.${moved}`)
-        void navigate(`/cotizar/borrador/${created.id}`)
+        leaveTo(`/cotizar/borrador/${created.id}`)
       },
       onError: (error) => {
         const fieldErrors = isApiError(error)
@@ -128,7 +129,7 @@ function GeneralDataForm({ request, rate }: GeneralDataFormProps) {
       </div>
 
       <div className="form-actions">
-        <Button variant="outline" onClick={() => void navigate(requestPath(request.id))} disabled={create.isPending}>
+        <Button variant="outline" onClick={goBack} disabled={create.isPending}>
           Cancelar
         </Button>
         <Button type="submit" disabled={create.isPending}>
@@ -172,12 +173,7 @@ export function NewQuotationPage() {
       <div className="page-header page-header--foto" style={heroPhoto(fotoCnc)}>
         <div className="page-header__row">
           <div className="detail-header__left">
-            <Link to={requestPath(request.id)} className="back-link">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M10 3 5 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              {request.code}
-            </Link>
+            <BackLink fallback={requestPath(request.id)} />
             <div>
               <h1 className="page-header__title">Cotizar {request.code}</h1>
               <p className="page-header__subtitle">Datos generales de la nueva cotización · {request.factory.legalName}</p>

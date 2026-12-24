@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router'
-import { Avatar, Badge } from '@/shared/components/ui'
+import { Avatar, BackLink, Badge } from '@/shared/components/ui'
 import { EmptyState } from '@/shared/components/feedback/EmptyState'
 import { heroPhoto } from '@/shared/lib/heroPhoto'
 import { cn } from '@/shared/lib/cn'
@@ -71,12 +71,7 @@ export function EmployeeDetailPage() {
       <div className="page-header page-header--foto" style={heroPhoto(fotoPrensa)}>
         <div className="page-header__row">
           <div className="detail-header__left">
-            <Link to={LIST_PATH} className="back-link">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M10 3 5 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              Empleados
-            </Link>
+            <BackLink fallback={LIST_PATH} />
             <Avatar name={fullName} icon="empleado" tone={toneByStatus(employee.active)} size="lg" shape="round" />
             <div>
               <div className="detail-header__title-row">

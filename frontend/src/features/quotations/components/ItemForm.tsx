@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useForm, useWatch, type FieldPath, type UseFormReturn } from 'react-hook-form'
 import { useToast } from '@/app/providers/ToastContext'
 import type { RequestDocument } from '@/features/requests'
-import { Button, Modal } from '@/shared/components/ui'
+import { BackLink, Button, Modal } from '@/shared/components/ui'
 import { heroPhoto } from '@/shared/lib/heroPhoto'
 import fotoCnc from '@/assets/foto-cnc.webp'
 import {
@@ -495,12 +495,7 @@ export function ItemForm({
         <div className="page-header__row">
           <div className="detail-header__left">
             {/* Como en el prototipo, volver es cancelar la carga. */}
-            <button type="button" className="back-link" onClick={cancel}>
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M10 3 5 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              {isComponent ? 'Volver a los componentes' : quotation.code}
-            </button>
+            <BackLink fallback={`/cotizar/borrador/${quotation.id}`} onBack={cancel} />
             <div>
               <h1 className="page-header__title">{header.title}</h1>
               <p className="page-header__subtitle">{header.subtitle}</p>

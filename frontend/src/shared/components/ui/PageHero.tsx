@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { Link } from 'react-router'
 import { cn } from '@/shared/lib/cn'
+import { BackLink } from './BackLink'
 
 interface PageHeroProps {
   /** Rótulo chico arriba del título, p. ej. "Catálogo de". */
@@ -16,10 +16,10 @@ interface PageHeroProps {
    */
   photoPosition?: string
   /**
-   * Enlace de vuelta al panel del que cuelga el listado ("← Clientes").
-   * Va arriba del rótulo.
+   * El panel del que cuelga el listado: muestra "← Volver" arriba del rótulo.
+   * Vuelve a la pantalla anterior; a este panel, si se abrió la URL directo.
    */
-  back?: { to: string; label: string }
+  back?: string
   /**
    * `panel`: la cabecera de un panel de tarjetas. No lleva la barra de
    * herramientas montada abajo, así que no le deja ese lugar.
@@ -54,14 +54,7 @@ export function PageHero({
 
   return (
     <div className={cn('page-header page-header--hero', variant === 'panel' && 'page-header--panel')} style={style}>
-      {back && (
-        <Link to={back.to} className="back-link">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <path d="M10 3 5 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          {back.label}
-        </Link>
-      )}
+      {back && <BackLink fallback={back} />}
       <span className="page-header__eyebrow">
         {eyebrow}
         {accent && <span className="page-header__eyebrow-accent"> {accent}</span>}

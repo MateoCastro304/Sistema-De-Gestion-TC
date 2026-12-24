@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { useCrumbTitle } from '@/app/providers/BreadcrumbContext'
 import { useSession } from '@/app/providers/SessionContext'
 import { canAccess } from '@/domain/roles'
 import { useQuotationRequest } from '@/features/requests'
 import { isApiError } from '@/shared/api/ApiError'
 import { EmptyState } from '@/shared/components/feedback/EmptyState'
-import { Badge, Button } from '@/shared/components/ui'
+import { BackLink, Badge, Button } from '@/shared/components/ui'
 import { heroPhoto } from '@/shared/lib/heroPhoto'
 import fotoCnc from '@/assets/foto-cnc.webp'
 import { useQuotation } from '../api/quotations.queries'
@@ -74,12 +74,7 @@ export function QuotationDetailPage() {
       <div className="page-header page-header--foto" style={heroPhoto(fotoCnc)}>
         <div className="page-header__row">
           <div className="detail-header__left">
-            <Link to={QUOTATIONS_PATH} className="back-link">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M10 3 5 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              Cotizaciones
-            </Link>
+            <BackLink fallback={QUOTATIONS_PATH} />
             <div>
               <div className="quotation-title">
                 <h1 className="page-header__title">{quotation.code}</h1>

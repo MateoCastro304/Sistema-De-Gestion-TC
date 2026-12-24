@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { heroPhoto } from '@/shared/lib/heroPhoto'
 import fotoTaller from '@/assets/foto-piezas-bronce.webp'
-import { Avatar, Badge, Button, FieldLabel } from '@/shared/components/ui'
+import { Avatar, BackLink, Badge, Button, FieldLabel } from '@/shared/components/ui'
 import { EmptyState } from '@/shared/components/feedback/EmptyState'
 import { isApiError } from '@/shared/api/ApiError'
 import { cn } from '@/shared/lib/cn'
@@ -211,12 +211,7 @@ export function SupplierDetailPage() {
       <div className="page-header page-header--foto" style={heroPhoto(fotoTaller)}>
         <div className="page-header__row">
           <div className="detail-header__left">
-            <Link to="/catalogos/proveedores" className="back-link">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M10 3 5 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              Proveedores
-            </Link>
+            <BackLink fallback="/catalogos/proveedores" />
 
             {/* El cuadrado con las iniciales, en su tamaño grande y con
                 el color del rubro: el mismo que se ve en el listado, así

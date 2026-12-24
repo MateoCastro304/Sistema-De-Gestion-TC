@@ -9,7 +9,7 @@ import { PriceHistoryTable } from '../components/PriceHistoryTable'
 import { formatArs, formatUsd } from '@/shared/lib/money'
 import { formatLongDateTime } from '@/shared/lib/dates'
 import { useState } from 'react'
-import { Button } from '@/shared/components/ui'
+import { BackLink, Button } from '@/shared/components/ui'
 import { ProcessTypeEditor } from '../components/ProcessTypeEditor'
 
 const LIST_PATH = '/catalogos/tipos-de-proceso'
@@ -67,21 +67,8 @@ export function ProcessTypeDetailPage() {
             <div className="page-header page-header--foto" style={heroPhoto(fotoCnc)}>
         <div className="page-header__row">
           <div className="detail-header__left">
-            {editing ? (
-              <button type="button" className="back-link" onClick={() => setEditing(false)}>
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <path d="M10 3 5 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                {processType.name}
-              </button>
-            ) : (
-              <Link to={LIST_PATH} className="back-link">
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <path d="M10 3 5 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                Tipos de proceso
-              </Link>
-            )}
+            {/* Al modificar, la flecha cierra la edición y deja la misma ficha. */}
+            <BackLink fallback={LIST_PATH} onBack={editing ? () => setEditing(false) : undefined} />
             <div>
               <h1 className="page-header__title">{editing ? 'Modificar tipo de proceso' : processType.name}</h1>
               <p className="page-header__subtitle">

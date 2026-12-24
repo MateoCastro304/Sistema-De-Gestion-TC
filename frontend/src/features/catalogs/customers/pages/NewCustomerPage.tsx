@@ -1,4 +1,5 @@
-import { useNavigate, Link } from 'react-router'
+import { BackLink } from '@/shared/components/ui'
+import { useGoBack } from '@/shared/hooks/useGoBack'
 import { heroPhoto } from '@/shared/lib/heroPhoto'
 import fotoTaller from '@/assets/foto-cono.webp'
 import { useToast } from '@/app/providers/ToastContext'
@@ -9,7 +10,7 @@ import { customerErrorMessage, customerFullName } from '../utils/errorMessages'
 
 /** CU-01 Registrar Cliente. */
 export function NewCustomerPage() {
-  const navigate = useNavigate()
+  const { goBack, leaveTo } = useGoBack('/catalogos/encargados')
   const showToast = useToast()
   const create = useCreateCustomer()
 
@@ -20,7 +21,7 @@ export function NewCustomerPage() {
           'success',
           `Encargado "${customerFullName(customer)}" registrado.`,
         )
-        void navigate('/catalogos/encargados')
+        leaveTo('/catalogos/encargados')
       },
       onError: (error) => {
         showToast(
@@ -38,12 +39,7 @@ export function NewCustomerPage() {
       <div className="page-header page-header--foto" style={heroPhoto(fotoTaller)}>
         <div className="page-header__row">
           <div className="detail-header__left">
-            <Link to="/catalogos/encargados" className="back-link">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M10 3 5 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              Encargados
-            </Link>
+            <BackLink fallback="/catalogos/encargados" />
             <div>
               <h1 className="page-header__title">Nuevo encargado</h1>
               <p className="page-header__subtitle">Persona de contacto de una fábrica.</p>
@@ -54,7 +50,7 @@ export function NewCustomerPage() {
 
       <CustomerForm
         onSubmit={handleSubmit}
-        onCancel={() => navigate('/catalogos/encargados')}
+        onCancel={goBack}
         submitting={create.isPending}
         submitLabel="Crear encargado"
       />
