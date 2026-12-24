@@ -37,6 +37,7 @@ const EC_ITEM_KEYS = [
   'agreedTotalPrice',
   'agreedUnitPrice',
   'awarded',
+  'components',
   'costs',
   'deliveryDays',
   'description',

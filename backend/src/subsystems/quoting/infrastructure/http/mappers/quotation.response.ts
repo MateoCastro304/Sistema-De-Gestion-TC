@@ -92,6 +92,8 @@ export class QuotationResponse {
       agreedUnitPrice: item.agreedUnitPrice,
       agreedTotalPrice: item.agreedTotalPrice,
       workOrder: item.workOrder,
+      // Hoy solo hay piezas individuales; los conjuntos con componentes llegan con HU-14.2.
+      components: [],
     };
     if (!includeCosts) {
       return base;
