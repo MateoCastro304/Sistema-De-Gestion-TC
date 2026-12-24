@@ -14,7 +14,7 @@ Rutas de la carga, solo para `EC` (módulo `quoting` de `MODULE_ROLES`). No tien
 
 "Cancelar", "Salir" y "Eliminar borrador" vuelven al detalle de la solicitud, `/solicitudes/:id`, que es de HU-13.
 
-La orden de compra (HU-23) es del Encargado de Recepción (`ERP`, módulo `purchaseOrders`): `/cotizaciones/:id/orden-de-compra` → `PurchaseOrderPage`. Vuelve al detalle de la cotización, `/cotizaciones/:id` (HU-15).
+La orden de compra (HU-23) es del Encargado de Recepción (`ERP`, módulo `purchaseOrders`): `/cotizaciones/:id/orden-de-compra` → `PurchaseOrderPage`. Se llega con "Registrar orden de compra" del detalle y vuelve al detalle de la cotización, `/cotizaciones/:id` (HU-15).
 
 ## Consultar cotizaciones (CU-15)
 
@@ -32,6 +32,9 @@ Para `ERP` y `EC` (módulo `quotations`), con entrada "Cotizaciones" en el menú
 | Opciones | Fábricas (`GET /factories?includeInactive=true`), encargados de todas las fábricas, con su fábrica y buscados por lo escrito (`GET /managers?includeInactive=true&search=…`) y responsables (`GET /quotation-responsibles`) | `api/quotations.api.ts`, `quotations.queries.ts` |
 | Detalle | Los mismos bloques de la carga (ítems con acumulado, datos generales, condiciones comerciales, solicitud con su documentación y resumen), sin acciones de carga (`readOnly` en `DraftItems` y `CommercialConditions`). Un aviso por estado: Borrador (distinto para EC y ERP), Vencido, Adjudicado y Adjudicado parcial | `pages/QuotationDetailPage.tsx`, `components/QuotationNotice.tsx`, `utils/notice.ts` |
 | Retomar | Solo sobre un Borrador y solo para el EC (módulo `quoting`). No hay endpoint: lleva a `/cotizar/borrador/:id` | `QuotationDetailPage.tsx`, `utils/notice.ts` (`canResumeDraft`) |
+| Registrar orden de compra | Solo sobre una Cotizada y solo para el ERP (módulo `purchaseOrders`). Si la oferta ya venció, abre "La cotización está vencida" en el mismo detalle | `QuotationDetailPage.tsx`, `components/ExpiredQuotationModal.tsx` |
+| Orden registrada | La tarjeta "Orden de compra" con sus datos, "Descargar documento" si lo tiene y una fila por OT; el número lleva a la OT solo con acceso a `workOrders`. Cada ítem dice "Adjudicado" o "No adjudicado" | `components/PurchaseOrderCard.tsx`, `components/DraftItems.tsx` |
+| Historial de estados | `history` de la cotización, del cambio más reciente al más antiguo; sin cambios no se muestra la tarjeta | `components/QuotationHistory.tsx` |
 
 ## Datos generales (CU-14, pasos 1 a 7)
 
@@ -122,7 +125,7 @@ La pantalla sigue el prototipo V4.0 (`oc`): las tarjetas "Orden de compra" e "Í
 | `e2e/quotations/commercial-conditions/commercial-conditions.e2e.spec.ts` | 24, `@sprint3` | `.claude/plans/HU-14.3/tests-front.md` |
 | `e2e/quotations/items/items.e2e.spec.ts` | 41, `@sprint3` | `.claude/plans/HU-14.1/tests-front.md` |
 | `e2e/quotations/assembly-components/assembly-components.e2e.spec.ts` | 23, `@sprint4` | `.claude/plans/HU-14.2/tests-front.md` |
-| `e2e/quotations/purchase-order/purchase-order.e2e.spec.ts` | 36, `@sprint4` | `.claude/plans/HU-23/tests-front.md` |
+| `e2e/quotations/purchase-order/purchase-order.e2e.spec.ts` | 47, `@sprint4` | `.claude/plans/HU-23/tests-front.md` |
 
 Cada plan dice qué escenario cubre cada test y cuáles no tienen test (son de la API o de otra historia).
 

@@ -2555,6 +2555,13 @@ button.item-types__type { font-family: inherit; cursor: pointer; }
 .status-badge--neutral { color: #555b66; background: #eceef2; }
 .status-badge--peligro { color: var(--rp-peligro); background: var(--rp-peligro-fondo); }
 .table__td .status-badge + .status-badge, .table__td .badge + .badge { margin-left: 6px; }
+/* Las etiquetas de una celda angosta: bajan de renglón, y también un rótulo largo. */
+.cell-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.cell-badges .status-badge { white-space: normal; }
+.table__td .cell-badges .status-badge + .status-badge { margin-left: 0; }
+/* El número de OT que lleva a su detalle (orden de compra de la cotización). */
+.work-order-link { font-weight: 800; color: #0f3483; text-decoration: none; }
+.work-order-link:hover { text-decoration: underline; }
 /* Historial en la columna del costado: una sola columna. */
 .detail-aside .history-list__item { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .detail-aside .history-list__note { grid-column: 1; }

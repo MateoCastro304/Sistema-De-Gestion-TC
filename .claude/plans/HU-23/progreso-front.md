@@ -2,7 +2,7 @@
 
 Estado: cerrada
 Plan aprobado: sí (2026-12-17)
-Rama: `feature/DTC-10-register-purchase-order-frontend`
+Rama: `feature/DTC-10-purchase-order-detail-frontend` (segunda parte; la primera, `feature/DTC-10-register-purchase-order-frontend`, ya está en `develop`)
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-23-registrar-orden-de-compra.md` (Jira: DTC-10; subtarea de front DTC-276)
 Contrato vigente: `docs/api-contract/API_CONTRACT_SPRINT_4.md`
 Feature: `frontend/src/features/quotations/` (a confirmar en el plan) · E2E: `frontend/e2e/quotations/purchase-order/` (a confirmar en el plan) · `@sprint4`
@@ -34,6 +34,10 @@ Rutas relativas a `frontend/src/` salvo que digan otra cosa.
 | 8a | Corrección de la revisión: el test de la entrega pactada usa `row()` | `frontend/e2e/quotations/purchase-order/purchase-order.e2e.spec.ts` | `verificar.mjs --front --rapido --e2e e2e/quotations/purchase-order` | ✅ | sí |
 | 8b | Corrección de la revisión: árbol y sección Sprint 4 de las pruebas | `docs/testing/pruebas-frontend.md` | relectura y revisor-front de nuevo | ✅ | sí |
 | 9 | Cierre: `tests-front.md` y `progreso-front.md` finales, resumen | `.claude/plans/HU-23/**` | — | ✅ | sí |
+| 10 | Segunda parte (la orden en el detalle de la cotización). Mocks y tipos: `history`, mensajes del backend, documento de la orden en `/files` | `features/quotations/types/quotation.ts`, `features/quotations/api/quotations.db.ts` y `quotations.mocks.ts`, `features/files/api/files.db.ts` y `files.mocks.ts`, `features/requests/api/requests.mocks.ts` | `verificar.mjs --front --rapido` con los E2E de quotations y requests | ✅ | 2026-12-24 |
+| 11 | Tests E2E (autor-e2e; rojo por la razón correcta) | `frontend/e2e/quotations/purchase-order/purchase-order.e2e.spec.ts` | `verificar.mjs --front --rapido --e2e e2e/quotations/purchase-order` (rojo esperado) | ✅ | 2026-12-24 |
+| 12 | Detalle: botón "Registrar orden de compra" (ERP, Cotizado), aviso si venció, tarjeta de la orden con sus OT (número con enlace), "Adjudicado / No adjudicado" por ítem e historial | `features/quotations/pages/QuotationDetailPage.tsx`, `components/DraftItems.tsx`, `PurchaseOrderCard.tsx` y `QuotationHistory.tsx` (nuevos), `api/quotations.mocks.ts`; sumados con aprobación: `features/files/index.ts`, `domain/workOrders.ts`, `WorkOrderStatusBadges.tsx`, `styles/styles.css`, `frontend-estructura.md` | `verificar.mjs --front --rapido --e2e e2e/quotations` y captura contra el prototipo | ✅ | 2026-12-24 |
+| 13 | Cierre: verificación completa, README y guías | README de la feature, `docs/arquitectura/frontend-mocks.md`, `docs/testing/pruebas-frontend.md` | `verificar.mjs --front` | ✅ | 2026-12-24 |
 
 Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
@@ -53,6 +57,9 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-17 — Ajuste del plan: el paso 5 toca `app/layouts/AppLayout.tsx` para la miga de pan "Cotizaciones / Cotizaciones / COT-x · Orden de compra" del prototipo ("dale").
 - 2026-12-17 — Correcciones de la revisión aprobadas: 8a (autor-e2e cambia el XPath por `row()`) y 8b (`pruebas-frontend.md`: árbol y sección Sprint 4).
 - 2026-12-17 — Al cerrar HU-23, antes de mergear a `develop`, se arreglan acá los 4 E2E de HU-13 que fallan, para que toda la suite quede en verde (decisión del desarrollador: "lo vamos a arreglar nosotros, pero cuando terminemos esto").
+
+- 2026-12-24 — Segunda parte aprobada: el detalle de la HU-15 ya está en `develop`, así que se conecta la orden de compra. El número de OT lleva enlace a su detalle para quien accede a las órdenes de trabajo (el prototipo lo muestra como texto).
+- 2026-12-24 — El botón "Volver" de todo el front va aparte, en `fix/back-navigation-frontend`, con el texto "Volver" (el prototipo pone el nombre del origen).
 
 ## Pendientes
 

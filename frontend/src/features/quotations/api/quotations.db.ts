@@ -18,6 +18,7 @@ import type {
   PurchaseOrderType,
   Quotation,
   QuotationComponent,
+  QuotationHistoryEntry,
   QuotationItem,
   QuotationListItem,
   QuotationResponsible,
@@ -131,6 +132,18 @@ function subtractBusinessDays(date: string, days: number): string {
     const weekday = current.getUTCDay()
     if (weekday !== 0 && weekday !== 6) removed++
   }
+  return current.toISOString().slice(0, 10)
+}
+
+/** Una fecha `AAAA-MM-DD` a esa hora de Córdoba (UTC−3), en ISO 8601; un ISO completo queda igual. */
+function atCordoba(value: string, time: string): string {
+  return value.length === 10 ? new Date(`${value}T${time}:00.000-03:00`).toISOString() : value
+}
+
+/** `date` + `days` días corridos, `AAAA-MM-DD`. */
+function addDays(date: string, days: number): string {
+  const current = new Date(`${date.slice(0, 10)}T12:00:00.000Z`)
+  current.setUTCDate(current.getUTCDate() + days)
   return current.toISOString().slice(0, 10)
 }
 
@@ -697,7 +710,7 @@ function hasQuotedMaterial(node: NodeRow): boolean {
  * Registra la orden de compra: adjudica cada ítem de primer nivel (o lo deja
  * sin adjudicar), crea una orden de trabajo por ítem adjudicado y pasa la
  * cotización a `AWARDED` o `PARTIALLY_AWARDED`. El estado de la solicitud se
- * calcula solo (RN45). El historial de la cotización es de HU-15.
+ * calcula solo (RN45).
  */
 export function registerPurchaseOrder(row: QuotationRow, registration: PurchaseOrderRegistration): void {
   const prices = new Map(registration.items.map((i) => [i.itemId, i.agreedUnitPrice]))
@@ -877,8 +890,38 @@ export function toQuotation(row: QuotationRow, withBreakdown: boolean): Quotatio
     items,
     commercialConditions: row.commercialConditions,
     totals: totalsOf(items, row.commercialConditions),
-    purchaseOrder: row.purchaseOrder,
+    purchaseOrder: row.purchaseOrder && {
+      ...row.purchaseOrder,
+      document: row.purchaseOrder.document && presentFile(row.purchaseOrder.document),
+    },
+    history: quotationHistory(row),
   }
+}
+
+/**
+ * El historial de la cotización (§4, "Historial de estados"): no se guarda, se
+ * reconstruye con sus datos. Creación, emisión, vencimiento (actor `SYSTEM`) y
+ * adjudicación, del más antiguo al más reciente. El historial de la solicitud
+ * usa el mismo.
+ */
+export function quotationHistory(row: QuotationRow): QuotationHistoryEntry[] {
+  const change = (
+    at: string,
+    from: QuotationStatus | null,
+    to: QuotationStatus,
+    user: QuotationHistoryEntry['user'],
+  ): QuotationHistoryEntry => ({ at, from, to, actor: user ? 'USER' : 'SYSTEM', user, reason: null })
+  const responsible = personName(row.responsibleUserId)
+
+  const entries = [change(row.createdAt, null, 'DRAFT', responsible)]
+  if (row.quotedAt) entries.push(change(atCordoba(row.quotedAt, '12:20'), 'DRAFT', 'QUOTED', responsible))
+  if (row.status === 'EXPIRED' && row.expiresAt) {
+    entries.push(change(atCordoba(addDays(row.expiresAt, 1), '00:05'), 'QUOTED', 'EXPIRED', null))
+  }
+  if (row.purchaseOrder) {
+    entries.push(change(row.purchaseOrder.registeredAt, 'QUOTED', row.status, row.purchaseOrder.registeredBy))
+  }
+  return entries
 }
 
 /** Una fila de `GET /quotations` (CU-15). Sin ítems, `finalPrice` es `null`. */

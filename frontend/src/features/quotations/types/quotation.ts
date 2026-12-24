@@ -1,5 +1,5 @@
 import type { ItemPart, Part } from '@/features/parts'
-import type { PersonName, QuotationRequestStatus, RequestDocument } from '@/features/requests'
+import type { PersonName, QuotationRequest, QuotationRequestStatus, RequestDocument } from '@/features/requests'
 import type { WorkOrderStatus } from '@/domain/workOrders'
 
 /**
@@ -211,6 +211,13 @@ export interface PurchaseOrder {
   registeredBy: PersonName
 }
 
+/** Un cambio de estado de la cotización (§4, "Historial de estados"): como el de la solicitud, sin `quotationCode`. */
+export type QuotationHistoryEntry = Omit<QuotationRequest['history'][number], 'quotationCode' | 'from' | 'to'> & {
+  /** `null` en la creación. */
+  from: QuotationStatus | null
+  to: QuotationStatus
+}
+
 export interface CommercialConditions {
   paymentTerms: string
   generalDiscount: Discount | null
@@ -268,6 +275,8 @@ export interface Quotation {
   totals: QuotationTotals
   /** Solo en `AWARDED` y `PARTIALLY_AWARDED` (§3.16); `null` en los demás estados. */
   purchaseOrder: PurchaseOrder | null
+  /** Sus cambios de estado, del más antiguo al más reciente (Sprint 4). */
+  history: QuotationHistoryEntry[]
 }
 
 /** Cuerpo de `POST /quotations/{quotationId}/purchase-order-documents` (§3.16). */

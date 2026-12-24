@@ -7,6 +7,7 @@ import {
   nodesOf,
   partInUse,
   quotationCode,
+  quotationHistory,
   quotationsDb,
   requestQuotationSummaries,
   requestStatus,
@@ -27,21 +28,6 @@ import { findRequestRow, personName, type RequestRow } from './requests.db'
  * en `quotation-requests.mocks.ts`.
  */
 
-/** `mrios` (ERP): registra las órdenes de compra de la semilla, que adjudican las cotizaciones. */
-const PURCHASE_ORDER_USER = 2
-
-/** Una fecha `AAAA-MM-DD` a esa hora de Córdoba (UTC−3), en ISO 8601; un ISO completo queda igual. */
-function atCordoba(value: string, time: string): string {
-  return value.length === 10 ? new Date(`${value}T${time}:00.000-03:00`).toISOString() : value
-}
-
-/** `date` + `days` días corridos, `AAAA-MM-DD`. */
-function addDays(date: string, days: number): string {
-  const current = new Date(`${date.slice(0, 10)}T12:00:00.000Z`)
-  current.setUTCDate(current.getUTCDate() + days)
-  return current.toISOString().slice(0, 10)
-}
-
 /**
  * "Ofertas vencidas" (§3.11, D-100, D-117): en `IN_QUOTATION`, con al menos una
  * cotización y todas vencidas: `EXPIRED`, o `QUOTED` con el vencimiento anterior
@@ -59,8 +45,7 @@ export function hasExpiredOffersWarning(requestId: number): boolean {
 /**
  * El historial de la solicitud (§4, "Historial de estados", y §3.11): no se
  * guarda, se reconstruye con lo que tiene la semilla. El alta en `PENDING`; por
- * cada cotización, su creación, emisión, vencimiento (actor `SYSTEM`) y
- * adjudicación; el paso de la solicitud a `IN_QUOTATION` con la primera
+ * cada cotización, sus cambios (`quotationHistory`); el paso de la solicitud a `IN_QUOTATION` con la primera
  * cotización y a `CONCLUDED` con la última adjudicación, y la desestimación con
  * su motivo. Del más antiguo al más reciente.
  */
@@ -98,15 +83,9 @@ function historyOf(row: RequestRow): RequestHistoryEntry[] {
   for (const [index, q] of quotations.entries()) {
     const code = quotationCode(q)
     if (index === 0 && !inQuotation) add(q.createdAt, null, 'PENDING', 'IN_QUOTATION', q.responsibleUserId)
-    add(q.createdAt, code, null, 'DRAFT', q.responsibleUserId)
-    if (q.quotedAt) add(atCordoba(q.quotedAt, '12:20'), code, 'DRAFT', 'QUOTED', q.responsibleUserId)
-    if (q.status === 'EXPIRED' && q.expiresAt) {
-      add(atCordoba(addDays(q.expiresAt, 1), '00:05'), code, 'QUOTED', 'EXPIRED', null)
-    }
-    if ((q.status === 'AWARDED' || q.status === 'PARTIALLY_AWARDED') && q.quotedAt) {
-      const at = atCordoba(q.purchaseOrder?.date ?? addDays(q.quotedAt, 2), '10:30')
-      add(at, code, 'QUOTED', q.status, PURCHASE_ORDER_USER)
-      if (!lastAward || at > lastAward.at) lastAward = { at, userId: PURCHASE_ORDER_USER }
+    entries.push(...quotationHistory(q).map((entry) => ({ ...entry, quotationCode: code })))
+    if (q.purchaseOrder && (!lastAward || q.purchaseOrder.registeredAt > lastAward.at)) {
+      lastAward = { at: q.purchaseOrder.registeredAt, userId: q.purchaseOrder.registeredBy.id }
     }
   }
 

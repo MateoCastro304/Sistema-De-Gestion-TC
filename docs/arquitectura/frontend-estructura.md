@@ -49,7 +49,7 @@ frontend/src/
 │
 ├── domain/                 # Tipos y reglas de negocio compartidos por varias features
 │   ├── roles.ts            # Los 6 roles del sistema y la matriz de permisos (ver sección 1.1)
-│   └── workOrders.ts       # Estados de la orden de trabajo y sus rótulos (los usan work-orders y quotations)
+│   └── workOrders.ts       # Estados de la orden de trabajo, sus rótulos y sus colores (los usan work-orders y quotations)
 │
 ├── api-contract/           # Tipos generados a partir del contrato OpenAPI (vacía por ahora)
 ├── assets/                 # Fotos del taller (.webp) y logos
