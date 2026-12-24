@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
-import type { MouseEvent } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Link, Navigate, useNavigate, useParams } from 'react-router'
+import { Navigate, useParams } from 'react-router'
 import { useCrumbTitle } from '@/app/providers/BreadcrumbContext'
 import { useToast } from '@/app/providers/ToastContext'
 import { useUnsavedChanges } from '@/app/providers/UnsavedChangesContext'
 import { isApiError } from '@/shared/api/ApiError'
 import { EmptyState } from '@/shared/components/feedback/EmptyState'
+import { BackLink } from '@/shared/components/ui'
+import { useGoBack } from '@/shared/hooks/useGoBack'
 import { heroPhoto } from '@/shared/lib/heroPhoto'
 import { roundMoney } from '@/shared/lib/money'
 import fotoPrensa from '@/assets/foto-prensa.webp'
@@ -50,7 +51,7 @@ const REVIEW_NOTICE = 'Revisá los datos marcados: la orden de compra no se regi
 export function PurchaseOrderPage() {
   const { id } = useParams<{ id: string }>()
   const quotationId = Number(id)
-  const navigate = useNavigate()
+  const { leaveTo } = useGoBack(detailPath(quotationId))
   const { data: quotation, isPending, error } = useQuotation(quotationId)
   const [today] = useState(todayInCordoba)
   useCrumbTitle(quotation ? `${quotation.code} · Orden de compra` : undefined)
@@ -75,14 +76,14 @@ export function PurchaseOrderPage() {
   }
   if (quotation.status !== 'QUOTED') return <Navigate to={detailPath(quotation.id)} replace />
   if (isOfferExpired(quotation, today)) {
-    return <ExpiredQuotationModal quotation={quotation} onClose={() => void navigate(detailPath(quotation.id))} />
+    return <ExpiredQuotationModal quotation={quotation} onClose={() => leaveTo(detailPath(quotation.id))} />
   }
   // Con la cotización cargada, el formulario arranca con sus datos.
   return <PurchaseOrderEditor quotation={quotation} today={today} />
 }
 
 function PurchaseOrderEditor({ quotation, today }: { quotation: Quotation; today: string }) {
-  const navigate = useNavigate()
+  const { leaveTo } = useGoBack(detailPath(quotation.id))
   const showToast = useToast()
   const register = useRegisterPurchaseOrder(quotation.id)
   const context = useMemo(() => purchaseOrderContext(quotation, today), [quotation, today])
@@ -106,14 +107,9 @@ function PurchaseOrderEditor({ quotation, today }: { quotation: Quotation; today
     }, 0),
   )
 
-  const backToDetail = () => void navigate(detailPath(quotation.id))
+  const backToDetail = () => leaveTo(detailPath(quotation.id))
   // Con datos cargados, se confirma antes de descartarlos (prototipo, `ocCancelar`).
   const cancel = () => (dirty ? setLeaving(true) : backToDetail())
-  const onBackLink = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (!dirty) return
-    event.preventDefault()
-    setLeaving(true)
-  }
 
   const review = form.handleSubmit(
     (valid) => setToConfirm(toPurchaseOrderInput(valid)),
@@ -156,12 +152,7 @@ function PurchaseOrderEditor({ quotation, today }: { quotation: Quotation; today
       <div className="page-header page-header--foto" style={heroPhoto(fotoPrensa)}>
         <div className="page-header__row">
           <div className="detail-header__left">
-            <Link to={detailPath(quotation.id)} className="back-link" onClick={onBackLink}>
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M10 3 5 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              {quotation.code}
-            </Link>
+            <BackLink fallback={detailPath(quotation.id)} onBack={cancel} />
             <div>
               <h1 className="page-header__title">Registrar orden de compra</h1>
               <p className="page-header__subtitle">

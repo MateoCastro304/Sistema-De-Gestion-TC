@@ -1,6 +1,7 @@
-import { Link, useNavigate } from 'react-router'
 import { useToast } from '@/app/providers/ToastContext'
 import { isApiError } from '@/shared/api/ApiError'
+import { BackLink } from '@/shared/components/ui'
+import { useGoBack } from '@/shared/hooks/useGoBack'
 import { heroPhoto } from '@/shared/lib/heroPhoto'
 import fotoCnc from '@/assets/foto-cnc.webp'
 import { useCreateProcessType, useExchangeRate } from '../api/process-types.queries'
@@ -14,7 +15,7 @@ const LIST_PATH = '/catalogos/tipos-de-proceso'
 
 /** CU-09 Registrar tipo de proceso. */
 export function NewProcessTypePage() {
-  const navigate = useNavigate()
+  const { goBack, leaveTo } = useGoBack(LIST_PATH)
   const showToast = useToast()
   // Acá sale el GET /exchange-rate: apenas se monta la página.
   const exchangeRate = useExchangeRate()
@@ -24,7 +25,7 @@ export function NewProcessTypePage() {
     create.mutate(toProcessTypeCreate(values), {
       onSuccess: (created) => {
         showToast('success', 'Tipo de proceso registrado correctamente')
-        void navigate(`${LIST_PATH}/${created.id}`)
+        leaveTo(`${LIST_PATH}/${created.id}`)
       },
       onError: (error) => {
         // El único 409 del alta es el nombre repetido: va en el campo (esc. 2).
@@ -43,12 +44,7 @@ export function NewProcessTypePage() {
       <div className="page-header page-header--foto" style={heroPhoto(fotoCnc)}>
         <div className="page-header__row">
           <div className="detail-header__left">
-            <Link to={LIST_PATH} className="back-link">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M10 3 5 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              Tipos de proceso
-            </Link>
+            <BackLink fallback={LIST_PATH} />
             <div>
               <h1 className="page-header__title">Nuevo tipo de proceso</h1>
               <p className="page-header__subtitle">Proceso propio del taller con su precio por hora.</p>
@@ -65,7 +61,7 @@ export function NewProcessTypePage() {
           defaultValues={emptyProcessTypeForm(exchangeRate.data?.rate)}
           currentRate={exchangeRate.data}
           onSubmit={handleSubmit}
-          onCancel={() => void navigate(LIST_PATH)}
+          onCancel={goBack}
           submitting={create.isPending}
           submitLabel="Registrar tipo de proceso"
         />

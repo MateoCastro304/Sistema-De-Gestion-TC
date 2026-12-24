@@ -1,4 +1,5 @@
-import { useNavigate, Link } from 'react-router'
+import { BackLink } from '@/shared/components/ui'
+import { useGoBack } from '@/shared/hooks/useGoBack'
 import { heroPhoto } from '@/shared/lib/heroPhoto'
 import fotoTaller from '@/assets/foto-dispositivo.webp'
 import { useToast } from '@/app/providers/ToastContext'
@@ -9,7 +10,7 @@ import { factoryErrorMessage, factoryFieldErrors, reactivatedMessage } from '../
 
 /** CU-58 Registrar Fábrica. */
 export function NewFactoryPage() {
-  const navigate = useNavigate()
+  const { goBack, leaveTo } = useGoBack('/catalogos/fabricas')
   const showToast = useToast()
   const create = useCreateFactory()
 
@@ -22,7 +23,7 @@ export function NewFactoryPage() {
           reactivated ? reactivatedMessage(factory.activeManagerCount) : 'Fábrica creada. Ya podés cargar sus encargados.',
         )
         // Como el prototipo: se abre su detalle, desde donde se cargan los encargados.
-        void navigate(`/catalogos/fabricas/${factory.id}`)
+        leaveTo(`/catalogos/fabricas/${factory.id}`)
       },
       onError: (error) => {
         // Formato o unicidad del código, el CUIT o el nombre: se marcan en su campo.
@@ -43,12 +44,7 @@ export function NewFactoryPage() {
       <div className="page-header page-header--foto" style={heroPhoto(fotoTaller)}>
         <div className="page-header__row">
           <div className="detail-header__left">
-            <Link to="/catalogos/fabricas" className="back-link">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M10 3 5 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              Fábricas
-            </Link>
+            <BackLink fallback="/catalogos/fabricas" />
             <div>
               <h1 className="page-header__title">Nueva fábrica</h1>
               <p className="page-header__subtitle">
@@ -61,7 +57,7 @@ export function NewFactoryPage() {
 
       <FactoryForm
         onSubmit={handleSubmit}
-        onCancel={() => navigate('/catalogos/fabricas')}
+        onCancel={goBack}
         submitting={create.isPending}
         submitLabel="Crear fábrica"
       />

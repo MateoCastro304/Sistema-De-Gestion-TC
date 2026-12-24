@@ -83,7 +83,7 @@ export function CategoriesPage() {
         title="Rubros"
         photo={fotoTaller}
         photoPosition="center 45%"
-        back={{ to: PANELS.clientes.to, label: PANELS.clientes.label }}
+        back={PANELS.clientes.to}
       >
         {categoriesQuery.isLoading ? (
           'Cargando…'

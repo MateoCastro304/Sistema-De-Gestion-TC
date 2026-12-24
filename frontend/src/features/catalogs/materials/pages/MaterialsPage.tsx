@@ -108,7 +108,7 @@ export function MaterialsPage() {
         title="Materiales"
         photo={fotoEjes}
         photoPosition="center 45%"
-        back={{ to: PANELS.gestion.to, label: PANELS.gestion.label }}
+        back={PANELS.gestion.to}
       >
         {count.isPending ? (
           'Cargando…'

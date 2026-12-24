@@ -12,7 +12,7 @@ Rutas de la carga, solo para `EC` (módulo `quoting` de `MODULE_ROLES`). No tien
 | `/cotizar/borrador/:id/items/:itemId` | `ItemPage`: "Editar ítem". Si la cotización no es un borrador o el ítem no existe, vuelve al borrador |
 | `/cotizar/borrador/:id/condiciones` | `CommercialConditionsPage`: las condiciones comerciales del borrador. Sin borrador con ítems, vuelve a la cotización |
 
-"Cancelar", "Salir" y "Eliminar borrador" vuelven al detalle de la solicitud, `/solicitudes/:id`, que es de HU-13.
+La flecha "Volver" y "Cancelar" de los datos generales vuelven a la pantalla desde la que se llegó (`BackLink`, `useGoBack`). "Salir" y "Eliminar borrador" vuelven al detalle de la solicitud, `/solicitudes/:id`, que es de HU-13.
 
 La orden de compra (HU-23) es del Encargado de Recepción (`ERP`, módulo `purchaseOrders`): `/cotizaciones/:id/orden-de-compra` → `PurchaseOrderPage`. Se llega con "Registrar orden de compra" del detalle y vuelve al detalle de la cotización, `/cotizaciones/:id` (HU-15).
 

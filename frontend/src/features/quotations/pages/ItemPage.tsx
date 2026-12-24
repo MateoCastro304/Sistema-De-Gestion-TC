@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router'
+import { Navigate, useParams } from 'react-router'
 import { useCrumbTitle } from '@/app/providers/BreadcrumbContext'
 import { useToast } from '@/app/providers/ToastContext'
 import { useQuotationRequest, type RequestDocument } from '@/features/requests'
 import { isApiError } from '@/shared/api/ApiError'
 import { EmptyState } from '@/shared/components/feedback/EmptyState'
+import { useGoBack } from '@/shared/hooks/useGoBack'
 import { useCreateItem, useQuotation, useUpdateItem } from '../api/quotations.queries'
 import { ItemForm, type ComponentContext, type LevelState } from '../components/ItemForm'
 import { useItemCatalogs } from '../components/useItemCatalogs'
@@ -115,7 +116,7 @@ function furthest(values: ItemFormValues, a: number, b: number): number {
 }
 
 function ItemEditor({ quotation, item, documents }: ItemEditorProps) {
-  const navigate = useNavigate()
+  const { leaveTo } = useGoBack(draftPath(quotation.id))
   const showToast = useToast()
   const editing = item !== undefined
   useItemCatalogs()
@@ -148,7 +149,7 @@ function ItemEditor({ quotation, item, documents }: ItemEditorProps) {
   const top = stack[stack.length - 1]
   const depth = stack.length - 1
   const quantities = effectiveQuantities(stack)
-  const backToDraft = () => void navigate(draftPath(quotation.id))
+  const backToDraft = () => leaveTo(draftPath(quotation.id))
 
   const openComponent = (values: ItemFormValues, state: LevelState, index: number | null) => {
     const child = index === null ? emptyComponent(values) : values.components[index]

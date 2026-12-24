@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { useCrumbTitle } from '@/app/providers/BreadcrumbContext'
 import { useToast } from '@/app/providers/ToastContext'
 import { useQuotationRequest } from '@/features/requests'
 import { isApiError } from '@/shared/api/ApiError'
 import { EmptyState } from '@/shared/components/feedback/EmptyState'
-import { Badge, Button } from '@/shared/components/ui'
+import { BackLink, Badge, Button } from '@/shared/components/ui'
+import { useGoBack } from '@/shared/hooks/useGoBack'
 import { heroPhoto } from '@/shared/lib/heroPhoto'
 import fotoCnc from '@/assets/foto-cnc.webp'
 import { useQuotation } from '../api/quotations.queries'
@@ -18,6 +19,7 @@ import { QuotationGeneralData } from '../components/QuotationGeneralData'
 import { QuotationSummary } from '../components/QuotationSummary'
 import { RequestSection } from '../components/RequestSection'
 import { fullName, QUOTATION_STATUS } from '../utils/format'
+import { QUOTATIONS_PATH } from '../utils/paths'
 
 type OpenModal = 'edit' | 'delete' | 'issue' | null
 
@@ -33,9 +35,9 @@ const requestPath = (requestId: number) => `/solicitudes/${requestId}`
 export function QuotationDraftPage() {
   const { id } = useParams<{ id: string }>()
   const quotationId = Number(id)
-  const navigate = useNavigate()
   const showToast = useToast()
   const { data: quotation, isPending, error } = useQuotation(quotationId)
+  const { leaveTo } = useGoBack(QUOTATIONS_PATH)
   // La documentación y las demás cotizaciones de la solicitud no viajan con la cotización.
   const request = useQuotationRequest(quotation?.request.id ?? Number.NaN)
   const [openModal, setOpenModal] = useState<OpenModal>(null)
@@ -63,7 +65,7 @@ export function QuotationDraftPage() {
   const isDraft = quotation.status === 'DRAFT'
   const status = QUOTATION_STATUS[quotation.status]
   const closeModal = () => setOpenModal(null)
-  const backToRequest = () => void navigate(requestPath(quotation.request.id))
+  const backToRequest = () => leaveTo(requestPath(quotation.request.id))
 
   const exit = () => {
     showToast('info', `La cotización ${quotation.code} quedó en Borrador con todo lo registrado.`)
@@ -75,12 +77,7 @@ export function QuotationDraftPage() {
       <div className="page-header page-header--foto" style={heroPhoto(fotoCnc)}>
         <div className="page-header__row">
           <div className="detail-header__left">
-            <Link to={requestPath(quotation.request.id)} className="back-link">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M10 3 5 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              {quotation.request.code}
-            </Link>
+            <BackLink fallback={requestPath(quotation.request.id)} />
             <div>
               <div className="quotation-title">
                 <h1 className="page-header__title">{quotation.code}</h1>

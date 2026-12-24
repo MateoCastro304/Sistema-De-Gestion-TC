@@ -5,6 +5,7 @@ import { formatPhone } from '@/shared/lib/formatPhone'
 import fotoTaller from '@/assets/foto-prensa.webp'
 import {
   Avatar,
+  BackLink,
   Badge,
   Button,
   CheckBox,
@@ -216,12 +217,7 @@ export function FactoryDetailPage() {
       <div className="page-header page-header--foto" style={heroPhoto(fotoTaller)}>
         <div className="page-header__row">
           <div className="detail-header__left">
-            <Link to="/catalogos/fabricas" className="back-link">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M10 3 5 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              Fábricas
-            </Link>
+            <BackLink fallback="/catalogos/fabricas" />
 
             <Avatar name={factory.name} icon="fabrica" tone={toneByStatus(factory.active)} size="lg" />
 

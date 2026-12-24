@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { useParams, useNavigate, Link } from 'react-router'
+import { useParams, Link } from 'react-router'
+import { useGoBack } from '@/shared/hooks/useGoBack'
 import { heroPhoto } from '@/shared/lib/heroPhoto'
 import { formatPhone } from '@/shared/lib/formatPhone'
 import fotoTaller from '@/assets/foto-fresado.webp'
-import { Avatar, Badge, Button, IconTrash, Modal } from '@/shared/components/ui'
+import { Avatar, BackLink, Badge, Button, IconTrash, Modal } from '@/shared/components/ui'
 import { cn } from '@/shared/lib/cn'
 import { EmptyState } from '@/shared/components/feedback/EmptyState'
 import { toneByStatus } from '@/shared/lib/rowTone'
@@ -34,7 +35,7 @@ export function CustomerDetailPage() {
     factoryId: string
     id: string
   }>()
-  const navigate = useNavigate()
+  const { leaveTo } = useGoBack('/catalogos/encargados')
   const showToast = useToast()
 
   const customerQuery = useCustomer(factoryId, id)
@@ -117,7 +118,7 @@ export function CustomerDetailPage() {
         onSuccess: () => {
           // 'info' y no 'success': un borrado no es un logro.
           showToast('info', `Encargado "${fullName}" eliminado.`)
-          void navigate('/catalogos/encargados')
+          leaveTo('/catalogos/encargados')
         },
         onError: (error) => {
           setConfirmOpen(false)
@@ -137,12 +138,7 @@ export function CustomerDetailPage() {
       <div className="page-header page-header--foto" style={heroPhoto(fotoTaller)}>
         <div className="page-header__row">
           <div className="detail-header__left">
-            <Link to="/catalogos/encargados" className="back-link">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M10 3 5 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              Encargados
-            </Link>
+            <BackLink fallback="/catalogos/encargados" />
 
             <Avatar name={fullName} icon="encargado" tone={toneByStatus(customer.isActive)} size="lg" shape="round" />
 

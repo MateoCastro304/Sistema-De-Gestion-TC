@@ -133,7 +133,7 @@ El orden de las tarjetas es el del prototipo. El menú solo muestra los paneles 
 - qué ítem del menú marca `AppLayout`;
 - la miga de pan de la barra superior (`panelOf()` dice de qué panel cuelga cada URL).
 
-Para sumar un catálogo nuevo a un panel, alcanza con agregar una entrada en `items`. El listado muestra el enlace de vuelta a su panel con `PageHero back={…}`. En los detalles, el último tramo de la miga de pan (el nombre del registro) lo publica la pantalla con `useCrumbTitle()`.
+Para sumar un catálogo nuevo a un panel, alcanza con agregar una entrada en `items`. El listado muestra "← Volver" con `PageHero back={PANELS.<panel>.to}`: vuelve a la pantalla anterior y, si se abrió la URL directo, a su panel. En los detalles, el último tramo de la miga de pan (el nombre del registro) lo publica la pantalla con `useCrumbTitle()`.
 
 ### Rutas actuales
 

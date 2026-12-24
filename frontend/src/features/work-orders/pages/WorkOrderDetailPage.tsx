@@ -1,7 +1,8 @@
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { useCrumbTitle } from '@/app/providers/BreadcrumbContext'
 import { isApiError } from '@/shared/api/ApiError'
 import { EmptyState } from '@/shared/components/feedback/EmptyState'
+import { BackLink } from '@/shared/components/ui'
 import { heroPhoto } from '@/shared/lib/heroPhoto'
 import fotoCnc from '@/assets/foto-cnc.webp'
 import { useWorkOrder } from '../api/work-orders.queries'
@@ -54,12 +55,7 @@ function WorkOrderView({ workOrder }: { workOrder: WorkOrderDetail }) {
       <div className="page-header page-header--foto" style={heroPhoto(fotoCnc)}>
         <div className="page-header__row">
           <div className="detail-header__left">
-            <Link to={WORK_ORDERS_PATH} className="back-link">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M10 3 5 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              Órdenes de trabajo
-            </Link>
+            <BackLink fallback={WORK_ORDERS_PATH} />
             <div>
               <div className="quotation-title">
                 <h1 className="page-header__title">{workOrder.code}</h1>
