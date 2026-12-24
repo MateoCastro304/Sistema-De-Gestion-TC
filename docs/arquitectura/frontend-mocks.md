@@ -393,7 +393,7 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   aparte del de la solicitud), `…/confirm` y `POST /quotations/{id}/purchase-order`.
   Solo el `ERP` (`MODULE_ROLES.purchaseOrders`). Un XLSX confirmado queda
   `NO_PREVIEW`; un PDF o una imagen, `PROCESSING`.
-- **Orden de los errores del registro:** el contrato no lo fija. El mock valida el
+- **Orden de los errores del registro:** el contrato no lo fija; es el del backend. El mock valida el
   cuerpo, después que la cotización exista, lo que depende de ella (fecha entre la
   emisión y hoy, ítems de primer nivel sin repetir, documento confirmado de esa
   cotización, observaciones si un precio difiere del cotizado) y al final que la
@@ -405,8 +405,13 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   crea una OT por ítem adjudicado con el número correlativo global (`OT-0001`…),
   en `PENDING_MATERIAL_PURCHASE` si el ítem o un componente tiene material y si no
   en `PENDING_CONSTRUCTION`, con la entrega pactada en días hábiles desde la fecha
-  de la orden; pasa la cotización a `AWARDED` o `PARTIALLY_AWARDED`. El historial
-  de la cotización es de HU-15.
+  de la orden; pasa la cotización a `AWARDED` o `PARTIALLY_AWARDED`.
+- **Historial de la cotización:** no se guarda; `quotationHistory` lo arma con la
+  creación, la emisión, el vencimiento (sistema) y la adjudicación, con la fecha y el
+  usuario del registro de la orden. El `history` de la solicitud usa el mismo.
+- **Documento de la orden:** al confirmarlo queda en `filesDb.purchaseOrderDocuments`,
+  así que `/files/{id}` y `/files/{id}/download` lo encuentran.
+- **OT demoradas:** `GET /quotations/{id}` corre `runDailyControl` antes de responder.
 - **Falla del registro:** con la clave `castro-mock-purchase-order-failure` en
   `localStorage`, `POST …/purchase-order` responde `500` y no cambia nada (lo
   usan los tests E2E).

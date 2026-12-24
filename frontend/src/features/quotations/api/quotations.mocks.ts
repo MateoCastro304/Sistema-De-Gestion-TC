@@ -15,7 +15,9 @@ import {
   toPart,
   type PartRow,
 } from '@/features/parts/api/parts.db'
+import { filesDb } from '@/features/files/api/files.db'
 import { findRequestRow } from '@/features/requests/api/requests.db'
+import { runDailyControl } from '@/features/work-orders/api/work-orders.db'
 import type {
   CommercialConditionsInput,
   Discount,
@@ -1170,8 +1172,15 @@ const MAX_DOCUMENT_BYTES = 50 * 1024 * 1024
 const MAX_PURCHASE_ORDER_NUMBER = 60
 const MAX_PURCHASE_ORDER_NOTES = 1000
 
-/** Mensajes del contrato (§3.16). Los marcados "(mock)" no están en el contrato (duda 7 del analista). */
+/**
+ * Mensajes del contrato (§3.16). Los marcados "(backend)" no están en el
+ * contrato: son los del backend (comentario de DTC-10 en Jira). Los "(mock)"
+ * son propios.
+ */
 const PO_MESSAGES = {
+  typeInvalid: 'Elegí si la orden de compra es formal o informal', // (backend)
+  tooLong: (max: number) => `Tiene que tener hasta ${max} caracteres`, // (backend)
+  dateFormat: 'La fecha es inválida: tiene que tener el formato AAAA-MM-DD', // (backend)
   numberMissing: 'Ingresá el número de la orden de compra',
   numberOnInformal: 'Una orden de compra informal no lleva número: se identifica con su referencia interna',
   documentMissing: 'Adjuntá el documento de la orden de compra',
@@ -1253,26 +1262,25 @@ function validateDocumentRequest(body: Partial<PurchaseOrderDocumentInput>): Fie
 function validatePurchaseOrderBody(body: Partial<PurchaseOrderCreate>): FieldError[] {
   const errors: FieldError[] = []
   const formal = body.type === 'FORMAL'
-  if (body.type !== 'FORMAL' && body.type !== 'INFORMAL') errors.push({ field: 'type', message: PO_MESSAGES.generic })
+  if (body.type !== 'FORMAL' && body.type !== 'INFORMAL') errors.push({ field: 'type', message: PO_MESSAGES.typeInvalid })
 
   const number = typeof body.number === 'string' ? body.number.trim() : body.number
   if (formal && !number) errors.push({ field: 'number', message: PO_MESSAGES.numberMissing })
   else if (body.type === 'INFORMAL' && number) errors.push({ field: 'number', message: PO_MESSAGES.numberOnInformal })
   else if (typeof number === 'string' && number.length > MAX_PURCHASE_ORDER_NUMBER) {
-    errors.push({ field: 'number', message: PO_MESSAGES.generic })
+    errors.push({ field: 'number', message: PO_MESSAGES.tooLong(MAX_PURCHASE_ORDER_NUMBER) })
   }
 
   if (isMissing(body.date)) errors.push({ field: 'date', message: PO_MESSAGES.dateMissing })
-  else if (!isIsoDate(body.date)) errors.push({ field: 'date', message: PO_MESSAGES.generic })
+  else if (!isIsoDate(body.date)) errors.push({ field: 'date', message: PO_MESSAGES.dateFormat })
 
   if (formal && isMissing(body.documentId)) errors.push({ field: 'documentId', message: PO_MESSAGES.documentMissing })
 
   if (typeof body.notes === 'string' && body.notes.trim().length > MAX_PURCHASE_ORDER_NOTES) {
-    errors.push({ field: 'notes', message: PO_MESSAGES.generic })
+    errors.push({ field: 'notes', message: PO_MESSAGES.tooLong(MAX_PURCHASE_ORDER_NOTES) })
   }
 
-  if (!Array.isArray(body.items)) errors.push({ field: 'items', message: PO_MESSAGES.generic })
-  else if (body.items.length === 0) errors.push({ field: 'items', message: PO_MESSAGES.itemsMissing })
+  if (!Array.isArray(body.items) || body.items.length === 0) errors.push({ field: 'items', message: PO_MESSAGES.itemsMissing })
   else {
     body.items.forEach((it, index) => {
       // Mayor a 0 y con hasta dos decimales (escenario 11).
@@ -1385,11 +1393,12 @@ const purchaseOrderHandlers = [
     }
     upload.confirmed = true
     if (upload.file.extension === 'xlsx') upload.file.status = 'NO_PREVIEW'
+    filesDb.purchaseOrderDocuments.set(fileId, upload.file)
     return HttpResponse.json(upload.file)
   }),
 
-  // El contrato no fija qué error gana si coinciden varios (duda 10 del
-  // analista): el mock valida el cuerpo, después que la cotización exista, lo
+  // El contrato no fija qué error gana si coinciden varios; el orden es el del
+  // backend (comentario de DTC-10 en Jira): el mock valida el cuerpo, después que la cotización exista, lo
   // que depende de ella (fecha, ítems, documento, observaciones) y al final
   // que admita la orden (`409`).
   http.post('/api/quotations/:quotationId/purchase-order', async ({ request, params }) => {
@@ -1598,6 +1607,8 @@ export const quotationHandlers = [
     if (id instanceof Response) return id
     const row = findQuotationRow(id)
     if (!row) return notFound(request)
+    // Las OT vencidas se marcan demoradas antes de responder, como en el listado de OT.
+    runDailyControl()
     return HttpResponse.json(toQuotation(row, seesBreakdown(caller)))
   }),
 

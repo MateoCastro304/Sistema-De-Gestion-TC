@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useCrumbTitle } from '@/app/providers/BreadcrumbContext'
 import { useSession } from '@/app/providers/SessionContext'
@@ -11,18 +12,24 @@ import fotoCnc from '@/assets/foto-cnc.webp'
 import { useQuotation } from '../api/quotations.queries'
 import { CommercialConditions } from '../components/CommercialConditions'
 import { DraftItems } from '../components/DraftItems'
+import { ExpiredQuotationModal } from '../components/ExpiredQuotationModal'
+import { PurchaseOrderCard } from '../components/PurchaseOrderCard'
 import { QuotationGeneralData } from '../components/QuotationGeneralData'
+import { QuotationHistory } from '../components/QuotationHistory'
 import { QuotationNotice } from '../components/QuotationNotice'
 import { QuotationSummary } from '../components/QuotationSummary'
 import { RequestSection } from '../components/RequestSection'
-import { fullName, QUOTATION_STATUS } from '../utils/format'
+import { fullName, QUOTATION_STATUS, todayInCordoba } from '../utils/format'
 import { canResumeDraft } from '../utils/notice'
-import { draftPath, QUOTATIONS_PATH } from '../utils/paths'
+import { draftPath, quotationPath, QUOTATIONS_PATH } from '../utils/paths'
+import { isOfferExpired } from '../utils/purchaseOrder'
 
 /**
  * CU-15 Consultar cotizaciones: el detalle de una cotización, en solo lectura
  * (también el de un borrador). "Retomar" solo se ofrece sobre un borrador y
  * solo al Encargado de Cotización: abre la carga del borrador, no hay endpoint.
+ * "Registrar orden de compra" (CU-23), sobre una Cotizada y solo al Encargado
+ * de Recepción; si la oferta ya venció, avisa acá mismo (A5).
  */
 export function QuotationDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -30,6 +37,7 @@ export function QuotationDetailPage() {
   const navigate = useNavigate()
   const roles = useSession().user?.roles ?? []
   const { data: quotation, isPending, error } = useQuotation(quotationId)
+  const [expiredOpen, setExpiredOpen] = useState(false)
   // La documentación de la solicitud no viaja con la cotización.
   const request = useQuotationRequest(quotation?.request.id ?? Number.NaN)
   useCrumbTitle(quotation?.code)
@@ -55,6 +63,11 @@ export function QuotationDetailPage() {
 
   const status = QUOTATION_STATUS[quotation.status]
   const canResume = canResumeDraft(quotation.status, canAccess(roles, 'quoting'))
+  const canRegisterOrder = quotation.status === 'QUOTED' && canAccess(roles, 'purchaseOrders')
+  const registerOrder = () => {
+    if (isOfferExpired(quotation, todayInCordoba())) setExpiredOpen(true)
+    else void navigate(`${quotationPath(quotation.id)}/orden-de-compra`)
+  }
 
   return (
     <>
@@ -83,6 +96,11 @@ export function QuotationDetailPage() {
               <Button onClick={() => void navigate(draftPath(quotation.id))}>Retomar</Button>
             </div>
           )}
+          {canRegisterOrder && (
+            <div className="detail-header__actions">
+              <Button onClick={registerOrder}>Registrar orden de compra</Button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -94,10 +112,16 @@ export function QuotationDetailPage() {
         <div className="detail-main">
           <QuotationGeneralData quotation={quotation} />
           <CommercialConditions quotation={quotation} readOnly />
+          {quotation.purchaseOrder && (
+            <PurchaseOrderCard quotation={quotation} purchaseOrder={quotation.purchaseOrder} />
+          )}
           {request.data && <RequestSection request={request.data} />}
+          <QuotationHistory history={quotation.history} />
         </div>
         <QuotationSummary quotation={quotation} />
       </div>
+
+      {expiredOpen && <ExpiredQuotationModal quotation={quotation} onClose={() => setExpiredOpen(false)} />}
     </>
   )
 }

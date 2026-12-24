@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, row, test, toast } from '../../support/fixtures'
-import { detail } from '../../support/routes'
+import { detail, ROUTES } from '../../support/routes'
 
 /**
  * HU-23 · Registrar orden de compra (CU-23). Cotizaciones de la semilla (id interno):
@@ -474,5 +474,211 @@ test.describe('[DTC-10][CU-23] Registrar orden de compra', { tag: '@sprint4' }, 
         })
       })
     }
+  })
+})
+
+// ── La orden de compra en el detalle de la cotización ─────────────────
+
+/** Adjudicadas de la semilla, con orden informal: COT-119-1 (9 OT) y COT-118-1 (parcial, OT-0010). */
+const COT_119 = 4
+const COT_118 = 5
+const COT_117_VENCIDO = 6
+const COT_121_BORRADOR = 1
+
+const orderCard = (page: Page) => page.getByRole('region', { name: 'Orden de compra' })
+const historyCard = (page: Page) => page.getByRole('region', { name: 'Historial de estados' })
+const downloadButton = (page: Page) => orderCard(page).getByRole('button', { name: 'Descargar documento' })
+/** La fila de una orden de trabajo en la tabla de la tarjeta. */
+const workOrderRow = (page: Page, text: string | RegExp) => orderCard(page).getByRole('row').filter({ hasText: text })
+/** La fila de un ítem en la tabla de ítems (no la de la tabla de órdenes de trabajo, que lleva "OT-"). */
+const itemRow = (page: Page, description: string) =>
+  page.getByRole('row').filter({ hasText: description, hasNotText: /OT-\d{4}/ })
+
+async function openDetail(page: Page, quotationId: number, code: string) {
+  await page.goto(detail.quotation(quotationId))
+  await expect(page.getByText(code).first()).toBeVisible()
+}
+
+/** Navega dentro de la app sin recargar, para no perder el estado de los mocks. */
+async function goInApp(page: Page, path: string) {
+  await page.evaluate((target) => {
+    history.pushState({}, '', target)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }, path)
+}
+
+test.describe('[DTC-10][CU-23] La orden de compra en el detalle de la cotización', { tag: '@sprint4' }, () => {
+  test.describe('con el Encargado de Recepción de Pedidos', () => {
+    test.use({ sessionUser: 'mrios' })
+
+    test('en una Cotizada no ve tarjeta ni etiquetas de adjudicación, y "Registrar orden de compra" lleva al registro', async ({ page }) => {
+      await openDetail(page, COT_111, 'COT-111-1')
+      await expect(registerButton(page)).toBeVisible()
+      await expect(itemRow(page, 'Buje de transportador')).toBeVisible()
+      await expect(orderCard(page)).toHaveCount(0)
+      await expect(page.getByText('Adjudicado', { exact: true })).toHaveCount(0)
+      await expect(page.getByText('No adjudicado', { exact: true })).toHaveCount(0)
+
+      await registerButton(page).click()
+      await expect(page).toHaveURL(detail.purchaseOrder(COT_111))
+    })
+
+    test('no se le ofrece "Registrar orden de compra" en Borrador, Vencido, Adjudicado ni Adjudicado parcial', async ({ page }) => {
+      for (const [quotationId, code] of [
+        [COT_121_BORRADOR, 'COT-121-1'],
+        [COT_117_VENCIDO, 'COT-117-1'],
+        [COT_119, 'COT-119-1'],
+        [COT_118, 'COT-118-1'],
+      ] as const) {
+        await openDetail(page, quotationId, code)
+        await expect(historyCard(page)).toBeVisible()
+        await expect(registerButton(page)).toHaveCount(0)
+      }
+    })
+
+    test('en una Cotizada con la oferta vencida el botón abre ahí mismo "La cotización está vencida" y "Entendido" lo cierra', async ({
+      page,
+    }) => {
+      await openDetail(page, COT_120_VENCIDA, 'COT-120-1')
+      await registerButton(page).click()
+
+      const dialog = page.getByRole('dialog', { name: 'La cotización está vencida' })
+      await expect(dialog.getByText(/La oferta de COT-120-1 venció el jueves 26\/11\/2026/)).toBeVisible()
+      await dialog.getByRole('button', { name: 'Entendido' }).click()
+      await expect(dialog).toHaveCount(0)
+      await expect(page).toHaveURL(detail.quotation(COT_120_VENCIDA))
+    })
+
+    test('registra una orden formal desde el detalle, ve la tarjeta "Orden de compra" con sus OT y descarga el documento', async ({
+      page,
+    }) => {
+      await openDetail(page, COT_111, 'COT-111-1')
+      await registerButton(page).click()
+      await expect(page).toHaveURL(detail.purchaseOrder(COT_111))
+      await fillFormal(page)
+      await registerButton(page).click()
+      await confirmSummary(page)
+      await expect(page).toHaveURL(detail.quotation(COT_111))
+
+      const card = orderCard(page)
+      await expect(card.getByRole('heading', { name: 'Orden de compra', exact: true })).toBeVisible()
+      await expect(card).toContainText(/N\.º de orden de compra\s*4587/)
+      await expect(card).toContainText(/Tipo\s*Formal/)
+      await expect(card).toContainText(new RegExp(`Fecha\\D*${display(TODAY)}`))
+      await expect(card).toContainText(/Total pactado\D*135\.800,00/)
+      await expect(card).toContainText(/Registrada.*Mónica Ríos/)
+      await expect(card).toContainText(/Documento\s*orden\.pdf/)
+      await expect(card.getByText('Observaciones')).toHaveCount(0)
+
+      await expect(workOrderRow(page, /OT-\d{4}/)).toHaveCount(2)
+      await expect(workOrderRow(page, 'Buje de transportador')).toContainText(/87\.300,00/)
+      await expect(workOrderRow(page, 'Buje de transportador')).toContainText(display(shiftBusinessDays(TODAY, 10)))
+      await expect(workOrderRow(page, 'Eje de transportador')).toContainText(display(shiftBusinessDays(TODAY, 5)))
+      await expect(itemRow(page, 'Buje de transportador')).toContainText('Adjudicado')
+      await expect(registerButton(page)).toHaveCount(0)
+
+      const downloading = page.waitForEvent('download')
+      await downloadButton(page).click()
+      expect((await downloading).suggestedFilename()).toBe('orden.pdf')
+    })
+
+    test('registra una informal con un precio ajustado y la tarjeta muestra las "Observaciones"', async ({ page }) => {
+      await open(page, COT_111)
+      await page.getByRole('button', { name: /^Informal$/ }).click()
+      await priceField(page, 2).fill('12.000,00')
+      await notesField(page).fill('El cliente negoció un precio menor por la cantidad')
+      await registerButton(page).click()
+      await confirmSummary(page)
+      await expect(page).toHaveURL(detail.quotation(COT_111))
+
+      await expect(orderCard(page)).toContainText(/Referencia interna\s*OCI-COT-111-1/)
+      await expect(orderCard(page)).toContainText(/Total pactado\D*135\.300,00/)
+      await expect(orderCard(page)).toContainText(/Observaciones\s*El cliente negoció un precio menor por la cantidad/)
+    })
+
+    test('una orden informal sin documento muestra "Referencia interna" y "Sin documento", sin descarga ni observaciones', async ({
+      page,
+    }) => {
+      await openDetail(page, COT_119, 'COT-119-1')
+
+      const card = orderCard(page)
+      await expect(card).toContainText(/Referencia interna\s*OCI-COT-119-1/)
+      await expect(card).toContainText(/Tipo\s*Informal/)
+      await expect(card).toContainText(new RegExp(`Fecha\\D*${display(shiftBusinessDays(TODAY, -10))}`))
+      await expect(card).toContainText(/Registrada.*Mónica Ríos/)
+      await expect(card).toContainText(/Documento\s*Sin documento/)
+      await expect(card.getByText('N.º de orden de compra')).toHaveCount(0)
+      await expect(card.getByText('Observaciones')).toHaveCount(0)
+      await expect(downloadButton(page)).toHaveCount(0)
+    })
+
+    test('en una adjudicada parcial cada ítem dice "Adjudicado" o "No adjudicado" y solo el adjudicado tiene orden de trabajo', async ({
+      page,
+    }) => {
+      await openDetail(page, COT_118, 'COT-118-1')
+
+      await expect(itemRow(page, 'Buje de bronce según pieza patrón').getByText('Adjudicado', { exact: true })).toBeVisible()
+      await expect(itemRow(page, 'Eje porta buje').getByText('No adjudicado', { exact: true })).toBeVisible()
+      await expect(orderCard(page)).toContainText(/Referencia interna\s*OCI-COT-118-1/)
+      await expect(workOrderRow(page, /OT-\d{4}/)).toHaveCount(1)
+      await expect(workOrderRow(page, 'OT-0010')).toContainText('Buje de bronce')
+    })
+
+    test('la tabla de órdenes de trabajo marca las demoradas y el número de OT lleva a su detalle', async ({ page }) => {
+      // Las OT vencidas se marcan con el control diario, que el mock corre al consultar las órdenes de trabajo.
+      await page.goto(ROUTES.workOrders)
+      await expect(page.getByText('OT-0003').first()).toBeVisible()
+      await goInApp(page, detail.quotation(COT_119))
+
+      const card = orderCard(page)
+      for (const name of ['Orden de trabajo', 'Ítem', 'Precio pactado', 'Entrega pactada', 'Estado']) {
+        await expect(card.getByRole('columnheader', { name, exact: true })).toBeVisible()
+      }
+      await expect(workOrderRow(page, /OT-\d{4}/)).toHaveCount(9)
+      await expect(workOrderRow(page, 'OT-0003')).toContainText('En construcción')
+      await expect(workOrderRow(page, 'OT-0003')).toContainText('Demorada')
+      // En plazo (OT-0001) y terminada tarde (OT-0006): no se ven demoradas.
+      await expect(workOrderRow(page, 'OT-0001')).not.toContainText('Demorada')
+      await expect(workOrderRow(page, 'OT-0006')).not.toContainText('Demorada')
+
+      await card.getByRole('link', { name: 'OT-0001', exact: true }).click()
+      await expect(page).toHaveURL(detail.workOrder(1))
+    })
+  })
+
+  test.describe('con el Encargado de Cotización', () => {
+    test.use({ sessionUser: 'fpaz' })
+
+    test('no se le ofrece "Registrar orden de compra" en una Cotizada', async ({ page }) => {
+      await openDetail(page, COT_111, 'COT-111-1')
+      await expect(historyCard(page)).toBeVisible()
+      await expect(registerButton(page)).toHaveCount(0)
+    })
+
+    test('ve la orden de compra con los números de OT como texto, sin enlace', async ({ page }) => {
+      await openDetail(page, COT_119, 'COT-119-1')
+
+      await expect(workOrderRow(page, 'OT-0001').getByText('OT-0001', { exact: true })).toBeVisible()
+      await expect(orderCard(page).getByRole('link', { name: /OT-\d{4}/ })).toHaveCount(0)
+    })
+
+    test('ve el "Historial de estados" del cambio más reciente al más antiguo, con fecha, hora y quién', async ({ page }) => {
+      const dateTime = String.raw`(?=.*\d{2}/\d{2}/\d{4})(?=.*\d{2}:\d{2})`
+      const entry = (change: string, who: string) => new RegExp(`${dateTime}(?=.*${change})(?=.*${who})`)
+
+      await openDetail(page, COT_119, 'COT-119-1')
+      await expect(historyCard(page).getByRole('listitem')).toHaveText([
+        entry('Cotizado → Adjudicado', 'Mónica Ríos'),
+        entry('Borrador → Cotizado', 'Federico Paz'),
+        entry('Borrador(?! →)', 'Federico Paz'),
+      ])
+
+      await openDetail(page, COT_117_VENCIDO, 'COT-117-1')
+      await expect(historyCard(page).getByRole('listitem')).toHaveText([
+        entry('Cotizado → Vencido', String.raw`Sistema \(control diario\)`),
+        entry('Borrador → Cotizado', 'Federico Paz'),
+        entry('Borrador(?! →)', 'Federico Paz'),
+      ])
+    })
   })
 })
