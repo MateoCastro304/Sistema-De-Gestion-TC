@@ -1,7 +1,7 @@
 # Progreso — HU-14.2 Registrar Componentes de Conjunto
 
-Estado: plan
-Plan aprobado: no
+Estado: esperando-aprobacion (paso 3)
+Plan aprobado: sí (2026-12-25)
 Rama: feature/DTC-230-register-assembly-components-backend
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-14.2-registrar-componentes-de-conjunto.md` (Jira: DTC-230)
 Contrato vigente: `docs/api-contract/API_CONTRACT_SPRINT_4.md`
@@ -20,9 +20,9 @@ Sin paso de esquema: `quote_item` ya tiene `parent_item_id`, `item_type`, `own_c
 
 | # | Paso | Archivos previstos | Verificación del corte | Estado | Aprobado |
 | --- | --- | --- | --- | --- | --- |
-| 0 | Ordenar los casos de uso de `quoting` en `use-cases/{quote,quote-item,quote-request}/` (solo mover e imports) | `core/application/use-cases/**` y los archivos que los importan | en el host: `tsc`, lint, formato y unitarios de `quoting`; `verificar.mjs` pendiente (Docker apagado) | ✅ | 2026-12-25 |
-| 1 | Dominio: `QuoteItem` recursivo (`components: QuoteItem[]`, sin clases nuevas de ítem), costos recursivos, reglas y errores nuevos; `componentCosts()`/`ComponentCosts` pasan a `lineCosts()`/`LineCosts` + specs | `core/domain/**`; ajustes mínimos para compilar en `get-quotation-detail.use-case.ts` y `quotation-prisma.mapper.ts` | `verificar.mjs --rapido` | ⏳ | |
-| 2 | Puertos y casos de uso: registro de piezas del árbol, alta, modificación, baja, eliminar cotización y detalle + specs | `core/application/**`, `core/domain/ports/item-documents.port.ts`, `infrastructure/acl/files-item-documents.adapter.ts`, `infrastructure/persistence/in-memory/**` | `verificar.mjs --rapido` | ⏳ | |
+| 0 | Ordenar los casos de uso de `quoting` en `use-cases/{quote,quote-item,quote-request}/` (solo mover e imports) | `core/application/use-cases/**` y los archivos que los importan | en el host: `tsc`, lint, formato y unitarios de `quoting` | ✅ | 2026-12-25 |
+| 1 | Dominio: `QuoteItem` recursivo (`components: QuoteItem[]`, sin clases nuevas de ítem), costos recursivos, reglas y errores nuevos; `componentCosts()`/`ComponentCosts` pasan a `lineCosts()`/`LineCosts` + specs | `core/domain/**`; ajustes mínimos para compilar en `get-quotation-detail.use-case.ts` y `quotation-prisma.mapper.ts` | `verificar.mjs --rapido` | ✅ | 2026-12-25 |
+| 2 | Puertos y casos de uso: registro de piezas del árbol, alta, modificación, baja, eliminar cotización y detalle + specs | `core/application/**`, `core/domain/ports/item-documents.port.ts`, `infrastructure/acl/files-item-documents.adapter.ts`, `infrastructure/persistence/in-memory/**` | `verificar.mjs --rapido` | ✅ | 2026-12-25 |
 | 3 | Persistencia: guardar y leer el árbol; `itemCount` cuenta solo el primer nivel | `infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ⏳ | |
 | 4 | HTTP: DTO recursivos, mappers de pedido y respuesta, filtro (`422`) + specs | `infrastructure/http/**` | `verificar.mjs --rapido` | ⏳ | |
 | 5 | Tests de integración (autor-tests; incluye ajustar los existentes que cambian de forma) | `backend/test/modules/quoting/**`, `backend/test/shared/**` | `verificar.mjs --rapido` (compilan) | ⏳ | |
@@ -40,6 +40,7 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-24 — Dudas del backend: "Acepto todas". (0) DOC-53 rige también para el backend. (1) Material, proceso, proveedor, pieza o archivo inexistente: `404` con su código y sin `details`, también en un componente. (2) Orden del alta: `400` de forma → `404` → `409` (pieza, borrador, archivos) → `400` que necesita la base → `422 ASSEMBLY_WITHOUT_COMPONENTS` → `422 ITEM_WITHOUT_COST`. (3) Componente nuevo en el `PATCH`: los errores de pieza del alta, con la ruta del componente. (4) `FILE_BELONGS_TO_OTHER_PART` en un componente: `details` sobre `components[0].documentIds`. (5) Archivo compartido: queda con la pieza del ítem principal y, si no lo usa, con la del primer componente en orden; si esa pieza se elimina, queda sin pieza. (6) Dos piezas nuevas iguales en un mismo pedido son una sola; sin plano, "iguales" es mismo nombre (como los mocks).
 - 2026-12-25 — Sobre el diseño del dominio: "Para que agregar QuoteItemComponent? Utilizá QuoteItem y listo". Un componente es un `QuoteItem` dentro de otro; no hay `ItemNode` ni `QuoteItemComponent`.
 - 2026-12-25 — Paso 0, pedido por el desarrollador antes de aprobar el plan: "ordena los casos de uso dentro de la aplicacion en: quote, quoteitem y quote request". `search-factory-parts` quedó en `quote-item` y `list-quote-assignees` en `quote-request`.
+- 2026-12-25 — Aprobación del plan: "Apruebo, hacé el paso 1 y 2". Los pasos 1 y 2 se hacen seguidos, con un solo corte al final.
 
 ## Pendientes
 
@@ -54,3 +55,7 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-24 — escenarios.md: 87. Plan completo (pasos y tests.md) presentado para aprobar.
 - 2026-12-25 — Plan ajustado a un solo `QuoteItem`; se vuelve a pedir la aprobación.
 - 2026-12-25 — Paso 0 hecho: 38 archivos movidos (19 casos de uso y sus specs). `tsc`, eslint, prettier y 547 unitarios de `quoting` en verde en el host.
+- 2026-12-25 — Plan aprobado. Se lanza autor-tests en segundo plano y arranca el paso 1. El desarrollador commiteó el paso 0 (13c8644) y levantó Docker.
+- 2026-12-25 — Pasos 1 y 2 hechos. `verificar.mjs --rapido` en verde (tsc de código y tests, 1812 unitarios, fronteras); sin lint, formato ni integración. Fuera de lo previsto: `core/application/item-parts-and-files.ts`, `domain/errors/component-rejection.error.ts` y ajustes mínimos en `infrastructure/http` (controller y mappers) para compilar.
+- 2026-12-25 — autor-tests terminó (specs nuevos y ajustados en `backend/test/`; compilan, no se corrieron). Duda suya para el paso 5: `awarded`, `agreedUnitPrice`, `agreedTotalPrice` y `workOrder` (contrato L5419) no están en las listas de claves que comparan los tests.
+- 2026-12-25 — Para el paso 4: el filtro arma `details` con `exception.field`; tiene que usar `exception.details`, y sumar los dos `422` nuevos.

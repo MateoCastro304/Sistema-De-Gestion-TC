@@ -1,6 +1,7 @@
 import { Money } from '../value-objects/money.vo';
 import { ItemRules } from '../item-rules';
 import {
+  ItemType,
   MaterialData,
   OwnProcessData,
   OutsourcedProcessData,
@@ -9,21 +10,30 @@ import {
 } from '../value-objects/item-components.vo';
 import { SupplierNotFound } from '../errors/supplier-not-found.error';
 import { QuotingValidationError } from '../errors/quoting-validation.error';
+import { AssemblyWithoutComponents } from '../errors/assembly-without-components.error';
+import { ItemWithoutCost } from '../errors/item-without-cost.error';
 import { CatalogReferences, ItemCatalog, SupplierKind } from '../ports/catalog-directory.port';
 
 /** Campo donde se informa un material dado de baja. Provisorio: el contrato todavía no lo define. */
 const INACTIVE_MATERIAL_FIELD = 'material.materialId';
+const MATERIAL_REQUIRED = 'El material es obligatorio: elegilo de la lista o registrá uno nuevo';
 
 export type OwnProcess = OwnProcessData & { id: number };
 export type OutsourcedProcess = OutsourcedProcessData & { id: number };
 export type SparePart = SparePartData & { id: number };
 export type ItemDiscount = { percentage: number; reason: string };
 
-/** Costos y precios del ítem, redondeados a dos decimales (D-71, RN23 a RN27). */
-export type ItemPricing = {
+/** Costos del ítem para una cantidad dada, redondeados a dos decimales (D-71, RN24). */
+export type ItemCosts = {
   batchCost: number;
   unitCost: number;
+  ownCost: number;
+  componentsCost: number;
   totalCost: number;
+};
+
+/** Costos y precios de un ítem de primer nivel (D-71, RN23 a RN27). */
+export type ItemPricing = ItemCosts & {
   generalDiscountAmount: number;
   itemDiscountAmount: number;
   grossUnitPrice: number;
@@ -32,26 +42,39 @@ export type ItemPricing = {
   totalPrice: number;
 };
 
-/** Costo de cada componente: los de lote (material, insumo de pintura) y los por unidad. */
-export type ComponentCosts = {
+/** Costo de cada partida: las de lote (material, insumo de pintura) y las por unidad. */
+export type LineCosts = {
   material: number;
   ownProcesses: number[];
   painting: { supply: number; laborPerUnit: number } | null;
   spareParts: number[];
 };
 
-/** Lo que llega para crear un ítem. Las listas de componentes llegan sin número: el ítem se los asigna. */
-export type NewItemProps = {
+/** Lo que llega de un ítem nuevo, en cualquier nivel. Las partidas llegan sin número: el ítem se los asigna. */
+type NewItemData = {
   partId: number;
+  /** Sin valor, es una pieza individual. */
+  type?: ItemType;
   description?: string;
-  quantity?: number;
-  deliveryDays?: number;
   documentIds?: string[];
-  material?: Partial<MaterialData>;
+  material?: Partial<MaterialData> | null;
   ownProcesses?: Partial<OwnProcessData>[];
   outsourcedProcesses?: Partial<OutsourcedProcessData>[];
   painting?: Partial<PaintingData> | null;
   spareParts?: Partial<SparePartData>[];
+};
+
+/** Un componente nuevo: no tiene cantidad ni plazo propios. */
+export type NewComponentProps = NewItemData & {
+  quantityPerAssembly?: number;
+  components?: NewComponentProps[];
+};
+
+/** Lo que llega para crear un ítem de primer nivel. */
+export type NewItemProps = NewItemData & {
+  quantity?: number;
+  deliveryDays?: number;
+  components?: NewComponentProps[];
 };
 
 /** Lo que se puede cambiar de un ítem (D-95). `undefined` = no cambia. La pieza y el tipo no se modifican. */
@@ -60,22 +83,61 @@ export type ItemChanges = {
   quantity?: number;
   deliveryDays?: number;
   documentIds?: string[];
-  /** Cambian solo los campos que llegan. */
-  material?: Partial<MaterialData>;
-  /** Objeto: reemplaza la pintura completa. `null`: la quita. */
+  /** Cambian solo los campos que llegan. `null` lo quita: solo en un conjunto o una reparación. */
+  material?: Partial<MaterialData> | null;
+  /** Objeto: cambian solo los campos que llegan. `null`: la quita. */
   painting?: Partial<PaintingData> | null;
   /** Lista completa que tiene que quedar: con `id` modifica, sin `id` agrega, el que no figura se elimina. */
   ownProcesses?: Partial<OwnProcessData>[];
   outsourcedProcesses?: Partial<OutsourcedProcessData>[];
   spareParts?: Partial<SparePartData>[];
+  /** Lista completa de componentes que tienen que quedar (D-107). */
+  components?: ComponentChanges[];
 };
+
+/** Los cambios de un componente que ya existe. */
+export type ExistingComponentChanges = Omit<ItemChanges, 'quantity' | 'deliveryDays'> & {
+  id: number;
+  quantityPerAssembly?: number;
+};
+
+/** Con `id` modifica ese componente; sin `id` es uno nuevo, con la forma del alta. */
+export type ComponentChanges = ExistingComponentChanges | (NewComponentProps & { id?: undefined });
 
 type Numbered<T> = T & { id: number };
 
-type ComponentLists = Pick<
-  ItemChanges,
-  'material' | 'ownProcesses' | 'outsourcedProcesses' | 'painting' | 'spareParts'
->;
+type CostLines = Pick<ItemChanges, 'material' | 'ownProcesses' | 'outsourcedProcesses' | 'painting' | 'spareParts'>;
+
+/** Lo que llega de un ítem y sus componentes, para saber qué registros del catálogo y qué archivos usa el árbol. */
+type ReferencedData = CostLines & { documentIds?: string[]; components?: ReferencedData[] };
+
+/** Los archivos que llegan para un ítem del árbol, con su pieza y la ruta donde se informa un rechazo. */
+export type ItemFiles = { path: string; partId: number; documentIds: string[] };
+
+/** Un ítem nuevo cuya pieza ya se registró, con sus componentes. */
+type FiledData = { partId?: number; documentIds?: string[]; components?: FiledData[] };
+
+type ItemState = {
+  id: number | null;
+  partId: number;
+  type: ItemType;
+  description: string;
+  /** En un componente es la cantidad por conjunto. */
+  quantity: number;
+  /** Un componente no tiene plazo propio. */
+  deliveryDays: number | null;
+  documentIds: string[];
+  material: MaterialData | null;
+  ownProcesses: OwnProcess[];
+  outsourcedProcesses: OutsourcedProcess[];
+  painting: PaintingData | null;
+  spareParts: SparePart[];
+  discount: ItemDiscount | null;
+  lastOwnProcessId: number;
+  lastOutsourcedProcessId: number;
+  lastSparePartId: number;
+  components: QuoteItem[];
+};
 
 const KIND_LABEL: Record<SupplierKind, string> = {
   MATERIAL: 'Material',
@@ -85,54 +147,273 @@ const KIND_LABEL: Record<SupplierKind, string> = {
 };
 
 /**
- * Ítem de una cotización: una pieza individual con su material, procesos propios y tercerizados, pintura y
- * repuestos (CU-14.1, RN09 a RN25). Calcula sus costos y precios a partir de lo cargado, así que los importes
- * de lote no cambian cuando cambia la cantidad (RN32).
+ * Ítem de una cotización (CU-14.1 y CU-14.2, RN09 a RN25): una pieza con su material, procesos propios y
+ * tercerizados, pintura y repuestos. Un conjunto o una reparación tienen además componentes, que son ítems, sin
+ * límite de profundidad. Calcula sus costos y precios a partir de lo cargado, así que los importes de lote no cambian
+ * cuando cambia la cantidad (RN32).
  */
 export class QuoteItem {
-  private constructor(
-    private readonly _id: number | null,
-    private readonly _partId: number,
-    private _description: string,
-    private _quantity: number,
-    private _deliveryDays: number,
-    private _documentIds: string[],
-    private _material: MaterialData,
-    private _ownProcesses: OwnProcess[],
-    private _outsourcedProcesses: OutsourcedProcess[],
-    private _painting: PaintingData | null,
-    private _spareParts: SparePart[],
-    private _discount: ItemDiscount | null,
-    private _lastOwnProcessId: number,
-    private _lastOutsourcedProcessId: number,
-    private _lastSparePartId: number,
-  ) {}
+  private constructor(private state: ItemState) {}
 
-  /** Los registros del catálogo que usan los componentes que llegan, para resolverlos antes de crear o modificar. */
-  static referencesOf(components: ComponentLists): CatalogReferences {
+  /** Los registros del catálogo que usa el ítem con sus componentes, para resolverlos antes de crear o modificar. */
+  static referencesOf(item: ReferencedData): CatalogReferences {
+    const tree = QuoteItem.flatten(item);
     const unique = (ids: (number | undefined)[]) => [...new Set(ids.filter((id): id is number => id !== undefined))];
     return {
-      materialIds: unique([components.material?.materialId]),
-      processTypeIds: unique((components.ownProcesses ?? []).map((process) => process.processTypeId)),
-      supplierIds: unique(QuoteItem.supplierChecks(components).map((check) => check.id)),
+      materialIds: unique(tree.map((data) => data.material?.materialId)),
+      processTypeIds: unique(tree.flatMap((data) => (data.ownProcesses ?? []).map((process) => process.processTypeId))),
+      supplierIds: unique(tree.flatMap((data) => QuoteItem.supplierChecks(data).map((check) => check.id))),
+    };
+  }
+
+  /** Los archivos que llegan en el ítem y en sus componentes, sin repetir. */
+  static documentIdsOf(item: ReferencedData): string[] {
+    return [...new Set(QuoteItem.flatten(item).flatMap((data) => data.documentIds ?? []))];
+  }
+
+  /** La pieza y los archivos de cada ítem de un árbol nuevo, cada uno antes que sus componentes. */
+  static filesOf(item: FiledData, path = ''): ItemFiles[] {
+    return [
+      { path, partId: item.partId as number, documentIds: item.documentIds ?? [] },
+      ...(item.components ?? []).flatMap((component, i) => QuoteItem.filesOf(component, QuoteItem.childPath(path, i))),
+    ];
+  }
+
+  /**
+   * Crea un ítem nuevo con sus componentes. Lo crea la cotización (`Quotation.registerItem`), que es quien lo
+   * contiene. `catalog` trae los registros que usa el árbol, ya resueltos.
+   */
+  static create(props: NewItemProps, catalog: ItemCatalog): QuoteItem {
+    const item = QuoteItem.build(
+      props,
+      ItemRules.quantity(props.quantity),
+      ItemRules.deliveryDays(props.deliveryDays),
+      catalog,
+    );
+    item.assertHasComponents();
+    item.assertHasCost();
+    return item;
+  }
+
+  /** Rehidrata desde la base, sin revalidar lo que ya está guardado. */
+  static reconstruct(
+    props: Omit<ItemState, 'id' | 'type' | 'components'> & {
+      id: number;
+      type?: ItemType;
+      components?: QuoteItem[];
+    },
+  ): QuoteItem {
+    return new QuoteItem({
+      ...props,
+      type: props.type ?? 'SINGLE_PART',
+      documentIds: [...props.documentIds],
+      components: [...(props.components ?? [])],
+    });
+  }
+
+  /**
+   * Modifica el ítem y sus componentes (CU-14.1, A17; CU-14.2, A3 y A4). Arma el árbol que resultaría, lo valida y
+   * recién entonces lo asigna: si algo es inválido, el ítem queda como estaba. Se invoca desde `Quotation.modifyItem`,
+   * que revisa antes que sea un borrador.
+   */
+  modify(changes: ItemChanges, catalog: ItemCatalog): void {
+    const next = this.changed(changes, catalog);
+    next.assertHasComponents();
+    next.assertHasCost();
+    this.state = next.state;
+  }
+
+  /** Reemplaza el descuento propio; `null` lo quita. Se invoca desde `Quotation.applyCommercialConditions`. */
+  applyDiscount(discount: ItemDiscount | null): void {
+    this.state = { ...this.state, discount };
+  }
+
+  /** Costo de cada partida propia, redondeado (D-71). Las de lote no dependen de la cantidad del ítem. */
+  lineCosts(): LineCosts {
+    const { material, ownProcesses, painting, spareParts } = this.state;
+    return {
+      material: material ? Money.of(material.unitPrice).times(material.quantity).toNumber() : 0,
+      ownProcesses: ownProcesses.map((p) => Money.of(p.hourlyRate).times(p.hoursPerUnit).toNumber()),
+      painting: painting
+        ? {
+            supply: Money.of(painting.pricePerLiter).times(painting.liters).toNumber(),
+            laborPerUnit: Money.of(painting.hourlyRate).times(painting.hoursPerUnit).toNumber(),
+          }
+        : null,
+      spareParts: spareParts.map((p) => Money.of(p.unitPrice).times(p.quantityPerUnit).toNumber()),
     };
   }
 
   /**
-   * Crea un ítem nuevo. Lo crea la cotización (`Quotation.registerItem`), que es quien lo contiene.
-   * `catalog` trae los registros que usan los componentes, ya resueltos.
+   * Costos para `quantity` unidades: la cantidad del ítem de primer nivel o la cantidad efectiva del componente
+   * (RN46). El costo de los componentes se suma al del ítem, en todos los niveles.
    */
-  static create(props: NewItemProps, catalog: ItemCatalog): QuoteItem {
-    const description = ItemRules.description(props.description);
-    const quantity = ItemRules.quantity(props.quantity);
-    const deliveryDays = ItemRules.deliveryDays(props.deliveryDays);
-    if (!props.material) {
-      throw new QuotingValidationError(
-        'material',
-        'El material es obligatorio: elegilo de la lista o registrá uno nuevo',
-      );
+  costs(quantity: number): ItemCosts {
+    const lines = this.lineCosts();
+    const batchCost = Money.of(lines.material)
+      .plus(QuoteItem.sum(this.state.outsourcedProcesses.map((p) => p.totalCost)))
+      .plus(Money.of(lines.painting?.supply ?? 0));
+    const unitCost = QuoteItem.sum(lines.ownProcesses)
+      .plus(Money.of(lines.painting?.laborPerUnit ?? 0))
+      .plus(QuoteItem.sum(lines.spareParts));
+    const ownCost = batchCost.plus(unitCost.times(quantity));
+    const componentsCost = QuoteItem.sum(
+      this.state.components.map((component) => component.costs(component.effectiveQuantity(quantity)).totalCost),
+    );
+    return {
+      batchCost: batchCost.toNumber(),
+      unitCost: unitCost.toNumber(),
+      ownCost: ownCost.toNumber(),
+      componentsCost: componentsCost.toNumber(),
+      totalCost: ownCost.plus(componentsCost).toNumber(),
+    };
+  }
+
+  /** Cantidad efectiva de un componente: la cantidad por conjunto por la del ítem que lo contiene (RN46). */
+  effectiveQuantity(containerQuantity: number): number {
+    return this.state.quantity * containerQuantity;
+  }
+
+  /**
+   * Costos y precios de un ítem de primer nivel con el descuento general de la cotización y el propio. Los
+   * componentes no tienen precio: su costo ya está en el total.
+   */
+  price(generalDiscountPercentage: number | null): ItemPricing {
+    const { quantity, discount } = this.state;
+    const costs = this.costs(quantity);
+    const totalCost = Money.of(costs.totalCost);
+
+    const withGeneral = totalCost.withDiscount(generalDiscountPercentage);
+    const withItem = withGeneral.withDiscount(discount?.percentage ?? null);
+    const unitPrice = withItem.dividedBy(quantity);
+    const grossUnitPrice = totalCost.dividedBy(quantity);
+
+    return {
+      ...costs,
+      generalDiscountAmount: totalCost.minus(withGeneral).toNumber(),
+      itemDiscountAmount: withGeneral.minus(withItem).toNumber(),
+      grossUnitPrice: grossUnitPrice.toNumber(),
+      grossTotalPrice: grossUnitPrice.times(quantity).toNumber(),
+      unitPrice: unitPrice.toNumber(),
+      totalPrice: unitPrice.times(quantity).toNumber(),
+    };
+  }
+
+  /**
+   * El árbol que quedaría con estos cambios, sin validarlos: por cada ítem, su pieza y los archivos que llegan. Los
+   * archivos se vinculan antes de aplicar los cambios y contra las piezas de ese árbol (D-106, DOC-54).
+   */
+  filesAfter(changes: ItemChanges, path = ''): ItemFiles[] {
+    const own = { path, partId: this.state.partId, documentIds: changes.documentIds ?? [] };
+    if (changes.components === undefined) {
+      return [own, ...this.state.components.flatMap((component) => component.filesAfter({}, path))];
     }
-    const material = ItemRules.material('material', props.material);
+    const components = changes.components.flatMap((data, i) => {
+      const at = QuoteItem.childPath(path, i);
+      if (data.id === undefined) {
+        return QuoteItem.filesOf(data, at);
+      }
+      return this.state.components.find((component) => component.state.id === data.id)?.filesAfter(data, at) ?? [];
+    });
+    return [own, ...components];
+  }
+
+  /** Las piezas del árbol, sin repetir. */
+  partIds(): number[] {
+    return [...new Set(this.tree().map((item) => item.state.partId))];
+  }
+
+  /** El ítem y todos sus componentes, en cualquier nivel, cada uno antes que los suyos. */
+  tree(): QuoteItem[] {
+    return [this, ...this.state.components.flatMap((component) => component.tree())];
+  }
+
+  /** Copia del ítem ya guardado, con el id que le dio la base. */
+  withId(id: number): QuoteItem {
+    return new QuoteItem({ ...this.state, id });
+  }
+
+  /** El ítem con un id en cada ítem del árbol que todavía no lo tiene: lo da `nextId`. */
+  withIds(nextId: () => number): QuoteItem {
+    if (this.tree().every((item) => item.state.id !== null)) {
+      return this;
+    }
+    const id = this.state.id ?? nextId();
+    const components = this.state.components.map((component) => component.withIds(nextId));
+    return new QuoteItem({ ...this.state, id, components });
+  }
+
+  getId(): number | null {
+    return this.state.id;
+  }
+  getPartId(): number {
+    return this.state.partId;
+  }
+  getType(): ItemType {
+    return this.state.type;
+  }
+  getDescription(): string {
+    return this.state.description;
+  }
+  /** En un componente es la cantidad por conjunto. */
+  getQuantity(): number {
+    return this.state.quantity;
+  }
+  /** `null` en un componente. */
+  getDeliveryDays(): number | null {
+    return this.state.deliveryDays;
+  }
+  getDocumentIds(): string[] {
+    return [...this.state.documentIds];
+  }
+  getMaterial(): MaterialData | null {
+    return this.state.material;
+  }
+  getOwnProcesses(): OwnProcess[] {
+    return [...this.state.ownProcesses];
+  }
+  getOutsourcedProcesses(): OutsourcedProcess[] {
+    return [...this.state.outsourcedProcesses];
+  }
+  getPainting(): PaintingData | null {
+    return this.state.painting;
+  }
+  getSpareParts(): SparePart[] {
+    return [...this.state.spareParts];
+  }
+  getDiscount(): ItemDiscount | null {
+    return this.state.discount;
+  }
+  getLastOwnProcessId(): number {
+    return this.state.lastOwnProcessId;
+  }
+  getLastOutsourcedProcessId(): number {
+    return this.state.lastOutsourcedProcessId;
+  }
+  getLastSparePartId(): number {
+    return this.state.lastSparePartId;
+  }
+  getComponents(): QuoteItem[] {
+    return [...this.state.components];
+  }
+
+  private static createComponent(props: NewComponentProps, catalog: ItemCatalog): QuoteItem {
+    return QuoteItem.build(props, ItemRules.quantityPerAssembly(props.quantityPerAssembly), null, catalog);
+  }
+
+  /** Valida los datos propios y arma los componentes. Las reglas del árbol completo las revisa quien lo llama. */
+  private static build(
+    props: NewItemProps | NewComponentProps,
+    quantity: number,
+    deliveryDays: number | null,
+    catalog: ItemCatalog,
+  ): QuoteItem {
+    const type = ItemRules.type(props.type ?? 'SINGLE_PART');
+    const description = ItemRules.description(props.description);
+    if (!props.material && type === 'SINGLE_PART') {
+      throw new QuotingValidationError('material', MATERIAL_REQUIRED);
+    }
+    const material = props.material ? ItemRules.material('material', props.material) : null;
     const ownProcesses = QuoteItem.number(
       (props.ownProcesses ?? []).map((data, i) => ItemRules.ownProcess(`ownProcesses[${i}]`, data)),
       0,
@@ -148,259 +429,202 @@ export class QuoteItem {
       (props.spareParts ?? []).map((data, i) => ItemRules.sparePart(`spareParts[${i}]`, data)),
       0,
     );
-    QuoteItem.assertMaterialActive(catalog, material.materialId);
+    if (material) {
+      QuoteItem.assertMaterialActive(catalog, material.materialId);
+    }
     QuoteItem.assertSuppliers(catalog, {
-      material,
+      material: material ?? undefined,
       outsourcedProcesses: outsourcedProcesses.items,
       painting: painting ?? undefined,
       spareParts: spareParts.items,
     });
+    if (props.components?.length) {
+      QuoteItem.assertAdmitsComponents(type);
+    }
+    const components = (props.components ?? []).map((data, i) =>
+      QuoteItem.within(`components[${i}]`, () => QuoteItem.createComponent(data, catalog)),
+    );
 
-    return new QuoteItem(
-      null,
-      props.partId,
+    return new QuoteItem({
+      id: null,
+      partId: props.partId,
+      type,
       description,
       quantity,
       deliveryDays,
-      [...(props.documentIds ?? [])],
+      documentIds: [...(props.documentIds ?? [])],
       material,
-      ownProcesses.items,
-      outsourcedProcesses.items,
+      ownProcesses: ownProcesses.items,
+      outsourcedProcesses: outsourcedProcesses.items,
       painting,
-      spareParts.items,
-      null,
-      ownProcesses.last,
-      outsourcedProcesses.last,
-      spareParts.last,
-    );
+      spareParts: spareParts.items,
+      discount: null,
+      lastOwnProcessId: ownProcesses.last,
+      lastOutsourcedProcessId: outsourcedProcesses.last,
+      lastSparePartId: spareParts.last,
+      components,
+    });
   }
 
-  /** Rehidrata desde la base, sin revalidar lo que ya está guardado. */
-  static reconstruct(props: {
-    id: number;
-    partId: number;
-    description: string;
-    quantity: number;
-    deliveryDays: number;
-    documentIds: string[];
-    material: MaterialData;
-    ownProcesses: OwnProcess[];
-    outsourcedProcesses: OutsourcedProcess[];
-    painting: PaintingData | null;
-    spareParts: SparePart[];
-    discount: ItemDiscount | null;
-    lastOwnProcessId: number;
-    lastOutsourcedProcessId: number;
-    lastSparePartId: number;
-  }): QuoteItem {
-    return new QuoteItem(
-      props.id,
-      props.partId,
-      props.description,
-      props.quantity,
-      props.deliveryDays,
-      [...props.documentIds],
-      props.material,
-      props.ownProcesses,
-      props.outsourcedProcesses,
-      props.painting,
-      props.spareParts,
-      props.discount,
-      props.lastOwnProcessId,
-      props.lastOutsourcedProcessId,
-      props.lastSparePartId,
-    );
-  }
+  /** El ítem con los cambios aplicados, sin tocar este. */
+  private changed(changes: ItemChanges & { quantityPerAssembly?: number }, catalog: ItemCatalog): QuoteItem {
+    const current = this.state;
+    const isComponent = current.deliveryDays === null;
 
-  /**
-   * Modifica el ítem (CU-14.1, A17). Valida todo antes de asignar: si algo es inválido, el ítem queda como estaba.
-   * Se invoca desde `Quotation.modifyItem`, que revisa antes que sea un borrador.
-   */
-  modify(changes: ItemChanges, catalog: ItemCatalog): void {
     const description =
-      changes.description === undefined ? this._description : ItemRules.description(changes.description);
-    const quantity = changes.quantity === undefined ? this._quantity : ItemRules.quantity(changes.quantity);
+      changes.description === undefined ? current.description : ItemRules.description(changes.description);
+    let quantity = current.quantity;
+    if (isComponent && changes.quantityPerAssembly !== undefined) {
+      quantity = ItemRules.quantityPerAssembly(changes.quantityPerAssembly);
+    } else if (!isComponent && changes.quantity !== undefined) {
+      quantity = ItemRules.quantity(changes.quantity);
+    }
     const deliveryDays =
-      changes.deliveryDays === undefined ? this._deliveryDays : ItemRules.deliveryDays(changes.deliveryDays);
-    const material =
-      changes.material === undefined
-        ? this._material
-        : ItemRules.material('material', { ...this._material, ...changes.material });
-    const painting =
-      changes.painting === undefined
-        ? this._painting
-        : changes.painting === null
-          ? null
-          : ItemRules.painting('painting', changes.painting);
+      isComponent || changes.deliveryDays === undefined
+        ? current.deliveryDays
+        : ItemRules.deliveryDays(changes.deliveryDays);
+    const material = this.changedMaterial(changes.material);
+    let painting = current.painting;
+    if (changes.painting !== undefined) {
+      painting =
+        changes.painting === null ? null : ItemRules.painting('painting', { ...current.painting, ...changes.painting });
+    }
 
     const own = QuoteItem.reconcile(
       'ownProcesses',
       'un proceso propio',
-      this._ownProcesses,
-      this._lastOwnProcessId,
+      current.ownProcesses,
+      current.lastOwnProcessId,
       changes.ownProcesses,
       (path, data) => ItemRules.ownProcess(path, data),
     );
     const outsourced = QuoteItem.reconcile(
       'outsourcedProcesses',
       'un proceso tercerizado',
-      this._outsourcedProcesses,
-      this._lastOutsourcedProcessId,
+      current.outsourcedProcesses,
+      current.lastOutsourcedProcessId,
       changes.outsourcedProcesses,
       (path, data) => ItemRules.outsourcedProcess(path, data),
     );
     const spare = QuoteItem.reconcile(
       'spareParts',
       'un repuesto',
-      this._spareParts,
-      this._lastSparePartId,
+      current.spareParts,
+      current.lastSparePartId,
       changes.spareParts,
       (path, data) => ItemRules.sparePart(path, data),
     );
 
-    if (changes.material?.materialId !== undefined && changes.material.materialId !== this._material.materialId) {
+    const newMaterialId = changes.material?.materialId;
+    if (material && newMaterialId !== undefined && newMaterialId !== current.material?.materialId) {
       QuoteItem.assertMaterialActive(catalog, material.materialId);
     }
+    // Solo se revisan los proveedores que llegan: son los únicos que se resolvieron en el catálogo.
     QuoteItem.assertSuppliers(catalog, {
-      material: changes.material?.supplierId === undefined ? undefined : material,
+      material: changes.material?.supplierId === undefined ? undefined : (material ?? undefined),
       outsourcedProcesses: changes.outsourcedProcesses === undefined ? undefined : outsourced.items,
-      painting: changes.painting ? (painting ?? undefined) : undefined,
+      painting: changes.painting?.supplierId === undefined ? undefined : (painting ?? undefined),
       spareParts: changes.spareParts === undefined ? undefined : spare.items,
     });
+    const components = this.changedComponents(changes.components, catalog);
 
-    this._description = description;
-    this._quantity = quantity;
-    this._deliveryDays = deliveryDays;
-    this._material = material;
-    this._painting = painting;
-    this._ownProcesses = own.items;
-    this._lastOwnProcessId = own.last;
-    this._outsourcedProcesses = outsourced.items;
-    this._lastOutsourcedProcessId = outsourced.last;
-    this._spareParts = spare.items;
-    this._lastSparePartId = spare.last;
-    if (changes.documentIds !== undefined) {
-      this._documentIds = [...changes.documentIds];
+    return new QuoteItem({
+      ...current,
+      description,
+      quantity,
+      deliveryDays,
+      documentIds: [...(changes.documentIds ?? current.documentIds)],
+      material,
+      painting,
+      ownProcesses: own.items,
+      lastOwnProcessId: own.last,
+      outsourcedProcesses: outsourced.items,
+      lastOutsourcedProcessId: outsourced.last,
+      spareParts: spare.items,
+      lastSparePartId: spare.last,
+      components,
+    });
+  }
+
+  private changedMaterial(incoming: Partial<MaterialData> | null | undefined): MaterialData | null {
+    if (incoming === undefined) {
+      return this.state.material;
+    }
+    if (incoming === null) {
+      if (this.state.type === 'SINGLE_PART') {
+        throw new QuotingValidationError('material', MATERIAL_REQUIRED);
+      }
+      return null;
+    }
+    return ItemRules.material('material', { ...this.state.material, ...incoming });
+  }
+
+  /** Aplica la lista completa de componentes que tienen que quedar. Sin lista, no cambian. */
+  private changedComponents(incoming: ComponentChanges[] | undefined, catalog: ItemCatalog): QuoteItem[] {
+    if (incoming === undefined) {
+      return this.state.components;
+    }
+    QuoteItem.assertAdmitsComponents(this.state.type);
+    const listed = new Set<number>();
+    return incoming.map((data, i) =>
+      QuoteItem.within(`components[${i}]`, () => {
+        if (data.id === undefined) {
+          return QuoteItem.createComponent(data, catalog);
+        }
+        const current = this.state.components.find((component) => component.state.id === data.id);
+        if (!current) {
+          throw new QuotingValidationError('id', 'El conjunto no tiene un componente con ese identificador.');
+        }
+        if (listed.has(data.id)) {
+          throw new QuotingValidationError('id', 'Cada componente figura una sola vez.');
+        }
+        listed.add(data.id);
+        return current.changed(data, catalog);
+      }),
+    );
+  }
+
+  private assertHasComponents(): void {
+    if (this.tree().some((item) => item.state.type !== 'SINGLE_PART' && item.state.components.length === 0)) {
+      throw new AssemblyWithoutComponents();
     }
   }
 
-  /** Reemplaza el descuento propio; `null` lo quita. Se invoca desde `Quotation.applyCommercialConditions`. */
-  applyDiscount(discount: ItemDiscount | null): void {
-    this._discount = discount;
+  private assertHasCost(): void {
+    // Que el total dé cero no depende de la cantidad: alcanza con calcularlo para una unidad.
+    if (this.tree().some((item) => item.costs(1).totalCost === 0)) {
+      throw new ItemWithoutCost();
+    }
   }
 
-  /** Costo de cada componente, redondeado (D-71). Los de lote no dependen de la cantidad del ítem. */
-  componentCosts(): ComponentCosts {
-    return {
-      material: Money.of(this._material.unitPrice).times(this._material.quantity).toNumber(),
-      ownProcesses: this._ownProcesses.map((p) => Money.of(p.hourlyRate).times(p.hoursPerUnit).toNumber()),
-      painting: this._painting
-        ? {
-            supply: Money.of(this._painting.pricePerLiter).times(this._painting.liters).toNumber(),
-            laborPerUnit: Money.of(this._painting.hourlyRate).times(this._painting.hoursPerUnit).toNumber(),
-          }
-        : null,
-      spareParts: this._spareParts.map((p) => Money.of(p.unitPrice).times(p.quantityPerUnit).toNumber()),
-    };
+  private static assertAdmitsComponents(type: ItemType): void {
+    if (type === 'SINGLE_PART') {
+      throw new QuotingValidationError('components', 'Una pieza individual no tiene componentes');
+    }
   }
 
-  /** Costos y precios con el descuento general de la cotización y el propio del ítem. */
-  price(generalDiscountPercentage: number | null): ItemPricing {
-    const costs = this.componentCosts();
-    const sum = (amounts: number[]) => amounts.reduce((total, amount) => total.plus(Money.of(amount)), Money.zero());
-    const outsourcedCost = sum(this._outsourcedProcesses.map((p) => p.totalCost));
-
-    const batchCost = Money.of(costs.material)
-      .plus(outsourcedCost)
-      .plus(Money.of(costs.painting?.supply ?? 0));
-    const unitCost = sum(costs.ownProcesses)
-      .plus(Money.of(costs.painting?.laborPerUnit ?? 0))
-      .plus(sum(costs.spareParts));
-    const totalCost = batchCost.plus(unitCost.times(this._quantity));
-
-    const withGeneral = totalCost.withDiscount(generalDiscountPercentage);
-    const withItem = withGeneral.withDiscount(this._discount?.percentage ?? null);
-    const unitPrice = withItem.dividedBy(this._quantity);
-    const grossUnitPrice = totalCost.dividedBy(this._quantity);
-
-    return {
-      batchCost: batchCost.toNumber(),
-      unitCost: unitCost.toNumber(),
-      totalCost: totalCost.toNumber(),
-      generalDiscountAmount: totalCost.minus(withGeneral).toNumber(),
-      itemDiscountAmount: withGeneral.minus(withItem).toNumber(),
-      grossUnitPrice: grossUnitPrice.toNumber(),
-      grossTotalPrice: grossUnitPrice.times(this._quantity).toNumber(),
-      unitPrice: unitPrice.toNumber(),
-      totalPrice: unitPrice.times(this._quantity).toNumber(),
-    };
+  /** Informa dentro de `path` los errores de validación de lo que se ejecuta. */
+  private static within<T>(path: string, run: () => T): T {
+    try {
+      return run();
+    } catch (error) {
+      if (error instanceof QuotingValidationError) {
+        throw error.within(path);
+      }
+      throw error;
+    }
   }
 
-  /** Copia del ítem ya guardado, con el id que le dio la base. */
-  withId(id: number): QuoteItem {
-    return QuoteItem.reconstruct({
-      id,
-      partId: this._partId,
-      description: this._description,
-      quantity: this._quantity,
-      deliveryDays: this._deliveryDays,
-      documentIds: this._documentIds,
-      material: this._material,
-      ownProcesses: this._ownProcesses,
-      outsourcedProcesses: this._outsourcedProcesses,
-      painting: this._painting,
-      spareParts: this._spareParts,
-      discount: this._discount,
-      lastOwnProcessId: this._lastOwnProcessId,
-      lastOutsourcedProcessId: this._lastOutsourcedProcessId,
-      lastSparePartId: this._lastSparePartId,
-    });
+  private static childPath(path: string, index: number): string {
+    return path ? `${path}.components[${index}]` : `components[${index}]`;
   }
 
-  getId(): number | null {
-    return this._id;
+  private static flatten(data: ReferencedData): ReferencedData[] {
+    return [data, ...(data.components ?? []).flatMap((component) => QuoteItem.flatten(component))];
   }
-  getPartId(): number {
-    return this._partId;
-  }
-  getDescription(): string {
-    return this._description;
-  }
-  getQuantity(): number {
-    return this._quantity;
-  }
-  getDeliveryDays(): number {
-    return this._deliveryDays;
-  }
-  getDocumentIds(): string[] {
-    return [...this._documentIds];
-  }
-  getMaterial(): MaterialData {
-    return this._material;
-  }
-  getOwnProcesses(): OwnProcess[] {
-    return [...this._ownProcesses];
-  }
-  getOutsourcedProcesses(): OutsourcedProcess[] {
-    return [...this._outsourcedProcesses];
-  }
-  getPainting(): PaintingData | null {
-    return this._painting;
-  }
-  getSpareParts(): SparePart[] {
-    return [...this._spareParts];
-  }
-  getDiscount(): ItemDiscount | null {
-    return this._discount;
-  }
-  getLastOwnProcessId(): number {
-    return this._lastOwnProcessId;
-  }
-  getLastOutsourcedProcessId(): number {
-    return this._lastOutsourcedProcessId;
-  }
-  getLastSparePartId(): number {
-    return this._lastSparePartId;
+
+  private static sum(amounts: number[]): Money {
+    return amounts.reduce((total, amount) => total.plus(Money.of(amount)), Money.zero());
   }
 
   /** Numera desde `last + 1`: los números dentro del ítem no se reutilizan (D-95). */
@@ -409,7 +633,7 @@ export class QuoteItem {
     return { items: items.map((item) => ({ ...item, id: ++current })), last: current };
   }
 
-  /** Aplica la lista completa que tiene que quedar. Sin lista, el componente no cambia. */
+  /** Aplica la lista completa que tiene que quedar. Sin lista, las partidas no cambian. */
   private static reconcile<T extends { id?: number }>(
     path: string,
     noun: string,
@@ -435,17 +659,17 @@ export class QuoteItem {
     return { items, last: counter };
   }
 
-  /** Cada proveedor que usan los componentes, con el tipo que le corresponde y el campo donde se informa. */
-  private static supplierChecks(components: ComponentLists): { id: number; kind: SupplierKind; path: string }[] {
+  /** Cada proveedor que usan las partidas, con el tipo que le corresponde y el campo donde se informa. */
+  private static supplierChecks(lines: CostLines): { id: number; kind: SupplierKind; path: string }[] {
     const checks: { id: number | undefined; kind: SupplierKind; path: string }[] = [
-      { id: components.material?.supplierId, kind: 'MATERIAL', path: 'material.supplierId' },
-      ...(components.outsourcedProcesses ?? []).map((process, i) => ({
+      { id: lines.material?.supplierId, kind: 'MATERIAL', path: 'material.supplierId' },
+      ...(lines.outsourcedProcesses ?? []).map((process, i) => ({
         id: process.supplierId,
         kind: 'PROCESS' as const,
         path: `outsourcedProcesses[${i}].supplierId`,
       })),
-      { id: components.painting?.supplierId, kind: 'PAINT', path: 'painting.supplierId' },
-      ...(components.spareParts ?? []).map((part, i) => ({
+      { id: lines.painting?.supplierId, kind: 'PAINT', path: 'painting.supplierId' },
+      ...(lines.spareParts ?? []).map((part, i) => ({
         id: part.supplierId,
         kind: 'REPLACEMENT' as const,
         path: `spareParts[${i}].supplierId`,
@@ -465,9 +689,9 @@ export class QuoteItem {
     }
   }
 
-  /** Cada proveedor tiene que estar activo y ser del tipo del componente (RN19, RN20, RN22). */
-  private static assertSuppliers(catalog: ItemCatalog, components: ComponentLists): void {
-    for (const { id, kind, path } of QuoteItem.supplierChecks(components)) {
+  /** Cada proveedor tiene que estar activo y ser del tipo de la partida (RN19, RN20, RN22). */
+  private static assertSuppliers(catalog: ItemCatalog, lines: CostLines): void {
+    for (const { id, kind, path } of QuoteItem.supplierChecks(lines)) {
       const supplier = catalog.suppliers.find((candidate) => candidate.id === id);
       if (!supplier) {
         throw new SupplierNotFound(id);

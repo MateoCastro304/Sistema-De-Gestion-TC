@@ -58,6 +58,42 @@ describe('RemoveQuoteItem', () => {
     expect(world.parts.deleted).toEqual([]);
   });
 
+  it('elimina las piezas que solo figuraban en el conjunto y sus componentes', async () => {
+    const [root, box, lid, shared] = [1, 2, 3, 4].map(() => world.parts.add(FACTORY_ID).id);
+    const component = (partId: number) => ({
+      partId,
+      description: 'x',
+      quantityPerAssembly: 1,
+      material: world.itemProps(partId).material,
+    });
+    let id = 61;
+    const assembly = QuoteItem.create(
+      world.itemProps(root, {
+        type: 'ASSEMBLY',
+        components: [{ ...component(box), type: 'ASSEMBLY', components: [component(lid)] }, component(shared)],
+      }),
+      world.itemCatalog(),
+    ).withIds(() => id++);
+    const other = QuoteItem.create(world.itemProps(shared), world.itemCatalog()).withId(90);
+    world.quotations.seed(
+      Quotation.reconstruct({
+        id: QUOTATION_ID,
+        quoteRequestId: REQUEST_ID,
+        factoryId: FACTORY_ID,
+        status: 'DRAFT',
+        currency: 'ARS',
+        generalDiscountPercentage: null,
+        downPaymentPercentage: null,
+        items: [assembly, other],
+        details: aDraftDetails(),
+      }),
+    );
+
+    await useCase.execute({ quotationId: QUOTATION_ID, itemId: 61 });
+
+    expect(world.parts.deleted).toEqual([root, box, lid]);
+  });
+
   it('rechaza una cotización inexistente', async () => {
     await expect(useCase.execute({ quotationId: 9, itemId: 1 })).rejects.toThrow(QuotationNotFound);
   });

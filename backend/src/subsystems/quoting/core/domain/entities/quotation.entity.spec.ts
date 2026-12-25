@@ -143,6 +143,42 @@ describe('Quotation', () => {
     });
   });
 
+  describe('con un conjunto', () => {
+    /** Conjunto 61 de una unidad con armado propio por 1.000 y un componente 62 de 100.000. */
+    const anAssembly = () => {
+      const item = aQuotation().registerItem(
+        {
+          ...aNewItem(),
+          type: 'ASSEMBLY',
+          material: null,
+          ownProcesses: [{ processTypeId: 2, description: 'Armado', hoursPerUnit: 1, hourlyRate: 1000 }],
+          components: [{ partId: 2, description: 'Eje', quantityPerAssembly: 1, material: aNewItem().material }],
+        },
+        catalog,
+      );
+      let id = 61;
+      return item.withIds(() => id++);
+    };
+
+    it('aplica el descuento general sobre el total del conjunto, con sus componentes', () => {
+      const quotation = aQuotation({ general: 10, items: [anAssembly()] });
+
+      expect(quotation.totals()).toMatchObject({ subtotal: 101000, finalPrice: 90900 });
+    });
+
+    it('no admite un descuento sobre un componente', () => {
+      const quotation = aQuotation({ items: [anAssembly()] });
+      const conditions = CommercialConditions.create({
+        paymentTerms: 'Contado',
+        itemDiscounts: [{ itemId: 62, percentage: 10, reason: 'Volumen' }],
+      });
+
+      expect(() => quotation.applyCommercialConditions(conditions)).toThrow(
+        expect.objectContaining({ field: 'itemDiscounts[0].itemId', message: 'El ítem no es de esta cotización.' }),
+      );
+    });
+  });
+
   describe('modifyItem() y removeItem()', () => {
     it('renumera los ítems restantes al eliminar uno', () => {
       const quotation = aQuotation({ items: [anItem(1), anItem(2), anItem(3)] });

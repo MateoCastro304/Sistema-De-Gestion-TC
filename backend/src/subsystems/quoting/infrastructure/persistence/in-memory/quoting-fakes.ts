@@ -34,6 +34,8 @@ import { StaffDirectory, StaffRef } from '../../../core/domain/ports/staff-direc
 export class FakePartDirectory extends PartDirectory {
   readonly parts = new Map<number, PartRef & { factoryId: number }>();
   readonly deleted: number[] = [];
+  /** Lo que se rechaza al registrar, por número de plano o por id de pieza existente. */
+  readonly rejections = new Map<string, Error>();
   private nextId = 1;
 
   add(factoryId: number, overrides: Partial<PartRef> = {}): PartRef {
@@ -52,6 +54,10 @@ export class FakePartDirectory extends PartDirectory {
   }
 
   async register(input: { factoryId: number; userId: number; part: PartSelection }): Promise<PartRef> {
+    const rejected = this.rejections.get(
+      input.part.mode === 'EXISTING' ? String(input.part.partId) : (input.part.drawingNumber ?? ''),
+    );
+    if (rejected) throw rejected;
     if (input.part.mode === 'EXISTING') {
       const part = this.parts.get(input.part.partId);
       if (!part) throw new Error(`Pieza ${input.part.partId} inexistente en el fake`);
@@ -126,7 +132,9 @@ export class FakeCatalogDirectory extends CatalogDirectory {
 
 /** Archivos en memoria. Registra qué se asoció a qué pieza. */
 export class FakeItemDocuments extends ItemDocuments {
-  readonly attached: { documentIds: string[]; quoteRequestId: number; partId: number }[] = [];
+  readonly attached: { documentIds: string[]; quoteRequestId: number; partId: number; treePartIds: number[] }[] = [];
+  /** Lo que rechaza `attach` para un archivo en particular. */
+  readonly rejections = new Map<string, Error>();
   /** Ids que no existen. */
   readonly missing = new Set<string>();
   /** Error con el que falla `attach` (por ejemplo, un archivo que ya es de otra pieza). */
@@ -139,9 +147,15 @@ export class FakeItemDocuments extends ItemDocuments {
     }
   }
 
-  async attach(input: { documentIds: string[]; quoteRequestId: number; partId: number }): Promise<void> {
-    if (this.attachError) {
-      throw this.attachError;
+  async attach(input: {
+    documentIds: string[];
+    quoteRequestId: number;
+    partId: number;
+    treePartIds: number[];
+  }): Promise<void> {
+    const rejected = input.documentIds.map((id) => this.rejections.get(id)).find((error) => error !== undefined);
+    if (this.attachError ?? rejected) {
+      throw this.attachError ?? rejected;
     }
     this.attached.push(input);
   }

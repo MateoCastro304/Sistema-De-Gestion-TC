@@ -147,8 +147,9 @@ export class QuotationPrismaMapper {
 
   /** Columnas de los componentes del ítem, con el costo de cada uno. */
   static componentColumns(item: QuoteItem, itemId: number) {
-    const costs = item.componentCosts();
-    const material = item.getMaterial();
+    const costs = item.lineCosts();
+    // Los ítems sin material (conjuntos y reparaciones) se guardan cuando la persistencia maneje el árbol.
+    const material = item.getMaterial()!;
     const painting = item.getPainting();
     return {
       material: {

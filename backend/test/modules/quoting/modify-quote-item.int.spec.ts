@@ -88,7 +88,13 @@ describe('PATCH /quotations/:quotationId/items/:itemId', () => {
       const quotation = expectData(res, 200);
       const item = quotation.items.find((i: { id: number }) => i.id === itemId);
       expect(item.quantity).toBe(10);
-      expect(item.costs).toEqual({ batchCost: 10000, unitCost: 1000, totalCost: 20000 });
+      expect(item.costs).toEqual({
+        batchCost: 10000,
+        unitCost: 1000,
+        ownCost: 20000,
+        componentsCost: 0,
+        totalCost: 20000,
+      });
       const stored = await getPrisma().quoteItem.findUniqueOrThrow({ where: { id: itemId } });
       expect(stored.quantity).toBe(10);
       expect(Number(stored.batchCost)).toBe(10000);

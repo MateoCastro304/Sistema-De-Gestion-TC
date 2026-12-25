@@ -5,6 +5,7 @@ import { QuoteRequestNotFound } from '../../../domain/errors/quote-request-not-f
 import { PartDirectory } from '../../../domain/ports/part-directory.port';
 import { QuotationRepository } from '../../../domain/ports/quotation.repository';
 import { QuoteRequestRepository } from '../../../domain/ports/quote-request.repository';
+import { ItemPartsAndFiles } from '../../item-parts-and-files';
 
 /** Caso de uso: eliminar el borrador de una cotización (CU-14, A10). */
 @Injectable()
@@ -36,11 +37,11 @@ export class DeleteQuotation {
         throw new QuoteRequestNotFound(quotation.getQuoteRequestId());
       }
       await this.quotations.delete(quotation.getId());
-      for (const partId of new Set(quotation.getItems().map((item) => item.getPartId()))) {
-        if ((await this.quotations.countItemsUsingPart(partId)) === 0) {
-          await this.parts.delete(partId);
-        }
-      }
+      await ItemPartsAndFiles.deleteUnused(
+        this.parts,
+        this.quotations,
+        quotation.getItems().flatMap((item) => item.partIds()),
+      );
       request.releaseQuotation(await this.quotations.countByRequest(request.getId()));
       await this.requests.save(request);
     });

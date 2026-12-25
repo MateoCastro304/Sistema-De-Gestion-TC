@@ -61,7 +61,7 @@ export class QuotationResponse {
     }
     return {
       ...base,
-      material: {
+      material: item.material && {
         materialId: item.material.data.materialId,
         name: item.material.ref.name,
         quality: item.material.ref.quality,

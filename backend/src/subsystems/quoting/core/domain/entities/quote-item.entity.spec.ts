@@ -1,5 +1,5 @@
 import { ItemCatalog } from '../ports/catalog-directory.port';
-import { QuoteItem, NewItemProps } from './quote-item.entity';
+import { QuoteItem, NewItemProps, NewComponentProps } from './quote-item.entity';
 import { QuotingValidationError } from '../errors/quoting-validation.error';
 
 describe('QuoteItem', () => {
@@ -51,7 +51,7 @@ describe('QuoteItem', () => {
     );
 
   describe('create()', () => {
-    it('registra un ítem solo con material, sin componentes opcionales', () => {
+    it('registra un ítem solo con material, sin partidas opcionales', () => {
       const item = QuoteItem.create(aProps(), catalog);
 
       expect(item.getId()).toBeNull();
@@ -63,7 +63,7 @@ describe('QuoteItem', () => {
       expect(item.price(null)).toMatchObject({ batchCost: 34800, unitCost: 0, totalCost: 34800 });
     });
 
-    it('numera los componentes desde 1 dentro del ítem', () => {
+    it('numera las partidas desde 1 dentro del ítem', () => {
       const item = QuoteItem.create(
         aProps({
           ownProcesses: [
@@ -103,7 +103,7 @@ describe('QuoteItem', () => {
       );
     });
 
-    it('indica la ruta del componente con el dato faltante', () => {
+    it('indica la ruta de la partida con el dato faltante', () => {
       expect(() =>
         QuoteItem.create(aProps({ ownProcesses: [{ processTypeId: 2, description: 'x', hoursPerUnit: 1 }] }), catalog),
       ).toThrow(expect.objectContaining({ field: 'ownProcesses[0].hourlyRate' }));
@@ -202,7 +202,7 @@ describe('QuoteItem', () => {
       expect(item.price(null)).toMatchObject({ batchCost: 15000, unitCost: 10000, totalCost: 115000 });
     });
 
-    it('modifica, elimina y agrega componentes sin reutilizar números', () => {
+    it('modifica, elimina y agrega partidas sin reutilizar números', () => {
       const item = QuoteItem.create(
         aProps({
           ownProcesses: [
@@ -230,7 +230,7 @@ describe('QuoteItem', () => {
       expect(item.getLastOwnProcessId()).toBe(3);
     });
 
-    it('no cambia los componentes cuando la lista no llega', () => {
+    it('no cambia las partidas cuando la lista no llega', () => {
       const item = aTurnedItem();
 
       item.modify({ description: 'Otra descripción' }, catalog);
@@ -303,24 +303,35 @@ describe('QuoteItem', () => {
       expect(item.getPainting()?.paintType).toBe('Poliuretano');
     });
 
-    it.each([
-      ['sin pintura previa', false],
-      ['con pintura previa', true],
-    ])('rechaza una pintura incompleta %s y deja el ítem como estaba', (_label, hasPainting) => {
-      const previous = {
-        paintType: 'Epoxi',
-        supplierId: 6,
-        liters: 2,
-        pricePerLiter: 8000,
-        hoursPerUnit: 0.5,
-        hourlyRate: 1000,
-      };
-      const item = QuoteItem.create(aProps({ painting: hasPainting ? previous : null }), catalog);
+    const paint = {
+      paintType: 'Epoxi',
+      supplierId: 6,
+      liters: 2,
+      pricePerLiter: 8000,
+      hoursPerUnit: 0.5,
+      hourlyRate: 1000,
+    };
+
+    it('cambia solo los campos de la pintura que llegan', () => {
+      const item = QuoteItem.create(aProps({ painting: paint }), catalog);
+
+      item.modify({ painting: { paintType: 'Poliuretano' } }, catalog);
+
+      expect(item.getPainting()).toEqual({ ...paint, paintType: 'Poliuretano' });
+    });
+
+    it('rechaza una pintura incompleta si no había pintura, con todos los campos que faltan', () => {
+      const item = QuoteItem.create(aProps(), catalog);
 
       expect(() => item.modify({ quantity: 9, painting: { paintType: 'Poliuretano' } }, catalog)).toThrow(
-        expect.objectContaining({ field: 'painting.supplierId' }),
+        expect.objectContaining({
+          field: 'painting.supplierId',
+          details: ['supplierId', 'liters', 'pricePerLiter', 'hoursPerUnit', 'hourlyRate'].map((name) =>
+            expect.objectContaining({ field: `painting.${name}` }),
+          ),
+        }),
       );
-      expect(item.getPainting()).toEqual(hasPainting ? previous : null);
+      expect(item.getPainting()).toBeNull();
       expect(item.getQuantity()).toBe(5);
     });
 
@@ -338,6 +349,331 @@ describe('QuoteItem', () => {
       expect(() => item.modify({ description: 'Nueva', quantity: 0 }, catalog)).toThrow(QuotingValidationError);
       expect(item.getDescription()).toBe('Eje de transmisión');
       expect(item.getQuantity()).toBe(5);
+    });
+  });
+
+  describe('conjuntos y reparaciones', () => {
+    const shaftMaterial = { ...material, quantity: 12, unitPrice: 1000 };
+    const housingMaterial = { ...material, quantity: 30, unitPrice: 300 };
+    const lathe = { processTypeId: 2, description: 'Torneado', hoursPerUnit: 0.5, hourlyRate: 2000 };
+    const milling = { processTypeId: 3, description: 'Fresado', hoursPerUnit: 1, hourlyRate: 2000 };
+    const assembling = { processTypeId: 4, description: 'Armado', hoursPerUnit: 1, hourlyRate: 2000 };
+
+    const aComponent = (overrides: Partial<NewComponentProps> = {}): NewComponentProps => ({
+      partId: 2,
+      description: 'Eje',
+      quantityPerAssembly: 2,
+      material: shaftMaterial,
+      ...overrides,
+    });
+    const aSubassembly = (components: NewComponentProps[]): NewComponentProps =>
+      aComponent({ type: 'ASSEMBLY', description: 'Caja', quantityPerAssembly: 1, material: null, components });
+
+    /** El reductor del escenario 5: 3 unidades, armado propio, Eje y Carcasa. */
+    const aReducerProps = (overrides: Partial<NewItemProps> = {}): NewItemProps =>
+      aProps({
+        type: 'ASSEMBLY',
+        quantity: 3,
+        deliveryDays: 20,
+        material: null,
+        ownProcesses: [assembling],
+        components: [
+          aComponent({ ownProcesses: [lathe] }),
+          aComponent({
+            partId: 3,
+            description: 'Carcasa',
+            quantityPerAssembly: 1,
+            material: housingMaterial,
+            ownProcesses: [milling],
+          }),
+        ],
+        ...overrides,
+      });
+
+    /** El reductor ya guardado: conjunto 61, Eje 62 y Carcasa 63. */
+    const aSavedReducer = (overrides: Partial<NewItemProps> = {}) => {
+      let id = 61;
+      return QuoteItem.create(aReducerProps(overrides), catalog).withIds(() => id++);
+    };
+
+    it('calcula el costo de cada componente con su cantidad efectiva y lo suma al conjunto', () => {
+      const item = QuoteItem.create(aReducerProps(), catalog);
+      const [shaft, housing] = item.getComponents();
+
+      expect(shaft.effectiveQuantity(3)).toBe(6);
+      expect(shaft.costs(6)).toMatchObject({ batchCost: 12000, unitCost: 1000, ownCost: 18000, totalCost: 18000 });
+      expect(housing.costs(3)).toMatchObject({ batchCost: 9000, unitCost: 2000, ownCost: 15000, totalCost: 15000 });
+      expect(item.price(null)).toMatchObject({
+        batchCost: 0,
+        unitCost: 2000,
+        ownCost: 6000,
+        componentsCost: 33000,
+        totalCost: 39000,
+        unitPrice: 13000,
+        totalPrice: 39000,
+      });
+    });
+
+    it('multiplica la cantidad efectiva en cada nivel', () => {
+      const item = QuoteItem.create(
+        aReducerProps({
+          ownProcesses: [],
+          components: [aSubassembly([aComponent({ quantityPerAssembly: 4, ownProcesses: [lathe] })])],
+        }),
+        catalog,
+      );
+      const [box] = item.getComponents();
+      const [lid] = box.getComponents();
+
+      expect(box.effectiveQuantity(3)).toBe(3);
+      expect(lid.effectiveQuantity(3)).toBe(12);
+      expect(item.price(null).totalCost).toBe(24000);
+    });
+
+    it('suma los costos de cuatro niveles', () => {
+      const leaf = aComponent({ quantityPerAssembly: 1 });
+      const item = QuoteItem.create(
+        aReducerProps({ ownProcesses: [], components: [aSubassembly([aSubassembly([aSubassembly([leaf])])])] }),
+        catalog,
+      );
+
+      expect(item.tree()).toHaveLength(5);
+      expect(item.price(null).totalCost).toBe(12000);
+    });
+
+    it('acepta una reparación sin material', () => {
+      const item = QuoteItem.create(aReducerProps({ type: 'REPAIR' }), catalog);
+
+      expect(item.getMaterial()).toBeNull();
+      expect(item.getType()).toBe('REPAIR');
+    });
+
+    it('admite partidas propias en el conjunto, numeradas desde 1', () => {
+      const item = QuoteItem.create(
+        aReducerProps({
+          material,
+          spareParts: [{ description: 'Bulón', supplierId: 8, quantityPerUnit: 4, unitPrice: 10 }],
+        }),
+        catalog,
+      );
+
+      expect(item.getOwnProcesses().map((process) => process.id)).toEqual([1]);
+      expect(item.getSpareParts().map((part) => part.id)).toEqual([1]);
+      expect(
+        item
+          .getComponents()[0]
+          .getOwnProcesses()
+          .map((process) => process.id),
+      ).toEqual([1]);
+    });
+
+    it('acepta un conjunto sin partidas propias: los componentes cuentan como costo', () => {
+      const item = QuoteItem.create(aReducerProps({ ownProcesses: [] }), catalog);
+
+      expect(item.price(null)).toMatchObject({ ownCost: 0, totalCost: 33000 });
+    });
+
+    it.each([
+      ['un conjunto sin componentes', { components: [] }],
+      ['un conjunto sin el campo components', { components: undefined }],
+      ['una reparación sin componentes', { type: 'REPAIR' as const, components: [] }],
+      ['un subconjunto vacío', { components: [aSubassembly([])] }],
+    ])('rechaza %s', (_label, overrides) => {
+      expect(() => QuoteItem.create(aReducerProps(overrides), catalog)).toThrow(
+        expect.objectContaining({ code: 'ASSEMBLY_WITHOUT_COMPONENTS' }),
+      );
+    });
+
+    it('rechaza components en una pieza individual', () => {
+      expect(() => QuoteItem.create(aProps({ components: [aComponent()] }), catalog)).toThrow(
+        expect.objectContaining({ field: 'components' }),
+      );
+    });
+
+    it('rechaza un componente sin costo, aunque el conjunto tenga', () => {
+      const free = aComponent({ material: { ...material, quantity: 0.01, unitPrice: 0.01 } });
+
+      expect(() => QuoteItem.create(aReducerProps({ components: [free] }), catalog)).toThrow(
+        expect.objectContaining({ code: 'ITEM_WITHOUT_COST' }),
+      );
+    });
+
+    it('rechaza una pieza individual sin costo', () => {
+      expect(() =>
+        QuoteItem.create(aProps({ material: { ...material, quantity: 0.01, unitPrice: 0.01 } }), catalog),
+      ).toThrow(expect.objectContaining({ code: 'ITEM_WITHOUT_COST' }));
+    });
+
+    it('informa primero que falta un componente y después que falta un costo', () => {
+      const free = aComponent({ material: { ...material, quantity: 0.01, unitPrice: 0.01 } });
+
+      expect(() => QuoteItem.create(aReducerProps({ components: [free, aSubassembly([])] }), catalog)).toThrow(
+        expect.objectContaining({ code: 'ASSEMBLY_WITHOUT_COMPONENTS' }),
+      );
+    });
+
+    it('indica la ruta completa del dato inválido de un subcomponente', () => {
+      const invalid = aComponent({ material: { ...material, unitPrice: 0 } });
+
+      expect(() =>
+        QuoteItem.create(aReducerProps({ components: [aComponent(), aSubassembly([invalid])] }), catalog),
+      ).toThrow(expect.objectContaining({ field: 'components[1].components[0].material.unitPrice' }));
+    });
+
+    it('indica la ruta del proveedor de otro tipo de un componente', () => {
+      const invalid = aComponent({
+        spareParts: [{ description: 'Buje', supplierId: 10, quantityPerUnit: 1, unitPrice: 1 }],
+      });
+
+      expect(() => QuoteItem.create(aReducerProps({ components: [invalid] }), catalog)).toThrow(
+        expect.objectContaining({ field: 'components[0].spareParts[0].supplierId' }),
+      );
+    });
+
+    it('junta los registros del catálogo que usa todo el árbol', () => {
+      const references = QuoteItem.referencesOf(aReducerProps());
+
+      expect(references).toEqual({ materialIds: [2], processTypeIds: [4, 2, 3], supplierIds: [9] });
+    });
+
+    it('al cambiar la cantidad recalcula todo el árbol sin tocar los costos de lote', () => {
+      const item = aSavedReducer();
+
+      item.modify({ quantity: 5 }, catalog);
+      const [shaft, housing] = item.getComponents();
+
+      expect(shaft.costs(shaft.effectiveQuantity(5))).toMatchObject({ batchCost: 12000, totalCost: 22000 });
+      expect(housing.costs(housing.effectiveQuantity(5))).toMatchObject({ batchCost: 9000, totalCost: 19000 });
+      expect(item.price(null)).toMatchObject({ ownCost: 10000, totalCost: 51000 });
+    });
+
+    it('al cambiar la cantidad por conjunto recalcula ese componente y deja el resto como estaba', () => {
+      const item = aSavedReducer();
+      const [shaftBefore, housingBefore] = item.getComponents();
+
+      item.modify({ components: [{ id: 62, quantityPerAssembly: 3 }, { id: 63 }] }, catalog);
+      const [shaft, housing] = item.getComponents();
+
+      expect(shaft.effectiveQuantity(3)).toBe(9);
+      expect(shaft.costs(9)).toMatchObject({ batchCost: 12000, totalCost: 21000 });
+      expect(shaft.getOwnProcesses()).toEqual(shaftBefore.getOwnProcesses());
+      expect(housing.getQuantity()).toBe(housingBefore.getQuantity());
+      expect(item.price(null).totalCost).toBe(42000);
+    });
+
+    it('elimina el componente que no figura en la lista, con sus subcomponentes', () => {
+      const item = aSavedReducer({ components: [aComponent(), aSubassembly([aComponent()])] });
+
+      item.modify({ components: [{ id: 62 }] }, catalog);
+
+      expect(item.tree().map((node) => node.getId())).toEqual([61, 62]);
+    });
+
+    it('agrega un componente sin id, con la forma del alta', () => {
+      const item = aSavedReducer();
+
+      item.modify({ components: [{ id: 62 }, { id: 63 }, aComponent({ partId: 4, quantityPerAssembly: 4 })] }, catalog);
+      const added = item.getComponents()[2];
+
+      expect(added.getId()).toBeNull();
+      expect(added.effectiveQuantity(3)).toBe(12);
+    });
+
+    it('en un componente existente, las partidas que llegan son la lista completa', () => {
+      const item = aSavedReducer();
+
+      item.modify({ components: [{ id: 62, ownProcesses: [milling] }, { id: 63 }] }, catalog);
+      const [shaft] = item.getComponents();
+
+      expect(shaft.getOwnProcesses()).toEqual([expect.objectContaining({ id: 2, processTypeId: 3 })]);
+      expect(shaft.getMaterial()).toMatchObject({ quantity: 12 });
+    });
+
+    it.each([
+      ['un id que no es de un componente', { components: [{ id: 999 }] }, 'components[0].id'],
+      ['un id de otro nivel', { components: [{ id: 62 }, { id: 63 }] }, 'components[1].id'],
+      ['un id repetido', { components: [{ id: 62 }, { id: 62 }] }, 'components[1].id'],
+    ])('rechaza %s', (_label, changes, field) => {
+      // 61 conjunto, 62 caja, 63 su subcomponente.
+      const item = aSavedReducer({ components: [aSubassembly([aComponent()])] });
+
+      expect(() => item.modify(changes, catalog)).toThrow(expect.objectContaining({ field }));
+    });
+
+    it('rechaza components al modificar una pieza individual', () => {
+      const item = QuoteItem.create(aProps(), catalog).withId(1);
+
+      expect(() => item.modify({ components: [] }, catalog)).toThrow(expect.objectContaining({ field: 'components' }));
+    });
+
+    it.each([
+      ['vaciar la lista de componentes', { components: [] }],
+      ['dejar un subconjunto sin componentes', { components: [{ id: 62, components: [] }] }],
+    ])('rechaza %s', (_label, changes) => {
+      const item = aSavedReducer({ components: [aSubassembly([aComponent()])] });
+
+      expect(() => item.modify(changes, catalog)).toThrow(
+        expect.objectContaining({ code: 'ASSEMBLY_WITHOUT_COMPONENTS' }),
+      );
+      expect(item.tree()).toHaveLength(3);
+    });
+
+    it('al modificar no deja un componente sin costo', () => {
+      const item = aSavedReducer();
+
+      expect(() =>
+        item.modify(
+          { components: [{ id: 62, material: { quantity: 0.01, unitPrice: 0.01 }, ownProcesses: [] }, { id: 63 }] },
+          catalog,
+        ),
+      ).toThrow(expect.objectContaining({ code: 'ITEM_WITHOUT_COST' }));
+    });
+
+    it('no aplica nada si un componente es inválido', () => {
+      const item = aSavedReducer();
+
+      expect(() =>
+        item.modify(
+          {
+            quantity: 9,
+            components: [
+              { id: 62, quantityPerAssembly: 5 },
+              { id: 63, quantityPerAssembly: 0 },
+            ],
+          },
+          catalog,
+        ),
+      ).toThrow(expect.objectContaining({ field: 'components[1].quantityPerAssembly' }));
+      expect(item.getQuantity()).toBe(3);
+      expect(item.getComponents()[0].getQuantity()).toBe(2);
+    });
+
+    it('quita el material de un conjunto y de un componente conjunto con null', () => {
+      const item = aSavedReducer({
+        material,
+        components: [{ ...aSubassembly([aComponent()]), material }],
+      });
+
+      item.modify({ material: null, components: [{ id: 62, material: null }] }, catalog);
+
+      expect(item.getMaterial()).toBeNull();
+      expect(item.getComponents()[0].getMaterial()).toBeNull();
+    });
+
+    it('no quita el material de un componente que es una pieza individual', () => {
+      const item = aSavedReducer();
+
+      expect(() => item.modify({ components: [{ id: 62, material: null }, { id: 63 }] }, catalog)).toThrow(
+        expect.objectContaining({ field: 'components[0].material' }),
+      );
+    });
+
+    it('pide la pintura completa en un componente que no tenía', () => {
+      const item = aSavedReducer();
+
+      expect(() => item.modify({ components: [{ id: 62, painting: { liters: 1 } }, { id: 63 }] }, catalog)).toThrow(
+        expect.objectContaining({ field: 'components[0].painting.paintType' }),
+      );
     });
   });
 
@@ -442,7 +778,7 @@ describe('QuoteItem', () => {
       );
     });
 
-    it('informa los registros del catálogo que usan los componentes', () => {
+    it('informa los registros del catálogo que usan las partidas', () => {
       expect(
         QuoteItem.referencesOf({
           material,

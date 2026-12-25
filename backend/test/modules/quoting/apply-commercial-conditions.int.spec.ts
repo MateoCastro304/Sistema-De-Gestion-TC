@@ -32,6 +32,7 @@ const QUOTATION_KEYS = [
 ];
 
 const EC_ITEM_KEYS = [
+  'components',
   'costs',
   'deliveryDays',
   'description',

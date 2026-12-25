@@ -71,6 +71,24 @@ describe('DeleteQuotation', () => {
     expect(world.parts.deleted).toEqual([ownPart.id]);
   });
 
+  it('elimina también las piezas de los componentes', async () => {
+    world.request({ status: 'IN_QUOTATION', lastSequence: 1 });
+    const [root, shaft] = [world.parts.add(FACTORY_ID).id, world.parts.add(FACTORY_ID).id];
+    world.quotation().registerItem(
+      world.itemProps(root, {
+        type: 'ASSEMBLY',
+        components: [
+          { partId: shaft, description: 'Eje', quantityPerAssembly: 1, material: world.itemProps(shaft).material },
+        ],
+      }),
+      world.itemCatalog(),
+    );
+
+    await useCase.execute({ quotationId: QUOTATION_ID });
+
+    expect(world.parts.deleted).toEqual([root, shaft]);
+  });
+
   it('lee la solicitud con bloqueo, dentro de la transacción, antes de contar sus cotizaciones', async () => {
     world.request({ status: 'IN_QUOTATION', lastSequence: 1 });
     world.quotation();

@@ -43,8 +43,12 @@ export class QuotationItemsController {
     @Param('quotationId', QUOTATION_ID()) quotationId: number,
     @Param('itemId', ITEM_ID()) itemId: number,
     @Body() body: ModifyQuoteItemRequestDto,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
-    await this.modifyQuoteItem.execute(QuoteItemRequestMapper.toModifyInput(body, quotationId, itemId));
+    await this.modifyQuoteItem.execute({
+      ...QuoteItemRequestMapper.toModifyInput(body, quotationId, itemId),
+      userId: user.userId,
+    });
     return QuotationResponse.from(await this.getQuotationDetail.execute(quotationId), true);
   }
 

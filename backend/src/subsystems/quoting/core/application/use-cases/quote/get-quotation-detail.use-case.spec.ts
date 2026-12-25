@@ -102,6 +102,62 @@ describe('GetQuotationDetail', () => {
     ]);
   });
 
+  it('arma el árbol con la cantidad efectiva y los costos de cada componente', async () => {
+    const [root, box, lid] = [1, 2, 3].map(() => world.parts.add(FACTORY_ID).id);
+    const material = {
+      materialId: 2,
+      presentation: 'Barra',
+      unit: 'KG' as const,
+      supplierId: 9,
+      quantity: 1,
+      unitPrice: 10,
+    };
+    const quotation = world.quotation();
+    quotation.registerItem(
+      world.itemProps(root, {
+        type: 'ASSEMBLY',
+        quantity: 3,
+        material: null,
+        components: [
+          {
+            partId: box,
+            type: 'ASSEMBLY',
+            description: 'Caja',
+            quantityPerAssembly: 2,
+            components: [{ partId: lid, description: 'Tapa', quantityPerAssembly: 4, material }],
+          },
+        ],
+      }),
+      world.itemCatalog(),
+    );
+    let id = 61;
+    world.quotations.seed(
+      Quotation.reconstruct({
+        id: QUOTATION_ID,
+        quoteRequestId: REQUEST_ID,
+        factoryId: FACTORY_ID,
+        status: 'DRAFT',
+        currency: 'ARS',
+        generalDiscountPercentage: null,
+        downPaymentPercentage: null,
+        items: quotation.getItems().map((item) => item.withIds(() => id++)),
+        details: aDraftDetails(),
+      }),
+    );
+
+    const [item] = (await useCase.execute(QUOTATION_ID)).items;
+
+    const [boxDetail] = item.components;
+    expect(item.material).toBeNull();
+    expect(boxDetail).toMatchObject({ position: 1, quantityPerAssembly: 2, effectiveQuantity: 6 });
+    expect(boxDetail.components[0]).toMatchObject({
+      part: { id: lid, otherItemCount: 0 },
+      effectiveQuantity: 24,
+      material: { ref: { name: 'Acero' } },
+      costs: { totalCost: 10 },
+    });
+  });
+
   it('completa el encabezado con el encargado, la fábrica y los usuarios de los otros subsistemas', async () => {
     world.quotation();
 

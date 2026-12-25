@@ -1,7 +1,9 @@
 import { ValidationExceptionFactory } from '../../../../../shared/http/validation-exception.factory';
-import { ModifyQuoteItemInput } from '../../../core/application/use-cases/quote-item/modify-quote-item.use-case';
+import {
+  ItemChangesInput,
+  ModifyQuoteItemInput,
+} from '../../../core/application/use-cases/quote-item/modify-quote-item.use-case';
 import { RegisterQuoteItemInput } from '../../../core/application/use-cases/quote-item/register-quote-item.use-case';
-import { ItemChanges } from '../../../core/domain/entities/quote-item.entity';
 import { PartSelection } from '../../../core/domain/ports/part-directory.port';
 import { ModifyQuoteItemRequestDto } from '../dto/modify-quote-item.request.dto';
 import { QuoteItemPartDto } from '../dto/quote-item-part.dto';
@@ -30,13 +32,17 @@ export class QuoteItemRequestMapper {
     };
   }
 
-  static toModifyInput(dto: ModifyQuoteItemRequestDto, quotationId: number, itemId: number): ModifyQuoteItemInput {
-    const changes: ItemChanges = {
+  static toModifyInput(
+    dto: ModifyQuoteItemRequestDto,
+    quotationId: number,
+    itemId: number,
+  ): Omit<ModifyQuoteItemInput, 'userId'> {
+    const changes: ItemChangesInput = {
       description: dto.description as string | undefined,
       quantity: dto.quantity as number | undefined,
       deliveryDays: dto.deliveryDays as number | undefined,
       documentIds: dto.documentIds,
-      material: QuoteItemRequestMapper.plain(dto.material) as ItemChanges['material'],
+      material: QuoteItemRequestMapper.plain(dto.material) as ItemChangesInput['material'],
       painting: QuoteItemRequestMapper.plain(dto.painting),
       ownProcesses: QuoteItemRequestMapper.plainAll(dto.ownProcesses),
       outsourcedProcesses: QuoteItemRequestMapper.plainAll(dto.outsourcedProcesses),

@@ -15,12 +15,12 @@ describe('FilesItemDocumentsAdapter', () => {
 
   beforeEach(() => jest.resetAllMocks());
 
-  it('asocia los archivos a la pieza del ítem, que por ahora es su única pieza del árbol', async () => {
+  it('asocia los archivos a la pieza del ítem, informando las piezas de su árbol', async () => {
     link.mockResolvedValue(undefined);
 
-    await documents.attach({ documentIds: [FILE_ID], quoteRequestId: 12, partId: 7 });
+    await documents.attach({ documentIds: [FILE_ID], quoteRequestId: 12, partId: 7, treePartIds: [7, 8] });
 
-    expect(link).toHaveBeenCalledWith({ fileIds: [FILE_ID], quoteRequestId: 12, partId: 7, treePartIds: [7] });
+    expect(link).toHaveBeenCalledWith({ fileIds: [FILE_ID], quoteRequestId: 12, partId: 7, treePartIds: [7, 8] });
   });
 
   it('rechaza el archivo que no figura entre los existentes', async () => {

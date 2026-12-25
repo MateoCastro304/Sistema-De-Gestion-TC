@@ -3,6 +3,7 @@ import { TransactionManagerPort } from '../../../../../../shared/transaction/tra
 import { QuotationNotFound } from '../../../domain/errors/quotation-not-found.error';
 import { PartDirectory } from '../../../domain/ports/part-directory.port';
 import { QuotationRepository } from '../../../domain/ports/quotation.repository';
+import { ItemPartsAndFiles } from '../../item-parts-and-files';
 
 @Injectable()
 export class RemoveQuoteItem {
@@ -13,8 +14,8 @@ export class RemoveQuoteItem {
   ) {}
 
   /**
-   * Elimina el ítem de un borrador, renumera los demás y recalcula los totales. La pieza se elimina con su último
-   * ítem (RN47); los archivos quedan sin pieza.
+   * Elimina el ítem de un borrador con todos sus componentes, renumera los demás y recalcula los totales. Cada pieza
+   * se elimina con su último ítem (RN47); los archivos quedan sin pieza.
    */
   async execute(input: { quotationId: number; itemId: number }): Promise<void> {
     const quotation = await this.quotations.findById(input.quotationId);
@@ -25,9 +26,7 @@ export class RemoveQuoteItem {
 
     await this.transactions.runInTransaction(async () => {
       await this.quotations.save(quotation);
-      if ((await this.quotations.countItemsUsingPart(removed.getPartId())) === 0) {
-        await this.parts.delete(removed.getPartId());
-      }
+      await ItemPartsAndFiles.deleteUnused(this.parts, this.quotations, removed.partIds());
     });
   }
 }

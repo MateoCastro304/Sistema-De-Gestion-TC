@@ -5,12 +5,21 @@ import { getPrisma, startTestApp, stopTestApp } from '../../shared/harness/test-
 import { Api, signInAs } from '../../shared/harness/auth';
 import { expectData } from '../../shared/contract/envelopes';
 import { expectErrorCode } from '../../shared/contract/errors';
+import {
+  EC_COMPONENT_KEYS,
+  EC_ITEM_KEYS,
+  ERP_COMPONENT_KEYS,
+  ERP_ITEM_KEYS,
+  ITEM_COSTS_KEYS,
+  ITEM_PART_KEYS,
+} from '../../shared/contract/quote-item';
+import { createAssembly, createSubassembly } from '../../shared/factories/assembly.factory';
 import { createFactory } from '../../shared/factories/factory.factory';
 import { createManager } from '../../shared/factories/manager.factory';
 import { createItemRefs, ItemRefs } from '../../shared/factories/quote-item.factory';
 import { QuotationStatusName } from '../../shared/factories/quotation.factory';
 import { addItemWithPart, createQuotationRecord, userSummary } from '../../shared/factories/quotation-query.factory';
-import { clearQuotingTables, snapshotQuotingDb } from '../../shared/factories/quoting-db';
+import { clearQuotingTables, createQuotationContext, snapshotQuotingDb } from '../../shared/factories/quoting-db';
 
 const QUOTATION_KEYS = [
   'code',
@@ -31,34 +40,6 @@ const QUOTATION_KEYS = [
   'totals',
   'validityDays',
 ];
-
-const ERP_ITEM_KEYS = [
-  'deliveryDays',
-  'description',
-  'discount',
-  'documents',
-  'generalDiscountAmount',
-  'grossTotalPrice',
-  'grossUnitPrice',
-  'id',
-  'itemDiscountAmount',
-  'part',
-  'position',
-  'quantity',
-  'totalPrice',
-  'type',
-  'unitPrice',
-].sort();
-
-const EC_ITEM_KEYS = [
-  ...ERP_ITEM_KEYS,
-  'costs',
-  'material',
-  'outsourcedProcesses',
-  'ownProcesses',
-  'painting',
-  'spareParts',
-].sort();
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -179,7 +160,8 @@ describe('GET /quotations/:quotationId', () => {
         deliveryDays: 10,
         discount: null,
         documents: [],
-        costs: { batchCost: 10000, unitCost: 1000, totalCost: 15000 },
+        components: [],
+        costs: { batchCost: 10000, unitCost: 1000, ownCost: 15000, componentsCost: 0, totalCost: 15000 },
         painting: null,
         spareParts: [],
         outsourcedProcesses: [],
@@ -255,6 +237,84 @@ describe('GET /quotations/:quotationId', () => {
 
       expectErrorCode(missing, 404, 'Not Found', 'QUOTATION_NOT_FOUND');
       expectErrorCode(invalid, 400, 'Bad Request', 'INVALID_PATH_PARAMETER');
+      expect(await snapshotQuotingDb()).toEqual(before);
+    });
+  });
+
+  describe('componentes de un conjunto', () => {
+    /** Un borrador con el reductor y, dentro de él, un componente que también es conjunto. */
+    async function seedAssembly() {
+      const context = await createQuotationContext(ec.userId);
+      const options = { quoteId: context.quote.id, factoryId: context.factory.id, userId: ec.userId, refs };
+      const assembly = await createAssembly(options);
+      const subassembly = await createSubassembly(options, assembly.root.id);
+      return { ...context, ...assembly, ...subassembly };
+    }
+
+    it('para un EC devuelve cada componente en todos los niveles, con su forma exacta y la suma de sus costos', async () => {
+      const seeded = await seedAssembly();
+      const before = await snapshotQuotingDb();
+
+      const res = await ec.get(`/quotations/${seeded.quote.id}`);
+
+      const body = expectData(res, 200);
+      expect(body.items).toHaveLength(1);
+      const [item] = body.items;
+      expect(Object.keys(item).sort()).toEqual(EC_ITEM_KEYS);
+      expect(Object.keys(item.costs).sort()).toEqual(ITEM_COSTS_KEYS);
+      const [shaft, housing, box] = item.components;
+      const [lid] = box.components;
+      for (const component of [shaft, housing, box, lid]) {
+        expect(Object.keys(component).sort()).toEqual(EC_COMPONENT_KEYS);
+        expect(Object.keys(component.costs).sort()).toEqual(ITEM_COSTS_KEYS);
+        expect(Object.keys(component.part).sort()).toEqual(ITEM_PART_KEYS);
+      }
+      expect(
+        [shaft, housing, box, lid].map((c) => [
+          c.id,
+          c.position,
+          c.quantityPerAssembly,
+          c.effectiveQuantity,
+          c.costs.totalCost,
+        ]),
+      ).toEqual([
+        [seeded.shaft.id, 1, 2, 6, 18000],
+        [seeded.housing.id, 2, 1, 3, 15000],
+        [seeded.box.id, 3, 1, 3, 6000],
+        [seeded.lid.id, 1, 4, 12, 3000],
+      ]);
+      expect(box.costs.componentsCost).toBe(3000);
+      expect(item.costs).toEqual({
+        batchCost: 0,
+        unitCost: 2000,
+        ownCost: 6000,
+        componentsCost: 39000,
+        totalCost: 45000,
+      });
+      expect(item).toMatchObject({ unitPrice: 15000, totalPrice: 45000 });
+      expect(await snapshotQuotingDb()).toEqual(before);
+    });
+
+    it('para un ERP devuelve los componentes de todos los niveles sin partidas de costo ni costs', async () => {
+      const seeded = await seedAssembly();
+      const erp = await signInAs(app, 'ERP');
+      const before = await snapshotQuotingDb();
+
+      const res = await erp.get(`/quotations/${seeded.quote.id}`);
+
+      const [item] = expectData(res, 200).items;
+      expect(Object.keys(item).sort()).toEqual(ERP_ITEM_KEYS);
+      const [shaft, housing, box] = item.components;
+      const [lid] = box.components;
+      for (const component of [shaft, housing, box, lid]) {
+        expect(Object.keys(component).sort()).toEqual(ERP_COMPONENT_KEYS);
+      }
+      expect([shaft, housing, box, lid].map((c) => [c.id, c.effectiveQuantity])).toEqual([
+        [seeded.shaft.id, 6],
+        [seeded.housing.id, 3],
+        [seeded.box.id, 3],
+        [seeded.lid.id, 12],
+      ]);
       expect(await snapshotQuotingDb()).toEqual(before);
     });
   });

@@ -1,4 +1,5 @@
-import { RegisterQuoteItem, RegisterQuoteItemInput } from './register-quote-item.use-case';
+import { NewComponentInput, RegisterQuoteItem, RegisterQuoteItemInput } from './register-quote-item.use-case';
+import { DomainError } from '../../../../../../shared/domain/errors/domain.error';
 import { QUOTATION_ID, QuotingWorld, REQUEST_ID } from '../../../../infrastructure/persistence/in-memory/quoting-world';
 import { QuotationNotFound } from '../../../domain/errors/quotation-not-found.error';
 import { QuotationNotDraft } from '../../../domain/errors/quotation-not-draft.error';
@@ -56,7 +57,12 @@ describe('RegisterQuoteItem', () => {
 
     const [item] = await savedItems();
     expect(world.documents.attached).toEqual([
-      { documentIds: ['file-1', 'file-2'], quoteRequestId: REQUEST_ID, partId: item.getPartId() },
+      {
+        documentIds: ['file-1', 'file-2'],
+        quoteRequestId: REQUEST_ID,
+        partId: item.getPartId(),
+        treePartIds: [item.getPartId()],
+      },
     ]);
     expect(item.getDocumentIds()).toEqual(['file-1', 'file-2']);
   });
@@ -137,5 +143,181 @@ describe('RegisterQuoteItem', () => {
 
     await expect(useCase.execute(anInput(overrides))).rejects.toThrow(error);
     expect(world.parts.parts.size).toBe(0);
+  });
+
+  describe('un conjunto', () => {
+    const material = () => anInput().material;
+    const lathe = [{ processTypeId: 2, description: 'Torneado', hoursPerUnit: 1, hourlyRate: 100 }];
+    const newPart = (drawingNumber: string) => ({ mode: 'NEW' as const, drawingNumber, name: drawingNumber });
+
+    const aComponent = (drawingNumber: string, overrides: Partial<NewComponentInput> = {}): NewComponentInput => ({
+      part: newPart(drawingNumber),
+      description: drawingNumber,
+      quantityPerAssembly: 2,
+      material: material(),
+      ...overrides,
+    });
+
+    const anAssembly = (
+      components: NewComponentInput[],
+      overrides: Partial<RegisterQuoteItemInput> = {},
+    ): RegisterQuoteItemInput =>
+      anInput({
+        type: 'ASSEMBLY',
+        part: newPart('CONJ-1'),
+        material: null,
+        ownProcesses: lathe,
+        components,
+        ...overrides,
+      });
+
+    const drawings = () => [...world.parts.parts.values()].map((part) => part.drawingNumber);
+    const partsOfTree = async () => (await savedItems())[0].tree().map((node) => node.getPartId());
+
+    it('registra la pieza de cada componente y vincula los archivos con las piezas del árbol', async () => {
+      world.quotation();
+
+      await useCase.execute(anAssembly([aComponent('EJE', { documentIds: ['file-1'] })], { documentIds: ['file-1'] }));
+
+      const [root, shaft] = await partsOfTree();
+      expect(drawings()).toEqual(['CONJ-1', 'EJE']);
+      expect(world.documents.attached).toEqual(
+        [root, shaft].map((partId) => ({
+          documentIds: ['file-1'],
+          quoteRequestId: REQUEST_ID,
+          partId,
+          treePartIds: [root, shaft],
+        })),
+      );
+    });
+
+    it('vincula primero al primer componente el archivo que el principal no usa', async () => {
+      world.quotation();
+
+      await useCase.execute(
+        anAssembly([aComponent('EJE', { documentIds: ['file-1'] }), aComponent('TAPA', { documentIds: ['file-1'] })]),
+      );
+
+      const [, shaft, lid] = await partsOfTree();
+      expect(world.documents.attached.map((link) => link.partId)).toEqual([shaft, lid]);
+    });
+
+    it('usa una pieza existente que ya figura en otro ítem', async () => {
+      world.quotation({ items: 1 });
+      const existing = (await savedItems())[0].getPartId();
+
+      await useCase.execute(anAssembly([aComponent('EJE', { part: { mode: 'EXISTING', partId: existing } })]));
+
+      expect((await savedItems())[1].getComponents()[0].getPartId()).toBe(existing);
+      expect(drawings()).toEqual(['P-450', 'CONJ-1']);
+    });
+
+    it.each([
+      ['con plano escrito distinto', newPart('P-210'), newPart('p 210')],
+      [
+        'sin plano y con el mismo nombre',
+        { mode: 'NEW_WITHOUT_DRAWING' as const, name: 'Separador' },
+        { mode: 'NEW_WITHOUT_DRAWING' as const, name: ' separador ' },
+      ],
+    ])('registra una sola vez la misma pieza nueva %s', async (_label, first, second) => {
+      world.quotation();
+
+      await useCase.execute(anAssembly([aComponent('a', { part: first }), aComponent('b', { part: second })]));
+
+      const [, a, b] = await partsOfTree();
+      expect(a).toBe(b);
+      expect(world.parts.parts.size).toBe(2);
+    });
+
+    it('no guarda nada si un componente es inválido', async () => {
+      world.quotation();
+
+      await expect(useCase.execute(anAssembly([aComponent('EJE', { quantityPerAssembly: 0 })]))).rejects.toMatchObject({
+        field: 'components[0].quantityPerAssembly',
+      });
+      expect(await savedItems()).toEqual([]);
+    });
+
+    class Rejected extends DomainError {
+      constructor(
+        readonly code: string,
+        readonly field?: string,
+      ) {
+        super(code);
+      }
+    }
+
+    it.each([
+      ['PART_ALREADY_EXISTS', 'part.drawingNumber'],
+      ['PART_DRAWING_EXISTS', 'part.mode'],
+      ['VALIDATION_ERROR', 'part.partId'],
+    ])('informa %s de la pieza de un componente con su ruta', async (code, field) => {
+      world.quotation();
+      world.parts.rejections.set('EJE', new Rejected(code, field));
+
+      await expect(useCase.execute(anAssembly([aComponent('EJE')]))).rejects.toMatchObject({
+        code,
+        field: `components[0].${field}`,
+      });
+    });
+
+    it('informa la pieza inexistente de un componente antes que el conflicto de otro', async () => {
+      world.quotation();
+      world.parts.rejections.set('EJE', new Rejected('PART_ALREADY_EXISTS', 'part.drawingNumber'));
+      world.parts.rejections.set('99', new Rejected('PART_NOT_FOUND'));
+
+      await expect(
+        useCase.execute(anAssembly([aComponent('EJE'), aComponent('b', { part: { mode: 'EXISTING', partId: 99 } })])),
+      ).rejects.toMatchObject({ code: 'PART_NOT_FOUND', field: undefined });
+    });
+
+    it.each([['FILE_BELONGS_TO_OTHER_PART'], ['VALIDATION_ERROR']])(
+      'informa %s de un archivo de un componente con su ruta',
+      async (code) => {
+        world.quotation();
+        world.documents.rejections.set('file-9', new Rejected(code, 'documentIds'));
+
+        await expect(
+          useCase.execute(anAssembly([aComponent('EJE', { documentIds: ['file-9'] })])),
+        ).rejects.toMatchObject({ code, field: 'components[0].documentIds' });
+      },
+    );
+
+    it.each([
+      ['el proveedor', { spareParts: [{ description: 'x', supplierId: 99, quantityPerUnit: 1, unitPrice: 1 }] }],
+      [
+        'el tipo de proceso',
+        { ownProcesses: [{ processTypeId: 99, description: 'x', hoursPerUnit: 1, hourlyRate: 1 }] },
+      ],
+      ['el archivo', { documentIds: ['file-x'] }],
+    ])('rechaza %s inexistente de un componente sin registrar piezas', async (_label, overrides) => {
+      world.quotation();
+      world.documents.missing.add('file-x');
+
+      await expect(useCase.execute(anAssembly([aComponent('EJE', overrides)]))).rejects.toMatchObject({
+        code: expect.stringMatching(/_NOT_FOUND$/),
+      });
+      expect(world.parts.parts.size).toBe(0);
+    });
+
+    const wrongSupplier = { spareParts: [{ description: 'x', supplierId: 10, quantityPerUnit: 1, unitPrice: 1 }] };
+
+    it.each([
+      [
+        'el 404 del catálogo antes que el 409 de una pieza',
+        'DRAFT' as const,
+        { material: { ...anInput().material, materialId: 99 } },
+        'MATERIAL_NOT_FOUND',
+      ],
+      ['el 409 de borrador antes que el 400 del proveedor', 'QUOTED' as const, wrongSupplier, 'QUOTATION_NOT_DRAFT'],
+      ['el 400 del proveedor antes que la falta de componentes', 'DRAFT' as const, wrongSupplier, 'VALIDATION_ERROR'],
+    ])('informa %s', async (_label, status, overrides, code) => {
+      world.quotation({ status });
+      if (code === 'MATERIAL_NOT_FOUND') {
+        world.parts.rejections.set('CONJ-1', new Rejected('PART_ALREADY_EXISTS', 'part.drawingNumber'));
+      }
+
+      await expect(useCase.execute(anAssembly([], overrides))).rejects.toMatchObject({ code });
+    });
   });
 });
