@@ -52,7 +52,7 @@ Diferencias entre documentos, o entre un documento y el código, que todavía no
 | DOC-49 | Información económica de la orden de trabajo: `07-matriz-rbac.md` §2.2 frente al prototipo V4.0 | Decidida en el contrato (D-115) |
 | DOC-51 | Historial de un borrador eliminado: RN49 frente a D-126 | Decidida en el contrato (D-126) |
 | DOC-52 | Archivos para el Jefe de Taller: DTC-245 en Jira frente al contrato V4 | Abierta |
-| DOC-53 | Huecos del contrato V4 en los componentes de conjunto (DTC-230, CU-14.2) | Abierta: los mocks del front siguen una propuesta decidida por el desarrollador (17/12/2026) |
+| DOC-53 | Huecos del contrato V4 en los componentes de conjunto (DTC-230, CU-14.2) | Abierta: los mocks del front y el backend siguen una propuesta decidida por el desarrollador (17/12/2026) |
 | DOC-54 | Un archivo de una sola pieza frente a los componentes de un conjunto: D-94 y RN47 frente a HU-14.2 | Decidida por el desarrollador (18/12/2026), pendiente en la normativa |
 | DOC-55 | Tipos de archivo que lee el Jefe de Taller: D-110 y D-123 frente a la decisión del desarrollador | Decidida por el desarrollador (18/12/2026), pendiente en el contrato |
 | DOC-56 | SLDPRT: el contrato y la task frente a ADR-017 | Resuelta (23/12/2026): el contrato, DTC-245 y Jira sacan SLDPRT de la conversión |
@@ -383,7 +383,7 @@ La descripción de DTC-245 en Jira sigue citando el contrato del Sprint 3: su es
 
 ### DOC-53 · Huecos del contrato en los componentes de conjunto
 
-Detectados al especificar HU-14.2 (DTC-230) contra [API_CONTRACT_SPRINT_4.md](../api-contract/API_CONTRACT_SPRINT_4.md). El contrato no resuelve estos puntos; mientras tanto, los mocks del front siguen la propuesta de cada uno (decisión del desarrollador, 17/12/2026).
+Detectados al especificar HU-14.2 (DTC-230) contra [API_CONTRACT_SPRINT_4.md](../api-contract/API_CONTRACT_SPRINT_4.md). El contrato no resuelve estos puntos; mientras tanto, los mocks del front siguen la propuesta de cada uno (decisión del desarrollador, 17/12/2026). El backend (DTC-268) sigue las mismas propuestas, de la **a** a la **h**.
 
 - **a. Orden de las validaciones del alta.** `POST /quotations/{quotationId}/items` (líneas 5639-5980) no tiene «Orden de las validaciones»; el `PATCH` (líneas 6156-6163) remite al del alta. **Propuesta:** 400 → 404 → 409 de pieza → 422 `ASSEMBLY_WITHOUT_COMPONENTS` → 422 `ITEM_WITHOUT_COST`.
 - **b. `components` ausente en un `ASSEMBLY` o `REPAIR`.** La tabla del cuerpo lo marca requerido (línea 5728), lo que sugiere 400; los 422 (líneas 5978-5980) y HU-14.2 (escenario 11) dicen `ASSEMBLY_WITHOUT_COMPONENTS`. **Propuesta:** 422 `ASSEMBLY_WITHOUT_COMPONENTS`, ausente o vacía.

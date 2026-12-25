@@ -243,6 +243,54 @@ describe('ModifyQuoteItem', () => {
       });
     });
 
+    it('vincula a otra pieza del árbol un archivo de un componente', async () => {
+      const { root, box, lid, shaft } = seedAssembly();
+
+      await modify({
+        components: [
+          { id: 62, documentIds: ['file-1'] },
+          { id: 64, documentIds: ['file-1'] },
+        ],
+      });
+
+      const treePartIds = [root, box, lid, shaft];
+      expect(world.documents.attached).toEqual([
+        { documentIds: ['file-1'], quoteRequestId: REQUEST_ID, partId: box, treePartIds },
+        { documentIds: ['file-1'], quoteRequestId: REQUEST_ID, partId: shaft, treePartIds },
+      ]);
+    });
+
+    it.each([
+      ['un componente', [{ id: 64, material: null }], 'components[0].material'],
+      [
+        'un subcomponente',
+        [{ id: 62, components: [{ id: 63, material: null }] }],
+        'components[0].components[0].material',
+      ],
+    ])('informa el material que se quita a %s antes que el 409 de borrador', async (_label, components, field) => {
+      seedAssembly();
+      const quotation = (await world.quotations.findById(QUOTATION_ID))!;
+      quotation.applyCommercialConditions(CommercialConditions.create({ paymentTerms: 'Contado' }));
+      quotation.issue('2026-11-20');
+
+      await expect(modify({ components })).rejects.toMatchObject({ code: 'VALIDATION_ERROR', field });
+    });
+
+    it('informa el archivo de una pieza ajena de un componente nuevo con su posición en la lista', async () => {
+      seedAssembly();
+      world.documents.rejections.set(
+        'file-9',
+        new (class extends DomainError {
+          readonly code = 'FILE_BELONGS_TO_OTHER_PART';
+          readonly field = 'documentIds';
+        })('ya es de otra pieza'),
+      );
+
+      await expect(
+        modify({ components: [{ id: 62 }, { id: 64 }, aNewComponent('BUJE', ['file-9'])] }),
+      ).rejects.toMatchObject({ code: 'FILE_BELONGS_TO_OTHER_PART', field: 'components[2].documentIds' });
+    });
+
     it('informa que no es un borrador antes que un componente desconocido', async () => {
       seedAssembly();
       const quotation = (await world.quotations.findById(QUOTATION_ID))!;

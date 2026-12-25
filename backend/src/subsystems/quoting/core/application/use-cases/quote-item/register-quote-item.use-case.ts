@@ -46,13 +46,20 @@ export class RegisterQuoteItem {
     await this.documents.assertExist(QuoteItem.documentIdsOf(input));
 
     await this.transactions.runInTransaction(async () => {
-      const item = (await ItemPartsAndFiles.register(
+      const parts = await ItemPartsAndFiles.register(
         this.parts,
         { factoryId: quotation.getFactoryId(), userId: input.userId },
         input,
-      )) as unknown as NewItemProps;
+      );
+      const item = parts.tree as unknown as NewItemProps;
       quotation.assertDraft();
-      await ItemPartsAndFiles.attach(this.documents, quotation.getQuoteRequestId(), QuoteItem.filesOf(item));
+      const files = await ItemPartsAndFiles.attach(
+        this.documents,
+        quotation.getQuoteRequestId(),
+        QuoteItem.filesOf(item),
+      );
+      parts.assertAccepted();
+      files.assertAccepted();
       quotation.registerItem(item, catalog);
       await this.quotations.save(quotation);
     });

@@ -114,6 +114,9 @@ type ReferencedData = CostLines & { documentIds?: string[]; components?: Referen
 /** Los archivos que llegan para un ítem del árbol, con su pieza y la ruta donde se informa un rechazo. */
 export type ItemFiles = { path: string; partId: number; documentIds: string[] };
 
+/** Lo que un cambio dice del material de un ítem y de sus componentes. */
+type MaterialChanges = { id?: number; material?: object | null; components?: MaterialChanges[] };
+
 /** Un ítem nuevo cuya pieza ya se registró, con sus componentes. */
 type FiledData = { partId?: number; documentIds?: string[]; components?: FiledData[] };
 
@@ -297,6 +300,21 @@ export class QuoteItem {
       unitPrice: unitPrice.toNumber(),
       totalPrice: unitPrice.times(quantity).toNumber(),
     };
+  }
+
+  /**
+   * Rechaza quitar el material de una pieza individual, del ítem o de un componente. El contrato lo pone entre los
+   * chequeos de forma, pero el tipo solo se conoce con el ítem leído: se revisa apenas se lee, antes de los `409`.
+   */
+  assertKeepsRequiredMaterial(changes: MaterialChanges, path = ''): void {
+    if (changes.material === null && this.state.type === 'SINGLE_PART') {
+      throw new QuotingValidationError(path ? `${path}.material` : 'material', MATERIAL_REQUIRED);
+    }
+    changes.components?.forEach((data, i) => {
+      this.state.components
+        .find((component) => component.state.id === data.id)
+        ?.assertKeepsRequiredMaterial(data, QuoteItem.childPath(path, i));
+    });
   }
 
   /**

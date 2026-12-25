@@ -229,6 +229,40 @@ describe('RegisterQuoteItem', () => {
       expect(world.parts.parts.size).toBe(2);
     });
 
+    it('registra una sola vez la misma pieza nueva del conjunto y de un componente', async () => {
+      world.quotation();
+
+      await useCase.execute(anAssembly([aComponent('CONJ-1')]));
+
+      const [root, component] = await partsOfTree();
+      expect(component).toBe(root);
+      expect(world.parts.parts.size).toBe(1);
+    });
+
+    const foreignPart = () => aComponent('AJENA', { part: { mode: 'EXISTING', partId: 99 } });
+
+    it.each([
+      ['el 409 de borrador', 'QUOTED' as const, aComponent('EJE'), 'QUOTATION_NOT_DRAFT'],
+      ['el 409 de una pieza nueva', 'DRAFT' as const, aComponent('EJE'), 'PART_ALREADY_EXISTS'],
+      [
+        'el 404 de una pieza inexistente',
+        'DRAFT' as const,
+        aComponent('b', { part: { mode: 'EXISTING', partId: 98 } }),
+        'PART_NOT_FOUND',
+      ],
+    ])('informa %s antes que la pieza de otra fábrica de otro componente', async (_label, status, other, code) => {
+      world.quotation({ status });
+      world.parts.rejections.set('99', new Rejected('VALIDATION_ERROR', 'part.partId'));
+      if (code === 'PART_ALREADY_EXISTS') {
+        world.parts.rejections.set('EJE', new Rejected(code, 'part.drawingNumber'));
+      }
+      if (code === 'PART_NOT_FOUND') {
+        world.parts.rejections.set('98', new Rejected(code));
+      }
+
+      await expect(useCase.execute(anAssembly([foreignPart(), other]))).rejects.toMatchObject({ code });
+    });
+
     it('no guarda nada si un componente es inválido', async () => {
       world.quotation();
 
@@ -282,6 +316,18 @@ describe('RegisterQuoteItem', () => {
         ).rejects.toMatchObject({ code, field: 'components[0].documentIds' });
       },
     );
+
+    it('informa el 409 del archivo de un componente antes que el 400 del archivo de otro', async () => {
+      world.quotation();
+      world.documents.rejections.set('file-8', new Rejected('VALIDATION_ERROR', 'documentIds'));
+      world.documents.rejections.set('file-9', new Rejected('FILE_BELONGS_TO_OTHER_PART', 'documentIds'));
+
+      await expect(
+        useCase.execute(
+          anAssembly([aComponent('EJE', { documentIds: ['file-8'] }), aComponent('TAPA', { documentIds: ['file-9'] })]),
+        ),
+      ).rejects.toMatchObject({ code: 'FILE_BELONGS_TO_OTHER_PART', field: 'components[1].documentIds' });
+    });
 
     it.each([
       ['el proveedor', { spareParts: [{ description: 'x', supplierId: 99, quantityPerUnit: 1, unitPrice: 1 }] }],

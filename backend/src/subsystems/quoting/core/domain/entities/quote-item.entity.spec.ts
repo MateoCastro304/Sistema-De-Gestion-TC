@@ -561,6 +561,18 @@ describe('QuoteItem', () => {
       expect(item.price(null).totalCost).toBe(42000);
     });
 
+    it('al cambiar la cantidad por conjunto recalcula también sus subcomponentes', () => {
+      const item = aSavedReducer({ components: [aSubassembly([aComponent()])] });
+
+      item.modify({ components: [{ id: 62, quantityPerAssembly: 3 }] }, catalog);
+      const [box] = item.getComponents();
+      const [lid] = box.getComponents();
+
+      expect(box.effectiveQuantity(3)).toBe(9);
+      expect(lid.effectiveQuantity(9)).toBe(18);
+      expect(box.costs(9).componentsCost).toBe(lid.costs(18).totalCost);
+    });
+
     it('elimina el componente que no figura en la lista, con sus subcomponentes', () => {
       const item = aSavedReducer({ components: [aComponent(), aSubassembly([aComponent()])] });
 

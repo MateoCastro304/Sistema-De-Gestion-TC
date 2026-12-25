@@ -18,7 +18,9 @@ export function aComponentBody(refs: ItemRefs, overrides: Record<string, unknown
       quantity: 12,
       unitPrice: 1000,
     },
-    ownProcesses: [{ processTypeId: refs.processType.id, description: 'Torneado', hoursPerUnit: 0.5, hourlyRate: 2000 }],
+    ownProcesses: [
+      { processTypeId: refs.processType.id, description: 'Torneado', hoursPerUnit: 0.5, hourlyRate: 2000 },
+    ],
     ...overrides,
   };
 }

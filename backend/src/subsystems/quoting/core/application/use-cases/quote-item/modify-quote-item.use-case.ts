@@ -30,7 +30,8 @@ export class ModifyQuoteItem {
 
   /**
    * Modifica un ítem de un borrador y sus componentes: solo cambia lo que llega y todo se aplica junto o no se aplica
-   * nada (D-95, D-107). Orden: los `404` (la cotización, el ítem, lo que usa del catálogo, los archivos y las piezas),
+   * nada (D-95, D-107). Orden: el material obligatorio de una pieza individual (`400` de forma), los `404` (la cotización, el
+   * ítem, lo que usa del catálogo, los archivos y las piezas),
    * después los `409` (la cotización tiene que ser un borrador, las piezas y los archivos) y, por último, el contenido
    * (`400` y `422`). Las piezas que solo figuraban en los componentes eliminados se eliminan (RN47). Devuelve el id de
    * la cotización.
@@ -41,17 +42,25 @@ export class ModifyQuoteItem {
       throw new QuotationNotFound(input.quotationId);
     }
     const item = quotation.getItem(input.itemId);
+    item.assertKeepsRequiredMaterial(input.changes);
     const catalog = await this.catalog.resolve(QuoteItem.referencesOf(input.changes));
     await this.documents.assertExist(QuoteItem.documentIdsOf(input.changes));
 
     await this.transactions.runInTransaction(async () => {
-      const changes = (await ItemPartsAndFiles.register(
+      const parts = await ItemPartsAndFiles.register(
         this.parts,
         { factoryId: quotation.getFactoryId(), userId: input.userId },
         input.changes,
-      )) as ItemChanges;
+      );
+      const changes = parts.tree as ItemChanges;
       quotation.assertDraft();
-      await ItemPartsAndFiles.attach(this.documents, quotation.getQuoteRequestId(), item.filesAfter(changes));
+      const files = await ItemPartsAndFiles.attach(
+        this.documents,
+        quotation.getQuoteRequestId(),
+        item.filesAfter(changes),
+      );
+      parts.assertAccepted();
+      files.assertAccepted();
       const partsBefore = item.partIds();
       quotation.modifyItem(input.itemId, changes, catalog);
       await this.quotations.save(quotation);
