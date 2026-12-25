@@ -1,5 +1,5 @@
 import { PERMISSIONS_KEY } from '../../../../../shared/http/auth/auth.decorators';
-import type { RegisterQuoteRequest } from '../../../core/application/use-cases/register-quote-request.use-case';
+import type { RegisterQuoteRequest } from '../../../core/application/use-cases/quote-request/register-quote-request.use-case';
 import { QuotationAssigneesController } from './quotation-assignees.controller';
 import { QuotationRequestDocumentsController } from './quotation-request-documents.controller';
 import { QuotationRequestsController } from './quotation-requests.controller';

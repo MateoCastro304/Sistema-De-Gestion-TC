@@ -1,4 +1,4 @@
-import { ItemDetail, QuotationDetail } from '../../../core/application/use-cases/get-quotation-detail.use-case';
+import { ItemDetail, QuotationDetail } from '../../../core/application/use-cases/quote/get-quotation-detail.use-case';
 
 /**
  * De la cotización completa al recurso que define el contrato (§3.12 y §3.13). Con `includeCosts` es la versión del

@@ -1,4 +1,4 @@
-import type { RequestedDocumentUpload } from '../../core/application/use-cases/request-document-upload.use-case';
+import type { RequestedDocumentUpload } from '../../core/application/use-cases/quote-request/request-document-upload.use-case';
 import type { RequestDocument } from '../../core/domain/ports/request-documents.port';
 
 /** Recurso archivo (contrato §3.15). */

@@ -2,12 +2,12 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Use
 import type { AuthenticatedUser } from '../../../../../shared/domain/authenticated-user';
 import { CurrentUser, RequirePermissions } from '../../../../../shared/http/auth/auth.decorators';
 import { ParseIntegerPathPipe } from '../../../../../shared/http/parse-integer-path.pipe';
-import { CreateQuotation } from '../../../core/application/use-cases/create-quotation.use-case';
-import { DeleteQuotation } from '../../../core/application/use-cases/delete-quotation.use-case';
-import { ListQuotations } from '../../../core/application/use-cases/list-quotations.use-case';
-import { GetQuotationDetail } from '../../../core/application/use-cases/get-quotation-detail.use-case';
-import { IssueQuotation } from '../../../core/application/use-cases/issue-quotation.use-case';
-import { ModifyQuotationGeneralData } from '../../../core/application/use-cases/modify-quotation-general-data.use-case';
+import { CreateQuotation } from '../../../core/application/use-cases/quote/create-quotation.use-case';
+import { DeleteQuotation } from '../../../core/application/use-cases/quote/delete-quotation.use-case';
+import { ListQuotations } from '../../../core/application/use-cases/quote/list-quotations.use-case';
+import { GetQuotationDetail } from '../../../core/application/use-cases/quote/get-quotation-detail.use-case';
+import { IssueQuotation } from '../../../core/application/use-cases/quote/issue-quotation.use-case';
+import { ModifyQuotationGeneralData } from '../../../core/application/use-cases/quote/modify-quotation-general-data.use-case';
 import { CreateQuotationRequestDto } from '../dto/create-quotation.request.dto';
 import { ModifyQuotationRequestDto } from '../dto/modify-quotation.request.dto';
 import { QuotingDomainErrorFilter } from '../filters/quoting-domain-error.filter';

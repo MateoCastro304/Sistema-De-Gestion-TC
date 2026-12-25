@@ -1,5 +1,5 @@
 import type { QuoteRequestParties } from '../../core/application/quote-request-assembler';
-import type { RequestQuotationSummary } from '../../core/application/use-cases/get-quote-request.use-case';
+import type { RequestQuotationSummary } from '../../core/application/use-cases/quote-request/get-quote-request.use-case';
 import type { QuoteRequest, QuoteRequestStatus } from '../../core/domain/entities/quote-request.entity';
 import type { RequestDocument } from '../../core/domain/ports/request-documents.port';
 import { QuoteAssigneeResponse, QuoteAssigneeResponseBody } from './quote-assignee.response';

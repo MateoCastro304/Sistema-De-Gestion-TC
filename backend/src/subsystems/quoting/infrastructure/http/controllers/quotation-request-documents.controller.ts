@@ -3,8 +3,8 @@ import type { AuthenticatedUser } from '../../../../../shared/domain/authenticat
 import { CurrentUser, RequirePermissions } from '../../../../../shared/http/auth/auth.decorators';
 import { ParseIntegerPathPipe } from '../../../../../shared/http/parse-integer-path.pipe';
 import { ParseUuidPathPipe } from '../../../../../shared/http/parse-uuid-path.pipe';
-import { ConfirmDocumentUpload } from '../../../core/application/use-cases/confirm-document-upload.use-case';
-import { RequestDocumentUpload } from '../../../core/application/use-cases/request-document-upload.use-case';
+import { ConfirmDocumentUpload } from '../../../core/application/use-cases/quote-request/confirm-document-upload.use-case';
+import { RequestDocumentUpload } from '../../../core/application/use-cases/quote-request/request-document-upload.use-case';
 import { RequestDocumentUploadRequestDto } from '../dto/request-document-upload.request.dto';
 import {
   DocumentUploadResponse,

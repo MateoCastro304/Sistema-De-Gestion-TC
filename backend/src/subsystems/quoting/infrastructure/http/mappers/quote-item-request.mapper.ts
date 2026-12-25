@@ -1,6 +1,6 @@
 import { ValidationExceptionFactory } from '../../../../../shared/http/validation-exception.factory';
-import { ModifyQuoteItemInput } from '../../../core/application/use-cases/modify-quote-item.use-case';
-import { RegisterQuoteItemInput } from '../../../core/application/use-cases/register-quote-item.use-case';
+import { ModifyQuoteItemInput } from '../../../core/application/use-cases/quote-item/modify-quote-item.use-case';
+import { RegisterQuoteItemInput } from '../../../core/application/use-cases/quote-item/register-quote-item.use-case';
 import { ItemChanges } from '../../../core/domain/entities/quote-item.entity';
 import { PartSelection } from '../../../core/domain/ports/part-directory.port';
 import { ModifyQuoteItemRequestDto } from '../dto/modify-quote-item.request.dto';

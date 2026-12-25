@@ -1,7 +1,7 @@
 import { Controller, Get, Param, Query, UseFilters } from '@nestjs/common';
 import { RequirePermissions } from '../../../../../shared/http/auth/auth.decorators';
 import { ParseIntegerPathPipe } from '../../../../../shared/http/parse-integer-path.pipe';
-import { SearchFactoryParts } from '../../../core/application/use-cases/search-factory-parts.use-case';
+import { SearchFactoryParts } from '../../../core/application/use-cases/quote-item/search-factory-parts.use-case';
 import { ByDrawingCriteria, WithoutDrawingCriteria } from '../../../core/domain/part-search-criteria';
 import { SearchFactoryPartsRequestDto } from '../dto/search-factory-parts.request.dto';
 import { QuotingDomainErrorFilter } from '../filters/quoting-domain-error.filter';

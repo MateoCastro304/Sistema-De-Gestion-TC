@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import type { ExpireOverdueQuotations } from '../../core/application/use-cases/expire-overdue-quotations.use-case';
+import type { ExpireOverdueQuotations } from '../../core/application/use-cases/quote/expire-overdue-quotations.use-case';
 import { ExpireOverdueQuotationsScheduler } from './expire-overdue-quotations.scheduler';
 
 describe('ExpireOverdueQuotationsScheduler', () => {

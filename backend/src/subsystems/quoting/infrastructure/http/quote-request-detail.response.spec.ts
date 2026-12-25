@@ -1,4 +1,4 @@
-import type { QuoteRequestDetail } from '../../core/application/use-cases/get-quote-request.use-case';
+import type { QuoteRequestDetail } from '../../core/application/use-cases/quote-request/get-quote-request.use-case';
 import { QuoteRequest } from '../../core/domain/entities/quote-request.entity';
 import { QuoteRequestDetails } from '../../core/domain/value-objects/quote-request-details.vo';
 import { QuoteRequestDetailResponse } from './quote-request-detail.response';

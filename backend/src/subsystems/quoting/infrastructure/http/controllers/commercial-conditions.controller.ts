@@ -1,8 +1,8 @@
 import { Body, Controller, Param, Put, UseFilters } from '@nestjs/common';
 import { RequirePermissions } from '../../../../../shared/http/auth/auth.decorators';
 import { ParseIntegerPathPipe } from '../../../../../shared/http/parse-integer-path.pipe';
-import { ApplyCommercialConditions } from '../../../core/application/use-cases/apply-commercial-conditions.use-case';
-import { GetQuotationDetail } from '../../../core/application/use-cases/get-quotation-detail.use-case';
+import { ApplyCommercialConditions } from '../../../core/application/use-cases/quote/apply-commercial-conditions.use-case';
+import { GetQuotationDetail } from '../../../core/application/use-cases/quote/get-quotation-detail.use-case';
 import { ApplyCommercialConditionsRequestDto } from '../dto/apply-commercial-conditions.request.dto';
 import { QuotingDomainErrorFilter } from '../filters/quoting-domain-error.filter';
 import { QuotationResponse } from '../mappers/quotation.response';
