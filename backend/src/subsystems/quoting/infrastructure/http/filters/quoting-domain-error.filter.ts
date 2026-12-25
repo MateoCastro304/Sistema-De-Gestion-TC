@@ -1,8 +1,9 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpStatus, Logger } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { DomainError } from '../../../../../shared/domain/errors/domain.error';
+import type { ErrorDetail } from '../../../../../shared/domain/errors/error-detail';
 
-type CodedError = DomainError & { code?: string; field?: string };
+type CodedError = DomainError & { code?: string; field?: string; details?: readonly ErrorDetail[] };
 
 const NOT_FOUND = new Set([
   'QUOTATION_NOT_FOUND',
@@ -22,7 +23,12 @@ const CONFLICT = new Set([
   'FILE_BELONGS_TO_OTHER_PART',
   'QUOTATION_REQUEST_CLOSED',
 ]);
-const UNPROCESSABLE = new Set(['QUOTATION_WITHOUT_ITEMS', 'PAYMENT_TERMS_REQUIRED']);
+const UNPROCESSABLE = new Set([
+  'QUOTATION_WITHOUT_ITEMS',
+  'PAYMENT_TERMS_REQUIRED',
+  'ASSEMBLY_WITHOUT_COMPONENTS',
+  'ITEM_WITHOUT_COST',
+]);
 
 const NAMES: Record<number, string> = {
   [HttpStatus.BAD_REQUEST]: 'Bad Request',
@@ -44,6 +50,9 @@ export class QuotingDomainErrorFilter implements ExceptionFilter {
     const ctx = host.switchToHttp();
     const request = ctx.getRequest<Request>();
     const status = QuotingDomainErrorFilter.statusOf(exception);
+    // Una validación puede informar varios campos; los demás errores, a lo sumo el suyo.
+    const details =
+      exception.details ?? (exception.field ? [{ field: exception.field, message: exception.message }] : undefined);
 
     if (status === HttpStatus.INTERNAL_SERVER_ERROR) {
       this.logger.error(`DomainError sin traducir: ${exception.name} - ${exception.message}`, exception.stack);
@@ -58,7 +67,7 @@ export class QuotingDomainErrorFilter implements ExceptionFilter {
         message: exception.message,
         path: request.url,
         timestamp: new Date().toISOString(),
-        ...(exception.field ? { details: [{ field: exception.field, message: exception.message }] } : {}),
+        ...(details ? { details } : {}),
       });
   }
 

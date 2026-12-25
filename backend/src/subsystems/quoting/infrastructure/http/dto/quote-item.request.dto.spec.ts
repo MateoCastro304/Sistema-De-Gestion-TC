@@ -94,12 +94,6 @@ describe('RegisterQuoteItemRequestDto (POST /quotations/:id/items body)', () => 
       ]);
     });
 
-    it('rechaza un tipo de ítem distinto de pieza individual', async () => {
-      expect(await detailsOf(RegisterQuoteItemRequestDto, { ...aBody(), type: 'ASSEMBLY' })).toEqual([
-        { field: 'type', message: 'En este sprint solo se cotizan piezas individuales.' },
-      ]);
-    });
-
     it.each([
       ['no es una lista', 'abc'],
       ['no es un UUID', ['no-es-un-uuid']],
@@ -110,7 +104,7 @@ describe('RegisterQuoteItemRequestDto (POST /quotations/:id/items body)', () => 
     });
   });
 
-  describe('componentes', () => {
+  describe('partidas', () => {
     const REQUIRED: Record<string, string[]> = {
       material: ['materialId', 'presentation', 'unit', 'supplierId', 'quantity', 'unitPrice'],
       'ownProcesses[0]': ['processTypeId', 'description', 'hoursPerUnit', 'hourlyRate'],
@@ -249,10 +243,8 @@ describe('ModifyQuoteItemRequestDto (PATCH /quotations/:id/items/:itemId body)',
     ]);
   });
 
-  it('rechaza quitar el material con null', async () => {
-    expect(await detailsOf(ModifyQuoteItemRequestDto, { material: null })).toEqual([
-      { field: 'material', message: expect.any(String) },
-    ]);
+  it('admite quitar el material con null: si es una pieza individual lo rechaza el dominio', async () => {
+    expect(await detailsOf(ModifyQuoteItemRequestDto, { material: null })).toBeNull();
   });
 
   it.each([
@@ -269,15 +261,123 @@ describe('ModifyQuoteItemRequestDto (PATCH /quotations/:id/items/:itemId body)',
     expect(details?.map((detail) => detail.field)).toEqual([field]);
   });
 
-  it('pide todos los campos de la pintura: el objeto reemplaza la pintura completa', async () => {
-    const details = await detailsOf(ModifyQuoteItemRequestDto, { painting: { liters: 3 } });
+  it('admite la pintura con solo lo que cambia', async () => {
+    expect(await detailsOf(ModifyQuoteItemRequestDto, { painting: { liters: 3 } })).toBeNull();
+  });
+});
 
-    expect(details?.map((detail) => detail.field)).toEqual([
-      'painting.paintType',
-      'painting.supplierId',
-      'painting.pricePerLiter',
-      'painting.hoursPerUnit',
-      'painting.hourlyRate',
-    ]);
+const NOT_IN_COMPONENT = 'Un componente no tiene cantidad ni plazo propios: indicá la cantidad por conjunto';
+const PER_ASSEMBLY = 'La cantidad por conjunto tiene que ser un número entero mayor a 0';
+const MATERIAL_REQUIRED = 'El material es obligatorio: elegilo de la lista o registrá uno nuevo';
+
+describe('conjuntos y reparaciones', () => {
+  const aComponent = (overrides: Record<string, unknown> = {}): Record<string, any> => ({
+    type: 'SINGLE_PART',
+    part: { mode: 'NEW', drawingNumber: 'P-210', name: 'Eje' },
+    description: 'Eje',
+    quantityPerAssembly: 2,
+    material: aBody().material,
+    ...overrides,
+  });
+  const aBox = (components: unknown[]) => aComponent({ type: 'ASSEMBLY', material: null, components });
+  const anAssembly = (components: unknown[]) => ({ ...aBody(), type: 'ASSEMBLY', material: null, components });
+
+  describe('en el alta', () => {
+    it.each([['ASSEMBLY'], ['REPAIR']])(
+      'acepta un %s sin material y con componentes de varios niveles',
+      async (type) => {
+        const body = { ...anAssembly([aComponent(), aBox([aComponent({ quantityPerAssembly: 1_000_000 })])]), type };
+
+        expect(await detailsOf(RegisterQuoteItemRequestDto, body)).toBeNull();
+      },
+    );
+
+    it('deja pasar un conjunto sin componentes: lo rechaza el dominio con 422', async () => {
+      expect(await detailsOf(RegisterQuoteItemRequestDto, anAssembly([]))).toBeNull();
+    });
+
+    it('acepta una pieza individual con la lista de componentes vacía', async () => {
+      expect(await detailsOf(RegisterQuoteItemRequestDto, { ...aBody(), components: [] })).toBeNull();
+    });
+
+    it('rechaza componentes en una pieza individual', async () => {
+      expect(await detailsOf(RegisterQuoteItemRequestDto, { ...aBody(), components: [aComponent()] })).toEqual([
+        { field: 'components', message: 'Una pieza individual no tiene componentes' },
+      ]);
+    });
+
+    it.each([
+      ['quantity', 3, NOT_IN_COMPONENT],
+      ['deliveryDays', 5, NOT_IN_COMPONENT],
+      ['quantityPerAssembly', undefined, PER_ASSEMBLY],
+      ['quantityPerAssembly', 0, PER_ASSEMBLY],
+      ['quantityPerAssembly', -1, PER_ASSEMBLY],
+      ['quantityPerAssembly', 1.5, PER_ASSEMBLY],
+      ['quantityPerAssembly', 1_000_001, 'La cantidad por conjunto puede ser de hasta 1.000.000'],
+      ['type', 'OTRO', 'Elegí el tipo de ítem'],
+      ['material', undefined, MATERIAL_REQUIRED],
+    ])('rechaza en un componente %s = %p', async (field, value, message) => {
+      const body = withPath(anAssembly([aComponent()]), `components[0].${field}`, value);
+
+      expect(await detailsOf(RegisterQuoteItemRequestDto, body)).toEqual([
+        { field: `components[0].${field}`, message },
+      ]);
+    });
+
+    it('informa la ruta completa dentro de un subcomponente', async () => {
+      const body = anAssembly([aComponent(), aBox([aComponent()])]);
+
+      expect(
+        await detailsOf(
+          RegisterQuoteItemRequestDto,
+          withPath(body, 'components[1].components[0].material.unitPrice', 0),
+        ),
+      ).toEqual([{ field: 'components[1].components[0].material.unitPrice', message: NUMBER_MESSAGE }]);
+    });
+
+    it.each([
+      ['no son una lista', 'abc'],
+      ['tienen un elemento nulo', [null]],
+    ])('rechaza los componentes que %s', async (_name, components) => {
+      const details = await detailsOf(RegisterQuoteItemRequestDto, { ...anAssembly([]), components });
+
+      expect(details?.[0].field).toMatch(/^components/);
+    });
+  });
+
+  describe('en la modificación', () => {
+    it('acepta componentes con solo el id, con cambios parciales y nuevos', async () => {
+      const components = [
+        { id: 62 },
+        { id: 63, quantityPerAssembly: 3, material: { unitPrice: 5 }, components: [{ id: 64 }, aComponent()] },
+        aBox([aComponent()]),
+      ];
+
+      expect(await detailsOf(ModifyQuoteItemRequestDto, { components })).toBeNull();
+    });
+
+    it.each([
+      [{ id: 62, type: 'SINGLE_PART' }, 'type', 'El tipo de ítem y la pieza no se modifican'],
+      [{ id: 62, part: { mode: 'EXISTING', partId: 1 } }, 'part', 'El tipo de ítem y la pieza no se modifican'],
+      [{ id: 62, quantity: 2 }, 'quantity', NOT_IN_COMPONENT],
+      [{ id: 62, quantityPerAssembly: 0 }, 'quantityPerAssembly', PER_ASSEMBLY],
+      [aComponent({ quantityPerAssembly: 1.5 }), 'quantityPerAssembly', PER_ASSEMBLY],
+    ])('rechaza el componente %j', async (component, field, message) => {
+      expect(await detailsOf(ModifyQuoteItemRequestDto, { components: [component] })).toEqual([
+        { field: `components[0].${field}`, message },
+      ]);
+    });
+
+    it('no admite un id dentro de un componente nuevo', async () => {
+      const details = await detailsOf(ModifyQuoteItemRequestDto, { components: [aBox([aComponent({ id: 9 })])] });
+
+      expect(details?.map((detail) => detail.field)).toEqual(['components[0].components[0].id']);
+    });
+
+    it('rechaza components en null', async () => {
+      const details = await detailsOf(ModifyQuoteItemRequestDto, { components: null });
+
+      expect(details?.map((detail) => detail.field)).toEqual(['components']);
+    });
   });
 });

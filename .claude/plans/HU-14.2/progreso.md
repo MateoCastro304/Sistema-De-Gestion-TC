@@ -1,6 +1,6 @@
 # Progreso — HU-14.2 Registrar Componentes de Conjunto
 
-Estado: esperando-aprobacion (paso 3)
+Estado: esperando-aprobacion (paso 5)
 Plan aprobado: sí (2026-12-25)
 Rama: feature/DTC-230-register-assembly-components-backend
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-14.2-registrar-componentes-de-conjunto.md` (Jira: DTC-230)
@@ -23,8 +23,8 @@ Sin paso de esquema: `quote_item` ya tiene `parent_item_id`, `item_type`, `own_c
 | 0 | Ordenar los casos de uso de `quoting` en `use-cases/{quote,quote-item,quote-request}/` (solo mover e imports) | `core/application/use-cases/**` y los archivos que los importan | en el host: `tsc`, lint, formato y unitarios de `quoting` | ✅ | 2026-12-25 |
 | 1 | Dominio: `QuoteItem` recursivo (`components: QuoteItem[]`, sin clases nuevas de ítem), costos recursivos, reglas y errores nuevos; `componentCosts()`/`ComponentCosts` pasan a `lineCosts()`/`LineCosts` + specs | `core/domain/**`; ajustes mínimos para compilar en `get-quotation-detail.use-case.ts` y `quotation-prisma.mapper.ts` | `verificar.mjs --rapido` | ✅ | 2026-12-25 |
 | 2 | Puertos y casos de uso: registro de piezas del árbol, alta, modificación, baja, eliminar cotización y detalle + specs | `core/application/**`, `core/domain/ports/item-documents.port.ts`, `infrastructure/acl/files-item-documents.adapter.ts`, `infrastructure/persistence/in-memory/**` | `verificar.mjs --rapido` | ✅ | 2026-12-25 |
-| 3 | Persistencia: guardar y leer el árbol; `itemCount` cuenta solo el primer nivel | `infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ⏳ | |
-| 4 | HTTP: DTO recursivos, mappers de pedido y respuesta, filtro (`422`) + specs | `infrastructure/http/**` | `verificar.mjs --rapido` | ⏳ | |
+| 3 | Persistencia: guardar y leer el árbol; `itemCount` cuenta solo el primer nivel | `infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ✅ | 2026-12-25 |
+| 4 | HTTP: DTO recursivos, mappers de pedido y respuesta, filtro (`422`) + specs | `infrastructure/http/**` | `verificar.mjs --rapido` | ✅ | 2026-12-25 |
 | 5 | Tests de integración (autor-tests; incluye ajustar los existentes que cambian de forma) | `backend/test/modules/quoting/**`, `backend/test/shared/**` | `verificar.mjs --rapido` (compilan) | ⏳ | |
 | 6 | Verificación completa | — | `verificar.mjs` | ⏳ | |
 | 7 | Documentación descriptiva y nota en DOC-53 (rige también para el backend) | `docs/arquitectura/backend.md` (incluye las carpetas por agregado dentro de `use-cases/`), `docs/testing/pruebas-backend.md`, `backend/test/README.md` (solo si cambian), `docs/seguimiento/inconsistencias-documentales.md` | relectura contra el código | ⏳ | |
@@ -41,6 +41,7 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-25 — Sobre el diseño del dominio: "Para que agregar QuoteItemComponent? Utilizá QuoteItem y listo". Un componente es un `QuoteItem` dentro de otro; no hay `ItemNode` ni `QuoteItemComponent`.
 - 2026-12-25 — Paso 0, pedido por el desarrollador antes de aprobar el plan: "ordena los casos de uso dentro de la aplicacion en: quote, quoteitem y quote request". `search-factory-parts` quedó en `quote-item` y `list-quote-assignees` en `quote-request`.
 - 2026-12-25 — Aprobación del plan: "Apruebo, hacé el paso 1 y 2". Los pasos 1 y 2 se hacen seguidos, con un solo corte al final.
+- 2026-12-25 — "Hacé los pasos 3 y 4": seguidos, con un solo corte al final.
 
 ## Pendientes
 
@@ -59,3 +60,5 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-25 — Pasos 1 y 2 hechos. `verificar.mjs --rapido` en verde (tsc de código y tests, 1812 unitarios, fronteras); sin lint, formato ni integración. Fuera de lo previsto: `core/application/item-parts-and-files.ts`, `domain/errors/component-rejection.error.ts` y ajustes mínimos en `infrastructure/http` (controller y mappers) para compilar.
 - 2026-12-25 — autor-tests terminó (specs nuevos y ajustados en `backend/test/`; compilan, no se corrieron). Duda suya para el paso 5: `awarded`, `agreedUnitPrice`, `agreedTotalPrice` y `workOrder` (contrato L5419) no están en las listas de claves que comparan los tests.
 - 2026-12-25 — Para el paso 4: el filtro arma `details` con `exception.field`; tiene que usar `exception.details`, y sumar los dos `422` nuevos.
+- 2026-12-25 — Pasos 3 y 4 hechos. `verificar.mjs --rapido` en verde (1841 unitarios, fronteras); eslint y prettier de `quoting` sin errores. La integración no se corrió: la persistencia todavía no está probada.
+- 2026-12-25 — A tener en cuenta en la revisión: (a) los componentes se leen en orden de creación (no hay columna de posición): un `PATCH` que los manda en otro orden no los reordena; (b) `material: null` en un ítem existente de pieza individual lo rechaza el dominio, después del `409` (el contrato L6160-6163 lo ubica en el paso de forma, pero el tipo solo se conoce al leer el ítem).

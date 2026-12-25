@@ -46,6 +46,8 @@ describe('QuotingDomainErrorFilter', () => {
     ['QUOTATION_REQUEST_NOT_FOUND', 404, 'Not Found'],
     ['QUOTATION_WITHOUT_ITEMS', 422, 'Unprocessable Content'],
     ['PAYMENT_TERMS_REQUIRED', 422, 'Unprocessable Content'],
+    ['ASSEMBLY_WITHOUT_COMPONENTS', 422, 'Unprocessable Content'],
+    ['ITEM_WITHOUT_COST', 422, 'Unprocessable Content'],
   ])('traduce %s a %i', (code, status, name) => {
     const response = respondTo(new CodedError(code));
 
@@ -58,6 +60,19 @@ describe('QuotingDomainErrorFilter', () => {
       { field: 'part.drawingNumber', message: 'mensaje en español' },
     ]);
     expect(respondTo(new CodedError('QUOTATION_NOT_DRAFT')).body).not.toHaveProperty('details');
+  });
+
+  it('informa todos los campos de una validación que trae varios', () => {
+    const error = new (class extends DomainError {
+      readonly code = 'VALIDATION_ERROR';
+      readonly field = 'painting.liters';
+      readonly details = [
+        { field: 'painting.liters', message: 'uno' },
+        { field: 'painting.hourlyRate', message: 'dos' },
+      ];
+    })('uno');
+
+    expect(respondTo(error).body.details).toEqual(error.details);
   });
 
   it('un code que no figura sale como 500', () => {

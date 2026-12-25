@@ -153,9 +153,10 @@ export class FakeItemDocuments extends ItemDocuments {
     partId: number;
     treePartIds: number[];
   }): Promise<void> {
-    const rejected = input.documentIds.map((id) => this.rejections.get(id)).find((error) => error !== undefined);
-    if (this.attachError ?? rejected) {
-      throw this.attachError ?? rejected;
+    const failure =
+      this.attachError ?? input.documentIds.map((id) => this.rejections.get(id)).find((error) => error !== undefined);
+    if (failure) {
+      throw failure;
     }
     this.attached.push(input);
   }
