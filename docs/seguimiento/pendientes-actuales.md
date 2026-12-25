@@ -15,6 +15,7 @@ Relevamiento del 15 de octubre de 2026 sobre `develop`. Reemplaza en la práctic
 | A-07 | CI de `develop` en rojo: formato del backend | P1 | Pendiente |
 | A-08 | Los respaldos de la base no se restauran completos | P1 | Pendiente de análisis |
 | A-09 | Tareas antes del merge de HU-13 | P1 | Pendiente |
+| A-10 | Dependencia entre HU-14.2 y HU-23 | P1 | Pendiente |
 | H-01 | Contrato y documentación desactualizados | P1 | Pendiente |
 | H-02 | Backend: detalles menores | P2 | Pendiente |
 | H-03 | Frontend: deuda técnica | P2 | Pendiente |
@@ -180,6 +181,47 @@ Registrado el 10 de diciembre de 2026. HU-13 (registrar solicitud de cotización
 - **Preparar AWS:** dos contenedores (subidas y definitivo), CORS, expiración en el de subidas y permisos de lectura, escritura, borrado y listado en los dos.
 - **Verificar `STORAGE_DRIVER=s3` en producción:** sin él la aplicación arranca con una advertencia y las subidas responden `500`.
 - **Probar contra S3:** subida, confirmación, reemplazo del PDF y limpieza. Las pruebas automáticas usan un reemplazo del almacenamiento.
+
+## A-10 · P1 · Dependencia entre HU-14.2 y HU-23
+
+Registrado el 25 de diciembre de 2026, sobre el backend. Las dos HU se desarrollaron en paralelo y ninguna de las dos ramas está en `develop`:
+
+| HU | Tarea | Rama | Estado en su rama |
+|---|---|---|---|
+| [HU-14.2](../dominio/historias-de-usuario/sprint4/hu-14.2-registrar-componentes-de-conjunto.md), componentes de conjunto | DTC-230 | `feature/DTC-230-register-assembly-components-backend` | Cerrada, con una excepción aceptada |
+| [HU-23](../dominio/historias-de-usuario/sprint4/hu-23-registrar-orden-de-compra.md), orden de compra | DTC-10 | `feature/DTC-10-register-purchase-order-backend` (revisada en `3fdd44a`) | Cerrada, con escenarios pendientes |
+
+### Por qué dependen una de otra
+
+- **HU-23 necesita a HU-14.2.** Se adjudican ítems de primer nivel, que pueden ser conjuntos o reparaciones con componentes. Sin HU-14.2 esos ítems no existen, así que HU-23 se hizo solo para piezas individuales (decisión del 21/12/2026, en `.claude/plans/HU-23/progreso.md` de su rama).
+- **HU-14.2 necesita a HU-23.** El contrato vigente (§3.13 y §3.16) define en la cotización y en sus ítems datos que nacen con la orden de compra y la orden de trabajo, que crea HU-23.
+
+### Qué le falta a HU-14.2 (lo aporta HU-23)
+
+- En cada ítem de primer nivel: `awarded`, `agreedUnitPrice`, `agreedTotalPrice` y `workOrder` (`null` antes de la orden de compra). Los componentes no los llevan.
+- En la cotización: `purchaseOrder` e `history`.
+- Las pruebas de HU-14.2 quedan en verde sin los campos del ítem, por una excepción aceptada el 25/12/2026 ([`progreso.md`](../../.claude/plans/HU-14.2/progreso.md)). La excepción vence al integrar HU-23.
+
+### Qué le falta a HU-23 (depende de HU-14.2)
+
+| Escenario | Qué falta |
+|---|---|
+| 3, ítem sin material | Que un ítem sin material genere su OT en «Pendiente de Construcción» |
+| 4 | Contar el material de los componentes, en cualquier nivel: `QuoteItem.hasMaterial()` hoy devuelve siempre `true` |
+| 6a | Probar que un conjunto genera una sola OT y que sus componentes no llevan `awarded` ni `workOrder` |
+| 6b | Probar que el `itemId` de un componente responde `400` en `items[n].itemId` |
+
+Además, su consulta de la cotización da por hecho que todo ítem es una pieza individual: responde `type: 'SINGLE_PART'` y `components: []` fijos, y lee el material sin admitir que falte. Con un conjunto cargado fallaría. Surge de leer el código; no se ejecutó.
+
+### Qué hacer al integrar
+
+Se sugiere mergear primero HU-14.2 y adaptar HU-23 sobre ella, porque HU-14.2 reescribe archivos que HU-23 solo extiende. El orden falta acordarlo entre quienes desarrollan las dos.
+
+1. Resolver los conflictos: un `git merge-tree` del 25/12/2026 marca 13 archivos, entre ellos `quote-item.entity.ts`, `get-quotation-detail.use-case.ts`, `quotation.response.ts`, `quotation-prisma.mapper.ts`, el filtro de errores y tres tests de integración.
+2. Conservar de HU-14.2 la lectura de los ítems en árbol y la respuesta recursiva, y sumarles los campos de HU-23 solo en el primer nivel.
+3. Mover los casos de uso nuevos de HU-23 a `use-cases/quote/`, por la agrupación por agregado.
+4. Completar los escenarios de la tabla anterior.
+5. Sumar los cuatro campos a las listas de claves de los tests (`test/shared/contract/quote-item.ts` y las propias de `register-quote-item` y `apply-commercial-conditions`) y quitar la nota del desvío.
 
 ---
 
