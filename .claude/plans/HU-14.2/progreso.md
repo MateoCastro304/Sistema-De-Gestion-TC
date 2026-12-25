@@ -1,0 +1,53 @@
+# Progreso — HU-14.2 Registrar Componentes de Conjunto
+
+Estado: plan
+Plan aprobado: no
+Rama: feature/DTC-230-register-assembly-components-backend
+HU: `docs/dominio/historias-de-usuario/sprint4/hu-14.2-registrar-componentes-de-conjunto.md` (Jira: DTC-230)
+Contrato vigente: `docs/api-contract/API_CONTRACT_SPRINT_4.md`
+
+<!--
+Las dos primeras líneas las leen los hooks y init.mjs; no se repiten en otro lugar del archivo.
+  - Valores del estado: especificacion | plan | paso N en curso | esperando-aprobacion (paso N)
+    | esperando-usuario: <motivo> | cerrada
+  - La aprobación del plan queda en "no" hasta que el desarrollador lo aprueba; después "sí (<fecha>)".
+    Con "sí", los tests de integración quedan reservados al autor-tests (hook guardia, G10).
+-->
+
+## Pasos
+
+Sin paso de esquema: `quote_item` ya tiene `parent_item_id`, `item_type`, `own_cost`, `components_cost` y sus `CHECK` (migraciones `sprint4_*`). Rutas relativas a `backend/src/subsystems/quoting/` salvo indicación.
+
+| # | Paso | Archivos previstos | Verificación del corte | Estado | Aprobado |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Dominio: `QuoteItem` recursivo (`components: QuoteItem[]`, sin clases nuevas de ítem), costos recursivos, reglas y errores nuevos; `componentCosts()`/`ComponentCosts` pasan a `lineCosts()`/`LineCosts` + specs | `core/domain/**`; ajustes mínimos para compilar en `get-quotation-detail.use-case.ts` y `quotation-prisma.mapper.ts` | `verificar.mjs --rapido` | ⏳ | |
+| 2 | Puertos y casos de uso: registro de piezas del árbol, alta, modificación, baja, eliminar cotización y detalle + specs | `core/application/**`, `core/domain/ports/item-documents.port.ts`, `infrastructure/acl/files-item-documents.adapter.ts`, `infrastructure/persistence/in-memory/**` | `verificar.mjs --rapido` | ⏳ | |
+| 3 | Persistencia: guardar y leer el árbol; `itemCount` cuenta solo el primer nivel | `infrastructure/persistence/prisma/**` | `verificar.mjs --rapido` | ⏳ | |
+| 4 | HTTP: DTO recursivos, mappers de pedido y respuesta, filtro (`422`) + specs | `infrastructure/http/**` | `verificar.mjs --rapido` | ⏳ | |
+| 5 | Tests de integración (autor-tests; incluye ajustar los existentes que cambian de forma) | `backend/test/modules/quoting/**`, `backend/test/shared/**` | `verificar.mjs --rapido` (compilan) | ⏳ | |
+| 6 | Verificación completa | — | `verificar.mjs` | ⏳ | |
+| 7 | Documentación descriptiva y nota en DOC-53 (rige también para el backend) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` (solo si cambian), `docs/seguimiento/inconsistencias-documentales.md` | relectura contra el código | ⏳ | |
+| 8 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ⏳ | |
+| 9 | Cierre: `tests.md` y `progreso.md` finales, resumen | `.claude/plans/HU-14.2/**` | — | ⏳ | |
+
+Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
+
+## Decisiones del desarrollador
+
+- 2026-12-17 (etapa de frontend) — Dudas de especificación registradas como DOC-53: "banco las propuestas" (ver `progreso-front.md`). Rigen también para el backend (2026-12-24).
+- 2026-12-18 — DOC-54: un archivo se vincula a un ítem si no tiene pieza, si es de la pieza del ítem o si su pieza es del mismo árbol.
+- 2026-12-24 — Dudas del backend: "Acepto todas". (0) DOC-53 rige también para el backend. (1) Material, proceso, proveedor, pieza o archivo inexistente: `404` con su código y sin `details`, también en un componente. (2) Orden del alta: `400` de forma → `404` → `409` (pieza, borrador, archivos) → `400` que necesita la base → `422 ASSEMBLY_WITHOUT_COMPONENTS` → `422 ITEM_WITHOUT_COST`. (3) Componente nuevo en el `PATCH`: los errores de pieza del alta, con la ruta del componente. (4) `FILE_BELONGS_TO_OTHER_PART` en un componente: `details` sobre `components[0].documentIds`. (5) Archivo compartido: queda con la pieza del ítem principal y, si no lo usa, con la del primer componente en orden; si esa pieza se elimina, queda sin pieza. (6) Dos piezas nuevas iguales en un mismo pedido son una sola; sin plano, "iguales" es mismo nombre (como los mocks).
+- 2026-12-25 — Sobre el diseño del dominio: "Para que agregar QuoteItemComponent? Utilizá QuoteItem y listo". Un componente es un `QuoteItem` dentro de otro; no hay `ItemNode` ni `QuoteItemComponent`.
+
+## Pendientes
+
+- (ninguno)
+
+## Bitácora
+
+- 2026-12-24 — Arranque del backend. Rama actual: la de arriba (DTC-240 es en Jira la subtarea "frontend" de CU-14.3; la subtarea "backend" de esta HU es DTC-268, hija de DTC-230).
+- 2026-12-24 — Cotejo con Jira: ok — título, historia, sprint 4 y los 16 escenarios de DTC-230 coinciden con la HU.
+- 2026-12-24 — analista-spec: escenarios.md actualizado con DOC-53 y DOC-54 (80 escenarios, 5 dudas). Se presentan al desarrollador, junto con la pieza nueva sin plano repetida y la confirmación de que DOC-53 rige para el backend.
+- 2026-12-24 — El desarrollador renombró la rama a DTC-230 y aceptó las propuestas. Se actualizan los escenarios y se arma el plan.
+- 2026-12-24 — escenarios.md: 87. Plan completo (pasos y tests.md) presentado para aprobar.
+- 2026-12-25 — Plan ajustado a un solo `QuoteItem`; se vuelve a pedir la aprobación.
