@@ -54,3 +54,50 @@ export interface PartsWithoutDrawing {
   /** Informativo: el código definitivo se asigna al confirmar el ítem. */
   nextInternalCode: string
 }
+
+/** Estados de una cotización emitida: el historial no trae borradores (CU-16, escenario 6). */
+export type IssuedQuotationStatus = 'QUOTED' | 'EXPIRED' | 'AWARDED' | 'PARTIALLY_AWARDED'
+
+/**
+ * Una aparición de la pieza en una cotización emitida, en un ítem de primer
+ * nivel o como componente de un conjunto (contrato §3.13, historial de una pieza).
+ */
+export interface PartHistoryQuotation {
+  quotationId: number
+  /** `COT-120-1`. */
+  quotationCode: string
+  quotationStatus: IssuedQuotationStatus
+  /** `AAAA-MM-DD`. */
+  quotedAt: string
+  currency: 'ARS' | 'USD'
+  /** El valor del dólar de ese momento. */
+  exchangeRate: number
+  itemId: number
+  /** Posición del ítem de primer nivel que la contiene. */
+  itemPosition: number
+  /** `true` si la pieza es un componente de un conjunto. */
+  isComponent: boolean
+  /** La cantidad del ítem o, en un componente, su cantidad efectiva. */
+  quantity: number
+  /** Con descuentos; `null` en un componente (no tiene precio). */
+  unitPrice: number | null
+  /** `true` si el ítem (o el conjunto que lo contiene) fue adjudicado. */
+  awarded: boolean
+  /** Siempre `null` en el Sprint 4 (D-118): el desvío es de CU-30. */
+  costDeviation: number | null
+  /** Las observaciones de la cotización. */
+  notes: string | null
+  /** La orden de trabajo del ítem, si se adjudicó (D-104). */
+  workOrderId: number | null
+}
+
+/** Una pieza con sus cotizaciones emitidas, de la más reciente a la más antigua. Puede venir vacía. */
+export interface PartHistoryGroup {
+  part: Part
+  quotations: PartHistoryQuotation[]
+}
+
+/** Respuesta de `GET /factories/{factoryId}/parts/history`: sin paginar. */
+export interface PartHistory {
+  items: PartHistoryGroup[]
+}

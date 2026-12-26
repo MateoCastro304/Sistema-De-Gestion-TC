@@ -53,7 +53,7 @@ los junta todos:
 | Tipos de proceso   | `catalogs/process-types/api/process-types.{db,mocks}.ts`       | `/process-types`, `/exchange-rate`            |
 | Materiales         | `catalogs/materials/api/materials.{db,mocks}.ts`               | `/materials`, `/materials/names`              |
 | Solicitudes        | `requests/api/requests.{db,mocks}.ts` y `requests/api/quotation-requests.mocks.ts` | `/quotation-requests` (listado, alta y detalle), `/quotation-requests/{id}/dismissal`, `/quotation-requests/{id}/documents` (y `…/{fileId}/confirm`), `/quotation-assignees` |
-| Piezas             | `parts/api/parts.{db,mocks}.ts`                                | `/factories/{id}/parts`, `/factories/{id}/parts/without-drawing` |
+| Piezas             | `parts/api/parts.{db,mocks}.ts`                                | `/factories/{id}/parts`, `/factories/{id}/parts/without-drawing`, `/factories/{id}/parts/history` |
 | Archivos           | `files/api/files.{db,mocks}.ts` y `files/api/mock-assets/`     | `/files/{id}`, `/files/{id}/preview`, `/files/{id}/printable`, `/files/{id}/download` |
 | Órdenes de trabajo | `work-orders/api/work-orders.{db,mocks}.ts` (las OT salen de los ítems de `quotations.db.ts`) | `/work-orders`, `/work-orders/{id}` |
 
@@ -342,6 +342,10 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   se elimina (RN47). Cada ítem trae `part.otherItemCount` (D-97), contado sobre
   todas las cotizaciones de la semilla. Las búsquedas van antes de la guardia de
   `/api/factories*` del Sprint 1, que es para el `ERP` (`app/mocks/handlers.ts`).
+  El historial de una pieza (HU-16) sale de las cotizaciones emitidas del mock de
+  cotizaciones (`issuedAppearancesOf`, en `quotations.db.ts`): ítems y componentes,
+  sin borradores; `costDeviation` siempre `null` (D-118) y `workOrderId` el de la
+  orden del ítem, si la tiene.
 - **Archivos de los ítems:** al registrar un ítem, sus archivos pasan a ser de su
   pieza (§3.15, "Archivo y pieza"). Los de los ítems de la semilla ya son de la
   pieza de su ítem: "P-450 rev B Brida ciega.pdf" de COT-120 no se puede vincular

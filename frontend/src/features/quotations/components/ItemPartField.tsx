@@ -1,11 +1,12 @@
 import type { UseFormReturn } from 'react-hook-form'
-import type { Part, PartWithCount } from '@/features/parts'
-import { FieldLabel, Input } from '@/shared/components/ui'
+import { usePartHistory, type Part, type PartWithCount } from '@/features/parts'
+import { Button, FieldLabel, Input } from '@/shared/components/ui'
 import { cn } from '@/shared/lib/cn'
 import { normalizeText as comparableText } from '@/shared/lib/normalizeText'
 import type { ItemFormValues } from '../schemas/item.schema'
 import { partLabel } from '../utils/format'
 import { issuedCountText, partName } from '../utils/itemText'
+import { historyCount, historyHint, historyLine, historyQuery } from '../utils/partHistory'
 import { OptionCard } from './OptionCard'
 import type { PartLookup } from './usePartLookup'
 
@@ -15,8 +16,15 @@ const MAX = { drawingNumber: 60, revision: 20, variant: 500, name: 120 }
 interface ItemPartFieldProps {
   form: UseFormReturn<ItemFormValues>
   lookup: PartLookup
+  /** La fábrica de la solicitud: el historial es de sus piezas. */
+  factoryId: string
   /** "OxyCAM": la fábrica de la solicitud. */
   factoryName: string
+  /**
+   * Abre el historial de cotizaciones del plano (o del código interno) indicado
+   * (CU-16). Sin él, el campo no ofrece "Consultar historial".
+   */
+  onOpenHistory?: (query: string) => void
   /** En la edición, la pieza del ítem (bloqueada) y sus cotizaciones emitidas si se conocen. */
   locked?: { part: Part; issuedQuotationCount?: number }
 }
@@ -48,7 +56,7 @@ const withoutDrawingLabel = (part: Part) => `${part.internalCode ?? ''} · ${par
  * número de plano y revisión entre las piezas de la fábrica, o elige una
  * pieza sin plano. Lo que encuentra la búsqueda llega en `lookup`.
  */
-export function ItemPartField({ form, lookup, factoryName, locked }: ItemPartFieldProps) {
+export function ItemPartField({ form, lookup, factoryId, factoryName, onOpenHistory, locked }: ItemPartFieldProps) {
   const { register, setValue, watch, formState } = form
   const errors = formState.errors.part
   const part = watch('part')
@@ -235,6 +243,16 @@ export function ItemPartField({ form, lookup, factoryName, locked }: ItemPartFie
         <WithoutDrawing form={form} lookup={lookup} factoryName={factoryName} onChoose={chooseExisting} />
       )}
 
+      {onOpenHistory && (
+        <PartHistoryEntry
+          factoryId={factoryId}
+          factoryName={factoryName}
+          part={part}
+          query={historyQuery(part, lookup.withoutDrawing)}
+          onOpen={onOpenHistory}
+        />
+      )}
+
       {showName && (
         <Input
           label="Nombre de la pieza"
@@ -250,6 +268,39 @@ export function ItemPartField({ form, lookup, factoryName, locked }: ItemPartFie
 
       {choiceError && <FieldError message={choiceError} />}
     </>
+  )
+}
+
+interface PartHistoryEntryProps {
+  factoryId: string
+  factoryName: string
+  part: ItemFormValues['part']
+  /** El plano o el código interno a consultar; vacío si todavía no hay. */
+  query: string
+  onOpen: (query: string) => void
+}
+
+/**
+ * "Consultar historial" y cuántas cotizaciones emitidas tiene lo que se escribió
+ * (CU-16, escenario 1): se habilita con un plano escrito o una pieza sin plano elegida.
+ */
+function PartHistoryEntry({ factoryId, factoryName, part, query, onOpen }: PartHistoryEntryProps) {
+  const history = usePartHistory(factoryId, query)
+  return (
+    <div className="item-history-row">
+      <Button
+        variant="primary"
+        className="item-history-btn"
+        disabled={query === ''}
+        title={historyHint(part, query, factoryName)}
+        onClick={() => onOpen(query)}
+      >
+        Consultar historial
+      </Button>
+      {query !== '' && history.data && (
+        <span className="item-history-hint">{historyLine(historyCount(history.data), query, factoryName)}</span>
+      )}
+    </div>
   )
 }
 

@@ -2615,3 +2615,29 @@ button.item-types__type { font-family: inherit; cursor: pointer; }
 .main.main--lista .status-badge { font-size: 11.5px; padding: 5px 10px; border-radius: 4px; letter-spacing: .06em; }
 .main.main--lista .table__ver { border: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border-radius: 6px; background: #eef1f7; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; color: #0f3483; transition: background .2s ease, color .2s ease; }
 .main.main--lista .table__ver:hover { background: #0f3483; color: #fff; }
+
+/* ============================================================
+   HISTORIAL DE COTIZACIONES DE UNA PIEZA (CU-16, features/quotations)
+   El botón "Consultar historial" del paso "Pieza" y las tarjetas del
+   historial, como en el prototipo V4.0.
+   ============================================================ */
+/* La carga del ítem queda montada y oculta mientras se ve el historial: no ocupa lugar ni cambia el diseño. */
+.keep-mounted { display: contents; }
+.keep-mounted[hidden] { display: none; }
+
+.item-history-row { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.item-history-btn { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; min-height: 48px; flex-shrink: 0; }
+.item-history-hint { display: block; font-size: 14px; font-weight: 600; color: var(--rp-azul); }
+
+.history-group { display: flex; flex-direction: column; gap: 14px; }
+.history-group__head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.history-group__title { margin: 0; font-size: 19px; font-weight: 800; color: var(--rp-navy); }
+.history-group__name { font-size: 14px; color: var(--rp-texto); }
+.history-group .quotation-item { min-width: 190px; }
+.history-group .quotation-item__detail { white-space: nowrap; }
+.quotation-item .badge, .quotation-item .status-badge { align-self: flex-start; }
+.history-actions { display: flex; flex-wrap: nowrap; gap: 8px; justify-content: flex-end; align-items: center; }
+.history-ver, .history-futuro { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 6px; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; text-decoration: none; }
+.history-ver { border: none; background: #eef1f7; color: #0f3483; cursor: pointer; transition: background .2s ease, color .2s ease; }
+.history-ver:hover { background: #0f3483; color: #fff; }
+.history-futuro { border: 1.5px dashed #c3c9d6; background: transparent; color: #8a909c; cursor: not-allowed; }

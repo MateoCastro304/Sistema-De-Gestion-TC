@@ -162,6 +162,8 @@ interface ItemFormProps {
   onCancel: () => void
   /** "+ Agregar componente" (`index` `null`) o "Editar": se abre la carga del componente. */
   onOpenComponent: (values: ItemFormValues, state: LevelState, index: number | null) => void
+  /** "Consultar historial" del paso "Pieza" (CU-16): abre el historial del plano o código indicado. */
+  onOpenHistory?: (query: string) => void
 }
 
 /**
@@ -187,6 +189,7 @@ export function ItemForm({
   onSubmit,
   onCancel,
   onOpenComponent,
+  onOpenHistory,
 }: ItemFormProps) {
   const showToast = useToast()
   const isComponent = component !== undefined
@@ -419,7 +422,9 @@ export function ItemForm({
           <ItemPartField
             form={form}
             lookup={lookup}
+            factoryId={quotation.request.factory.id}
             factoryName={quotation.request.factory.legalName}
+            onOpenHistory={onOpenHistory}
             locked={partLocked && values.chosenPart ? { part: values.chosenPart } : undefined}
           />
           <ItemGeneralFields
