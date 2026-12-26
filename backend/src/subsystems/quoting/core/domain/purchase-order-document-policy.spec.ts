@@ -45,6 +45,12 @@ describe('PurchaseOrderDocumentPolicy', () => {
     expect(detailsOf('orden.pdf', sizeBytes).map((detail) => detail.field)).toEqual(['sizeBytes']);
   });
 
+  it('un documento sin usar cumple su plazo a las 24 horas de confirmado', () => {
+    expect(PurchaseOrderDocumentPolicy.unusedUpTo(new Date('2026-12-15T12:00:00.000Z'))).toEqual(
+      new Date('2026-12-14T12:00:00.000Z'),
+    );
+  });
+
   it('informa juntos el formato y el tamaño inválidos', () => {
     expect(detailsOf('orden.doc', 65_431_142).map((detail) => detail.field)).toEqual(['fileName', 'sizeBytes']);
   });

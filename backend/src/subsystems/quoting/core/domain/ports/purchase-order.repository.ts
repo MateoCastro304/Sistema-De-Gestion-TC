@@ -18,4 +18,7 @@ export abstract class PurchaseOrderRepository {
   abstract saveAgreedPrices(quotation: Quotation): Promise<void>;
 
   abstract findByQuotationId(quotationId: number): Promise<StoredPurchaseOrder | null>;
+
+  /** De esos documentos, los que usa alguna orden. */
+  abstract findDocumentIdsInUse(documentIds: string[]): Promise<string[]>;
 }

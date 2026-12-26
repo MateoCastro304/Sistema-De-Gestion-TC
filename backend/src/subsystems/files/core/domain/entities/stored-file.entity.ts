@@ -141,7 +141,7 @@ export class StoredFile {
       ...input,
       // La columna exige el nombre sin espacios en los extremos.
       originalName: input.originalName.trim(),
-      key: `files/${input.id}/original`,
+      key: StoredFile.uploadKeyOf(input.id),
       uploadConfirmedAt: null,
       previewStatus: 'PROCESSING',
       partId: null,
@@ -196,6 +196,22 @@ export class StoredFile {
   /** La URL de subida vale hasta los 30 minutos inclusive; vence al superarlos. */
   isUploadUrlExpired(now: Date): boolean {
     return now.getTime() - this.fields.createdAt.getTime() > StoredFile.UPLOAD_URL_SECONDS * 1000;
+  }
+
+  /** La clave de lo que subió el cliente: en subidas, aun después de confirmar, hasta que el almacenamiento lo expira. */
+  uploadKey(): string {
+    return StoredFile.uploadKeyOf(this.fields.id);
+  }
+
+  /**
+   * Lo que un archivo confirmado puede tener en el lugar definitivo: el original y sus derivados. Incluye las claves
+   * donde escribe el conversor aunque no figuren guardadas, porque un intento a medias pudo dejarlas.
+   */
+  keptObjectKeys(): string[] {
+    const { key, thumbnailKey, previewKey, printableKey } = this.fields;
+    const targets = this.hasConverter() ? Object.values(this.previewTargets()) : [];
+    const keys = [key, ...targets, thumbnailKey, previewKey, printableKey];
+    return [...new Set(keys.filter((candidate): candidate is string => candidate !== null))];
   }
 
   /** `true` si lo subido tiene el tamaño declarado (que nunca supera los 50 MB). */
@@ -408,6 +424,10 @@ export class StoredFile {
     if (this.fields.previewStatus === 'PROCESSING') {
       throw new PreviewNotReady();
     }
+  }
+
+  private static uploadKeyOf(id: string): string {
+    return `files/${id}/original`;
   }
 
   private static fitError(reason: string): string {

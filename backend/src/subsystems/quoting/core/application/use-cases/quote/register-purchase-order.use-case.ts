@@ -46,10 +46,7 @@ export class RegisterPurchaseOrder {
     }
     const { documentId } = input.order;
     if (documentId !== null && !(await this.documents.find(input.quotationId, documentId))) {
-      throw new QuotingValidationError(
-        'documentId',
-        'El documento no se subió o no es de esta cotización: adjuntalo de nuevo',
-      );
+      throw RegisterPurchaseOrder.unavailableDocument();
     }
 
     const quotationCode = (await this.headers.read(input.quotationId)).code;
@@ -66,6 +63,10 @@ export class RegisterPurchaseOrder {
       // Escritura condicional: si otro pedido ya adjudicó la cotización, este no escribe nada (la orden es única).
       if (!(await this.quotations.saveStatusChange(input.quotationId, outcome.change))) {
         throw new QuotationNotQuoted();
+      }
+      // Lo bloquea hasta confirmar: si la limpieza de documentos sin usar lo reservó desde que se encontró, no se usa.
+      if (documentId !== null && !(await this.documents.hold(input.quotationId, documentId))) {
+        throw RegisterPurchaseOrder.unavailableDocument();
       }
       await this.orders.saveAgreedPrices(quotation);
       await this.orders.add({
@@ -98,6 +99,13 @@ export class RegisterPurchaseOrder {
     if (closure) {
       await this.requests.saveStatusChange(requestId, closure);
     }
+  }
+
+  private static unavailableDocument(): QuotingValidationError {
+    return new QuotingValidationError(
+      'documentId',
+      'El documento no se subió o no es de esta cotización: adjuntalo de nuevo',
+    );
   }
 
   /** Un ítem guardado siempre tiene id: lo contrario es un error de programación. */

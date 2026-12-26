@@ -337,6 +337,33 @@ export class FakePurchaseOrderDocuments extends PurchaseOrderDocuments {
   async find(quotationId: number, documentId: string): Promise<PurchaseOrderDocument | null> {
     return this.confirmed.find((doc) => doc.quotationId === quotationId && doc.id === documentId) ?? null;
   }
+
+  /** Para simular que la limpieza reservó el documento después de que `find` lo encontró. */
+  unavailableToHold = false;
+  /** Los documentos que se bloquearon. */
+  readonly held: string[] = [];
+  /** Los plazos con que se pidió la limpieza. */
+  readonly purgeCutoffs: Date[] = [];
+
+  async hold(quotationId: number, documentId: string): Promise<boolean> {
+    if (this.unavailableToHold || !(await this.find(quotationId, documentId))) {
+      return false;
+    }
+    this.held.push(documentId);
+    return true;
+  }
+
+  /** Como `files`: de los confirmados, elimina los que `findInUse` no informa. */
+  async purgeUnused(
+    confirmedUpTo: Date,
+    findInUse: (documentIds: string[]) => Promise<string[]>,
+  ): Promise<{ purged: number; failed: number }> {
+    this.purgeCutoffs.push(confirmedUpTo);
+    const inUse = await findInUse(this.confirmed.map((doc) => doc.id));
+    const unused = this.confirmed.filter((doc) => !inUse.includes(doc.id));
+    this.confirmed = this.confirmed.filter((doc) => inUse.includes(doc.id));
+    return { purged: unused.length, failed: 0 };
+  }
 }
 
 /** Crea órdenes de trabajo en memoria: numera desde OT-0051 y puede fallar en la llamada que se indique. */

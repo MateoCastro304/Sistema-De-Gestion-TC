@@ -1,6 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { ScheduleModule, SchedulerRegistry } from '@nestjs/schedule';
+import { CronExpression, ScheduleModule, SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
 import { PrismaClientProvider } from '../../../shared/infrastructure/prisma/prisma-client.provider';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
@@ -85,6 +85,23 @@ describe('QuotingModule', () => {
 
     expect(job.cronTime.source).toBe('5 0 * * *');
     expect(job.cronTime.timeZone).toBe('America/Argentina/Cordoba');
+    await module.close();
+  });
+
+  it('deja programada cada hora la limpieza de documentos de orden de compra sin usar', async () => {
+    const module = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, load: [() => ({ JWT_SECRET: 'solo-test' })] }),
+        ScheduleModule.forRoot(),
+        NoDatabaseModule,
+        QuotingModule,
+      ],
+    }).compile();
+    await module.init();
+
+    const job = module.get(SchedulerRegistry).getCronJob('purge-unused-purchase-order-documents');
+
+    expect(job.cronTime.source).toBe(CronExpression.EVERY_HOUR);
     await module.close();
   });
 });

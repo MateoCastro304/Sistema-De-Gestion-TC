@@ -168,6 +168,22 @@ describe('RegisterPurchaseOrder', () => {
     await expect(
       useCase.execute(input(quotation, { order: order({ type: 'INFORMAL', number: null, documentId: null }) })),
     ).resolves.toEqual({ quotationId: QUOTATION_ID });
+    expect(world.purchaseOrderDocuments.held).toEqual([]);
+  });
+
+  it('bloquea el documento antes de guardar la orden', async () => {
+    await useCase.execute(input(given()));
+
+    expect(world.purchaseOrderDocuments.held).toEqual([DOCUMENT_ID]);
+  });
+
+  it('si la limpieza reservó el documento después de encontrarlo, se rechaza en documentId sin guardar la orden', async () => {
+    world.purchaseOrderDocuments.unavailableToHold = true;
+
+    await expect(useCase.execute(input(given()))).rejects.toMatchObject({ field: 'documentId' });
+
+    expect(await world.purchaseOrders.findByQuotationId(QUOTATION_ID)).toBeNull();
+    expect(world.workOrderCreator.created).toEqual([]);
   });
 
   it('un dato inválido de la selección se rechaza sin crear ninguna orden de trabajo', async () => {
