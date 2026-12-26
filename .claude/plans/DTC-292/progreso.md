@@ -1,6 +1,6 @@
 # Progreso — DTC-292 Eliminar a las 24 h el documento de OC confirmado y sin usar (task técnica, backend)
 
-Estado: esperando-aprobacion (paso 3)
+Estado: esperando-aprobacion (paso 6)
 Plan aprobado: sí (26/12/2026)
 Rama: feature/DTC-292-delete-confirmed-unused-PO-document-after-24-hours
 HU: no tiene. La especificación es la tarea de Jira DTC-292 (deriva de HU-23, DTC-10)
@@ -47,9 +47,9 @@ bucket definitivo y en la tabla `file`. El contrato (D-109) dice que se elimina 
 | --- | --- | --- | --- | --- | --- |
 | 1 | Base en `files`: claves a borrar en la entidad; buscar, reservar, bloquear y borrar confirmados en el repositorio | `stored-file.entity.ts` y su spec, `file.repository.ts`, `prisma-file.repository.ts`, `in-memory-file.repository.ts` | specs de la entidad, rápida | ✅ | 26/12/2026 |
 | 2 | Casos de uso `PurgeUnusedFiles` y `HoldFile`, exportados | `purge-unused-files.use-case{,.spec}.ts`, `hold-file.use-case{,.spec}.ts`, `files.module.ts`, `file-storage.port.ts` (comentario) | specs unitarios, rápida | ✅ | 26/12/2026 |
-| 3 | Tarea en `quoting`: plazo de 24 h, documentos en uso, caso de uso y *scheduler* | `purchase-order-document-policy.ts`, `purchase-order-documents.port.ts` y su adaptador, `purchase-order.repository.ts` y sus implementaciones, `purge-unused-purchase-order-documents.{use-case,scheduler}.ts`, `quoting-fakes.ts`, `quoting.module.ts`, specs | specs de política, caso de uso, *scheduler* y módulo | ⏳ | |
-| 4 | El registro de la OC bloquea el documento dentro de la transacción | `register-purchase-order.use-case.ts` y su spec | rápida | ⏳ | |
-| 5 | Integración: los cuatro criterios y la carrera. Los escribe el `autor-tests` (G10) | `test/modules/quoting/purge-unused-purchase-order-documents.int.spec.ts`, factory de OC | `make backend-test-int SUITE=purge-unused` | ⏳ | |
+| 3 | Tarea en `quoting`: plazo de 24 h, documentos en uso, caso de uso y *scheduler* | `purchase-order-document-policy.ts`, `purchase-order-documents.port.ts` y su adaptador, `purchase-order.repository.ts` y sus implementaciones, `purge-unused-purchase-order-documents.{use-case,scheduler}.ts`, `quoting-fakes.ts`, `quoting.module.ts`, specs | specs de política, caso de uso, *scheduler* y módulo | ✅ | 26/12/2026 |
+| 4 | El registro de la OC bloquea el documento dentro de la transacción | `register-purchase-order.use-case.ts` y su spec | rápida | ✅ | 26/12/2026 |
+| 5 | Integración: los cuatro criterios y la carrera. Los escribe el `autor-tests` (G10) | `test/modules/quoting/purge-unused-purchase-order-documents.int.spec.ts`, `file.factory.ts` | `make backend-test-int SUITE=purge-unused` | ✅ | 26/12/2026 |
 | 6 | Documentación descriptiva | `docs/arquitectura/{backend,almacenamiento}.md` | relectura contra el código | ⏳ | |
 | 7 | Cierre | — | `node scripts/verificar.mjs` y revisión del diff | ⏳ | |
 
@@ -67,8 +67,9 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 - **Pasos 1 y 2 (26/12/2026):** `verificar.mjs --rapido` en verde, con el contenedor montando este worktree: los
   dos `tsc`, unitarios 2142/2142 y fronteras. Lint y formato, en verde en un contenedor temporal. Sin integración.
-- **Sin probar contra PostgreSQL:** las consultas nuevas de `prisma-file.repository.ts` (incluido el bloqueo).
-  Las cubre el paso 5.
+- **Pasos 3 a 5 (26/12/2026):** `verificar.mjs --rapido` en verde (unitarios 2150/2150), lint y formato en verde.
+  `make backend-test-int SUITE="purge purchase-order"`: 5 suites, 83/83, con el bloqueo probado contra PostgreSQL.
+  La integración completa queda para el paso 7.
 
 ## Novedades respecto del plan
 

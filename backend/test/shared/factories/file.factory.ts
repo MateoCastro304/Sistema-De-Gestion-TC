@@ -71,6 +71,14 @@ export async function ageFile(fileId: string, milliseconds: number): Promise<voi
   });
 }
 
+/** Lleva la confirmación de la subida al pasado: desde ahí cuenta el plazo de un documento sin usar. */
+export async function ageUploadConfirmation(fileId: string, milliseconds: number): Promise<void> {
+  await getPrisma().file.update({
+    where: { id: fileId },
+    data: { uploadConfirmedAt: new Date(Date.now() - milliseconds) },
+  });
+}
+
 type ItemFileOverrides = {
   /** Solicitud dueña del archivo. */
   quoteRequestId: number;

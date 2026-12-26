@@ -29,4 +29,9 @@ export class InMemoryPurchaseOrderRepository extends PurchaseOrderRepository {
   findByQuotationId(quotationId: number): Promise<StoredPurchaseOrder | null> {
     return Promise.resolve(this.orders.get(quotationId) ?? null);
   }
+
+  findDocumentIdsInUse(documentIds: string[]): Promise<string[]> {
+    const used = new Set([...this.orders.values()].map((stored) => stored.order.getDocumentId()));
+    return Promise.resolve(documentIds.filter((id) => used.has(id)));
+  }
 }
