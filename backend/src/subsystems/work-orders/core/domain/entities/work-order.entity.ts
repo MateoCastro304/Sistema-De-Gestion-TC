@@ -109,6 +109,19 @@ export class WorkOrder {
     return this.fields.delayedAt !== null;
   }
 
+  /**
+   * Lo que hace el control diario (CU-29, RN38): la marca como demorada si está en un estado abierto, todavía no
+   * tiene la marca y su entrega pactada es anterior a `today` (`YYYY-MM-DD`). No cambia el estado. Devuelve si la
+   * marcó.
+   */
+  markDelayed(today: string, at: Date): boolean {
+    if (this.isDelayed() || !this.getStatus().isOpen() || this.fields.agreedDeliveryDate >= today) {
+      return false;
+    }
+    this.fields.delayedAt = at;
+    return true;
+  }
+
   /** Se muestra y se cuenta como demorada: con la marca y en un estado abierto. */
   countsAsDelayed(): boolean {
     return this.isDelayed() && this.getStatus().isOpen();
