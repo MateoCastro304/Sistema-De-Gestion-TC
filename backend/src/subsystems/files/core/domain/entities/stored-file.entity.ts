@@ -26,7 +26,7 @@ export type FilePreviewStatus = 'PROCESSING' | 'READY' | 'NO_PREVIEW';
 export type FilePreviewFormat = 'PDF' | 'GLB' | 'IMAGE';
 
 /** Familia del archivo según su extensión (contrato, FileCategory). */
-export type FileCategory = 'TWO_D' | 'THREE_D' | 'IMAGE';
+export type FileCategory = 'TWO_D' | 'THREE_D' | 'IMAGE' | 'OTHER';
 
 /** Qué falló al preparar la vista previa: `DEFINITIVE` no se reintenta; `INFRASTRUCTURE` sí, con espera. */
 export type PreviewFailureKind = 'DEFINITIVE' | 'INFRASTRUCTURE';
@@ -114,6 +114,9 @@ export class StoredFile {
   private static readonly IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png'];
   private static readonly TWO_D_EXTENSIONS = ['pdf', 'dwg', 'dxf'];
 
+  /** Formatos sin visor: nunca se procesan, solo se descargan. */
+  private static readonly OTHER_EXTENSIONS = ['xlsx'];
+
   /** Formatos que no tienen conversor: se guardan y se descargan, sin vista previa. */
   private static readonly WITHOUT_CONVERTER_EXTENSIONS = ['sldprt'];
 
@@ -125,7 +128,7 @@ export class StoredFile {
     'MODEL_3D',
   ];
 
-  private static readonly PREVIEW_FORMAT_BY_CATEGORY: Record<FileCategory, FilePreviewFormat> = {
+  private static readonly PREVIEW_FORMAT_BY_CATEGORY: Record<Exclude<FileCategory, 'OTHER'>, FilePreviewFormat> = {
     TWO_D: 'PDF',
     THREE_D: 'GLB',
     IMAGE: 'IMAGE',
@@ -205,9 +208,15 @@ export class StoredFile {
     return `files/${this.fields.id}/${attemptId}/original`;
   }
 
-  /** Al confirmarse, el archivo pasa a ser la copia definitiva: otro contenedor y otra clave. */
+  /**
+   * Al confirmarse, el archivo pasa a ser la copia definitiva: otro contenedor y otra clave. Uno `OTHER` queda
+   * directamente sin vista previa, sin pasar por la cola.
+   */
   confirmUpload(now: Date, bucket: string, key: string): void {
     this.fields = { ...this.fields, uploadConfirmedAt: now, bucket, key };
+    if (this.getCategory() === 'OTHER') {
+      this.markWithoutConverter(now);
+    }
   }
 
   /**
@@ -235,6 +244,7 @@ export class StoredFile {
 
   getCategory(): FileCategory {
     if (StoredFile.IMAGE_EXTENSIONS.includes(this.fields.extension)) return 'IMAGE';
+    if (StoredFile.OTHER_EXTENSIONS.includes(this.fields.extension)) return 'OTHER';
     return StoredFile.TWO_D_EXTENSIONS.includes(this.fields.extension) ? 'TWO_D' : 'THREE_D';
   }
 
@@ -293,14 +303,18 @@ export class StoredFile {
     return processingLockedAt === null || processingLockedAt.getTime() <= StoredFile.lockExpiredUpTo(now).getTime();
   }
 
-  /** Su formato tiene conversor. Una extensión sin conversor (SLDPRT) se guarda y se descarga, sin vista previa. */
+  /** Su formato tiene conversor. Una extensión sin conversor (SLDPRT, XLSX) se guarda y se descarga, sin vista previa. */
   hasConverter(): boolean {
-    return !StoredFile.WITHOUT_CONVERTER_EXTENSIONS.includes(this.fields.extension);
+    return this.getCategory() !== 'OTHER' && !StoredFile.WITHOUT_CONVERTER_EXTENSIONS.includes(this.fields.extension);
   }
 
   /** Dónde escribe el conversor los derivados: `derivatives/{id}/…`, siempre las mismas claves. */
   previewTargets(): PreviewTargets {
-    const format = StoredFile.PREVIEW_FORMAT_BY_CATEGORY[this.getCategory()];
+    const category = this.getCategory();
+    if (category === 'OTHER') {
+      throw new PreviewNotAvailable();
+    }
+    const format = StoredFile.PREVIEW_FORMAT_BY_CATEGORY[category];
     const extensions: Record<FilePreviewFormat, string> = { PDF: 'pdf', GLB: 'glb', IMAGE: this.fields.extension };
     return {
       thumbnailKey: `derivatives/${this.fields.id}/thumbnail.png`,

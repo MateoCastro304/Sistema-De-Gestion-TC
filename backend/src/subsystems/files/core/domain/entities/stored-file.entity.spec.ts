@@ -50,6 +50,7 @@ describe('StoredFile', () => {
     ['png', 'IMAGE'],
     ['step', 'THREE_D'],
     ['obj', 'THREE_D'],
+    ['xlsx', 'OTHER'],
   ])('clasifica .%s como %s', (extension, category) => {
     expect(newFile({ extension }).getCategory()).toBe(category);
   });
@@ -73,6 +74,18 @@ describe('StoredFile', () => {
     file.confirmUpload(CREATED_AT, 'files', file.keptKeyFor('uno'));
 
     expect(file.toSnapshot()).toMatchObject({ bucket: 'files', key: 'files/abc/uno/original' });
+  });
+
+  it('al confirmar un XLSX queda sin vista previa y fuera de la cola; un PDF sigue en PROCESSING', () => {
+    const sheet = newFile({ extension: 'xlsx', documentType: 'PURCHASE_ORDER' });
+    const pdf = newFile();
+
+    sheet.confirmUpload(CREATED_AT, 'files', sheet.keptKeyFor('uno'));
+    pdf.confirmUpload(CREATED_AT, 'files', pdf.keptKeyFor('uno'));
+
+    expect(sheet.toSnapshot()).toMatchObject({ previewStatus: 'NO_PREVIEW', processedAt: CREATED_AT });
+    expect([sheet.isPendingPreview(), sheet.hasConverter()]).toEqual([false, false]);
+    expect([pdf.isPendingPreview(), pdf.hasConverter()]).toEqual([true, true]);
   });
 
   it('pertenece solo a su entidad', () => {
