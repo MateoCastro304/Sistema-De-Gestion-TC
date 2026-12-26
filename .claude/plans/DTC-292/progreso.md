@@ -1,6 +1,6 @@
 # Progreso — DTC-292 Eliminar a las 24 h el documento de OC confirmado y sin usar (task técnica, backend)
 
-Estado: esperando-aprobacion (paso 6)
+Estado: esperando-usuario: cierre hecho sin la verificación completa; faltan las propuestas normativas y el commit de la documentación
 Plan aprobado: sí (26/12/2026)
 Rama: feature/DTC-292-delete-confirmed-unused-PO-document-after-24-hours
 HU: no tiene. La especificación es la tarea de Jira DTC-292 (deriva de HU-23, DTC-10)
@@ -50,8 +50,8 @@ bucket definitivo y en la tabla `file`. El contrato (D-109) dice que se elimina 
 | 3 | Tarea en `quoting`: plazo de 24 h, documentos en uso, caso de uso y *scheduler* | `purchase-order-document-policy.ts`, `purchase-order-documents.port.ts` y su adaptador, `purchase-order.repository.ts` y sus implementaciones, `purge-unused-purchase-order-documents.{use-case,scheduler}.ts`, `quoting-fakes.ts`, `quoting.module.ts`, specs | specs de política, caso de uso, *scheduler* y módulo | ✅ | 26/12/2026 |
 | 4 | El registro de la OC bloquea el documento dentro de la transacción | `register-purchase-order.use-case.ts` y su spec | rápida | ✅ | 26/12/2026 |
 | 5 | Integración: los cuatro criterios y la carrera. Los escribe el `autor-tests` (G10) | `test/modules/quoting/purge-unused-purchase-order-documents.int.spec.ts`, `file.factory.ts` | `make backend-test-int SUITE=purge-unused` | ✅ | 26/12/2026 |
-| 6 | Documentación descriptiva | `docs/arquitectura/{backend,almacenamiento}.md` | relectura contra el código | ⏳ | |
-| 7 | Cierre | — | `node scripts/verificar.mjs` y revisión del diff | ⏳ | |
+| 6 | Documentación descriptiva | `docs/arquitectura/{backend,almacenamiento}.md` | relectura contra el código | ✅ | 26/12/2026 |
+| 7 | Cierre | — | `node scripts/verificar.mjs` y revisión del diff | ✅ (ver Verificación) | 26/12/2026 |
 
 Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
@@ -71,6 +71,15 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
   `make backend-test-int SUITE="purge purchase-order"`: 5 suites, 83/83, con el bloqueo probado contra PostgreSQL.
   La integración completa queda para el paso 7.
 
+- **Paso 7 (26/12/2026):** la integración completa se colgó. El desarrollador decidió no correr la verificación
+  completa y probar solo las suites de `files` y `quoting`.
+  - Antes del cuelgue, `verificar.mjs` había dado en verde los dos `tsc`, lint, formato y unitarios 2150/2150.
+  - `make backend-test-int SUITE="modules/files modules/quoting --forceExit"`: 34 de 35 suites, 473/474. Venció
+    a los 30 s el primer test de `quotations.int.spec.ts` (y su `afterAll`); sola, la suite pasa 15/15.
+  - Sin correr: las otras suites de integración.
+- **Revisión del diff:** sin correcciones. Queda un caso muy improbable: si alguien descarga por API un documento
+  sin usar justo mientras se lo elimina, queda un registro oculto sin contenido.
+
 ## Novedades respecto del plan
 
 - `FileRepository.releaseConfirmedFromPurge`: la limpieza libera los documentos usados que una corrida interrumpida
@@ -78,7 +87,7 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 ## Pendientes fuera del código (se proponen, no se editan)
 
+- Contrato §3.16 (líneas 6785-6787): precisar que las 24 h cuentan desde la confirmación. Propuesto el
+  26/12/2026, sin respuesta todavía.
 - ADR-025: sumar la tarea a la tabla de procesos automáticos.
 - ADR-014: sumar la operación a la tabla de casos de uso de `files`.
-- `docs/arquitectura/backend.md`: la regla «El registro de un archivo confirmado no se borra» contradice a
-  D-109. Se actualiza en el paso 6 (autorizado al aprobar el plan).
