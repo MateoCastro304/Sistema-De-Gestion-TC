@@ -14,6 +14,10 @@ import { RequestDocuments } from '../core/domain/ports/request-documents.port';
 import { RequestHistoryReader } from '../core/domain/ports/request-history-reader.port';
 import { RequestOffersReader } from '../core/domain/ports/request-offers-reader.port';
 import { RequesterDirectory } from '../core/domain/ports/requester-directory.port';
+import { FindItemIdsByDescription } from '../core/application/use-cases/quote-item/find-item-ids-by-description.use-case';
+import { GetWorkOrderItemData } from '../core/application/use-cases/quote-item/get-work-order-item-data.use-case';
+import { WorkOrderItemReader } from '../core/domain/ports/work-order-item-reader.port';
+import { PrismaWorkOrderItemReader } from './persistence/prisma/prisma-work-order-item.reader';
 import { CustomersRequesterDirectoryAdapter } from './acl/customers-requester-directory.adapter';
 import { FilesPurchaseOrderDocumentsAdapter } from './acl/files-purchase-order-documents.adapter';
 import { FilesRequestDocumentsAdapter } from './acl/files-request-documents.adapter';
@@ -60,6 +64,9 @@ describe('QuotingModule', () => {
     expect(module.get(PurchaseOrderRepository)).toBeInstanceOf(PrismaPurchaseOrderRepository);
     expect(module.get(PurchaseOrderDocuments)).toBeInstanceOf(FilesPurchaseOrderDocumentsAdapter);
     expect(module.get(WorkOrderCreator)).toBeInstanceOf(WorkOrdersCreatorAdapter);
+    expect(module.get(WorkOrderItemReader)).toBeInstanceOf(PrismaWorkOrderItemReader);
+    expect(module.get(FindItemIdsByDescription)).toBeDefined();
+    expect(module.get(GetWorkOrderItemData)).toBeDefined();
     await module.close();
   });
 

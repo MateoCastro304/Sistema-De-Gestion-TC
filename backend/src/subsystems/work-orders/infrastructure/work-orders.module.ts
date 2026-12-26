@@ -1,19 +1,38 @@
 import { Module } from '@nestjs/common';
-import { CreateWorkOrder } from '../core/application/use-cases/create-work-order.use-case';
-import { GetWorkOrdersByQuoteItems } from '../core/application/use-cases/get-work-orders-by-quote-items.use-case';
+import { ConfigService } from '@nestjs/config';
+import { ClockPort } from '../../../shared/clock/clock.port';
+import { SystemClock } from '../../../shared/clock/system-clock';
+import { IdentityModule } from '../../identity/infrastructure/identity.module';
+import { QuotingModule } from '../../quoting/infrastructure/quoting.module';
+import { GetWorkOrderDetail } from '../core/application/use-cases/get-work-order-detail.use-case';
+import { ListWorkOrders } from '../core/application/use-cases/list-work-orders.use-case';
+import { QuotedItemDirectory } from '../core/domain/ports/quoted-item-directory.port';
+import { StaffDirectory } from '../core/domain/ports/staff-directory.port';
 import { WorkOrderRepository } from '../core/domain/ports/work-order.repository';
+import { IdentityStaffDirectoryAdapter } from './acl/identity-staff-directory.adapter';
+import { QuotingQuotedItemDirectoryAdapter } from './acl/quoting-quoted-item-directory.adapter';
+import { WorkOrdersController } from './http/controllers/work-orders.controller';
 import { PrismaWorkOrderRepository } from './persistence/prisma/prisma-work-order.repository';
 
 /**
- * Órdenes de trabajo. Por ahora `quoting` las crea al registrar la orden de compra de una cotización (CU-23) y las
- * consulta para mostrarla: exporta únicamente esos dos casos de uso.
+ * Consulta de las órdenes de trabajo (CU-19): listado con indicadores y detalle. Lo que necesita de `quoting` (el ítem
+ * cotizado) y de `identity` (los usuarios del historial) pasa por sus puertos, con un adaptador en `acl/`.
+ * El alta de una orden está en `WorkOrderRegistryModule`.
  */
 @Module({
+  imports: [QuotingModule, IdentityModule],
+  controllers: [WorkOrdersController],
   providers: [
-    CreateWorkOrder,
-    GetWorkOrdersByQuoteItems,
+    ListWorkOrders,
+    GetWorkOrderDetail,
     { provide: WorkOrderRepository, useClass: PrismaWorkOrderRepository },
+    { provide: QuotedItemDirectory, useClass: QuotingQuotedItemDirectoryAdapter },
+    { provide: StaffDirectory, useClass: IdentityStaffDirectoryAdapter },
+    {
+      provide: ClockPort,
+      useFactory: (config: ConfigService) => new SystemClock(config.get<string>('APP_TIMEZONE') || undefined),
+      inject: [ConfigService],
+    },
   ],
-  exports: [CreateWorkOrder, GetWorkOrdersByQuoteItems],
 })
 export class WorkOrdersModule {}

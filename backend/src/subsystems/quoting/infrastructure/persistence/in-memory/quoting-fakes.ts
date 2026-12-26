@@ -1,4 +1,5 @@
 import { ClockPort } from '../../../../../shared/clock/clock.port';
+import { SystemClock } from '../../../../../shared/clock/system-clock';
 import {
   CatalogDirectory,
   CatalogReferences,
@@ -194,6 +195,10 @@ export class FakeClock extends ClockPort {
   now(): Date {
     return new Date(`${this.date}T12:00:00.000Z`);
   }
+  dateOf(instant: Date): string {
+    return new SystemClock().dateOf(instant);
+  }
+
   today(): string {
     return this.date;
   }

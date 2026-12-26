@@ -1,11 +1,17 @@
+import { WorkOrderStatusChange } from '../value-objects/work-order-status-change.vo';
 import { WorkOrderStatus, WorkOrderStatusCode } from '../value-objects/work-order-status.vo';
 
-/** El primer cambio de estado de una orden, el de su creación (RN49): sin estado de partida. */
-export type WorkOrderInitialChange = {
-  from: null;
-  to: WorkOrderStatusCode;
-  at: Date;
-  userId: number;
+export type WorkOrderSnapshot = {
+  id: number;
+  quoteItemId: number;
+  status: WorkOrderStatusCode;
+  /** `YYYY-MM-DD`. */
+  agreedDeliveryDate: string;
+  /** Cuándo la marcó el control diario (CU-29); `null` si no está marcada. */
+  delayedAt: Date | null;
+  /** El primer cambio a `FINISHED` o `CANCELLED` del historial; `null` si no hay. */
+  frozenAt: Date | null;
+  createdAt: Date;
 };
 
 export type NewWorkOrderProps = {
@@ -18,52 +24,37 @@ export type NewWorkOrderProps = {
   at: Date;
 };
 
+/** Una orden nueva todavía no tiene número, y solo ella sabe quién la creó. */
+type WorkOrderFields = Omit<WorkOrderSnapshot, 'id'> & { id: number | null; createdByUserId: number | null };
+
 /**
  * Orden de trabajo: un ítem adjudicado que pasa a producción (RN33, RN37). Nace al registrarse la orden de compra,
- * sin número hasta que se guarda: el número es el id que le da la base y su código es `OT-0031` (D-113).
+ * sin número hasta que se guarda: el número es el id que le da la base y su código es `OT-0031` (D-113). La marca de
+ * demorada la pone el control diario y no cambia el estado (RN38): consultar la orden no la calcula a partir de la
+ * fecha.
  */
 export class WorkOrder {
-  private constructor(
-    private readonly id: number | null,
-    private readonly quoteItemId: number,
-    private readonly status: WorkOrderStatus,
-    private readonly agreedDeliveryDate: string,
-    private readonly createdAt: Date,
-    private readonly userId: number | null,
-    private readonly delayedAt: Date | null = null,
-  ) {}
+  private static readonly DAY_MS = 86_400_000;
+
+  private constructor(private readonly fields: WorkOrderFields) {}
 
   /** Una orden nueva, con el estado inicial que le corresponde y la fecha de entrega pactada. */
   static create(props: NewWorkOrderProps): WorkOrder {
-    return new WorkOrder(
-      null,
-      props.quoteItemId,
-      WorkOrderStatus.initial(props.hasMaterial),
-      props.agreedDeliveryDate,
-      new Date(props.at.getTime()),
-      props.userId,
-    );
+    return new WorkOrder({
+      id: null,
+      quoteItemId: props.quoteItemId,
+      status: WorkOrderStatus.initial(props.hasMaterial).code,
+      agreedDeliveryDate: props.agreedDeliveryDate,
+      delayedAt: null,
+      frozenAt: null,
+      createdAt: props.at,
+      createdByUserId: props.userId,
+    });
   }
 
   /** Rehidrata desde la base, sin revalidar lo que ya está guardado. */
-  static reconstruct(props: {
-    id: number;
-    quoteItemId: number;
-    status: WorkOrderStatusCode;
-    agreedDeliveryDate: string;
-    createdAt: Date;
-    /** Cuándo se la marcó como demorada; `null` si no lo está. */
-    delayedAt?: Date | null;
-  }): WorkOrder {
-    return new WorkOrder(
-      props.id,
-      props.quoteItemId,
-      WorkOrderStatus.of(props.status),
-      props.agreedDeliveryDate,
-      new Date(props.createdAt.getTime()),
-      null,
-      props.delayedAt ? new Date(props.delayedAt.getTime()) : null,
-    );
+  static reconstruct(snapshot: WorkOrderSnapshot): WorkOrder {
+    return new WorkOrder({ ...snapshot, createdByUserId: null });
   }
 
   /** El código que ve el usuario: `OT-` y el número con al menos cuatro dígitos (D-113). */
@@ -73,51 +64,81 @@ export class WorkOrder {
 
   /** Copia de la orden ya guardada, con el número que le dio la base. */
   withId(id: number): WorkOrder {
-    return new WorkOrder(
-      id,
-      this.quoteItemId,
-      this.status,
-      this.agreedDeliveryDate,
-      this.createdAt,
-      this.userId,
-      this.delayedAt,
-    );
+    return new WorkOrder({ ...this.fields, id });
   }
 
   /** El cambio de estado con el que empieza su historial (RN49); lo hizo el usuario que registró la orden de compra. */
-  initialChange(): WorkOrderInitialChange {
-    if (this.userId === null) {
+  initialChange(): WorkOrderStatusChange {
+    const { createdByUserId, status, createdAt } = this.fields;
+    if (createdByUserId === null) {
       throw new Error('Una orden de trabajo rehidratada no tiene el usuario que la creó');
     }
-    return { from: null, to: this.status.code, at: new Date(this.createdAt.getTime()), userId: this.userId };
+    return WorkOrderStatusChange.creation(status, createdByUserId, createdAt);
   }
 
   getId(): number | null {
-    return this.id;
+    return this.fields.id;
   }
 
   getCode(): string | null {
-    return this.id === null ? null : WorkOrder.codeOf(this.id);
+    return this.fields.id === null ? null : WorkOrder.codeOf(this.fields.id);
   }
 
   getQuoteItemId(): number {
-    return this.quoteItemId;
+    return this.fields.quoteItemId;
   }
 
   getStatus(): WorkOrderStatus {
-    return this.status;
+    return WorkOrderStatus.of(this.fields.status);
   }
 
   getAgreedDeliveryDate(): string {
-    return this.agreedDeliveryDate;
+    return this.fields.agreedDeliveryDate;
   }
 
-  /** Demorada es ortogonal al estado: una orden en cualquier estado puede estarlo. */
-  isDelayed(): boolean {
-    return this.delayedAt !== null;
+  getDelayedAt(): Date | null {
+    return this.fields.delayedAt;
   }
 
   getCreatedAt(): Date {
-    return new Date(this.createdAt.getTime());
+    return this.fields.createdAt;
+  }
+
+  /** Tiene la marca de demorada, en cualquier estado. */
+  isDelayed(): boolean {
+    return this.fields.delayedAt !== null;
+  }
+
+  /** Se muestra y se cuenta como demorada: con la marca y en un estado abierto. */
+  countsAsDelayed(): boolean {
+    return this.isDelayed() && this.getStatus().isOpen();
+  }
+
+  /** Cuándo se finalizó o canceló, según el historial; `null` si nunca pasó por ninguno de los dos. */
+  getFrozenAt(): Date | null {
+    return this.fields.frozenAt;
+  }
+
+  /**
+   * Días corridos desde la entrega pactada; `0` sin la marca. En un estado abierto se cuentan hasta `today`
+   * (`YYYY-MM-DD`); después quedan congelados en el día en que se finalizó o canceló, que `dateOf` resuelve en la
+   * zona del negocio (D-8a).
+   */
+  delayDays(today: string, dateOf: (instant: Date) => string): number {
+    if (!this.isDelayed()) {
+      return 0;
+    }
+    const until = this.getStatus().isOpen() ? today : dateOf(this.freezingInstant());
+    return (Date.parse(until) - Date.parse(this.fields.agreedDeliveryDate)) / WorkOrder.DAY_MS;
+  }
+
+  /** Una orden cerrada sin ese cambio en el historial tiene datos inconsistentes: se falla en lugar de inventar. */
+  private freezingInstant(): Date {
+    if (this.fields.frozenAt === null) {
+      throw new Error(
+        `La orden de trabajo ${this.fields.id} está cerrada y demorada, pero su historial no tiene cuándo se finalizó o canceló`,
+      );
+    }
+    return this.fields.frozenAt;
   }
 }

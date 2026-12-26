@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { ClockPort } from '../../../../../../shared/clock/clock.port';
+import { SystemClock } from '../../../../../../shared/clock/system-clock';
 import { aDraftDetails } from '../../../../infrastructure/persistence/in-memory/quotation-details';
 import { FACTORY_ID, QuotingWorld, REQUEST_ID } from '../../../../infrastructure/persistence/in-memory/quoting-world';
 import { Quotation, QuotationStatus } from '../../../domain/entities/quotation.entity';
@@ -17,6 +18,10 @@ class RunClock extends ClockPort {
 
   today(): string {
     return '2026-12-02';
+  }
+
+  dateOf(instant: Date): string {
+    return new SystemClock().dateOf(instant);
   }
 
   endOfDay(date: string): Date {

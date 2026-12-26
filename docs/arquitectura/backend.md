@@ -69,8 +69,8 @@ El backend es un **monolito modular**. El código de negocio vive en `backend/sr
 | `technical-catalog` | Materiales, tipos de proceso, tipo de cambio y parámetros del negocio | Implementado |
 | `supplier` | Proveedores | Implementado |
 | `identity` | Usuarios, roles, sesiones y empleados | Contratado en el Sprint 2 |
-| `quoting` | Solicitudes, cotizaciones e ítems | En implementación: de la solicitud, el alta, el listado (filtro por responsable, orden por fecha y aviso de ofertas vencidas), el detalle (con la desestimación, el aviso y el historial de cambios de estado), los usuarios asignables y la subida de documentación; de la cotización, el alta, la consulta (lista con filtros y responsables), la modificación, la baja y la emisión, el vencimiento automático, sus ítems, que son piezas individuales, conjuntos o reparaciones con componentes en varios niveles (la consulta informa `active` del material y de cada proveedor; el alta rechaza un material dado de baja y la modificación solo cuando cambia a otro `materialId`; conservar el mismo material dado de baja y cambiar otro campo se permite), sus condiciones comerciales, la búsqueda de piezas de la fábrica y el historial de cotizaciones de una pieza; de la orden de compra (CU-23), el registro del documento, su confirmación y el registro de la orden, que adjudica la cotización, fija el precio pactado de cada ítem y crea sus órdenes de trabajo en una sola transacción. La cotización devuelve además su orden de compra, la adjudicación y la orden de trabajo de cada ítem (puerto `ItemWorkOrders`) y su historial de estados (`QuotationHistoryReader`). El historial de la solicitud (`history`, y la desestimación que sale de él) solo se lee, con los puertos `RequestOffersReader` y `RequestHistoryReader`; hoy nada escribe esas filas, así que hasta que lo hagan las HU de alta, de cotización (CU-13, CU-14), de vencimiento y de desestimación el `history` real puede venir vacío y el `dismissal` en `null` |
-| `work-orders` | Órdenes de trabajo, ejecución, remitos y facturas | En implementación: solo crea la orden de trabajo de un ítem adjudicado con su primer cambio de estado (`CreateWorkOrder`) y la consulta por ítem de cotización (`GetWorkOrdersByQuoteItems`); `quoting` las usa por sus puertos. El resto (consulta, ejecución, remitos y facturas) todavía no existe |
+| `quoting` | Solicitudes, cotizaciones e ítems | En implementación: de la solicitud, el alta, el listado (filtro por responsable, orden por fecha y aviso de ofertas vencidas), el detalle (con la desestimación, el aviso y el historial de cambios de estado), los usuarios asignables y la subida de documentación; de la cotización, el alta, la consulta (lista con filtros y responsables), la modificación, la baja y la emisión, el vencimiento automático, sus ítems, que son piezas individuales, conjuntos o reparaciones con componentes en varios niveles (la consulta informa `active` del material y de cada proveedor; el alta rechaza un material dado de baja y la modificación solo cuando cambia a otro `materialId`; conservar el mismo material dado de baja y cambiar otro campo se permite), sus condiciones comerciales, la búsqueda de piezas de la fábrica y el historial de cotizaciones de una pieza; de la orden de compra (CU-23), el registro del documento, su confirmación y el registro de la orden, que adjudica la cotización, fija el precio pactado de cada ítem y crea sus órdenes de trabajo en una sola transacción. La cotización devuelve además su orden de compra, la adjudicación y la orden de trabajo de cada ítem (puerto `ItemWorkOrders`) y su historial de estados (`QuotationHistoryReader`). Para las órdenes de trabajo, informa los datos del ítem cotizado, su plan sin importes y sus archivos (`GetWorkOrderItemSummaries`, `GetWorkOrderItemData`, `FindItemIdsByDescription`); el plan, hoy solo de piezas individuales. El historial de la solicitud (`history`, y la desestimación que sale de él) solo se lee, con los puertos `RequestOffersReader` y `RequestHistoryReader`; hoy nada escribe esas filas, así que hasta que lo hagan las HU de alta, de cotización (CU-13, CU-14), de vencimiento y de desestimación el `history` real puede venir vacío y el `dismissal` en `null` |
+| `work-orders` | Órdenes de trabajo, ejecución, remitos y facturas | En implementación: la consulta (listado con filtros e indicadores, y detalle, CU-19) y, para `quoting`, el alta de la orden de un ítem adjudicado con su primer cambio de estado (`CreateWorkOrder`) y la lectura por ítem (`GetWorkOrdersByQuoteItems`). Se compone en [dos módulos](#dependencia-mutua-dos-módulos-en-work-orders). La ejecución, los remitos y las facturas, sin implementar |
 | `reporting` | Reportes y consultas gerenciales, solo lectura | Propuesto |
 | `files` | Archivos y su almacenamiento en S3 | En implementación: el registro, la confirmación y la limpieza de subidas, asociar archivos a una pieza y describirlos con su miniatura firmada, la cola de vistas previas (`ProcessPendingPreviews`, con un adaptador HTTP al [conversor](../../services/file-converter/README.md)) y la lectura por HTTP (`GET /files/{id}`, `/preview`, `/printable` y `/download`, con auditoría de la descarga). Un XLSX (categoría `OTHER`) queda en `NO_PREVIEW` al confirmarse, sin pasar por la cola. Quedan sin implementar los informes (`QUOTE_DOCUMENT`) |
 
@@ -193,7 +193,7 @@ Es el único lugar que dice qué implementación va en cada puerto, con `{ provi
 | `DomainError`, `DomainValidationError` y las familias del [modelo de errores](#modelo-de-errores) | `shared/domain/errors/` | Existen la base y las familias de validación, no encontrado, conflicto y regla de negocio; `ForbiddenActionError` y `LockedError`, pendientes |
 | `Cuit`, `Mail`, `Phone` | `shared/domain/` | Existen |
 | Paginación | `shared/domain/pagination.ts` | Existe, como función suelta (deuda) |
-| Reloj (`ClockPort` y su implementación) | `shared/clock/` | Existe (`now`, `today`, `endOfDay`) |
+| Reloj (`ClockPort` y su implementación) | `shared/clock/` | Existe (`now`, `today`, `dateOf`, `endOfDay`) |
 | Transacción (`TransactionManagerPort` y cliente de transacción) | `shared/` (dominio e infraestructura) | Existe (`PrismaTransactionManager` y `PrismaClientProvider`) |
 | `AuthenticatedUser` (usuario de la sesión) | `shared/domain/` | Existe; lo deja el guard de sesión y se pide con `@CurrentUser()` (`shared/http/auth/`) |
 | `PrismaService`, `PrismaModule` (global) | `shared/infrastructure/prisma/` | Existen |
@@ -298,6 +298,24 @@ graph TD
     workorders --> files
     reporting -.->|solo lectura| db[(PostgreSQL)]
 ```
+
+#### Dependencia mutua: dos módulos en `work-orders`
+
+`quoting` y `work-orders` se necesitan entre sí: el primero crea la OT al registrar la orden de compra (CU-23) y la muestra en el historial de una pieza (CU-16); el segundo muestra los datos del ítem cotizado (CU-19). Con un módulo por subsistema, los dos se importarían mutuamente. Por eso `work-orders` se compone en dos:
+
+| Módulo | Contiene | Importa |
+| --- | --- | --- |
+| `WorkOrderRegistryModule` | Lo que usa `quoting`: `CreateWorkOrder` y `GetWorkOrdersByQuoteItems` | Ningún otro subsistema |
+| `WorkOrdersModule` | La consulta: `WorkOrdersController`, `ListWorkOrders` y `GetWorkOrderDetail` | `QuotingModule`, `IdentityModule` |
+
+```mermaid
+graph LR
+    wo[WorkOrdersModule] --> q[QuotingModule] --> reg[WorkOrderRegistryModule]
+```
+
+- **Sigue siendo un solo subsistema:** el dominio, los puertos y la persistencia son los mismos. Solo se divide la composición de NestJS.
+- **Dónde va un caso de uso nuevo:** en `WorkOrderRegistryModule` si lo invoca `quoting`; si no, en `WorkOrdersModule`. `WorkOrderRegistryModule` nunca importa `QuotingModule` ni un módulo que dependa de él.
+- **Por qué no `forwardRef()`:** NestJS toleraría el ciclo, pero seguiría existiendo, con el orden de inicialización y los imports circulares como riesgo.
 
 ### Propiedad del dato
 
@@ -409,7 +427,7 @@ Las escrituras que pueden competir entre pedidos simultáneos se hacen con un `W
 
 ### Reloj y zona horaria
 
-El dominio **nunca** llama a `new Date()`. Usa un `ClockPort` de `shared/clock/`, con tres operaciones: `now()`, `today()` y el fin de día. Ese módulo resuelve la zona horaria del negocio, configurada en `APP_TIMEZONE`.
+El dominio **nunca** llama a `new Date()`. Usa un `ClockPort` de `shared/clock/`, con cuatro operaciones: `now()`, `today()`, el día calendario de un instante (`dateOf()`) y el fin de día. Ese módulo resuelve la zona horaria del negocio, configurada en `APP_TIMEZONE`.
 
 - Los instantes se guardan en UTC.
 - Los vencimientos se calculan en la zona del negocio. Por ejemplo, una oferta que vence "el martes" vence al final del martes local.
@@ -494,7 +512,7 @@ El estado de cada decisión está en el encabezado de su ADR, y no se repite ac�
 
 | ID | Tema | Qué falta decidir |
 | --- | --- | --- |
-| DA-01 | Frontera entre `quoting` y `work-orders` | Decidido en [ADR-014](../decisiones/014-subsistemas.md#referencias-y-pendientes): `purchase_order` es de `quoting`; `work_order` y su historial de estados son de `work-orders`, con una FK a `quote_item`. Falta: **(1)** resolver las consecuencias de cómo lee `work-orders` los datos de la cotización. La consulta de OT (CU-19) muestra la descripción, la cantidad, el código de la cotización, el plan cotizado, los archivos del ítem y sus componentes, y la fábrica, el encargado y la pieza. Decisión del equipo (2026-12-17): `work-orders` los pide a `quoting` por un puerto, con su adaptador en `infrastructure/acl/` que invoca un caso de uso exportado de `quoting`, y la OT no guarda copia. Con eso los dos subsistemas dependen uno del otro (la otra dirección es crear la OT al adjudicar, DA-02). Falta definir cómo se resuelve ese ciclo entre sus módulos de NestJS, que `fronteras.mjs` lo admita, y cómo se filtra y pagina el listado de OT por datos de la cotización (descripción, cliente, fábrica), por ejemplo pidiendo a `quoting` los ids de ítem que cumplen el filtro. **(2)** El dueño de CompraDeMaterial, EjecucionProceso, Remito y Factura, cuando se diseñen. **(3)** El dueño de `part`: ADR-014 y el código lo asignan a `customers`; [BD3-05](../database/cambios-bdd-sprint3.md#2-decisiones-del-equipo) dice `quoting` |
+| DA-01 | Frontera entre `quoting` y `work-orders` | Decidido en [ADR-014](../decisiones/014-subsistemas.md#referencias-y-pendientes): `purchase_order` es de `quoting`; `work_order` y su historial de estados son de `work-orders`, con una FK a `quote_item`. Falta: **(1)** resolver las consecuencias de cómo lee `work-orders` los datos de la cotización. La consulta de OT (CU-19) muestra la descripción, la cantidad, el código de la cotización, el plan cotizado, los archivos del ítem y sus componentes, y la fábrica, el encargado y la pieza. Decisión del equipo (2026-12-17): `work-orders` los pide a `quoting` por un puerto, con su adaptador en `infrastructure/acl/` que invoca un caso de uso exportado de `quoting`, y la OT no guarda copia. Con eso los dos subsistemas dependen uno del otro (la otra dirección es crear la OT al adjudicar, DA-02). El ciclo no llega a los módulos de NestJS: `QuotingModule` importa `WorkOrderRegistryModule` y `WorkOrdersModule` importa `QuotingModule` ([detalle](#dependencia-mutua-dos-módulos-en-work-orders)). Para filtrar el listado por la descripción, `work-orders` pide a `quoting` los ids de los ítems que cumplen (`FindItemIdsByDescription`). **(2)** El dueño de CompraDeMaterial, EjecucionProceso, Remito y Factura, cuando se diseñen. **(3)** El dueño de `part`: ADR-014 y el código lo asignan a `customers`; [BD3-05](../database/cambios-bdd-sprint3.md#2-decisiones-del-equipo) dice `quoting` |
 | DA-02 | Creación de la OT al adjudicar (RN33, C8) | Puerto síncrono o evento en el mismo proceso. La recomendación es síncrono, porque C8 es atómica |
 | DA-03 | Convenciones transversales de la API | Nombres de filtros (`name`, `nameContains`, `search`), activos por defecto, límite de página (100 en el contrato, 1000 en `openapi.yaml`), versionado y `restore`. La baja con `DELETE` ya está decidida |
 | DA-04 | Autenticación y RBAC | Dónde viven los guards, cómo se verifica la sesión en cada pedido y en qué capa se ocultan los campos que JT no ve |

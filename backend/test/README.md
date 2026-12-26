@@ -25,13 +25,13 @@ backend/test/
 │   (technical-catalog/process-type/ usa <verbo>-<recurso>: post-process-type, get-process-type, get-exchange-rate)
 └── shared/
     ├── harness/    global-setup, global-teardown, container-registry, test-app
-    ├── contract/   envelopes.ts → expectData / expectError / expectNoContent · errors.ts → expectErrorCode (status, `error`, `code` y `details` exactos) · <recurso>.ts → la forma exacta de un recurso (por ejemplo `quotation.ts`)
-    ├── factories/  <entidad>.factory.ts → a<Entidad>Body() y create<Entidad>()
+    ├── contract/   envelopes.ts → expectData / expectError / expectNoContent · errors.ts → expectErrorCode (status, `error`, `code` y `details` exactos) · <recurso>.ts → la forma exacta de un recurso (por ejemplo `quotation.ts` y `work-order.ts`)
+    ├── factories/  <entidad>.factory.ts → a<Entidad>Body() y create<Entidad>() · <subsistema>-db.ts → limpieza y estado previo compuesto de un subsistema (por ejemplo `work-order-db.ts`)
     │               purchase-order.factory.ts → cotizaciones cotizadas con ítems de precio fijo (createQuotationToAward: el precio sale de los componentes, no de las columnas de precio), documentos de orden de compra y su limpieza (createPurchaseOrderDocument, aPurchaseOrderBody, agreedLines, snapshotPurchaseOrderState, clearPurchaseOrderTables)
     │               quotation-history.factory.ts → filas de historial de estados y cotizaciones con fechas propias (createRequestStatusChange, createQuoteStatusChange, createDatedQuote, setQuoteRequestStatus, clearStatusChanges), para probar la consulta de solicitudes
     │               assembly.factory.ts → anAssemblyBody() y aComponentBody() (cuerpo de un conjunto y de un componente), createAssembly() y createSubassembly() (un conjunto guardado, de uno o dos niveles) y findStoredItems(), que lee los ítems de todos los niveles con sus costos
     │               material.factory.ts · supplier-factory.ts → además, deactivateMaterial(id) y deactivateSupplier(id), que dan de baja un registro existente (`isActive` en falso) para probar el rechazo y el aviso de bajas en un ítem
-    │               work-order.factory.ts · quote-component.factory.ts → siembran con Prisma una orden de trabajo (createWorkOrder; clearWorkOrders va antes de borrar las cotizaciones) y un componente de un conjunto (createQuoteComponent), que no tienen endpoint. createWorkOrder necesita los estados `WORK_ORDER`, que la base todavía no carga, y el historial de la pieza todavía no informa la orden de trabajo: los casos que la usan fallan
+    │               work-order.factory.ts · quote-component.factory.ts → siembran con Prisma una orden de trabajo en cualquier estado y su historial (createWorkOrder, createWorkOrderStatusChange; clearWorkOrders va antes de borrar las cotizaciones) y un componente de un conjunto (createQuoteComponent)
     └── fakes/      file-storage.fake.ts → FakeFileStorage, en lugar del almacenamiento de archivos · mutable-clock.fake.ts → MutableClock, un reloj al que se le cambia el día · failing-quoting-repositories.fake.ts → repositorios de `quoting` que fallan para los ids elegidos
 ```
 

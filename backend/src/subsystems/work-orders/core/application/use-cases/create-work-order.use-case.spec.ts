@@ -1,4 +1,5 @@
 import { InMemoryWorkOrderRepository } from '../../../infrastructure/persistence/in-memory/in-memory-work-order.repository';
+import { WorkOrderStatusChange } from '../../domain/value-objects/work-order-status-change.vo';
 import { CreateWorkOrder, CreateWorkOrderInput } from './create-work-order.use-case';
 
 describe('CreateWorkOrder', () => {
@@ -26,9 +27,8 @@ describe('CreateWorkOrder', () => {
       code: 'OT-0051',
       status: 'PENDING_MATERIAL_PURCHASE',
     });
-    expect(orders.orders.map((order) => [order.getQuoteItemId(), order.getAgreedDeliveryDate()])).toEqual([
-      [41, '2026-12-28'],
-    ]);
+    const saved = await orders.findById(51);
+    expect([saved?.getQuoteItemId(), saved?.getAgreedDeliveryDate()]).toEqual([41, '2026-12-28']);
   });
 
   it('sin material nace pendiente de construcción', async () => {
@@ -40,7 +40,7 @@ describe('CreateWorkOrder', () => {
   it('el historial empieza con el estado inicial, a nombre del usuario y en el instante indicado', async () => {
     await useCase.execute(input());
 
-    expect(orders.initialChanges.get(51)).toEqual({ from: null, to: 'PENDING_MATERIAL_PURCHASE', at, userId: 7 });
+    expect(await orders.history(51)).toEqual([WorkOrderStatusChange.creation('PENDING_MATERIAL_PURCHASE', 7, at)]);
   });
 
   it('numera las órdenes de forma correlativa', async () => {

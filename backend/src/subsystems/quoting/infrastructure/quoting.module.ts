@@ -7,7 +7,7 @@ import { CustomersModule } from '../../customers/infrastructure/customers.module
 import { FilesModule } from '../../files/infrastructure/files.module';
 import { SuppliersModule } from '../../supplier/infrastructure/suppliers.module';
 import { TechnicalCatalogModule } from '../../technical-catalog/infrastructure/technical-catalog.module';
-import { WorkOrdersModule } from '../../work-orders/infrastructure/work-orders.module';
+import { WorkOrderRegistryModule } from '../../work-orders/infrastructure/work-order-registry.module';
 import { ApplyCommercialConditions } from '../core/application/use-cases/quote/apply-commercial-conditions.use-case';
 import { ConfirmPurchaseOrderDocument } from '../core/application/use-cases/quote/confirm-purchase-order-document.use-case';
 import { CreateQuotation } from '../core/application/use-cases/quote/create-quotation.use-case';
@@ -25,6 +25,11 @@ import { ModifyQuoteItem } from '../core/application/use-cases/quote-item/modify
 import { RegisterQuoteItem } from '../core/application/use-cases/quote-item/register-quote-item.use-case';
 import { RemoveQuoteItem } from '../core/application/use-cases/quote-item/remove-quote-item.use-case';
 import { SearchFactoryParts } from '../core/application/use-cases/quote-item/search-factory-parts.use-case';
+import { FindItemIdsByDescription } from '../core/application/use-cases/quote-item/find-item-ids-by-description.use-case';
+import { GetWorkOrderItemData } from '../core/application/use-cases/quote-item/get-work-order-item-data.use-case';
+import { GetWorkOrderItemSummaries } from '../core/application/use-cases/quote-item/get-work-order-item-summaries.use-case';
+import { WorkOrderItemReader } from '../core/domain/ports/work-order-item-reader.port';
+import { PrismaWorkOrderItemReader } from './persistence/prisma/prisma-work-order-item.reader';
 import { CatalogDirectory } from '../core/domain/ports/catalog-directory.port';
 import { ItemDocuments } from '../core/domain/ports/item-documents.port';
 import { ItemWorkOrders } from '../core/domain/ports/item-work-orders.port';
@@ -89,7 +94,14 @@ import { ExpireOverdueQuotationsScheduler } from './scheduler/expire-overdue-quo
  * registra la orden de compra que las adjudica (CU-23).
  */
 @Module({
-  imports: [CustomersModule, FilesModule, IdentityModule, SuppliersModule, TechnicalCatalogModule, WorkOrdersModule],
+  imports: [
+    CustomersModule,
+    FilesModule,
+    IdentityModule,
+    SuppliersModule,
+    TechnicalCatalogModule,
+    WorkOrderRegistryModule,
+  ],
   controllers: [
     QuotationRequestsController,
     QuotationRequestDocumentsController,
@@ -127,6 +139,10 @@ import { ExpireOverdueQuotationsScheduler } from './scheduler/expire-overdue-quo
     RemoveQuoteItem,
     RequestPurchaseOrderDocument,
     SearchFactoryParts,
+    FindItemIdsByDescription,
+    GetWorkOrderItemSummaries,
+    GetWorkOrderItemData,
+    { provide: WorkOrderItemReader, useClass: PrismaWorkOrderItemReader },
     { provide: QuotationRepository, useClass: PrismaQuotationRepository },
     { provide: QuoteRequestRepository, useClass: PrismaQuoteRequestRepository },
     { provide: QuotationListReader, useClass: PrismaQuotationListReader },
@@ -152,5 +168,7 @@ import { ExpireOverdueQuotationsScheduler } from './scheduler/expire-overdue-quo
       inject: [ConfigService],
     },
   ],
+  // Lo que leen de `quoting` las órdenes de trabajo (CU-19).
+  exports: [FindItemIdsByDescription, GetWorkOrderItemSummaries, GetWorkOrderItemData],
 })
 export class QuotingModule {}
