@@ -326,6 +326,13 @@ describe('POST /quotations/{quotationId}/purchase-order', () => {
 
       expectData(res, 201);
       expect(await statusOfRequest(quoteRequest.id)).toBe('CONCLUDED');
+      // La adjudicación es la causa del cierre: en el historial de la solicitud va inmediatamente antes.
+      const detail = expectData(await api.get(`/quotation-requests/${quoteRequest.id}`), 200);
+      const history: Array<{ quotationCode: string | null; from: string | null; to: string }> = detail.history;
+      expect(history.map(({ quotationCode, from, to }) => ({ quotationCode, from, to }))).toEqual([
+        { quotationCode: `COT-${quoteRequest.number}-1`, from: 'QUOTED', to: 'AWARDED' },
+        { quotationCode: null, from: 'IN_QUOTATION', to: 'CONCLUDED' },
+      ]);
     });
 
     it.each<[string, QuotationStatusName]>([

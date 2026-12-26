@@ -259,7 +259,7 @@ describe('ExpireOverdueQuotations', () => {
           to: 'CONCLUDED',
           changedByUserId: null,
           reason: null,
-          changedAt: new Date('2026-12-02T03:05:00.000Z'),
+          changedAt: new Date('2026-12-02T03:05:00.001Z'),
         },
       ]);
     });

@@ -106,7 +106,7 @@ describe('ExpireOverdueQuotations', () => {
     expect(world.requests.statusChanges).toHaveLength(1);
     expect(
       world.requests.statusChanges[0].change.equals(
-        StatusChange.bySystem<QuoteRequestStatus>('IN_QUOTATION', 'CONCLUDED', RunClock.AT),
+        StatusChange.bySystem<QuoteRequestStatus>('IN_QUOTATION', 'CONCLUDED', new Date(RunClock.AT.getTime() + 1)),
       ),
     ).toBe(true);
   });

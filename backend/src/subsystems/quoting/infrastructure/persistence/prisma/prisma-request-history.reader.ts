@@ -45,8 +45,8 @@ export class PrismaRequestHistoryReader extends RequestHistoryReader {
       })),
     ];
     // Por instante ascendente. A igual instante: primero el cambio de la solicitud y después el de las cotizaciones, y dentro
-    // de cada nivel por id (cada consulta ya viene ordenada así y `sort` es estable). Si un evento necesita reflejar otra
-    // secuencia causal (por ejemplo, HU-23 al adjudicar), tiene que registrarse con instantes distintos.
+    // de cada nivel por id (cada consulta ya viene ordenada así y `sort` es estable). Un evento que
+    // necesita otra secuencia se registra con instantes distintos, como el cierre de la solicitud (`evaluateClosure`).
     return records.sort((a, b) => a.at.getTime() - b.at.getTime());
   }
 }

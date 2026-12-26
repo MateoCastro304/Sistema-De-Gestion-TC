@@ -169,7 +169,9 @@ describe('QuoteRequest', () => {
       const change = request.evaluateClosure(statuses, at);
 
       expect(request.getStatus()).toBe('CONCLUDED');
-      expect(change?.equals(StatusChange.bySystem<QuoteRequestStatus>('IN_QUOTATION', 'CONCLUDED', at))).toBe(true);
+      // Un milisegundo después del cambio de la cotización: en el historial va a continuación de su causa.
+      const closedAt = new Date(at.getTime() + 1);
+      expect(change).toEqual(StatusChange.bySystem<QuoteRequestStatus>('IN_QUOTATION', 'CONCLUDED', closedAt));
     });
 
     it('sigue en cotización si todas vencieron sin adjudicarse', () => {

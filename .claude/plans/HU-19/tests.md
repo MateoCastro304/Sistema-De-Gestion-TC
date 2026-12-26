@@ -120,8 +120,8 @@ guard es global). Escenario 5 probado con `IN_CONSTRUCTION` porque hay una sola 
 `FileStoragePort` (`src/subsystems/files/core/domain/ports/file-storage.port.ts`) por
 `test/shared/fakes/file-storage.fake.ts`, y `ClockPort` para fijar la fecha del día.
 
-Las OT no se pueden crear por la API (CU-23 no está en el backend): se necesita una factory nueva
-`test/shared/factories/work-order.factory.ts` que las inserte en la base.
+Las OT de estas pruebas se insertan en la base con `test/shared/factories/work-order.factory.ts`, para tenerlas en
+cualquier estado. Desde la integración con HU-23 (26/12/2026) la API también las crea, al registrar la orden de compra.
 
 ## Conteo (referencia 70/30 por caso de uso)
 

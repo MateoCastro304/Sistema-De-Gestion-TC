@@ -119,17 +119,19 @@ export class QuoteRequest {
   /**
    * Evalúa su cierre cuando una cotización llega a un estado final (T5, RN45): una solicitud en cotización pasa a
    * concretada si todas sus cotizaciones están en un estado final y al menos una fue adjudicada. Recibe los estados de
-   * todas sus cotizaciones. Devuelve el cambio para el historial, hecho por el sistema en `at`, o `null` si sigue como
-   * estaba: le quedan borradores o cotizadas, vencieron todas sin adjudicarse (el EC decide si cotiza de nuevo o la
-   * desestima), o no está en cotización (una desestimada no se reabre).
+   * todas sus cotizaciones y el instante en que cambió la que lo provoca (`causedAt`). Devuelve el cambio para el
+   * historial, hecho por el sistema un milisegundo después, para que figure a continuación de su causa, o `null` si
+   * sigue como estaba: le quedan borradores o cotizadas, vencieron todas sin adjudicarse (el EC decide si cotiza de
+   * nuevo o la desestima), o no está en cotización (una desestimada no se reabre).
    */
-  evaluateClosure(quotationStatuses: QuotationStatus[], at: Date): StatusChange<QuoteRequestStatus> | null {
+  evaluateClosure(quotationStatuses: QuotationStatus[], causedAt: Date): StatusChange<QuoteRequestStatus> | null {
     const allFinal = quotationStatuses.every((status) => FINAL_QUOTATION_STATUSES.includes(status));
     const anyAwarded = quotationStatuses.some((status) => AWARDED_QUOTATION_STATUSES.includes(status));
     if (this.fields.status !== 'IN_QUOTATION' || !allFinal || !anyAwarded) {
       return null;
     }
     this.fields = { ...this.fields, status: 'CONCLUDED' };
+    const at = new Date(causedAt.getTime() + 1);
     return StatusChange.bySystem<QuoteRequestStatus>('IN_QUOTATION', 'CONCLUDED', at);
   }
 

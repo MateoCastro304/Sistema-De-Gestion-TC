@@ -22,9 +22,9 @@ Los `it` de INT los nombra el autor-tests.
 
 | # | Nivel | Archivo › describe › it | Estado |
 | --- | --- | --- | --- |
-| 1 | I | INT › `GET /factories/:factoryId/parts/history` › historial del plano en la fábrica | ❌ |
+| 1 | I | INT › `GET /factories/:factoryId/parts/history` › historial del plano en la fábrica | ✅ |
 | 2 | U | UC › un grupo por pieza, con sus cotizaciones de la más reciente a la más antigua | ✅ |
-| 3 | I | INT › datos de cada cotización, con la forma exacta | ❌ |
+| 3 | I | INT › datos de cada cotización, con la forma exacta | ✅ |
 | 4 | U | A › `awarded` según el precio pactado del ítem de primer nivel | ✅ |
 | 5 | U | UC › `costDeviation` es siempre `null` | ✅ |
 | 6 | I | INT › solo cotizaciones emitidas, vencidas y no adjudicadas incluidas | ✅ |
@@ -64,7 +64,7 @@ Los `it` de INT los nombra el autor-tests.
 | 40 | → | `src/subsystems/customers/core/domain/value-objects/part-key.vo.spec.ts` › `of()` › "ignora acentos y mayúsculas" | — |
 | 41 | U | H › orden por revisión y variante, vacías primero | ✅ |
 | 42 | U | A › componente: cantidad efectiva, sin precio, posición del ítem de primer nivel | ✅ |
-| 43 | I | INT › componente de un conjunto adjudicado: `awarded` y OT del conjunto | ❌ |
+| 43 | I | INT › componente de un conjunto adjudicado: `awarded` y OT del conjunto | ✅ |
 | 44 | → | INT › datos de cada cotización, con la forma exacta (escenario 3) | — |
 | 45 | → | INT › historial del plano en la fábrica (escenario 1) | — |
 | 46 | U | UC › una fila por aparición | ✅ |
@@ -79,8 +79,7 @@ Niveles: **U** unitario · **I** integración (lo escribe el autor-tests) · **�
 cubierto, con la cita.
 Estados: ⏳ pendiente · ✅ pasa · ❌ falla · 👀 revisión manual.
 
-Los ❌ (1, 3 y 43) necesitan `work-orders` (HU-23): los estados de la orden de trabajo en la base y el adaptador real.
-Los escenarios que se apoyan en esos casos (8, 25, 27, 39, 44, 45 y 50) tampoco quedan comprobados.
+Los escenarios 1, 3 y 43 esperaban a `work-orders`: pasan desde la integración con HU-23 (26/12/2026).
 
 ## Overrides para el autor-tests
 
@@ -92,7 +91,7 @@ como en `search-parts.int.spec.ts`.
 | | Previsto | Real |
 | --- | --- | --- |
 | Unitarias (escenarios) | 21 | 21 ✅ |
-| Integración (escenarios) | 9 | 6 ✅ · 3 ❌ |
+| Integración (escenarios) | 9 | 9 ✅ |
 
 Sin test nuevo: 2 (13, 14). Ya cubiertos: 20 (7, 8, 9, 19, 21, 23, 24, 25, 26, 27, 28, 29, 30, 31, 37, 39, 40, 44, 45, 50).
 En integración hay un solo `400` (decisión del desarrollador): las validaciones de forma se prueban en el DTO.

@@ -160,7 +160,9 @@ Puntos registrados (los criterios base y lo que sigue pendiente están en `plan.
 17. **Dependencias.** HU-14.2 y HU-23 se integraron el 26/12/2026 en `integration/DTC-7-DTC-10-DTC-230-backend`. Queda
     (inspección de ramas del 2026-12-21):
     - HU-29 (DTC-15): sin rama ni código. Nadie escribe `delayed_at`.
-    - DTC-245: solo frontend. El backend de `files` no tiene controllers; los cuatro `GET /files/{fileId}…` no existen.
+    - Archivos (DTC-245): los cuatro `GET /files/{fileId}…` existen, pero el `JT` recibe `404` en los de su OT. DTC-245
+      y HU-19 se lo dejaron una a la otra; el desarrollador decidió hacerlo en una rama propia (26/12/2026). Incluye no
+      listar `REQUEST_PDF`, `PURCHASE_ORDER` ni `QUOTE_DOCUMENT` en `documents` (DOC-55).
     Detalle en la bitácora (inspección) y en "Dependencias y trabajo pendiente".
 
 Entorno: levantar `make dev-up` antes del primer paso que verifica.
@@ -183,7 +185,7 @@ usuario, 2026-12-21).
 | HU-23 (DTC-10) | Nada: integrada el 26/12/2026 | Hecho: ciclo entre módulos resuelto con `WorkOrderRegistryModule`. Falta una prueba que consulte por `GET /work-orders` una OT creada por la orden de compra (hoy las crea la fábrica de pruebas) |
 | HU-29 (DTC-15) | El backend: nadie escribe `delayed_at`; sin código ni rama (el patrón del scheduler está en `develop` con HU-22; ADR-025 en "Propuesta") | Que la marca real se refleje en el listado, el detalle y `summary.delayed`; confirmar que usa el mismo conjunto de estados abiertos que `WorkOrderStatus`; resolver el pendiente 10 (cuándo se ve demorada una OT) y la aclaración normativa de `delayDays` (pendiente 8); verificar zona horaria y reloj |
 
-**Fuera de HU-19:** DTC-245 (`/files`: los cuatro `GET /files/{fileId}…`). No se mezcla ni se implementa acá.
+**Fuera de esta rama:** el acceso del `JT` a los archivos de su OT (punto 17).
 
 **Pendiente de la aprobación del desarrollador:** el paso 10 (revisión independiente). Sin aprobar.
 
