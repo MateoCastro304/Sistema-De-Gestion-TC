@@ -29,7 +29,7 @@ relativas a `backend/src/`.
 | 6 | Verificación completa | — | `verificar.mjs` | ✅ | 2026-12-26 |
 | 7 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md` (y `docs/testing/pruebas-backend.md`, `backend/test/README.md` si suma algo) | relectura contra el código | ✅ | 2026-12-26 |
 | 8 | Revisión independiente | `revision.md` | veredicto del revisor-hu | 🔄 | 2026-12-26 |
-| 8b | Corrección de la revisión (punto 9): dos datos viejos en la documentación descriptiva, y repetir verificación y revisión | `docs/arquitectura/backend.md:309`, `docs/testing/pruebas-backend.md:185` | `verificar.mjs` y veredicto del revisor-hu | ⏳ | |
+| 8b | Corrección de la revisión (punto 9): dos datos viejos en la documentación descriptiva, y repetir verificación y revisión | `docs/arquitectura/backend.md:309`, `docs/testing/pruebas-backend.md:185` | veredicto del revisor-hu (solo cambia `docs/`: sin verificación) | 🔄 | |
 | 9 | Cierre: `tests.md` y `progreso.md` finales, resumen | `.claude/plans/HU-29/**` | — | ⏳ | |
 
 Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
@@ -65,3 +65,4 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-26 — **Paso 7:** `docs/arquitectura/backend.md` (estado de `work-orders`, tarea programada, `BUSINESS_TIME_ZONE`), `docs/testing/pruebas-backend.md` y `backend/test/README.md` (fake nuevo).
 - 2026-12-26 — **Paso 8:** revisor-hu: requiere cambios, 1 punto (9, documentación). Los otros 7 aplicables, ✅.
   Propuesto el paso 8b; sin aplicar. El desarrollador commiteó antes el código (`69b0c19`).
+- 2026-12-26 — Paso 8b: aplicados los dos datos de la documentación. Se lanzó `verificar.mjs` de más y el desarrollador la cortó (solo cambió `docs/`). Falta repetir la revisión.
