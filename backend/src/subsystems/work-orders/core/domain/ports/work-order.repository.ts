@@ -40,6 +40,15 @@ export abstract class WorkOrderRepository {
 
   abstract findById(id: number): Promise<WorkOrder | null>;
 
+  /** Los ids de las órdenes en un estado abierto, sin la marca y con la entrega pactada anterior a `today`. */
+  abstract findIdsToMarkDelayed(today: string): Promise<number[]>;
+
+  /**
+   * Guarda la marca de demorada en un solo paso: solo si la orden sigue sin marca y en un estado abierto. Devuelve si
+   * escribió. Usa la transacción en curso, si la hay.
+   */
+  abstract saveDelayMark(order: WorkOrder): Promise<boolean>;
+
   /** Los cambios de estado de la orden, del más antiguo al más reciente. */
   abstract history(workOrderId: number): Promise<WorkOrderStatusChange[]>;
 }
