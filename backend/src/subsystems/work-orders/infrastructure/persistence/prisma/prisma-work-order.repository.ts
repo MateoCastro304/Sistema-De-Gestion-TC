@@ -8,7 +8,7 @@ import {
   WorkOrderSortDirection,
 } from '../../../core/domain/ports/work-order.repository';
 import { WorkOrderStatusChange } from '../../../core/domain/value-objects/work-order-status-change.vo';
-import type { WorkOrderStatusCode } from '../../../core/domain/value-objects/work-order-status.vo';
+import { WorkOrderStatus, WorkOrderStatusCode } from '../../../core/domain/value-objects/work-order-status.vo';
 import {
   STATUS_CHANGE_INCLUDE,
   WORK_ORDER_INCLUDE,
@@ -107,6 +107,33 @@ export class PrismaWorkOrderRepository implements WorkOrderRepository {
     }
     const row = await this.clients.current().workOrder.findUnique({ where: { id }, include: WORK_ORDER_INCLUDE });
     return row ? WorkOrderPrismaMapper.toDomain(row) : null;
+  }
+
+  async findIdsToMarkDelayed(today: string): Promise<number[]> {
+    const rows = await this.clients.current().workOrder.findMany({
+      where: {
+        delayedAt: null,
+        agreedDeliveryDate: { lt: new Date(`${today}T00:00:00.000Z`) },
+        status: { scope: WORK_ORDER_STATUS_SCOPE, name: { in: WorkOrderStatus.openCodes() } },
+      },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map((row) => row.id);
+  }
+
+  async saveDelayMark(order: WorkOrder): Promise<boolean> {
+    const client = this.clients.current();
+    const openStatuses = await client.status.findMany({
+      where: { scope: WORK_ORDER_STATUS_SCOPE, name: { in: WorkOrderStatus.openCodes() } },
+      select: { id: true },
+    });
+    // Por `status_id` y no por la relación: así las condiciones van enteras en el mismo `UPDATE`.
+    const { count } = await client.workOrder.updateMany({
+      where: { id: order.getId() as number, delayedAt: null, statusId: { in: openStatuses.map(({ id }) => id) } },
+      data: { delayedAt: order.getDelayedAt() },
+    });
+    return count > 0;
   }
 
   async history(workOrderId: number): Promise<WorkOrderStatusChange[]> {

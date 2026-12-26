@@ -179,10 +179,10 @@ Según [ADR-010](../decisiones/010-continuous-integration.md):
 | `supplier` | Entidad y los 5 casos de uso | `suppliers/int/` y `suppliers/api/` | Integración repartida en dos carpetas y dos configuraciones, con escenarios duplicados ([A-06](../seguimiento/pendientes-actuales.md#a-06--p2--unificar-los-tests-de-proveedores-y-quitar-el-nivel-de-api)) |
 | `quoting` | Entidades, objetos de valor, políticas, casos de uso, DTO, mappers y módulo | Las suites de `test/modules/quoting/` | — |
 | `files` | Entidad, objetos de valor, casos de uso, adaptadores y módulo | `get-file`, `get-file-preview`, `download-file`, `process-previews` y `purge-unconfirmed-files` (`*.int.spec.ts`) | El almacenamiento se reemplaza por un fake: contra S3 se prueba a mano |
-| `work-orders` | Entidad, objetos de valor, casos de uso de alta, consulta por ítem, listado y detalle, DTO, mapper de respuesta y módulo | `list-work-orders`, `get-work-order-detail` y `work-orders-access` (`*.int.spec.ts`), más `work-order.repository` (excepción, sin HTTP: ver los niveles de prueba) | El alta se prueba desde la orden de compra (`quoting`); la ejecución, los remitos y las facturas no tienen pruebas porque no existen |
+| `work-orders` | Entidad, objetos de valor, casos de uso de alta, consulta por ítem, listado, detalle y control de plazos, scheduler, DTO, mapper de respuesta y módulo | `list-work-orders`, `get-work-order-detail`, `work-orders-access` y `mark-delayed-work-orders` (`*.int.spec.ts`), más `work-order.repository` (excepción, sin HTTP: ver los niveles de prueba) | El alta se prueba desde la orden de compra (`quoting`); la ejecución, los remitos y las facturas no tienen pruebas porque no existen |
 | `shared` | `cuit.spec.ts` | — | `Mail` y `Phone` sin spec |
 
-Al 26/12/2026 hay 2128 pruebas unitarias y 998 de integración, sin contar las de `suppliers/api/`. Es decir, alrededor de 70/30.
+Al 26/12/2026 hay 2143 pruebas unitarias y 1003 de integración, sin contar las de `suppliers/api/`. Es decir, alrededor de 70/30.
 
 Otros puntos pendientes de la suite:
 

@@ -70,7 +70,7 @@ El backend es un **monolito modular**. El código de negocio vive en `backend/sr
 | `supplier` | Proveedores | Implementado |
 | `identity` | Usuarios, roles, sesiones y empleados | Contratado en el Sprint 2 |
 | `quoting` | Solicitudes, cotizaciones e ítems | En implementación: de la solicitud, el alta, el listado (filtro por responsable, orden por fecha y aviso de ofertas vencidas), el detalle (con la desestimación, el aviso y el historial de cambios de estado), los usuarios asignables y la subida de documentación; de la cotización, el alta, la consulta (lista con filtros y responsables), la modificación, la baja y la emisión, el vencimiento automático, sus ítems, que son piezas individuales, conjuntos o reparaciones con componentes en varios niveles (la consulta informa `active` del material y de cada proveedor; el alta rechaza un material dado de baja y la modificación solo cuando cambia a otro `materialId`; conservar el mismo material dado de baja y cambiar otro campo se permite), sus condiciones comerciales, la búsqueda de piezas de la fábrica y el historial de cotizaciones de una pieza; de la orden de compra (CU-23), el registro del documento, su confirmación y el registro de la orden, que adjudica la cotización, fija el precio pactado de cada ítem y crea sus órdenes de trabajo en una sola transacción. La cotización devuelve además su orden de compra, la adjudicación y la orden de trabajo de cada ítem (puerto `ItemWorkOrders`) y su historial de estados (`QuotationHistoryReader`). Para las órdenes de trabajo, informa los datos del ítem cotizado, y el plan sin importes y los archivos de él y de sus componentes, en todos los niveles (`GetWorkOrderItemSummaries`, `GetWorkOrderItemData`, `FindItemIdsByDescription`). El historial de la solicitud (`history`, y la desestimación que sale de él) se lee con los puertos `RequestOffersReader` y `RequestHistoryReader`. Lo escriben el vencimiento automático (CU-22) y la adjudicación (CU-23), con el cierre de la solicitud que provocan; falta que lo hagan el alta de la solicitud (CU-13), la creación y la emisión de la cotización (CU-14) y la desestimación, así que el `history` real puede venir incompleto y el `dismissal` en `null` |
-| `work-orders` | Órdenes de trabajo, ejecución, remitos y facturas | En implementación: la consulta (listado con filtros e indicadores, y detalle, CU-19) y, para `quoting`, el alta de la orden de un ítem adjudicado con su primer cambio de estado (`CreateWorkOrder`) y la lectura por ítem (`GetWorkOrdersByQuoteItems`). Se compone en [dos módulos](#dependencia-mutua-dos-módulos-en-work-orders). La ejecución, los remitos y las facturas, sin implementar |
+| `work-orders` | Órdenes de trabajo, ejecución, remitos y facturas | En implementación: la consulta (listado con filtros e indicadores, y detalle, CU-19) y, para `quoting`, el alta de la orden de un ítem adjudicado con su primer cambio de estado (`CreateWorkOrder`) y la lectura por ítem (`GetWorkOrdersByQuoteItems`); también el control diario que marca las órdenes demoradas (`MarkDelayedWorkOrders`, CU-29). Se compone en [dos módulos](#dependencia-mutua-dos-módulos-en-work-orders). La ejecución, los remitos y las facturas, sin implementar |
 | `reporting` | Reportes y consultas gerenciales, solo lectura | Propuesto |
 | `files` | Archivos y su almacenamiento en S3 | En implementación: el registro, la confirmación y la limpieza de subidas, asociar archivos a una pieza y describirlos con su miniatura firmada, la cola de vistas previas (`ProcessPendingPreviews`, con un adaptador HTTP al [conversor](../../services/file-converter/README.md)) y la lectura por HTTP (`GET /files/{id}`, `/preview`, `/printable` y `/download`, con auditoría de la descarga). Un XLSX (categoría `OTHER`) queda en `NO_PREVIEW` al confirmarse, sin pasar por la cola. Quedan sin implementar los informes (`QUOTE_DOCUMENT`) |
 
@@ -306,7 +306,7 @@ graph TD
 | Módulo | Contiene | Importa |
 | --- | --- | --- |
 | `WorkOrderRegistryModule` | Lo que usa `quoting`: `CreateWorkOrder` y `GetWorkOrdersByQuoteItems` | Ningún otro subsistema |
-| `WorkOrdersModule` | La consulta: `WorkOrdersController`, `ListWorkOrders` y `GetWorkOrderDetail` | `QuotingModule`, `IdentityModule` |
+| `WorkOrdersModule` | La consulta (`WorkOrdersController`, `ListWorkOrders` y `GetWorkOrderDetail`) y el control diario de demoras (`MarkDelayedWorkOrders` y `MarkDelayedWorkOrdersScheduler`) | `QuotingModule`, `IdentityModule` |
 
 ```mermaid
 graph LR
@@ -353,6 +353,7 @@ Las tareas implementadas son:
 - `ProcessPendingPreviews`, de `files`: corre cada 5 segundos, sin superponerse (`waitForCompletion`), y además se dispara sin esperarla al confirmar una subida. Un solo proceso hace una conversión por vez.
 - `ExpireOverdueQuotations`, de `quoting`: corre todos los días a las 00:05, en la zona del negocio, y vence las cotizaciones cuya validez terminó (CU-22).
 - `PurgeUnusedPurchaseOrderDocuments`, de `quoting`: corre cada hora y elimina el contenido y el registro de los documentos de orden de compra confirmados hace 24 horas o más que ninguna orden usa. Los que alguien descargó se conservan.
+- `MarkDelayedWorkOrders`, de `work-orders`: corre todos los días a las 00:05, en la zona del negocio, y marca como demoradas las órdenes en un estado abierto cuya entrega pactada ya pasó, sin cambiar su estado (CU-29).
 
 Toda tarea programada sigue la pauta de [ADR-025](../decisiones/025-procesos-automaticos.md#pauta-para-todo-proceso-automático):
 
@@ -448,7 +449,7 @@ Las escrituras que pueden competir entre pedidos simultáneos se hacen con un `W
 
 ### Reloj y zona horaria
 
-El dominio **nunca** llama a `new Date()`. Usa un `ClockPort` de `shared/clock/`, con cuatro operaciones: `now()`, `today()`, el día calendario de un instante (`dateOf()`) y el fin de día. Ese módulo resuelve la zona horaria del negocio, configurada en `APP_TIMEZONE`.
+El dominio **nunca** llama a `new Date()`. Usa un `ClockPort` de `shared/clock/`, con cuatro operaciones: `now()`, `today()`, el día calendario de un instante (`dateOf()`) y el fin de día. Ese módulo resuelve la zona horaria del negocio, configurada en `APP_TIMEZONE`. Lo que la necesita al cargar una clase, como el `timeZone` del decorador de una tarea programada, usa `BUSINESS_TIME_ZONE`, del mismo módulo.
 
 - Los instantes se guardan en UTC.
 - Los vencimientos se calculan en la zona del negocio. Por ejemplo, una oferta que vence "el martes" vence al final del martes local.
