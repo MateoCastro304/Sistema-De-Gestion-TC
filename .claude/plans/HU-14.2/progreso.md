@@ -54,7 +54,7 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 ## Pendientes
 
-- **Integración con HU-23** (`feature/DTC-10-register-purchase-order-backend`): sumar los cuatro campos solo a los ítems de primer nivel y a las listas de claves (`test/shared/contract/quote-item.ts` y las propias de `register-quote-item` y `apply-commercial-conditions`). Esa rama da por hecho que todo ítem es una pieza individual con material.
+Ninguno. La integración con HU-23 se hizo el 26/12/2026 en `integration/DTC-7-DTC-10-DTC-230-backend`: los ítems de primer nivel llevan `awarded`, `agreedUnitPrice`, `agreedTotalPrice` y `workOrder`, y las pruebas los exigen. Venció la excepción del 5.1.
 
 ## Bitácora
 

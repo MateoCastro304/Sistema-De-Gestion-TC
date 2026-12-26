@@ -15,7 +15,7 @@ Relevamiento del 15 de octubre de 2026 sobre `develop`. Reemplaza en la práctic
 | A-07 | CI de `develop` en rojo: formato del backend | P1 | Pendiente |
 | A-08 | Los respaldos de la base no se restauran completos | P1 | Pendiente de análisis |
 | A-09 | Tareas antes del merge de HU-13 | P1 | Pendiente |
-| A-10 | Dependencia entre HU-14.2 y HU-23 | P1 | Pendiente |
+| A-10 | Dependencia entre HU-14.2 y HU-23 | P1 | Resuelto en la rama de integración; falta el merge a `develop` |
 | H-01 | Contrato y documentación desactualizados | P1 | Pendiente |
 | H-02 | Backend: detalles menores | P2 | Pendiente |
 | H-03 | Frontend: deuda técnica | P2 | Pendiente |
@@ -184,44 +184,19 @@ Registrado el 10 de diciembre de 2026. HU-13 (registrar solicitud de cotización
 
 ## A-10 · P1 · Dependencia entre HU-14.2 y HU-23
 
-Registrado el 25 de diciembre de 2026, sobre el backend. Las dos HU se desarrollaron en paralelo y ninguna de las dos ramas está en `develop`:
+**Resuelto el 26/12/2026** en la rama `integration/DTC-7-DTC-10-DTC-230-backend`, que une HU-14.2 (DTC-230), HU-16, HU-23 (DTC-10) y HU-19 (DTC-7). Falta mergearla a `develop`.
 
-| HU | Tarea | Rama | Estado en su rama |
-|---|---|---|---|
-| [HU-14.2](../dominio/historias-de-usuario/sprint4/hu-14.2-registrar-componentes-de-conjunto.md), componentes de conjunto | DTC-230 | `feature/DTC-230-register-assembly-components-backend` | Cerrada, con una excepción aceptada |
-| [HU-23](../dominio/historias-de-usuario/sprint4/hu-23-registrar-orden-de-compra.md), orden de compra | DTC-10 | `feature/DTC-10-register-purchase-order-backend` (revisada en `3fdd44a`) | Cerrada, con escenarios pendientes |
+Las dos HU se desarrollaron en paralelo y se necesitaban entre sí: HU-23 adjudica ítems que pueden ser conjuntos o reparaciones, que llegan con HU-14.2, y la cotización de HU-14.2 informa datos que nacen con la orden de compra de HU-23.
 
-### Por qué dependen una de otra
-
-- **HU-23 necesita a HU-14.2.** Se adjudican ítems de primer nivel, que pueden ser conjuntos o reparaciones con componentes. Sin HU-14.2 esos ítems no existen, así que HU-23 se hizo solo para piezas individuales (decisión del 21/12/2026, en `.claude/plans/HU-23/progreso.md` de su rama).
-- **HU-14.2 necesita a HU-23.** El contrato vigente (§3.13 y §3.16) define en la cotización y en sus ítems datos que nacen con la orden de compra y la orden de trabajo, que crea HU-23.
-
-### Qué le falta a HU-14.2 (lo aporta HU-23)
-
-- En cada ítem de primer nivel: `awarded`, `agreedUnitPrice`, `agreedTotalPrice` y `workOrder` (`null` antes de la orden de compra). Los componentes no los llevan.
-- En la cotización: `purchaseOrder` e `history`.
-- Las pruebas de HU-14.2 quedan en verde sin los campos del ítem, por una excepción aceptada el 25/12/2026 ([`progreso.md`](../../.claude/plans/HU-14.2/progreso.md)). La excepción vence al integrar HU-23.
-
-### Qué le falta a HU-23 (depende de HU-14.2)
-
-| Escenario | Qué falta |
+| Qué faltaba | Cómo quedó |
 |---|---|
-| 3, ítem sin material | Que un ítem sin material genere su OT en «Pendiente de Construcción» |
-| 4 | Contar el material de los componentes, en cualquier nivel: `QuoteItem.hasMaterial()` hoy devuelve siempre `true` |
-| 6a | Probar que un conjunto genera una sola OT y que sus componentes no llevan `awarded` ni `workOrder` |
-| 6b | Probar que el `itemId` de un componente responde `400` en `items[n].itemId` |
+| Campos de la adjudicación en los ítems (`awarded`, `agreedUnitPrice`, `agreedTotalPrice`, `workOrder`), y `purchaseOrder` e `history` en la cotización | Los ítems de primer nivel los llevan y los componentes no. Las pruebas los exigen, así que venció la excepción de HU-14.2 |
+| HU-23, escenarios 3 y 4: estado inicial de la OT | `QuoteItem.hasMaterial()` mira el material del ítem y de sus componentes, en todos los niveles |
+| HU-23, escenario 6a: un conjunto genera una sola OT | Probado en `purchase-order-assemblies.int.spec.ts` |
+| HU-23, escenario 6b: el `itemId` de un componente se rechaza con `400` | Probado en el mismo archivo |
+| La consulta de la cotización daba por hecho que todo ítem es una pieza individual | Responde el árbol de componentes, con o sin material |
 
-Además, su consulta de la cotización da por hecho que todo ítem es una pieza individual: responde `type: 'SINGLE_PART'` y `components: []` fijos, y lee el material sin admitir que falte. Con un conjunto cargado fallaría. Surge de leer el código; no se ejecutó.
-
-### Qué hacer al integrar
-
-Se sugiere mergear primero HU-14.2 y adaptar HU-23 sobre ella, porque HU-14.2 reescribe archivos que HU-23 solo extiende. El orden falta acordarlo entre quienes desarrollan las dos.
-
-1. Resolver los conflictos: un `git merge-tree` del 25/12/2026 marca 13 archivos, entre ellos `quote-item.entity.ts`, `get-quotation-detail.use-case.ts`, `quotation.response.ts`, `quotation-prisma.mapper.ts`, el filtro de errores y tres tests de integración.
-2. Conservar de HU-14.2 la lectura de los ítems en árbol y la respuesta recursiva, y sumarles los campos de HU-23 solo en el primer nivel.
-3. Mover los casos de uso nuevos de HU-23 a `use-cases/quote/`, por la agrupación por agregado.
-4. Completar los escenarios de la tabla anterior.
-5. Sumar los cuatro campos a las listas de claves de los tests (`test/shared/contract/quote-item.ts` y las propias de `register-quote-item` y `apply-commercial-conditions`) y quitar la nota del desvío.
+**Queda abierto, para el Product Owner:** el escenario 3 de HU-23 pide que la OT de un ítem sin material nazca en Pendiente de Construcción. El sistema lo hace, pero con las reglas de carga de HU-14.2 no se puede registrar por la API un ítem sin material en ningún nivel. La prueba lo cubre con datos cargados directo en la base. Hay que confirmar si ese caso existe.
 
 ---
 

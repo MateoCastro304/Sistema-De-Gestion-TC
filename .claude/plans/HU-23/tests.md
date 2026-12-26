@@ -25,13 +25,13 @@ Abreviaturas de archivos (rutas completas al escribirlos):
 | 2a-2d | I | `I-PO` › un estado representativo (`PARTIALLY_AWARDED`) → `409 QUOTATION_NOT_QUOTED` y no escribe; los cuatro estados, en `Q.spec` | ✅ |
 | 3 | U | `WO.spec` › `create` › estado inicial según material; `CWO.spec` › historial inicial | ✅ |
 | 3 | I | `I-PO` › el ítem con material nace `PENDING_MATERIAL_PURCHASE` | ✅ |
-| 3 | I | `I-PO` › el ítem **sin** material nace `PENDING_CONSTRUCTION` | ⏸ HU-14.2: el backend aún no maneja ítems sin material (`hasMaterial()` es siempre `true`) |
-| 4 | U | `Q.spec` › `award` › un componente con material en cualquier nivel cuenta como material del conjunto | ⏸ HU-14.2: el backend no tiene componentes |
+| 3 | I | `I-PO` › el ítem **sin** material nace `PENDING_CONSTRUCTION` | ✅ `purchase-order-assemblies.int.spec.ts` |
+| 4 | U | `Q.spec` › `award` › un componente con material en cualquier nivel cuenta como material del conjunto | ✅ |
 | 5 | U | `Q.spec` › `award` › adjudicación parcial → `PARTIALLY_AWARDED`, ítem excluido sin precio ni OT | ✅ |
 | 5 | I | `I-PO` › adjudicación parcial (2 OT, ítem 2 sin `workOrder`) | ✅ |
 | 5b | I | `I-PO` › tras la parcial, volver a registrar → `409 QUOTATION_NOT_QUOTED` | ✅ |
-| 6a | I | `I-PO` › conjunto con componentes: una OT, componentes sin `workOrder` | ⏸ HU-14.2 |
-| 6b | U/I | `itemId` de un componente → `items[n].itemId` | ⏸ HU-14.2 |
+| 6a | I | `I-PO` › conjunto con componentes: una OT, componentes sin `workOrder` | ✅ `purchase-order-assemblies.int.spec.ts` |
+| 6b | U/I | `itemId` de un componente → `items[n].itemId` | ✅ `purchase-order-assemblies.int.spec.ts` |
 | 6c | U | `Q.spec` › `award` › `itemId` ajeno o inexistente → `items[n].itemId` | ✅ |
 | 6c | I | `I-PO` › `400 VALIDATION_ERROR` con ese `details` | ✅ |
 | 6d | U | `Q.spec` › `award` › `itemId` repetido → error en la segunda aparición | ✅ |
@@ -83,9 +83,9 @@ Abreviaturas de archivos (rutas completas al escribirlos):
 | 24 | I | `I-PO`, `I-DOC` › sin token → `401 UNAUTHENTICATED` | ✅ |
 | 25 | I | `I-PO`, `I-DOC` › `quotationId` inexistente → `404 QUOTATION_NOT_FOUND` | ✅ |
 | 26 | I | `I-PO`, `I-DOC` › `quotationId` o `fileId` no entero → `400 INVALID_PATH_PARAMETER` | ✅ |
-| 27, 27b | I | `I-DOC` › A: archivo asociado a la cotización, `PURCHASE_ORDER`, URL firmada; dos pedidos crean dos archivos | ❌ el caso XLSX depende de `files` (ver Pendientes) |
-| 28, 28b | I | `I-DOC` › C confirma; repetirlo devuelve el mismo estado | ❌ el caso XLSX depende de `files` (ver Pendientes) |
-| 28c | I | `I-DOC` › `fileId` de otra cotización → `404 FILE_NOT_FOUND` | ❌ depende de `files` (ver Pendientes) |
+| 27, 27b | I | `I-DOC` › A: archivo asociado a la cotización, `PURCHASE_ORDER`, URL firmada; dos pedidos crean dos archivos | ✅ |
+| 28, 28b | I | `I-DOC` › C confirma; repetirlo devuelve el mismo estado | ✅ |
+| 28c | I | `I-DOC` › `fileId` de otra cotización → `404 FILE_NOT_FOUND` | ✅ |
 | 28d | I | `I-DOC` › sin subir → `409 FILE_NOT_UPLOADED` | ✅ |
 | 28e | I | `I-DOC` › tamaño distinto → `422 FILE_SIZE_MISMATCH` | ✅ |
 | 29 | I | `I-PO` › `documentId` inexistente, sin confirmar o de otra cotización → 400 en `documentId` | ✅ |
@@ -122,10 +122,8 @@ contrato (permisos, 401, 404, formas de error, concurrencia, rollback) pide su c
 
 ## Pendientes de otras HU o subsistemas
 
-- **HU-14.2** (conjuntos y componentes): escenarios 4, 6a, 6b y la parte "ítem sin material" del 3.
-- **`files`** (3 tests de integración que quedan en rojo, decisión del desarrollador): un XLSX tiene que salir con
-  `category` `OTHER` y, al confirmarse, `status` `NO_PREVIEW` (§3.16); confirmar un archivo que no es un documento de
-  orden de compra no tiene que confirmarlo.
+- **HU-14.2** (conjuntos y componentes): integrada el 26/12/2026; los escenarios 3 (ítem sin material), 4, 6a y 6b ya no están aplazados.
+- **`files`**: resuelto el 26/12/2026; los 3 tests de integración que quedaban en rojo pasan.
 
 ## Revisión manual
 

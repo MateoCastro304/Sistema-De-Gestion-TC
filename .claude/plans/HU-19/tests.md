@@ -58,9 +58,9 @@ Rutas (bajo `backend/`):
 | 36 | U | LIST › `summary` ignora los filtros | ✅ |
 | 37 | U | LIST › desempata por número | ✅ |
 | 38 | I | INT-L › `GET /work-orders` › forma exacta del elemento (`code`: D-9) | ✅ |
-| 39 | I | INT-D › `GET /work-orders/{id}` › forma exacta del detalle, pieza individual (conjuntos: HU-14.2; `code`: D-9) | ✅ |
-| 40 | U | QUO › plan cotizado de una pieza individual, en orden y sin importes. La parte de componentes se difiere a HU-14.2 (D-10) | ✅ |
-| 41 | U | QUO › archivos del ítem de una pieza individual, con `componentPath` vacío. La parte de componentes se difiere a HU-14.2 (D-10) | ✅ |
+| 39 | I | INT-D › `GET /work-orders/{id}` › forma exacta del detalle, pieza individual, conjunto y reparación | ✅ |
+| 40 | U | QUO › plan cotizado de una pieza individual, en orden y sin importes. Con componentes: U, y I en INT-D (conjunto y reparación) | ✅ |
+| 41 | U | QUO › archivos del ítem de una pieza individual, con `componentPath` vacío. Con componentes: U, y I en INT-D (archivo vinculado en dos niveles) | ✅ |
 | 42 | I | INT-D › `GET /work-orders/{id}` › historial ascendente, sin la marca | ✅ |
 | 43 | — | fuera de HU-19 por D-5: lo cubre DTC-245. El escenario se conserva | — |
 | 44 | U | ENT › `delayDays` › días corridos desde la entrega pactada | ✅ |
@@ -143,7 +143,6 @@ La proporción queda cargada a integración porque buena parte de los escenarios
 | --- | --- | --- |
 | Listado, filtros, indicadores, permisos, detalle de pieza individual | OT e historial insertados por `work-order.factory.ts` | HU-23 |
 | 8, 9, 13, 34, 35, 45, 46 (demora) | `delayed_at` puesto por la factory | DTC-15 |
-| 40, 41 (parte de conjuntos) | No se preparan ni se prueban: sin estructura de componentes hasta HU-14.2 | HU-14.2 |
 
 Los tests unitarios no dependen de ninguna de esas HU. Los de integración necesitan antes los estados
 `WORK_ORDER` y el permiso (paso 4); la factory no los crea, para no ocultar que falten.
@@ -152,7 +151,6 @@ Los tests unitarios no dependen de ninguna de esas HU. Los de integración neces
 
 | Qué | Motivo |
 | --- | --- |
-| Conjuntos (parte de los escenarios 39, 40 y 41) | D-10, HU-14.2 |
 
 D-8b resuelta (2026-12-20): `delayDays` se calcula al consultar y sin la marca es `0`.
 D-8a resuelta (2026-12-20): se congela al entrar en `FINISHED` o al cancelar desde un estado abierto.

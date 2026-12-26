@@ -1,4 +1,4 @@
-# ADR-026 — Orden de los chequeos de un pedido: el 400 de contenido que depende del recurso va antes del 409
+# ADR-027 — Orden de los chequeos de un pedido: el 400 de contenido que depende del recurso va antes del 409
 
 **Fecha:** 2026-12  
 **Estado:** Propuesta  
@@ -58,4 +58,3 @@ Esta propuesta formaliza lo decidido por el desarrollador en la duda 10 de HU-23
 - [ADR-014](014-subsistemas.md) · HU-23 y su duda 10.
 - El contrato vigente no define el orden de las validaciones de §3.16: queda propuesto agregarlo.
 - Pendiente cuando se acepte: actualizar el orden de los chequeos en `docs/arquitectura/backend.md` y en `.claude/rules/backend.md`.
-- Pendiente: confirmar que el número 026 no choque con ADR de otras ramas (en `origin` existe el 017 y faltan del 018 al 023).

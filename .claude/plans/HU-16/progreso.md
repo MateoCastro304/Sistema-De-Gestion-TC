@@ -58,11 +58,9 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 ## Pendientes
 
-La HU está cerrada. Queda para cuando HU-23 llegue a `develop`:
+La HU está cerrada. HU-23 se integró el 26/12/2026 en `integration/DTC-7-DTC-10-DTC-230-backend`: el historial informa la orden de trabajo real y los 2 casos que fallaban pasan. Queda:
 
-- Reemplazar `acl/pending-item-work-orders.adapter.ts` por el adaptador sobre `work-orders` (puede haber un conflicto en `quoting.module.ts`).
-- Correr `make backend-test-int SUITE=modules/quoting`: hoy fallan 2 casos (forma exacta y componente de un conjunto).
-- Fuera de esa espera: llevar al contrato los puntos de DOC-66.
+- Llevar al contrato los puntos de DOC-66.
 
 ## Bitácora
 
