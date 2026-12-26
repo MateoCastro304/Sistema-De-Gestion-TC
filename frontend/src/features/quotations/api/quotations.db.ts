@@ -814,6 +814,37 @@ export function issuedQuotationCount(partId: number): number {
     .length
 }
 
+/** Una aparición de la pieza en una cotización emitida (historial de la pieza, CU-16). */
+export interface PartAppearance {
+  quotation: QuotationRow
+  /** El ítem de primer nivel que la contiene (o que es la pieza). */
+  item: ItemRow
+  /** Posición de ese ítem en la cotización. */
+  position: number
+  isComponent: boolean
+  /** La del ítem o, en un componente, la efectiva (por conjunto × la de cada nivel). */
+  quantity: number
+}
+
+/**
+ * Las apariciones de la pieza en cotizaciones emitidas, en ítems de primer nivel
+ * y en componentes de cualquier nivel (§3.13). Una fila por aparición.
+ */
+export function issuedAppearancesOf(partId: number): PartAppearance[] {
+  const found: PartAppearance[] = []
+  for (const quotation of quotationsDb.quotations) {
+    if (quotation.status === 'DRAFT') continue
+    quotation.items.forEach((item, index) => {
+      const visit = (node: NodeRow, quantity: number, isComponent: boolean) => {
+        if (node.part.id === partId) found.push({ quotation, item, position: index + 1, isComponent, quantity })
+        for (const component of node.components) visit(component, component.quantityPerAssembly * quantity, true)
+      }
+      visit(item, item.quantity, false)
+    })
+  }
+  return found
+}
+
 /** Cuántos otros ítems o componentes, de cualquier cotización y en cualquier estado, tienen la misma pieza (D-97). */
 function otherItemCount(node: NodeRow): number {
   return quotationsDb.quotations.reduce(

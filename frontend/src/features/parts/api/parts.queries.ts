@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type { PartSearchParams } from '../types/part'
-import { listPartsWithoutDrawing, searchParts } from './parts.api'
+import { getPartHistory, listPartsWithoutDrawing, searchParts } from './parts.api'
 import { partKeys } from './parts.keys'
 
 /**
@@ -21,5 +21,18 @@ export function usePartsWithoutDrawing(factoryId: string, enabled = true) {
     queryKey: partKeys.withoutDrawing(factoryId),
     queryFn: () => listPartsWithoutDrawing(factoryId),
     enabled,
+  })
+}
+
+/**
+ * Historial de la pieza (CU-16). Se pide solo con el historial abierto y con un plano
+ * o un código escrito. La clave cuelga de `partKeys.all`: registrar, modificar o
+ * eliminar un ítem la invalida.
+ */
+export function usePartHistory(factoryId: string, drawing: string, enabled = true) {
+  return useQuery({
+    queryKey: partKeys.history(factoryId, drawing),
+    queryFn: () => getPartHistory(factoryId, drawing),
+    enabled: enabled && drawing.trim() !== '',
   })
 }

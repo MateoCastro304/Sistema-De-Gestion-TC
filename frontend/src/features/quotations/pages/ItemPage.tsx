@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Navigate, useParams } from 'react-router'
+import { useRef, useState } from 'react'
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useCrumbTitle } from '@/app/providers/BreadcrumbContext'
 import { useToast } from '@/app/providers/ToastContext'
 import { useQuotationRequest, type RequestDocument } from '@/features/requests'
@@ -8,6 +8,7 @@ import { EmptyState } from '@/shared/components/feedback/EmptyState'
 import { useGoBack } from '@/shared/hooks/useGoBack'
 import { useCreateItem, useQuotation, useUpdateItem } from '../api/quotations.queries'
 import { ItemForm, type ComponentContext, type LevelState } from '../components/ItemForm'
+import { PartHistory } from '../components/PartHistory'
 import { useItemCatalogs } from '../components/useItemCatalogs'
 import {
   COMPONENTS_STEP,
@@ -23,10 +24,14 @@ import {
 } from '../schemas/item.schema'
 import type { Quotation, QuotationItem } from '../types/quotation'
 import { partLabel } from '../utils/format'
+import { quotationPath } from '../utils/paths'
 import { hasBatchCost } from '../utils/itemCosts'
 import { ITEM_TYPE_LABELS, perAssemblyText } from '../utils/itemText'
 
 const draftPath = (id: number) => `/cotizar/borrador/${id}`
+
+/** El historial de la pieza (CU-16) vive en la URL: así "Volver" del detalle de una cotización lo reabre. */
+const HISTORY_PARAM = 'historial'
 
 /**
  * CU-14.1 Registrar ítem de cotización y CU-14.2 Registrar componentes de
@@ -118,6 +123,12 @@ function furthest(values: ItemFormValues, a: number, b: number): number {
 function ItemEditor({ quotation, item, documents }: ItemEditorProps) {
   const { leaveTo } = useGoBack(draftPath(quotation.id))
   const showToast = useToast()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const historyQuery = searchParams.get(HISTORY_PARAM)?.trim() || null
+  // Si el historial se abrió en esta pantalla, volver es retroceder; si no (se llegó desde el detalle de una cotización), quitar el parámetro.
+  const openedHere = useRef(false)
   const editing = item !== undefined
   useItemCatalogs()
   const create = useCreateItem(quotation.id)
@@ -150,6 +161,24 @@ function ItemEditor({ quotation, item, documents }: ItemEditorProps) {
   const depth = stack.length - 1
   const quantities = effectiveQuantities(stack)
   const backToDraft = () => leaveTo(draftPath(quotation.id))
+
+  /** "Consultar historial" (CU-16): la carga queda montada y oculta, así no se pierde lo ingresado. */
+  const openHistory = (query: string) => {
+    openedHere.current = true
+    setSearchParams({ [HISTORY_PARAM]: query })
+    window.scrollTo({ top: 0 })
+  }
+
+  /** "Volver a la carga del ítem" (CU-16, escenario 14). */
+  const closeHistory = () => {
+    if (openedHere.current) {
+      openedHere.current = false
+      void navigate(-1)
+    } else {
+      setSearchParams({}, { replace: true })
+    }
+    window.scrollTo({ top: 0 })
+  }
 
   const openComponent = (values: ItemFormValues, state: LevelState, index: number | null) => {
     const child = index === null ? emptyComponent(values) : values.components[index]
@@ -256,6 +285,18 @@ function ItemEditor({ quotation, item, documents }: ItemEditorProps) {
   const subtitle = `${quotation.code} · ${quotation.request.factory.legalName} · ${quotation.currency === 'USD' ? 'Dólares' : 'Pesos'}`
 
   return (
+    <>
+      {historyQuery && (
+        <PartHistory
+          factoryId={quotation.request.factory.id}
+          factoryName={quotation.request.factory.legalName}
+          query={historyQuery}
+          onBack={closeHistory}
+          backTo={pathname}
+          viewPath={quotationPath}
+        />
+      )}
+      <div className="keep-mounted" hidden={historyQuery !== null}>
     <ItemForm
       key={top.key}
       quotation={quotation}
@@ -277,6 +318,9 @@ function ItemEditor({ quotation, item, documents }: ItemEditorProps) {
       onSubmit={(values, report) => (component ? confirmComponent(values) : saveItem(values, report))}
       onCancel={() => (component ? backToParent() : backToDraft())}
       onOpenComponent={openComponent}
+      onOpenHistory={openHistory}
     />
+      </div>
+    </>
   )
 }
