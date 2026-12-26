@@ -1,6 +1,6 @@
 # Progreso — DTC-292 Eliminar a las 24 h el documento de OC confirmado y sin usar (task técnica, backend)
 
-Estado: esperando-usuario: cierre hecho sin la verificación completa; faltan las propuestas normativas y el commit de la documentación
+Estado: esperando-usuario: cierre hecho sin la verificación completa; faltan la precisión del contrato y el commit de la documentación
 Plan aprobado: sí (26/12/2026)
 Rama: feature/DTC-292-delete-confirmed-unused-PO-document-after-24-hours
 HU: no tiene. La especificación es la tarea de Jira DTC-292 (deriva de HU-23, DTC-10)
@@ -89,5 +89,4 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 - Contrato §3.16 (líneas 6785-6787): precisar que las 24 h cuentan desde la confirmación. Propuesto el
   26/12/2026, sin respuesta todavía.
-- ADR-025: sumar la tarea a la tabla de procesos automáticos.
-- ADR-014: sumar la operación a la tabla de casos de uso de `files`.
+- Hecho el 26/12/2026, a pedido del desarrollador: la tarea en la tabla de ADR-025 y las operaciones en la de ADR-014.

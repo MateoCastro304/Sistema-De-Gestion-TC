@@ -345,7 +345,7 @@ Los buckets, las claves, los vencimientos y cómo mirar el almacenamiento en loc
 
 ### Tareas programadas
 
-Las tareas que se disparan por tiempo usan `@nestjs/schedule` ([ADR-001](../decisiones/001-backend-framework.md), [ADR-025](../decisiones/025-procesos-automaticos.md)):
+Las tareas que se disparan por tiempo usan `@nestjs/schedule` ([ADR-001](../decisiones/001-backend-framework.md), [ADR-025](../decisiones/025-procesos-automaticos.md)).
 
 Las tareas implementadas son:
 
@@ -354,9 +354,26 @@ Las tareas implementadas son:
 - `ExpireOverdueQuotations`, de `quoting`: corre todos los días a las 00:05, en la zona del negocio, y vence las cotizaciones cuya validez terminó (CU-22).
 - `PurgeUnusedPurchaseOrderDocuments`, de `quoting`: corre cada hora y elimina el contenido y el registro de los documentos de orden de compra confirmados hace 24 horas o más que ninguna orden usa. Los que alguien descargó se conservan.
 
-- El disparador vive en `infrastructure/scheduler/` y es un **adaptador de entrada**, igual que un controller: solo invoca casos de uso.
-- Los casos de uso son **idempotentes**: ejecutarlos dos veces el mismo día no duplica efectos.
-- El backend corre en una instancia EC2 siempre encendida ([ADR-009](../decisiones/009-deploy-infrastructure.md)), así que un temporizador interno es suficiente.
+Toda tarea programada sigue la pauta de [ADR-025](../decisiones/025-procesos-automaticos.md#pauta-para-todo-proceso-automático):
+
+- **Corre dentro del backend**, sin crontab del host, contenedores aparte ni servicios de AWS. El backend corre en una instancia EC2 siempre encendida ([ADR-009](../decisiones/009-deploy-infrastructure.md)), así que un temporizador interno es suficiente.
+- **Son dos piezas del subsistema dueño:**
+  - un **caso de uso** en `core/application/use-cases/`, que hace todo el trabajo y devuelve un resumen;
+  - un ***scheduler*** en `infrastructure/scheduler/<accion>.scheduler.ts` (clase `<Accion>Scheduler`, en los `providers` del módulo). Es un **adaptador de entrada**, igual que un controller: solo dispara el caso de uso y registra el resultado. Captura cualquier error y no lo propaga. Molde: `PurgeUnconfirmedFilesScheduler`.
+- **El decorador** es `@Cron(<expresión>, { name: '<accion-en-kebab-case>', waitForCompletion: true, timeZone })`. El `name` es único. `timeZone` (la de `APP_TIMEZONE`) es obligatorio si la tarea depende del día calendario, y no hace falta si depende solo del tiempo transcurrido.
+- **El horario se fija en el código**, como constante junto al *scheduler*, sin una variable de entorno por tarea.
+- **La fecha del negocio sale solo de `ClockPort`**, dentro del caso de uso: el *scheduler* no calcula ni pasa fechas. Las columnas `DATE` se comparan con `today()` como fecha, nunca con un instante.
+- **El caso de uso** cumple tres propiedades:
+  - **es idempotente:** cada cambio es una escritura condicional, y lo que lo acompaña (historial, efectos sobre otros registros) se hace solo si afectó la fila;
+  - **se pone al día solo:** la condición describe el estado pendiente, no una fecha puntual;
+  - **aísla cada registro:** cada uno en su propia transacción. Si uno falla, se registra en el log, queda como estaba y se sigue con el resto.
+- **Los cambios son del sistema:** en el historial de estados, `changed_by_user_id` queda en `NULL` y la API muestra el actor `SYSTEM`.
+- **Log:** una línea de resumen cuando cambió o falló algo y el error completo cuando falla la corrida entera. Si no hubo nada que hacer, no se escribe.
+- **No corre al arrancar el backend** ni tiene un endpoint para dispararla a mano: la corrida perdida la recupera la siguiente.
+- **Pruebas** (ninguna espera a que llegue la hora):
+  - el caso de uso, con integración y el reloj fijo: fechas, corridas repetidas, recuperación y falla de un registro;
+  - el *scheduler*, con una prueba unitaria: dispara el caso de uso, escribe el resumen y no propaga el error;
+  - el módulo: la tarea queda programada con su nombre, expresión y, si corresponde, zona, leídos desde `SchedulerRegistry` (molde: `files.module.spec.ts`).
 
 ### Reporting: solo lectura
 
