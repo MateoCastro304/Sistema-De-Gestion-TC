@@ -1,6 +1,6 @@
 # Progreso — HU-29 Validar Plazo de Entrega de Trabajo
 
-Estado: esperando-aprobacion (paso 6)
+Estado: esperando-aprobacion (paso 8b)
 Plan aprobado: sí (2026-12-26)
 Rama: feature/DTC15-validate-work-delivery-deadline
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-29-validar-plazo-de-entrega-de-trabajo.md`
@@ -26,9 +26,10 @@ relativas a `backend/src/`.
 | 3 | Caso de uso `MarkDelayedWorkOrders` (una transacción por orden, falla aislada) + spec | `…/core/application/use-cases/mark-delayed-work-orders.use-case(.spec).ts` | `verificar.mjs --rapido` | ✅ | 2026-12-26 |
 | 4 | Scheduler (00:05 de Córdoba), registro en el módulo y specs; la zona del negocio pasa a una constante compartida | `…/infrastructure/scheduler/mark-delayed-work-orders.scheduler(.spec).ts`, `…/infrastructure/work-orders.module(.spec).ts`, `shared/clock/system-clock.ts`, `subsystems/quoting/infrastructure/scheduler/expire-overdue-quotations.scheduler.ts` | `verificar.mjs --rapido` | ✅ | 2026-12-26 |
 | 5 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/**` | `verificar.mjs --rapido` (compilan) | ✅ | 2026-12-26 |
-| 6 | Verificación completa | — | `verificar.mjs` | ⏳ | |
-| 7 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md` (y `docs/testing/pruebas-backend.md`, `backend/test/README.md` si suma algo) | relectura contra el código | ⏳ | |
-| 8 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ⏳ | |
+| 6 | Verificación completa | — | `verificar.mjs` | ✅ | 2026-12-26 |
+| 7 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md` (y `docs/testing/pruebas-backend.md`, `backend/test/README.md` si suma algo) | relectura contra el código | ✅ | 2026-12-26 |
+| 8 | Revisión independiente | `revision.md` | veredicto del revisor-hu | 🔄 | 2026-12-26 |
+| 8b | Corrección de la revisión (punto 9): dos datos viejos en la documentación descriptiva, y repetir verificación y revisión | `docs/arquitectura/backend.md:309`, `docs/testing/pruebas-backend.md:185` | `verificar.mjs` y veredicto del revisor-hu | ⏳ | |
 | 9 | Cierre: `tests.md` y `progreso.md` finales, resumen | `.claude/plans/HU-29/**` | — | ⏳ | |
 
 Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
@@ -46,7 +47,7 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 - Normativos, sin editar: el día de la semana del contrato :7347; ADR-025 en "Propuesta" (P-12); `delayDays` en
   `FINISHED` en el contrato §3.17.
-- Falta la verificación completa (paso 6): lint y formato de todo el backend y toda la integración.
+- La integración completa tuvo una corrida con un fallo de tiempos (ver bitácora).
 
 ## Bitácora
 
@@ -60,3 +61,7 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
   correr nada:** no hay Docker y el worktree no tiene `node_modules`. Solo `fronteras.mjs --todo`: sin violaciones
   nuevas.
 - 2026-12-26 — **Pasos 1 a 5 verificados** (Docker levantado, contenedor montando este worktree). `verificar.mjs --rapido`: tsc de código y de pruebas, unitarias 2143/2143 y fronteras en verde. `make backend-test-int SUITE=modules/work-orders`: 5 suites, 98/98 (las 5 nuevas incluidas). Prettier y ESLint de los archivos tocados en verde. Sin correcciones.
+- 2026-12-26 — "Hacé 6, 7 y 8". **Paso 6:** `verificar.mjs` falló una vez en integración (996/1003: el `beforeAll` de `remove-quote-item` superó los 30 s). Aisladas, `remove-quote-item` y `expire-overdue-quotations` 20/20; repetida la completa, **todo en verde** (unitarias 2143/2143, integración 1003/1003) y marca guardada.
+- 2026-12-26 — **Paso 7:** `docs/arquitectura/backend.md` (estado de `work-orders`, tarea programada, `BUSINESS_TIME_ZONE`), `docs/testing/pruebas-backend.md` y `backend/test/README.md` (fake nuevo).
+- 2026-12-26 — **Paso 8:** revisor-hu: requiere cambios, 1 punto (9, documentación). Los otros 7 aplicables, ✅.
+  Propuesto el paso 8b; sin aplicar. El desarrollador commiteó antes el código (`69b0c19`).
