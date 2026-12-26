@@ -65,6 +65,7 @@ Diferencias entre documentos, o entre un documento y el código, que todavía no
 | DOC-63 | Quién firma las URL del conversor: la task se contradice | Resuelta (23/12/2026): task y Jira |
 | DOC-64 | Jobs de la CI: ADR-010 frente al workflow | Resuelta (23/12/2026): ADR-010 |
 | DOC-65 | Herramientas del conversor: ADR-026 frente a lo implementado | Resuelta (23/12/2026): ADR-026, que sigue en estado Propuesta |
+| DOC-66 | Huecos del contrato V4 en el historial de la pieza (DTC-4, CU-16) | Abierta: implementado como dice cada punto, falta en el contrato |
 
 > Las «decididas en el contrato» tienen una decisión del [contrato vigente](../api-contract/), pero los documentos de origen (historias, reglas, prototipo) todavía dicen otra cosa. Se borran cuando esos documentos se alinean.
 
@@ -474,3 +475,11 @@ La task dice en la línea 187 que «el conversor firma contra el endpoint intern
 - La línea 86 sigue vigente: si dibujar la miniatura de un modelo de hasta 10 MB se pasa de memoria o de tiempo, se pierde también el GLB.
 
 **Resuelta (23/12/2026):** ADR-026 tiene los límites, las etapas, la miniatura genérica y los tamaños medidos. Sigue en estado Propuesta.
+
+### DOC-66 · Huecos del contrato en el historial de la pieza
+
+`GET /factories/{factoryId}/parts/history` en [API_CONTRACT_SPRINT_4.md](../api-contract/API_CONTRACT_SPRINT_4.md) no define estos puntos:
+
+- **a. `itemId` de una fila de componente.** El contrato (líneas 5319-5321) fija `quantity` y `unitPrice`, pero no dice si `itemId` es el del componente o el del conjunto, y «Usar como base» (líneas 5354-5358) copia desde ese ítem. **Implementado:** el del componente.
+- **b. `drawing` con solo espacios o guiones.** El `400` (línea 5340) solo nombra el parámetro ausente o de más de 60 caracteres. **Implementado** (decisión del desarrollador, 23/12/2026): `400 VALIDATION_ERROR`, «Ingresá el número de plano o el código interno.», también con una fábrica inexistente.
+- **c. Orden.** Las líneas 5302-5304 dicen «ordenado por revisión y variante» y «de la más reciente a la más antigua por `quotedAt`». **Implementado:** las revisiones y variantes vacías primero y los números en orden (`2` antes que `10`); a igual fecha, la solicitud de número más alto, después la cotización de orden más alto y después la posición del ítem.

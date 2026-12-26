@@ -16,12 +16,15 @@ import { ModifyQuotationGeneralData } from '../core/application/use-cases/quote/
 import { GetQuotationDetail } from '../core/application/use-cases/quote/get-quotation-detail.use-case';
 import { ListQuotationResponsibles } from '../core/application/use-cases/quote/list-quotation-responsibles.use-case';
 import { ListQuotations } from '../core/application/use-cases/quote/list-quotations.use-case';
+import { GetPartQuotationHistory } from '../core/application/use-cases/quote-item/get-part-quotation-history.use-case';
 import { ModifyQuoteItem } from '../core/application/use-cases/quote-item/modify-quote-item.use-case';
 import { RegisterQuoteItem } from '../core/application/use-cases/quote-item/register-quote-item.use-case';
 import { RemoveQuoteItem } from '../core/application/use-cases/quote-item/remove-quote-item.use-case';
 import { SearchFactoryParts } from '../core/application/use-cases/quote-item/search-factory-parts.use-case';
 import { CatalogDirectory } from '../core/domain/ports/catalog-directory.port';
 import { ItemDocuments } from '../core/domain/ports/item-documents.port';
+import { ItemWorkOrders } from '../core/domain/ports/item-work-orders.port';
+import { PartHistoryReader } from '../core/domain/ports/part-history-reader.port';
 import { PartDirectory } from '../core/domain/ports/part-directory.port';
 import { RequesterDirectory } from '../core/domain/ports/requester-directory.port';
 import { StaffDirectory } from '../core/domain/ports/staff-directory.port';
@@ -34,11 +37,13 @@ import { CustomersPartDirectoryAdapter } from './acl/customers-part-directory.ad
 import { CustomersRequesterDirectoryAdapter } from './acl/customers-requester-directory.adapter';
 import { IdentityStaffDirectoryAdapter } from './acl/identity-staff-directory.adapter';
 import { FilesItemDocumentsAdapter } from './acl/files-item-documents.adapter';
+import { PendingItemWorkOrdersAdapter } from './acl/pending-item-work-orders.adapter';
 import { CommercialConditionsController } from './http/controllers/commercial-conditions.controller';
 import { FactoryPartsController } from './http/controllers/factory-parts.controller';
 import { QuotationItemsController } from './http/controllers/quotation-items.controller';
 import { QuotationResponsiblesController } from './http/controllers/quotation-responsibles.controller';
 import { QuotationsController } from './http/controllers/quotations.controller';
+import { PrismaPartHistoryReader } from './persistence/prisma/prisma-part-history.reader';
 import { PrismaQuotationHeaderReader } from './persistence/prisma/prisma-quotation-header.reader';
 import { PrismaQuotationListReader } from './persistence/prisma/prisma-quotation-list.reader';
 import { PrismaQuotationRepository } from './persistence/prisma/prisma-quotation.repository';
@@ -65,9 +70,9 @@ import { ExpireOverdueQuotationsScheduler } from './scheduler/expire-overdue-quo
 
 /**
  * Solicitudes de cotización (CU-13) y cotizaciones: su alta, lectura, listado, modificación, baja y emisión (CU-14),
- * sus ítems, sus condiciones comerciales y la búsqueda de las piezas de la fábrica (CU-14.1). Lo que necesita de otros
- * subsistemas pasa por sus puertos, con un adaptador en `acl/` sobre los casos de uso que ellos exportan. Programa el
- * control diario de vencimiento de ofertas (CU-22).
+ * sus ítems, sus condiciones comerciales, la búsqueda de las piezas de la fábrica (CU-14.1) y el historial de
+ * cotizaciones de una pieza (CU-16). Lo que necesita de otros subsistemas pasa por sus puertos, con un adaptador en
+ * `acl/` sobre los casos de uso que ellos exportan. Programa el control diario de vencimiento de ofertas (CU-22).
  */
 @Module({
   imports: [CustomersModule, FilesModule, IdentityModule, SuppliersModule, TechnicalCatalogModule],
@@ -94,6 +99,7 @@ import { ExpireOverdueQuotationsScheduler } from './scheduler/expire-overdue-quo
     DeleteQuotation,
     ExpireOverdueQuotations,
     ExpireOverdueQuotationsScheduler,
+    GetPartQuotationHistory,
     GetQuotationDetail,
     IssueQuotation,
     ListQuotationResponsibles,
@@ -110,6 +116,8 @@ import { ExpireOverdueQuotationsScheduler } from './scheduler/expire-overdue-quo
     { provide: RequestHistoryReader, useClass: PrismaRequestHistoryReader },
     { provide: QuotationHeaderReader, useClass: PrismaQuotationHeaderReader },
     { provide: PartDirectory, useClass: CustomersPartDirectoryAdapter },
+    { provide: PartHistoryReader, useClass: PrismaPartHistoryReader },
+    { provide: ItemWorkOrders, useClass: PendingItemWorkOrdersAdapter },
     { provide: CatalogDirectory, useClass: CatalogDirectoryAdapter },
     { provide: ItemDocuments, useClass: FilesItemDocumentsAdapter },
     { provide: RequestDocuments, useClass: FilesRequestDocumentsAdapter },
