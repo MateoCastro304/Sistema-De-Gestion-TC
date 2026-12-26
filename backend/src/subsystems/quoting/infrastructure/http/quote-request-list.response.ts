@@ -1,7 +1,7 @@
 import type {
   QuoteRequestSummary,
   QuoteRequestSummaryPage,
-} from '../../core/application/use-cases/list-quote-requests.use-case';
+} from '../../core/application/use-cases/quote-request/list-quote-requests.use-case';
 import type { QuoteRequestStatus } from '../../core/domain/entities/quote-request.entity';
 import type { DocumentType } from '../../core/domain/value-objects/document-type';
 import { QuoteAssigneeResponse, QuoteAssigneeResponseBody } from './quote-assignee.response';

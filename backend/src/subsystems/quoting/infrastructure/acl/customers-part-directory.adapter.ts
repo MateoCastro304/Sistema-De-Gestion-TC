@@ -38,8 +38,8 @@ export class CustomersPartDirectoryAdapter extends PartDirectory {
     };
   }
 
-  async listWithoutDrawing(factoryId: number) {
-    const found = await this.listPartsWithoutDrawing.execute(factoryId);
+  async listWithoutDrawing(factoryId: number, code?: string) {
+    const found = await this.listPartsWithoutDrawing.execute(factoryId, code);
     return {
       items: found.items.map((part) => CustomersPartDirectoryAdapter.toRef(part)),
       nextInternalCode: found.nextInternalCode,

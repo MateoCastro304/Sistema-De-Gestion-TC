@@ -1,5 +1,8 @@
+import type { ErrorDetail } from '../../../../shared/domain/errors/error-detail';
 import { QuotingValidationError } from './errors/quoting-validation.error';
 import {
+  ITEM_TYPES,
+  ItemType,
   MaterialData,
   OutsourcedProcessData,
   OwnProcessData,
@@ -95,15 +98,34 @@ export class ItemRules {
     };
   }
 
+  /** La pintura informa de una vez todos los campos que faltan o no cumplen. */
   static painting(path: string, data: Partial<PaintingData>): PaintingData {
-    return {
-      paintType: ItemRules.text(`${path}.paintType`, data.paintType, 100, 'Ingresá el tipo de pintura'),
-      supplierId: ItemRules.id(`${path}.supplierId`, data.supplierId, 'Elegí el proveedor'),
-      liters: ItemRules.amount(`${path}.liters`, data.liters, 'Ingresá los litros'),
-      pricePerLiter: ItemRules.amount(`${path}.pricePerLiter`, data.pricePerLiter, 'Ingresá el precio por litro'),
-      hoursPerUnit: ItemRules.amount(`${path}.hoursPerUnit`, data.hoursPerUnit, 'Ingresá las horas por unidad'),
-      hourlyRate: ItemRules.amount(`${path}.hourlyRate`, data.hourlyRate, 'Ingresá el precio hora'),
+    const invalid: ErrorDetail[] = [];
+    const read = <T>(rule: () => T): T => {
+      try {
+        return rule();
+      } catch (error) {
+        if (!(error instanceof QuotingValidationError)) throw error;
+        invalid.push(...error.details);
+        return undefined as T;
+      }
     };
+    const painting: PaintingData = {
+      paintType: read(() => ItemRules.text(`${path}.paintType`, data.paintType, 100, 'Ingresá el tipo de pintura')),
+      supplierId: read(() => ItemRules.id(`${path}.supplierId`, data.supplierId, 'Elegí el proveedor')),
+      liters: read(() => ItemRules.amount(`${path}.liters`, data.liters, 'Ingresá los litros')),
+      pricePerLiter: read(() =>
+        ItemRules.amount(`${path}.pricePerLiter`, data.pricePerLiter, 'Ingresá el precio por litro'),
+      ),
+      hoursPerUnit: read(() =>
+        ItemRules.amount(`${path}.hoursPerUnit`, data.hoursPerUnit, 'Ingresá las horas por unidad'),
+      ),
+      hourlyRate: read(() => ItemRules.amount(`${path}.hourlyRate`, data.hourlyRate, 'Ingresá el precio hora')),
+    };
+    if (invalid.length > 0) {
+      throw new QuotingValidationError(invalid[0].field, invalid[0].message, invalid);
+    }
+    return painting;
   }
 
   static sparePart(path: string, data: Partial<SparePartData>): SparePartData {
@@ -118,6 +140,26 @@ export class ItemRules {
       ),
       unitPrice: ItemRules.amount(`${path}.unitPrice`, data.unitPrice, 'Ingresá el precio unitario'),
     };
+  }
+
+  static type(raw: unknown): ItemType {
+    if (!ITEM_TYPES.includes(raw as ItemType)) {
+      throw new QuotingValidationError('type', 'Elegí el tipo de ítem');
+    }
+    return raw as ItemType;
+  }
+
+  static quantityPerAssembly(raw: unknown): number {
+    if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 1) {
+      throw new QuotingValidationError(
+        'quantityPerAssembly',
+        'La cantidad por conjunto tiene que ser un número entero mayor a 0',
+      );
+    }
+    if (raw > MAX_QUANTITY) {
+      throw new QuotingValidationError('quantityPerAssembly', 'La cantidad por conjunto puede ser de hasta 1.000.000');
+    }
+    return raw;
   }
 
   static description(raw: unknown): string {

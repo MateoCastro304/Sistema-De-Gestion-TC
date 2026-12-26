@@ -1,4 +1,5 @@
 import { ClockPort } from '../../../../../../shared/clock/clock.port';
+import { SystemClock } from '../../../../../../shared/clock/system-clock';
 import type { QuoteRequestSnapshot, QuoteRequestStatus } from '../../../domain/entities/quote-request.entity';
 import { AssigneeDirectory, AssigneeProfile } from '../../../domain/ports/assignee-directory.port';
 import {
@@ -20,6 +21,10 @@ import { QuoteRequestDetails } from '../../../domain/value-objects/quote-request
 export class FixedClock extends ClockPort {
   now(): Date {
     return new Date('2026-11-21T01:00:00.000Z');
+  }
+
+  dateOf(instant: Date): string {
+    return new SystemClock().dateOf(instant);
   }
 
   today(): string {

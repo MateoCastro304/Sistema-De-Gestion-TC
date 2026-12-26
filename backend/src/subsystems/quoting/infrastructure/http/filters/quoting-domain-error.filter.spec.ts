@@ -44,8 +44,14 @@ describe('QuotingDomainErrorFilter', () => {
     ['FILE_BELONGS_TO_OTHER_PART', 409, 'Conflict'],
     ['QUOTATION_REQUEST_CLOSED', 409, 'Conflict'],
     ['QUOTATION_REQUEST_NOT_FOUND', 404, 'Not Found'],
+    ['QUOTATION_NOT_QUOTED', 409, 'Conflict'],
+    ['QUOTATION_EXPIRED', 409, 'Conflict'],
+    ['FILE_NOT_UPLOADED', 409, 'Conflict'],
+    ['FILE_SIZE_MISMATCH', 422, 'Unprocessable Content'],
     ['QUOTATION_WITHOUT_ITEMS', 422, 'Unprocessable Content'],
     ['PAYMENT_TERMS_REQUIRED', 422, 'Unprocessable Content'],
+    ['ASSEMBLY_WITHOUT_COMPONENTS', 422, 'Unprocessable Content'],
+    ['ITEM_WITHOUT_COST', 422, 'Unprocessable Content'],
   ])('traduce %s a %i', (code, status, name) => {
     const response = respondTo(new CodedError(code));
 
@@ -58,6 +64,33 @@ describe('QuotingDomainErrorFilter', () => {
       { field: 'part.drawingNumber', message: 'mensaje en español' },
     ]);
     expect(respondTo(new CodedError('QUOTATION_NOT_DRAFT')).body).not.toHaveProperty('details');
+  });
+
+  it('informa todos los campos de una validación que trae varios', () => {
+    const error = new (class extends DomainError {
+      readonly code = 'VALIDATION_ERROR';
+      readonly field = 'painting.liters';
+      readonly details = [
+        { field: 'painting.liters', message: 'uno' },
+        { field: 'painting.hourlyRate', message: 'dos' },
+      ];
+    })('uno');
+
+    expect(respondTo(error).body.details).toEqual(error.details);
+  });
+
+  it('informa en `details` todos los datos inválidos cuando el error los trae juntos', () => {
+    const issues = [
+      { field: 'number', message: 'Ingresá el número de la orden de compra' },
+      { field: 'date', message: 'Ingresá la fecha de la orden de compra' },
+    ];
+
+    expect(respondTo(Object.assign(new CodedError('VALIDATION_ERROR', 'number'), { issues })).body.details).toEqual(
+      issues,
+    );
+    expect(respondTo(Object.assign(new CodedError('VALIDATION_ERROR'), { details: issues })).body.details).toEqual(
+      issues,
+    );
   });
 
   it('un code que no figura sale como 500', () => {

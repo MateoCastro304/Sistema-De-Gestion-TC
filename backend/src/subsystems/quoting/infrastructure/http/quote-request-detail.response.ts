@@ -2,7 +2,7 @@ import type {
   QuoteRequestDetail,
   RequestDismissal,
   RequestHistoryEntry,
-} from '../../core/application/use-cases/get-quote-request.use-case';
+} from '../../core/application/use-cases/quote-request/get-quote-request.use-case';
 import type { StaffRef } from '../../core/domain/ports/staff-directory.port';
 import { QuoteRequestResponse, QuoteRequestResponseBody } from './quote-request.response';
 

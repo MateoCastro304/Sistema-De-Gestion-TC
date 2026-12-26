@@ -33,6 +33,22 @@ export class ByDrawingCriteria extends PartSearchCriteria {
   }
 }
 
+/**
+ * Por número de plano, en todas sus revisiones y variantes, o por el código interno de una pieza sin plano (CU-16,
+ * RN08). El texto se compara completo.
+ */
+export class ByDrawingOrCodeCriteria extends PartSearchCriteria {
+  constructor(private readonly text: string) {
+    super();
+  }
+
+  async find(factoryId: number, parts: PartDirectory): Promise<PartSearchOutcome> {
+    const { exactMatches, otherVersions } = await parts.findByDrawing(factoryId, this.text);
+    const { items } = await parts.listWithoutDrawing(factoryId, this.text);
+    return { exact: [...exactMatches, ...otherVersions, ...items], others: [], nextInternalCode: null };
+  }
+}
+
 /** Las piezas sin número de plano, con el código interno siguiente (RN06). */
 export class WithoutDrawingCriteria extends PartSearchCriteria {
   async find(factoryId: number, parts: PartDirectory): Promise<PartSearchOutcome> {

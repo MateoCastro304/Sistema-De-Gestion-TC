@@ -37,23 +37,17 @@ export class PrismaQuotationRepository implements QuotationRepository {
     return QuotationPrismaMapper.toDomain(row);
   }
 
-  // Los ítems quitados se borran, los nuevos se insertan y los demás se actualizan. Los componentes de un ítem
-  // se reescriben completos: su número dentro del ítem no cambia porque lo asigna el dominio.
+  // Los ítems y componentes quitados se borran, los nuevos se insertan y los demás se actualizan.
   async save(quotation: Quotation): Promise<Quotation> {
     const client = this.clients.current();
     const items = quotation.getItems();
 
-    await client.quoteItem.deleteMany({
-      where: { quoteId: quotation.getId(), id: { notIn: items.flatMap((item) => item.getId() ?? []) } },
-    });
+    const keptIds = items.flatMap((item) => item.tree()).flatMap((node) => node.getId() ?? []);
+    await client.quoteItem.deleteMany({ where: { quoteId: quotation.getId(), id: { notIn: keptIds } } });
 
     for (const item of items) {
       const columns = QuotationPrismaMapper.itemColumns(quotation, item);
-      const itemId =
-        item.getId() === null
-          ? (await client.quoteItem.create({ data: { quoteId: quotation.getId(), ...columns } })).id
-          : (await client.quoteItem.update({ where: { id: item.getId() as number }, data: columns })).id;
-      await this.replaceComponents(itemId, item);
+      await this.saveItem(item, { quoteId: quotation.getId(), parentItemId: null }, columns, item.getQuantity());
     }
 
     await client.quote.update({
@@ -161,7 +155,38 @@ export class PrismaQuotationRepository implements QuotationRepository {
     return status.id;
   }
 
-  private async replaceComponents(itemId: number, item: QuoteItem) {
+  /**
+   * Guarda un ítem o un componente con sus partidas y después sus componentes, que necesitan su id. El orden de los
+   * componentes es el de creación: los nuevos se insertan al final.
+   */
+  private async saveItem(
+    item: QuoteItem,
+    place: { quoteId: number; parentItemId: number | null },
+    columns:
+      ReturnType<typeof QuotationPrismaMapper.itemColumns> | ReturnType<typeof QuotationPrismaMapper.componentColumns>,
+    effectiveQuantity: number,
+  ): Promise<void> {
+    const client = this.clients.current();
+    const id = item.getId();
+    const itemId =
+      id === null
+        ? (await client.quoteItem.create({ data: { ...place, ...columns } })).id
+        : (await client.quoteItem.update({ where: { id }, data: columns })).id;
+    await this.replaceLines(itemId, item);
+
+    for (const component of item.getComponents()) {
+      const quantity = component.effectiveQuantity(effectiveQuantity);
+      await this.saveItem(
+        component,
+        { quoteId: place.quoteId, parentItemId: itemId },
+        QuotationPrismaMapper.componentColumns(component, quantity),
+        quantity,
+      );
+    }
+  }
+
+  // Las partidas se reescriben completas: su número dentro del ítem no cambia porque lo asigna el dominio.
+  private async replaceLines(itemId: number, item: QuoteItem) {
     const client = this.clients.current();
     const where = { quoteItemId: itemId };
     await client.quotedMaterial.deleteMany({ where });
@@ -171,8 +196,8 @@ export class PrismaQuotationRepository implements QuotationRepository {
     await client.quotedSparePart.deleteMany({ where });
     await client.quotedItemFile.deleteMany({ where });
 
-    const columns = QuotationPrismaMapper.componentColumns(item, itemId);
-    await client.quotedMaterial.create({ data: columns.material });
+    const columns = QuotationPrismaMapper.lineColumns(item, itemId);
+    if (columns.material) await client.quotedMaterial.create({ data: columns.material });
     await client.quotedOwnProcess.createMany({ data: columns.ownProcesses });
     await client.quotedOutsourcedProcess.createMany({ data: columns.outsourcedProcesses });
     if (columns.painting) await client.quotedPainting.create({ data: columns.painting });

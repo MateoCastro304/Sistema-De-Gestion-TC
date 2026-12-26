@@ -1,4 +1,5 @@
 import { ClockPort } from '../../../../../shared/clock/clock.port';
+import { SystemClock } from '../../../../../shared/clock/system-clock';
 import {
   CatalogDirectory,
   CatalogReferences,
@@ -11,7 +12,23 @@ import { DocumentNotFound } from '../../../core/domain/errors/document-not-found
 import { MaterialNotFound } from '../../../core/domain/errors/material-not-found.error';
 import { ProcessTypeNotFound } from '../../../core/domain/errors/process-type-not-found.error';
 import { SupplierNotFound } from '../../../core/domain/errors/supplier-not-found.error';
+import { ItemWorkOrder, ItemWorkOrders } from '../../../core/domain/ports/item-work-orders.port';
+import {
+  QuotationHistoryReader,
+  QuotationHistoryRecord,
+} from '../../../core/domain/ports/quotation-history-reader.port';
 import { ItemDocument, ItemDocuments } from '../../../core/domain/ports/item-documents.port';
+import {
+  NewPurchaseOrderDocument,
+  PurchaseOrderDocument,
+  PurchaseOrderDocuments,
+} from '../../../core/domain/ports/purchase-order-documents.port';
+import { DocumentUploadTicket } from '../../../core/domain/ports/request-documents.port';
+import {
+  CreatedWorkOrder,
+  NewAwardedWorkOrder,
+  WorkOrderCreator,
+} from '../../../core/domain/ports/work-order-creator.port';
 import { PartDirectory, PartRef, PartSelection } from '../../../core/domain/ports/part-directory.port';
 import {
   QuotationListFilter,
@@ -34,6 +51,8 @@ import { StaffDirectory, StaffRef } from '../../../core/domain/ports/staff-direc
 export class FakePartDirectory extends PartDirectory {
   readonly parts = new Map<number, PartRef & { factoryId: number }>();
   readonly deleted: number[] = [];
+  /** Lo que se rechaza al registrar, por número de plano o por id de pieza existente. */
+  readonly rejections = new Map<string, Error>();
   private nextId = 1;
 
   add(factoryId: number, overrides: Partial<PartRef> = {}): PartRef {
@@ -52,6 +71,10 @@ export class FakePartDirectory extends PartDirectory {
   }
 
   async register(input: { factoryId: number; userId: number; part: PartSelection }): Promise<PartRef> {
+    const rejected = this.rejections.get(
+      input.part.mode === 'EXISTING' ? String(input.part.partId) : (input.part.drawingNumber ?? ''),
+    );
+    if (rejected) throw rejected;
     if (input.part.mode === 'EXISTING') {
       const part = this.parts.get(input.part.partId);
       if (!part) throw new Error(`Pieza ${input.part.partId} inexistente en el fake`);
@@ -74,9 +97,12 @@ export class FakePartDirectory extends PartDirectory {
     };
   }
 
-  async listWithoutDrawing(factoryId: number) {
+  async listWithoutDrawing(factoryId: number, code?: string) {
     const items = [...this.parts.values()].filter(
-      (part) => part.factoryId === factoryId && part.drawingNumber === null,
+      (part) =>
+        part.factoryId === factoryId &&
+        part.drawingNumber === null &&
+        (code === undefined || part.internalCode === code),
     );
     return { items, nextInternalCode: 'OXY-0001' };
   }
@@ -126,7 +152,9 @@ export class FakeCatalogDirectory extends CatalogDirectory {
 
 /** Archivos en memoria. Registra qué se asoció a qué pieza. */
 export class FakeItemDocuments extends ItemDocuments {
-  readonly attached: { documentIds: string[]; quoteRequestId: number; partId: number }[] = [];
+  readonly attached: { documentIds: string[]; quoteRequestId: number; partId: number; treePartIds: number[] }[] = [];
+  /** Lo que rechaza `attach` para un archivo en particular. */
+  readonly rejections = new Map<string, Error>();
   /** Ids que no existen. */
   readonly missing = new Set<string>();
   /** Error con el que falla `attach` (por ejemplo, un archivo que ya es de otra pieza). */
@@ -139,9 +167,16 @@ export class FakeItemDocuments extends ItemDocuments {
     }
   }
 
-  async attach(input: { documentIds: string[]; quoteRequestId: number; partId: number }): Promise<void> {
-    if (this.attachError) {
-      throw this.attachError;
+  async attach(input: {
+    documentIds: string[];
+    quoteRequestId: number;
+    partId: number;
+    treePartIds: number[];
+  }): Promise<void> {
+    const failure =
+      this.attachError ?? input.documentIds.map((id) => this.rejections.get(id)).find((error) => error !== undefined);
+    if (failure) {
+      throw failure;
     }
     this.attached.push(input);
   }
@@ -160,6 +195,10 @@ export class FakeClock extends ClockPort {
   now(): Date {
     return new Date(`${this.date}T12:00:00.000Z`);
   }
+  dateOf(instant: Date): string {
+    return new SystemClock().dateOf(instant);
+  }
+
   today(): string {
     return this.date;
   }
@@ -255,11 +294,95 @@ export class FakeRequesterDirectory extends RequesterDirectory {
   }
 }
 
+export const purchaseOrderDocument = (overrides: Partial<PurchaseOrderDocument> = {}): PurchaseOrderDocument => ({
+  id: 'doc-1',
+  quotationId: 1,
+  type: 'PURCHASE_ORDER',
+  category: 'TWO_D',
+  fileName: 'orden.pdf',
+  extension: 'pdf',
+  sizeBytes: 100,
+  status: 'PROCESSING',
+  thumbnailUrl: null,
+  hasPrintable: false,
+  ...overrides,
+});
+
+/** Documentos de órdenes de compra en memoria: registra lo que se pidió y distingue los confirmados. */
+export class FakePurchaseOrderDocuments extends PurchaseOrderDocuments {
+  readonly registered: NewPurchaseOrderDocument[] = [];
+  /** Los documentos confirmados: solo estos los encuentra `find`. */
+  confirmed: PurchaseOrderDocument[] = [];
+
+  async register(document: NewPurchaseOrderDocument): Promise<{
+    document: PurchaseOrderDocument;
+    upload: DocumentUploadTicket;
+  }> {
+    this.registered.push(document);
+    return {
+      document: purchaseOrderDocument({
+        quotationId: document.quotationId,
+        fileName: document.fileName,
+        extension: document.extension,
+        sizeBytes: document.sizeBytes,
+      }),
+      upload: { url: 'https://storage.test/doc-1', headers: {}, expiresAt: new Date(0) },
+    };
+  }
+
+  async confirm(quotationId: number, documentId: string): Promise<PurchaseOrderDocument> {
+    return purchaseOrderDocument({ quotationId, id: documentId });
+  }
+
+  async find(quotationId: number, documentId: string): Promise<PurchaseOrderDocument | null> {
+    return this.confirmed.find((doc) => doc.quotationId === quotationId && doc.id === documentId) ?? null;
+  }
+}
+
+/** Crea órdenes de trabajo en memoria: numera desde OT-0051 y puede fallar en la llamada que se indique. */
+export class FakeWorkOrderCreator extends WorkOrderCreator {
+  readonly created: NewAwardedWorkOrder[] = [];
+  /** Número de llamada (desde 1) que falla; `null` si ninguna. */
+  failOnCall: number | null = null;
+  private nextId = 51;
+
+  async createFor(order: NewAwardedWorkOrder): Promise<CreatedWorkOrder> {
+    if (this.failOnCall === this.created.length + 1) {
+      throw new Error('Falla simulada al crear la orden de trabajo');
+    }
+    this.created.push(order);
+    const id = this.nextId++;
+    return {
+      id,
+      code: `OT-${String(id).padStart(4, '0')}`,
+      status: order.hasMaterial ? 'PENDING_MATERIAL_PURCHASE' : 'PENDING_CONSTRUCTION',
+    };
+  }
+}
+
 /** Usuarios fijos: el 3 es el asignado y el 7, el responsable. */
 export class FakeStaffDirectory extends StaffDirectory {
   async user(userId: number): Promise<StaffRef> {
     return userId === 3
       ? { id: 3, firstName: 'Federico', lastName: 'Paz' }
       : { id: userId, firstName: 'Daniel', lastName: 'Castro' };
+  }
+}
+
+/** Las órdenes de trabajo de los ítems, tal como las informa `work-orders`. */
+export class FakeItemWorkOrders extends ItemWorkOrders {
+  workOrders: ItemWorkOrder[] = [];
+
+  async findByItemIds(quoteItemIds: number[]): Promise<ItemWorkOrder[]> {
+    return this.workOrders.filter((order) => quoteItemIds.includes(order.quoteItemId));
+  }
+}
+
+/** El historial de cambios de estado de las cotizaciones, por id de cotización. */
+export class FakeQuotationHistoryReader extends QuotationHistoryReader {
+  readonly records = new Map<number, QuotationHistoryRecord[]>();
+
+  async ofQuotation(quotationId: number): Promise<QuotationHistoryRecord[]> {
+    return this.records.get(quotationId) ?? [];
   }
 }

@@ -5,6 +5,7 @@ import { startTestApp, stopTestApp, getPrisma } from '../../shared/harness/test-
 import { Api, signInAs } from '../../shared/harness/auth';
 import { expectData } from '../../shared/contract/envelopes';
 import { expectErrorCode } from '../../shared/contract/errors';
+import { EC_ITEM_KEYS } from '../../shared/contract/quote-item';
 import { aPartBody, createPart } from '../../shared/factories/part.factory';
 import { FILE_STORAGE_OVERRIDE } from '../../shared/factories/file.factory';
 import { deactivateMaterial } from '../../shared/factories/material.factory';
@@ -155,8 +156,8 @@ describe('Ítem a partir de una cotización anterior', () => {
       expect(quotation.status).toBe('QUOTED');
       expect(quotation.items).toHaveLength(1);
       const [item] = quotation.items;
-      // Limitación conocida: la ausencia de `components` en el ítem depende de HU-14.2 y no se verifica acá,
-      // por eso no se compara la lista completa de claves del ítem.
+      expect(Object.keys(item).sort()).toEqual(EC_ITEM_KEYS);
+      expect(item.components).toEqual([]);
       expect(Object.keys(item.material).sort()).toEqual(MATERIAL_KEYS);
       expect(item.material).toMatchObject({
         materialId: refs.material.id,

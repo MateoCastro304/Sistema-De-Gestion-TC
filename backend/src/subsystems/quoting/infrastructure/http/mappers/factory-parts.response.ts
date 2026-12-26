@@ -1,4 +1,4 @@
-import { FactoryPartsResult } from '../../../core/application/use-cases/search-factory-parts.use-case';
+import { FactoryPartsResult } from '../../../core/application/use-cases/quote-item/search-factory-parts.use-case';
 
 /** De la búsqueda de piezas de la fábrica a las respuestas del contrato (§3.13). */
 export class FactoryPartsResponse {

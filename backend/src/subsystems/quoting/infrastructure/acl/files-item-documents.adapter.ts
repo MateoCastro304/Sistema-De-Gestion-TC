@@ -22,13 +22,17 @@ export class FilesItemDocumentsAdapter extends ItemDocuments {
     }
   }
 
-  async attach(input: { documentIds: string[]; quoteRequestId: number; partId: number }): Promise<void> {
+  async attach(input: {
+    documentIds: string[];
+    quoteRequestId: number;
+    partId: number;
+    treePartIds: number[];
+  }): Promise<void> {
     await this.linkFilesToPart.execute({
       fileIds: input.documentIds,
       quoteRequestId: input.quoteRequestId,
       partId: input.partId,
-      // Los componentes llegan con HU-14.2: por ahora el árbol del ítem es su sola pieza.
-      treePartIds: [input.partId],
+      treePartIds: input.treePartIds,
     });
   }
 

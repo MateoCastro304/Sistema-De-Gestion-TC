@@ -25,10 +25,13 @@ backend/test/
 │   (technical-catalog/process-type/ usa <verbo>-<recurso>: post-process-type, get-process-type, get-exchange-rate)
 └── shared/
     ├── harness/    global-setup, global-teardown, container-registry, test-app
-    ├── contract/   envelopes.ts → expectData / expectError / expectNoContent · errors.ts → expectErrorCode (status, `error`, `code` y `details` exactos) · <recurso>.ts → la forma exacta de un recurso (por ejemplo `quotation.ts`)
-    ├── factories/  <entidad>.factory.ts → a<Entidad>Body() y create<Entidad>()
+    ├── contract/   envelopes.ts → expectData / expectError / expectNoContent · errors.ts → expectErrorCode (status, `error`, `code` y `details` exactos) · <recurso>.ts → la forma exacta de un recurso (por ejemplo `quotation.ts` y `work-order.ts`)
+    ├── factories/  <entidad>.factory.ts → a<Entidad>Body() y create<Entidad>() · <subsistema>-db.ts → limpieza y estado previo compuesto de un subsistema (por ejemplo `work-order-db.ts`)
+    │               purchase-order.factory.ts → cotizaciones cotizadas con ítems de precio fijo (createQuotationToAward: el precio sale de los componentes, no de las columnas de precio), documentos de orden de compra y su limpieza (createPurchaseOrderDocument, aPurchaseOrderBody, agreedLines, snapshotPurchaseOrderState, clearPurchaseOrderTables)
     │               quotation-history.factory.ts → filas de historial de estados y cotizaciones con fechas propias (createRequestStatusChange, createQuoteStatusChange, createDatedQuote, setQuoteRequestStatus, clearStatusChanges), para probar la consulta de solicitudes
+    │               assembly.factory.ts → anAssemblyBody() y aComponentBody() (cuerpo de un conjunto y de un componente), createAssembly() y createSubassembly() (un conjunto guardado, de uno o dos niveles) y findStoredItems(), que lee los ítems de todos los niveles con sus costos
     │               material.factory.ts · supplier-factory.ts → además, deactivateMaterial(id) y deactivateSupplier(id), que dan de baja un registro existente (`isActive` en falso) para probar el rechazo y el aviso de bajas en un ítem
+    │               work-order.factory.ts · quote-component.factory.ts → siembran con Prisma una orden de trabajo en cualquier estado y su historial (createWorkOrder, createWorkOrderStatusChange; clearWorkOrders va antes de borrar las cotizaciones) y un componente de un conjunto o una reparación, de primer o segundo nivel (createQuoteComponent)
     └── fakes/      file-storage.fake.ts → FakeFileStorage, en lugar del almacenamiento de archivos · mutable-clock.fake.ts → MutableClock, un reloj al que se le cambia el día · failing-quoting-repositories.fake.ts → repositorios de `quoting` que fallan para los ids elegidos
 ```
 
@@ -115,10 +118,14 @@ make backend-test-int
 
 `make backend-test-int` corre `npm run test:int:all`: todas las suites en una sola corrida, con el archivo de cada una en el reporte (`[identity/login] › …`). El grafo de `AppModule` se carga una vez en vez de una por suite, y la corrida tarda aproximadamente la mitad. Cada suite sigue levantando y cerrando su propia app. Las suites no deben declarar `beforeAll`/`afterAll` fuera de su `describe`, y las dos configs (`jest-integration*.config.ts`) deben mantenerse iguales salvo por `testMatch`.
 
-Para un solo archivo (o para filtrar por ruta), `npm run test:int`, desde `make backend-shell`:
+Para un solo archivo o una carpeta, `SUITE=<patrón de ruta>`, que corre `npm run test:int` (un archivo por suite) solo con los que coinciden:
 
 ```bash
-npm run test:int -- --testPathPatterns categories
+make backend-test-int SUITE=categories
+```
+
+```bash
+make backend-test-int SUITE=modules/quoting
 ```
 
 Hace falta Docker. El script usa `node --experimental-vm-modules` porque el runtime de Prisma carga su compilador WASM con `import()` dinámico dentro de la VM de Jest.

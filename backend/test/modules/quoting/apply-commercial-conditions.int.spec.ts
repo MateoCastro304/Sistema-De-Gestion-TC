@@ -18,10 +18,12 @@ const QUOTATION_KEYS = [
   'currency',
   'exchangeRate',
   'expiresAt',
+  'history',
   'id',
   'items',
   'notes',
   'projectedExpiresAt',
+  'purchaseOrder',
   'quotedAt',
   'request',
   'responsible',
@@ -32,6 +34,10 @@ const QUOTATION_KEYS = [
 ];
 
 const EC_ITEM_KEYS = [
+  'agreedTotalPrice',
+  'agreedUnitPrice',
+  'awarded',
+  'components',
   'costs',
   'deliveryDays',
   'description',
@@ -53,6 +59,7 @@ const EC_ITEM_KEYS = [
   'totalPrice',
   'type',
   'unitPrice',
+  'workOrder',
 ];
 
 const MISSING_ID = 999999;

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Part } from '../../domain/entities/part.entity';
 import { InternalCode } from '../../domain/value-objects/internal-code.vo';
+import { PartKey } from '../../domain/value-objects/part-key.vo';
 import { PartRepository } from '../../domain/ports/part.repository';
 import { FactoryRepository } from '../../domain/ports/factory.repository';
 import { FactoryNotFound } from '../../domain/errors/factory-not-found.error';
@@ -19,12 +20,14 @@ export class ListPartsWithoutDrawing {
     private readonly factoryRepository: FactoryRepository,
   ) {}
 
-  async execute(factoryId: number): Promise<PartsWithoutDrawingResult> {
+  /** Con `code`, `items` trae solo la pieza de ese código interno (CU-16). */
+  async execute(factoryId: number, code?: string): Promise<PartsWithoutDrawingResult> {
     const factory = await this.factoryRepository.findById(factoryId);
     if (!factory) {
       throw new FactoryNotFound(factoryId);
     }
-    const items = await this.partRepository.findWithoutDrawing(factoryId);
+    const all = await this.partRepository.findWithoutDrawing(factoryId);
+    const items = code === undefined ? all : all.filter((part) => part.hasInternalCode(PartKey.of(code)));
     const next = await this.partRepository.nextInternalSequence(factoryId);
     return { items, nextInternalCode: InternalCode.create(factory.getCode(), next).getValue() };
   }

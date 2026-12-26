@@ -4,7 +4,7 @@ export type RequestDocument = {
   id: string;
   requestId: number;
   type: DocumentType;
-  category: 'TWO_D' | 'THREE_D' | 'IMAGE';
+  category: 'TWO_D' | 'THREE_D' | 'IMAGE' | 'OTHER';
   fileName: string;
   extension: string;
   sizeBytes: number;

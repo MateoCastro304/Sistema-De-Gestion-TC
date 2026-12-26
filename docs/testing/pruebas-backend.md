@@ -20,6 +20,7 @@ El backend tiene **solo dos niveles de prueba**.
 No hay más niveles:
 
 - **No hay un nivel de API separado.** El contrato HTTP se verifica dentro del test de integración, junto con la base. Los tests `suppliers/api/` y la configuración `test:api` son una excepción heredada, pendiente de unificar ([A-06](../seguimiento/pendientes-actuales.md#a-06--p2--unificar-los-tests-de-proveedores-y-quitar-el-nivel-de-api)).
+- **Excepción: integración directa al repositorio de `work-orders`.** `test/modules/work-orders/work-order.repository.int.spec.ts` llama a `PrismaWorkOrderRepository` sin pasar por HTTP, y solo para lo que por HTTP no se puede verificar de forma razonable: las listas de ids de ítem de 32.767 y 70.000 elementos, los ids fuera del rango de 32 bits, y los estados desconocidos o de otro alcance. El orden, la paginación, el total y el filtro de demora se prueban por HTTP y en los unitarios, no ahí.
 - **No hay pruebas E2E del backend.**
 - **No hay catálogo de casos de prueba con identificadores propios.** Lo que se prueba sale de los criterios de aceptación de la historia, del caso de uso y del contrato.
 
@@ -70,6 +71,7 @@ Es una **referencia para orientarse, no un umbral** que haga fallar la CI. Sirve
   - DTO de entrada: `quote-item.request.dto.spec.ts` y `material.request.dto.spec.ts` pasan el cuerpo por el mismo `ValidationPipe` de `app.setup.ts` y comparan el `details` completo. La forma, los largos y los mensajes de un cuerpo se prueban ahí, no en integración;
   - consulta de solicitudes (CU-67): `expired-offers-policy.spec.ts` (la regla del aviso, sin días de gracia), `list-quote-requests.use-case.spec.ts` y `get-quote-request.use-case.spec.ts` (con `FakeRequestOffersReader` y `FakeRequestHistoryReader` de `quoting-fakes.ts`), `list-quote-requests.request.dto.spec.ts` y `quote-request-detail.response.spec.ts`;
   - filtros de errores y mappers HTTP: `quoting-domain-error.filter.spec.ts` (cada `code` a su status) y `quote-item-request.mapper.spec.ts`;
+  - orden de compra (CU-23): `purchase-order.vo.spec.ts`, el bloque `award()` de `quotation.entity.spec.ts`, `purchase-order-document-policy.spec.ts`, los tres casos de uso (`request-purchase-order-document`, `confirm-purchase-order-document` y `register-purchase-order`, con `InMemoryPurchaseOrderRepository`, `FakePurchaseOrderDocuments` y `FakeWorkOrderCreator`), `create-work-order` y `get-work-orders-by-quote-items` de `work-orders`, y `register-purchase-order.request.dto.spec.ts`. El fake de transacción no deshace: el rollback de la orden se prueba en integración. La adjudicación de conjuntos y de ítems sin material está en `purchase-order-assemblies.int.spec.ts`;
   - casos de uso: los de `supplier` y los de `customers` (rubros, fábricas, encargados y piezas). Los de `customers` se arman con `CustomersWorld` (`customers/infrastructure/persistence/in-memory/customers-world.ts`): repositorios en memoria, `FixedClock`, transacción y cotizaciones falsas. Los de `files` usan `FilesWorld` (con un conversor en memoria, `InMemoryPreviewGenerator`, que cuenta las llamadas y simula fallas; sin conversor configurado, `generator.configured = false`) y los de `quoting`, `QuotingWorld`, con repositorios en memoria de la cotización y de la solicitud, y fakes de los puertos de piezas, catálogo, archivos, encabezado y lista de cotizaciones, todos en `quoting/infrastructure/persistence/in-memory/`.
 
 ---
@@ -84,8 +86,8 @@ Cada test hace una **petición HTTP real** a la aplicación completa y verifica,
 | --- | --- | --- |
 | Base de datos | `test/shared/harness/global-setup.ts`, `global-teardown.ts` | Levanta un PostgreSQL 16 efímero con Testcontainers, **uno por corrida**, aplica las migraciones con `prisma migrate deploy` y corre el seed mínimo con `prisma db seed` (los estados de la tabla `status`) |
 | Aplicación | `test/shared/harness/test-app.ts` | `startTestApp([overrides])`, `stopTestApp()` y `getPrisma()`. Usa `AppModule` con `configureApp()`, la misma configuración HTTP que `main.ts`. Los `overrides` reemplazan el proveedor de un puerto que sale del proceso (por ejemplo, el almacenamiento S3 con `FILE_STORAGE_OVERRIDE`; ver la [guía de almacenamiento](../arquitectura/almacenamiento.md#6-pruebas)) |
-| Contrato | `test/shared/contract/envelopes.ts` | `expectData`, `expectError` y `expectNoContent` con las reglas de `docs/api-contract/openapi/` |
-| Datos | `test/shared/factories/<entidad>.factory.ts` | `a<Entidad>Body()` arma el cuerpo de la petición con los nombres del contrato; `create<Entidad>()` guarda el estado previo con Prisma |
+| Contrato | `test/shared/contract/envelopes.ts`, `<recurso>.ts` | `expectData`, `expectError` y `expectNoContent` con las reglas de `docs/api-contract/openapi/`; `<recurso>.ts` (por ejemplo `work-order.ts`) fija las claves exactas de un recurso |
+| Datos | `test/shared/factories/<entidad>.factory.ts`, `<subsistema>-db.ts` | `a<Entidad>Body()` arma el cuerpo de la petición con los nombres del contrato; `create<Entidad>()` guarda el estado previo con Prisma; `<subsistema>-db.ts` (por ejemplo `work-order-db.ts`) limpia las tablas del subsistema y arma el contexto previo compuesto |
 
 La configuración está en `backend/test/jest-integration.config.ts`. La suite corre en serie (`maxWorkers: 1`).
 
@@ -153,7 +155,7 @@ O entrando al contenedor con `make backend-shell` y corriendo los comandos desde
 | `npm test` | Unitarias |
 | `npm run test:int:all` | Integración, todas las suites en una sola corrida (carga el grafo de `AppModule` una vez) |
 | `npm run test:int` | Integración, un archivo por suite |
-| `npm run test:int -- --testPathPatterns categories` | Integración de un solo archivo |
+| `make backend-test-int SUITE=categories` | Integración de los archivos cuya ruta coincide (desde el host, sin entrar al contenedor) |
 | `npm run test:cov` | Cobertura de las unitarias |
 
 Las pruebas de integración necesitan Docker: el contenedor `backend` usa el `docker.sock` del host para que Testcontainers levante la base. `test:int:all` carga todas las `*.int.spec.ts` de `test/modules/` desde `test/int-all.entry.spec.ts`, dentro de un `describe('[<ruta>]')` por suite: el reporte muestra el archivo de cada una. Para correr una sola suite o filtrar por ruta se usa `test:int`. Los scripts usan `node --experimental-vm-modules`, porque el runtime de Prisma carga su compilador WASM con `import()` dinámico dentro de la VM de Jest.
@@ -175,9 +177,12 @@ Según [ADR-010](../decisiones/010-continuous-integration.md):
 | `customers`, fábricas | Entidad, objetos de valor y los 5 casos de uso | `create-factory`, `reactivate-factory`, `factories`, `update-factory` y `delete-factory` (`*.int.spec.ts`) | — |
 | `customers`, encargados | Entidad y los 5 casos de uso | `managers.int.spec.ts` y `list-managers.int.spec.ts` | — |
 | `supplier` | Entidad y los 5 casos de uso | `suppliers/int/` y `suppliers/api/` | Integración repartida en dos carpetas y dos configuraciones, con escenarios duplicados ([A-06](../seguimiento/pendientes-actuales.md#a-06--p2--unificar-los-tests-de-proveedores-y-quitar-el-nivel-de-api)) |
+| `quoting` | Entidades, objetos de valor, políticas, casos de uso, DTO, mappers y módulo | Las suites de `test/modules/quoting/` | — |
+| `files` | Entidad, objetos de valor, casos de uso, adaptadores y módulo | `get-file`, `get-file-preview`, `download-file`, `process-previews` y `purge-unconfirmed-files` (`*.int.spec.ts`) | El almacenamiento se reemplaza por un fake: contra S3 se prueba a mano |
+| `work-orders` | Entidad, objetos de valor, casos de uso de alta, consulta por ítem, listado y detalle, DTO, mapper de respuesta y módulo | `list-work-orders`, `get-work-order-detail` y `work-orders-access` (`*.int.spec.ts`), más `work-order.repository` (excepción, sin HTTP: ver los niveles de prueba) | El alta se prueba desde la orden de compra (`quoting`); la ejecución, los remitos y las facturas no tienen pruebas porque no existen |
 | `shared` | `cuit.spec.ts` | — | `Mail` y `Phone` sin spec |
 
-En conjunto hay hoy unas 230 pruebas unitarias contra unas 60 de integración, sin contar las de `suppliers/api/`. Es decir, alrededor de 80/20.
+Al 26/12/2026 hay 2128 pruebas unitarias y 998 de integración, sin contar las de `suppliers/api/`. Es decir, alrededor de 70/30.
 
 Otros puntos pendientes de la suite:
 

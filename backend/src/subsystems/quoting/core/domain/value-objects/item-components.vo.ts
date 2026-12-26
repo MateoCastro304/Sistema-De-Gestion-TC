@@ -1,4 +1,8 @@
-/** Moneda de los importes. Los componentes se cargan en la moneda de la cotización (RN28). */
+/** Tipo de un ítem: un conjunto o una reparación tienen componentes; una pieza individual, no. */
+export const ITEM_TYPES = ['SINGLE_PART', 'ASSEMBLY', 'REPAIR'] as const;
+export type ItemType = (typeof ITEM_TYPES)[number];
+
+/** Moneda de los importes. Las partidas se cargan en la moneda de la cotización (RN28). */
 export type MeasureUnit = 'KG' | 'M';
 
 export type MaterialData = {

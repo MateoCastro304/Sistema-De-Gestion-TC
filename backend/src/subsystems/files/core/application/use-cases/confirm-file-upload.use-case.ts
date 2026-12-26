@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ClockPort } from '../../../../../shared/clock/clock.port';
-import type { FileOwner, StoredFile } from '../../domain/entities/stored-file.entity';
+import type { FileDocumentType, FileOwner, StoredFile } from '../../domain/entities/stored-file.entity';
 import { FileNotFound } from '../../domain/errors/file-not-found.error';
 import { FileNotUploaded } from '../../domain/errors/file-not-uploaded.error';
 import { FileSizeMismatch } from '../../domain/errors/file-size-mismatch.error';
@@ -12,6 +12,8 @@ import { ProcessPendingPreviews } from './process-pending-previews.use-case';
 export type ConfirmFileUploadInput = {
   owner: FileOwner;
   fileId: string;
+  /** Si llega, un archivo de otro tipo se trata como inexistente y no se confirma. */
+  documentType?: FileDocumentType;
 };
 
 /**
@@ -42,6 +44,9 @@ export class ConfirmFileUpload {
   async execute(input: ConfirmFileUploadInput): Promise<OwnedFileView> {
     const file = await this.files.findById(input.fileId);
     if (!file || !file.belongsTo(input.owner)) {
+      throw new FileNotFound();
+    }
+    if (input.documentType && file.getDocumentType() !== input.documentType) {
       throw new FileNotFound();
     }
     if (file.isConfirmed()) {
@@ -79,7 +84,9 @@ export class ConfirmFileUpload {
       await this.dropOwnCopy(keptKey);
       return this.currentState(file, new FileNotFound());
     }
-    this.startPreview();
+    if (file.isPendingPreview()) {
+      this.startPreview();
+    }
     return FileViewMapper.from(file);
   }
 

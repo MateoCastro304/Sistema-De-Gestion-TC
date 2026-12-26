@@ -65,13 +65,25 @@ export class PrismaFileRepository extends FileRepository {
 
   /**
    * La condición va en el mismo UPDATE: en PostgreSQL, el segundo que llega
-   * espera el bloqueo de la fila, vuelve a evaluarla y no escribe.
+   * espera el bloqueo de la fila, vuelve a evaluarla y no escribe. Guarda también
+   * la vista previa, que un archivo sin visor ya tiene resuelta al confirmarse.
    */
   async saveConfirmation(file: StoredFile): Promise<boolean> {
-    const { id, uploadConfirmedAt, bucket, key } = file.toSnapshot();
-    const { count } = await this.clients.current().file.updateMany({
+    const { id, uploadConfirmedAt, bucket, key, previewStatus, processedAt, processingError } = file.toSnapshot();
+    const client = this.clients.current();
+    const status = await client.status.findUniqueOrThrow({
+      where: { scope_name: { scope: 'PREVIEW', name: previewStatus } },
+    });
+    const { count } = await client.file.updateMany({
       where: { id, isActive: true, uploadConfirmedAt: null },
-      data: { uploadConfirmedAt, s3Bucket: bucket, s3Key: key },
+      data: {
+        uploadConfirmedAt,
+        s3Bucket: bucket,
+        s3Key: key,
+        previewStatusId: status.id,
+        processedAt,
+        processingError,
+      },
     });
     return count > 0;
   }

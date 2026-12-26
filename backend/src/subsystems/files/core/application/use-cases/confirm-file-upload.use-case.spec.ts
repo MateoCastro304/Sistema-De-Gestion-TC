@@ -111,6 +111,19 @@ describe('ConfirmFileUpload', () => {
     await expect(confirm.execute({ owner: { ...OWNER, entityId: 2 }, fileId })).rejects.toThrow(FileNotFound);
   });
 
+  it('trata como inexistente un archivo de otro tipo, sin confirmarlo ni copiarlo', async () => {
+    upload(100);
+
+    await expect(confirm.execute({ owner: OWNER, fileId, documentType: 'PURCHASE_ORDER' })).rejects.toThrow(
+      FileNotFound,
+    );
+    expect((await files.findById(fileId))?.isConfirmed()).toBe(false);
+    expect(storage.kept.size).toBe(0);
+    await expect(confirm.execute({ owner: OWNER, fileId, documentType: 'REQUEST_PDF' })).resolves.toMatchObject({
+      id: fileId,
+    });
+  });
+
   it('rechaza un archivo que no se subió y conserva el registro', async () => {
     await expect(run()).rejects.toThrow(FileNotUploaded);
     expect(await files.findById(fileId)).not.toBeNull();

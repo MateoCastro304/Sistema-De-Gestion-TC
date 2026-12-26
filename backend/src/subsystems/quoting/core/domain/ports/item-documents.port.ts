@@ -10,8 +10,14 @@ export abstract class ItemDocuments {
   abstract assertExist(documentIds: string[]): Promise<void>;
   /**
    * Deja los archivos asociados a la pieza del ítem. Rechaza los que no existan, no sean de la solicitud o sean de
-   * otra pieza. Se llama con la transacción abierta: no puede salir del proceso (no firma URLs).
+   * una pieza que no es del árbol del ítem (`treePartIds`, que incluye `partId`). Se llama con la transacción abierta:
+   * no puede salir del proceso (no firma URLs).
    */
-  abstract attach(input: { documentIds: string[]; quoteRequestId: number; partId: number }): Promise<void>;
+  abstract attach(input: {
+    documentIds: string[];
+    quoteRequestId: number;
+    partId: number;
+    treePartIds: number[];
+  }): Promise<void>;
   abstract describe(documentIds: string[]): Promise<ItemDocument[]>;
 }

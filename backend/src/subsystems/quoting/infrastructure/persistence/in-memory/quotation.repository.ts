@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { NewQuotation, Quotation, QuotationStatus } from '../../../core/domain/entities/quotation.entity';
+import { QuoteItem } from '../../../core/domain/entities/quote-item.entity';
 import { StatusChange } from '../../../core/domain/value-objects/status-change.vo';
 import { GeneralData } from '../../../core/domain/value-objects/quotation-general-data.vo';
 import { QuotationRepository } from '../../../core/domain/ports/quotation.repository';
@@ -22,6 +23,9 @@ export class QuotationInMemoryRepository implements QuotationRepository {
   seed(quotation: Quotation): Quotation {
     this.quotations.set(quotation.getId(), quotation);
     this.storedStatuses.set(quotation.getId(), quotation.getStatus());
+    // Los ids que se den después no tienen que pisar a los sembrados.
+    const seeded = quotation.getItems().flatMap((item) => item.tree().map((node) => node.getId() ?? 0));
+    this.nextItemId = Math.max(this.nextItemId, ...seeded.map((id) => id + 1));
     return quotation;
   }
 
@@ -73,7 +77,7 @@ export class QuotationInMemoryRepository implements QuotationRepository {
       downPaymentPercentage: quotation.getDownPaymentPercentage(),
       paymentTerms: quotation.getPaymentTerms(),
       generalDiscountReason: quotation.getGeneralDiscountReason(),
-      items: quotation.getItems().map((item) => (item.getId() === null ? item.withId(this.nextItemId++) : item)),
+      items: quotation.getItems().map((item) => item.withIds(() => this.nextItemId++)),
       details: {
         sequence: quotation.getSequence(),
         responsibleUserId: quotation.getResponsibleUserId(),
@@ -92,14 +96,12 @@ export class QuotationInMemoryRepository implements QuotationRepository {
   }
 
   async countItemsUsingPart(partId: number): Promise<number> {
-    return Array.from(this.quotations.values())
-      .flatMap((quotation) => quotation.getItems())
-      .filter((item) => item.getPartId() === partId).length;
+    return this.allItems().filter((item) => item.getPartId() === partId).length;
   }
 
   async countItemsByPart(partIds: number[]): Promise<Map<number, number>> {
     const counts = new Map<number, number>(partIds.map((id) => [id, 0]));
-    for (const item of Array.from(this.quotations.values()).flatMap((quotation) => quotation.getItems())) {
+    for (const item of this.allItems()) {
       if (counts.has(item.getPartId())) counts.set(item.getPartId(), (counts.get(item.getPartId()) ?? 0) + 1);
     }
     return counts;
@@ -109,11 +111,18 @@ export class QuotationInMemoryRepository implements QuotationRepository {
     const counts = new Map<number, number>(partIds.map((id) => [id, 0]));
     for (const quotation of this.quotations.values()) {
       if (quotation.isDraft()) continue;
-      for (const partId of new Set(quotation.getItems().map((item) => item.getPartId()))) {
+      for (const partId of new Set(quotation.getItems().flatMap((item) => item.partIds()))) {
         if (counts.has(partId)) counts.set(partId, (counts.get(partId) ?? 0) + 1);
       }
     }
     return counts;
+  }
+
+  /** Todos los ítems guardados, incluidos los componentes. */
+  private allItems(): QuoteItem[] {
+    return Array.from(this.quotations.values()).flatMap((quotation) =>
+      quotation.getItems().flatMap((item) => item.tree()),
+    );
   }
 
   async findIdsToExpire(today: string): Promise<number[]> {

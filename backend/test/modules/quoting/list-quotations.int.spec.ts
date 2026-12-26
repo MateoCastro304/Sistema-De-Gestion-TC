@@ -5,6 +5,7 @@ import { getPrisma, startTestApp, stopTestApp } from '../../shared/harness/test-
 import { Api, signInAs } from '../../shared/harness/auth';
 import { expectData } from '../../shared/contract/envelopes';
 import { expectErrorCode } from '../../shared/contract/errors';
+import { createAssembly, createSubassembly } from '../../shared/factories/assembly.factory';
 import { createFactory } from '../../shared/factories/factory.factory';
 import { createManager } from '../../shared/factories/manager.factory';
 import { createItemRefs, ItemRefs } from '../../shared/factories/quote-item.factory';
@@ -296,6 +297,31 @@ describe('GET /quotations', () => {
       expect(ids(combined)).toEqual([match]);
       expect(combined.total).toBe(1);
       expect(none).toEqual({ items: [], total: 0, page: 1, limit: 20 });
+    });
+  });
+
+  describe('cantidad de ítems', () => {
+    it('cuenta solo los ítems de primer nivel, no los componentes de un conjunto', async () => {
+      const ctx = await newContext();
+      const created = await quotation(ctx);
+      const options = { quoteId: created.quote.id, factoryId: ctx.factory.id, userId: api.userId, refs };
+      const { root } = await createAssembly(options);
+      await createSubassembly(options, root.id);
+      await addItemWithPart({
+        quoteId: created.quote.id,
+        refs,
+        factoryId: ctx.factory.id,
+        createdByUserId: api.userId,
+        part: { drawingNumber: 'P-900' },
+      });
+
+      const res = await api.get('/quotations');
+
+      const body = expectData(res, 200);
+      expect(body.items).toEqual([
+        await expectedItem(ctx, created, { itemCount: 2, finalPrice: 60000, expiresAt: null }),
+      ]);
+      expect(await getPrisma().quoteItem.count({ where: { quoteId: created.quote.id } })).toBe(6);
     });
   });
 

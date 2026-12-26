@@ -156,6 +156,11 @@ export class Part {
     return this._factoryId === factoryId;
   }
 
+  /** Si es la pieza sin plano de ese código interno, comparado completo y como un número de plano (RN06). */
+  hasInternalCode(key: PartKey): boolean {
+    return this._internalCode !== null && PartKey.of(this._internalCode.getValue()).equals(key);
+  }
+
   getId(): number | null {
     return this._id;
   }

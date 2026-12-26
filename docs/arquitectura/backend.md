@@ -69,10 +69,10 @@ El backend es un **monolito modular**. El código de negocio vive en `backend/sr
 | `technical-catalog` | Materiales, tipos de proceso, tipo de cambio y parámetros del negocio | Implementado |
 | `supplier` | Proveedores | Implementado |
 | `identity` | Usuarios, roles, sesiones y empleados | Contratado en el Sprint 2 |
-| `quoting` | Solicitudes, cotizaciones e ítems | En implementación: de la solicitud, el alta, el listado (filtro por responsable, orden por fecha y aviso de ofertas vencidas), el detalle (con la desestimación, el aviso y el historial de cambios de estado), los usuarios asignables y la subida de documentación; de la cotización, el alta, la consulta (lista con filtros y responsables), la modificación, la baja y la emisión, el vencimiento automático, sus ítems (la consulta informa `active` del material y de cada proveedor; el alta rechaza un material dado de baja y la modificación solo cuando cambia a otro `materialId`; conservar el mismo material dado de baja y cambiar otro campo se permite), sus condiciones comerciales y la búsqueda de piezas de la fábrica. El historial de la solicitud (`history`, y la desestimación que sale de él) solo se lee, con los puertos `RequestOffersReader` y `RequestHistoryReader`; hoy nada escribe esas filas, así que hasta que lo hagan las HU de alta, de cotización (CU-13, CU-14), de vencimiento y de desestimación el `history` real puede venir vacío y el `dismissal` en `null` |
-| `work-orders` | Órdenes de trabajo, ejecución, remitos y facturas | Propuesto |
+| `quoting` | Solicitudes, cotizaciones e ítems | En implementación: de la solicitud, el alta, el listado (filtro por responsable, orden por fecha y aviso de ofertas vencidas), el detalle (con la desestimación, el aviso y el historial de cambios de estado), los usuarios asignables y la subida de documentación; de la cotización, el alta, la consulta (lista con filtros y responsables), la modificación, la baja y la emisión, el vencimiento automático, sus ítems, que son piezas individuales, conjuntos o reparaciones con componentes en varios niveles (la consulta informa `active` del material y de cada proveedor; el alta rechaza un material dado de baja y la modificación solo cuando cambia a otro `materialId`; conservar el mismo material dado de baja y cambiar otro campo se permite), sus condiciones comerciales, la búsqueda de piezas de la fábrica y el historial de cotizaciones de una pieza; de la orden de compra (CU-23), el registro del documento, su confirmación y el registro de la orden, que adjudica la cotización, fija el precio pactado de cada ítem y crea sus órdenes de trabajo en una sola transacción. La cotización devuelve además su orden de compra, la adjudicación y la orden de trabajo de cada ítem (puerto `ItemWorkOrders`) y su historial de estados (`QuotationHistoryReader`). Para las órdenes de trabajo, informa los datos del ítem cotizado, y el plan sin importes y los archivos de él y de sus componentes, en todos los niveles (`GetWorkOrderItemSummaries`, `GetWorkOrderItemData`, `FindItemIdsByDescription`). El historial de la solicitud (`history`, y la desestimación que sale de él) se lee con los puertos `RequestOffersReader` y `RequestHistoryReader`. Lo escriben el vencimiento automático (CU-22) y la adjudicación (CU-23), con el cierre de la solicitud que provocan; falta que lo hagan el alta de la solicitud (CU-13), la creación y la emisión de la cotización (CU-14) y la desestimación, así que el `history` real puede venir incompleto y el `dismissal` en `null` |
+| `work-orders` | Órdenes de trabajo, ejecución, remitos y facturas | En implementación: la consulta (listado con filtros e indicadores, y detalle, CU-19) y, para `quoting`, el alta de la orden de un ítem adjudicado con su primer cambio de estado (`CreateWorkOrder`) y la lectura por ítem (`GetWorkOrdersByQuoteItems`). Se compone en [dos módulos](#dependencia-mutua-dos-módulos-en-work-orders). La ejecución, los remitos y las facturas, sin implementar |
 | `reporting` | Reportes y consultas gerenciales, solo lectura | Propuesto |
-| `files` | Archivos y su almacenamiento en S3 | En implementación: el registro, la confirmación y la limpieza de subidas, asociar archivos a una pieza y describirlos con su miniatura firmada, la cola de vistas previas (`ProcessPendingPreviews`, con un adaptador HTTP al [conversor](../../services/file-converter/README.md)) y la lectura por HTTP (`GET /files/{id}`, `/preview`, `/printable` y `/download`, con auditoría de la descarga). Quedan sin implementar los archivos de las órdenes de compra y los informes (`QUOTE_DOCUMENT`) |
+| `files` | Archivos y su almacenamiento en S3 | En implementación: el registro, la confirmación y la limpieza de subidas, asociar archivos a una pieza y describirlos con su miniatura firmada, la cola de vistas previas (`ProcessPendingPreviews`, con un adaptador HTTP al [conversor](../../services/file-converter/README.md)) y la lectura por HTTP (`GET /files/{id}`, `/preview`, `/printable` y `/download`, con auditoría de la descarga). Un XLSX (categoría `OTHER`) queda en `NO_PREVIEW` al confirmarse, sin pasar por la cola. Quedan sin implementar los informes (`QUOTE_DOCUMENT`) |
 
 ### Anatomía de un subsistema
 
@@ -153,6 +153,7 @@ Su función principal es **orquestar**: es la **clase de control** del Diseño d
 - **Recibe un tipo de entrada propio**, que se exporta desde el mismo archivo. Nunca recibe el DTO de HTTP.
 - **Lleva `@Injectable()`.** Es la única concesión al framework dentro de `core`. `core/domain` no lleva decoradores.
 - **Sus dependencias son obligatorias:** nunca hay un puerto opcional (`factoryQuery?`) que permita saltear una regla.
+- `quoting` agrupa los suyos por agregado: `quote/`, `quote-item/` y `quote-request/`.
 
 #### `infrastructure/http`: adaptador de entrada
 
@@ -192,7 +193,7 @@ Es el único lugar que dice qué implementación va en cada puerto, con `{ provi
 | `DomainError`, `DomainValidationError` y las familias del [modelo de errores](#modelo-de-errores) | `shared/domain/errors/` | Existen la base y las familias de validación, no encontrado, conflicto y regla de negocio; `ForbiddenActionError` y `LockedError`, pendientes |
 | `Cuit`, `Mail`, `Phone` | `shared/domain/` | Existen |
 | Paginación | `shared/domain/pagination.ts` | Existe, como función suelta (deuda) |
-| Reloj (`ClockPort` y su implementación) | `shared/clock/` | Existe (`now`, `today`, `endOfDay`) |
+| Reloj (`ClockPort` y su implementación) | `shared/clock/` | Existe (`now`, `today`, `dateOf`, `endOfDay`) |
 | Transacción (`TransactionManagerPort` y cliente de transacción) | `shared/` (dominio e infraestructura) | Existe (`PrismaTransactionManager` y `PrismaClientProvider`) |
 | `AuthenticatedUser` (usuario de la sesión) | `shared/domain/` | Existe; lo deja el guard de sesión y se pide con `@CurrentUser()` (`shared/http/auth/`) |
 | `PrismaService`, `PrismaModule` (global) | `shared/infrastructure/prisma/` | Existen |
@@ -252,7 +253,7 @@ La comunicación entre subsistemas es **síncrona** y tiene cuatro piezas:
 
 ```mermaid
 sequenceDiagram
-    participant UC as quoting/AwardQuote
+    participant UC as quoting/RegisterPurchaseOrder
     participant P as WorkOrderCreator<br/>(puerto, en quoting)
     participant A as WorkOrdersCreatorAdapter<br/>(quoting/infrastructure/acl)
     participant W as work-orders/CreateWorkOrder
@@ -271,12 +272,12 @@ No se usan eventos de dominio. Si en el futuro un mismo hecho tiene varios efect
 
 | Consumidor | Proveedor | Necesidad | Referencia |
 | --- | --- | --- | --- |
-| `quoting` | `customers` | Validar que el encargado y su fábrica existan y estén activos; buscar encargados y fábricas por nombre; registrar, buscar y eliminar las piezas de la fábrica | CU-13, CU-14, CU-14.1 |
+| `quoting` | `customers` | Validar que el encargado y su fábrica existan y estén activos; buscar encargados y fábricas por nombre; registrar, buscar y eliminar las piezas de la fábrica | CU-13, CU-14, CU-14.1, CU-14.2 |
 | `quoting` | `technical-catalog` | Material (con su `active`), tipo de proceso con su precio hora vigente, tipo de cambio, validez de la oferta y % de seña | RN13–RN22, RNF15 |
 | `quoting` | `supplier` | Proveedor de cada componente: que exista, esté activo y sea del tipo que corresponde | RN19, RN20, RN22 |
 | `quoting` | `identity` | Listar los Encargados de Cotización asignables; nombre del asignado a la solicitud y del responsable de la cotización | CU-13, CU-14.1 |
-| `quoting` | `work-orders` | Crear la OT de cada ítem adjudicado | RN33, C8 ([DA-02](#decisiones-pendientes)) |
-| `quoting`, `work-orders` | `files` | Registrar los archivos de solicitudes, piezas, cotizaciones y órdenes; hoy `quoting` registra, confirma y lista la documentación de las solicitudes, y asocia archivos a la pieza del ítem y los describe | [ADR-014](../decisiones/014-subsistemas.md#subsistema-files) |
+| `quoting` | `work-orders` | Crear la OT de cada ítem adjudicado; informar la de cada ítem en el historial de una pieza | RN33, C8 ([DA-02](#decisiones-pendientes)), CU-16 |
+| `quoting`, `work-orders` | `files` | Registrar los archivos de solicitudes, piezas, cotizaciones y órdenes; hoy `quoting` registra, confirma y lista la documentación de las solicitudes y de las órdenes de compra, y asocia archivos a las piezas del ítem y de sus componentes y los describe | [ADR-014](../decisiones/014-subsistemas.md#subsistema-files) |
 | `work-orders` | `quoting` | Datos del ítem adjudicado, su cotización, su pieza y su cliente, plan cotizado y archivos, para consultar las OT | CU-19, CU-29 ([DA-01](#decisiones-pendientes)) |
 | `work-orders` | `identity` | Validar el empleado responsable de una ejecución propia | Modelo §2.5 |
 | `work-orders` | `technical-catalog`, `supplier` | Proveedor y tipo de proceso reales | RN40 |
@@ -298,6 +299,24 @@ graph TD
     reporting -.->|solo lectura| db[(PostgreSQL)]
 ```
 
+#### Dependencia mutua: dos módulos en `work-orders`
+
+`quoting` y `work-orders` se necesitan entre sí: el primero crea la OT al registrar la orden de compra (CU-23) y la muestra en el historial de una pieza (CU-16); el segundo muestra los datos del ítem cotizado (CU-19). Con un módulo por subsistema, los dos se importarían mutuamente. Por eso `work-orders` se compone en dos:
+
+| Módulo | Contiene | Importa |
+| --- | --- | --- |
+| `WorkOrderRegistryModule` | Lo que usa `quoting`: `CreateWorkOrder` y `GetWorkOrdersByQuoteItems` | Ningún otro subsistema |
+| `WorkOrdersModule` | La consulta: `WorkOrdersController`, `ListWorkOrders` y `GetWorkOrderDetail` | `QuotingModule`, `IdentityModule` |
+
+```mermaid
+graph LR
+    wo[WorkOrdersModule] --> q[QuotingModule] --> reg[WorkOrderRegistryModule]
+```
+
+- **Sigue siendo un solo subsistema:** el dominio, los puertos y la persistencia son los mismos. Solo se divide la composición de NestJS.
+- **Dónde va un caso de uso nuevo:** en `WorkOrderRegistryModule` si lo invoca `quoting`; si no, en `WorkOrdersModule`. `WorkOrderRegistryModule` nunca importa `QuotingModule` ni un módulo que dependa de él.
+- **Por qué no `forwardRef()`:** NestJS toleraría el ciclo, pero seguiría existiendo, con el orden de inicialización y los imports circulares como riesgo.
+
 ### Propiedad del dato
 
 - Hay una sola base de datos y un solo `schema.prisma`.
@@ -311,8 +330,8 @@ graph TD
 
 1. **Pedir la subida:** el dueño valida el archivo y su entidad; `files` crea el registro sin confirmar y devuelve una URL firmada.
 2. **Subir:** el navegador envía el contenido directo a S3, al contenedor de subidas.
-3. **Confirmar:** el dueño valida su entidad; `files` comprueba que el original esté y que su tamaño coincida, lo copia al contenedor definitivo y marca el registro como confirmado.
-4. **Procesar la vista previa:** el archivo confirmado queda en `PROCESSING` y entra a la cola, que es la propia tabla `file` ([ADR-017](../decisiones/017-cola-y-conversor-de-vistas-previas.md)). `ProcessPendingPreviews` toma de a uno con `FOR UPDATE SKIP LOCKED`, llama al conversor por el puerto `PreviewGeneratorPort` (el conversor lee el original y escribe los derivados directo en S3) y deja el archivo en `READY` o `NO_PREVIEW`. Una falla definitiva (`422` del conversor) no se reintenta; una de infraestructura se reintenta hasta 4 intentos en total, con esperas de 1, 5 y 15 minutos. Un bloqueo de más de 10 minutos se retoma. Sin `FILE_CONVERTER_URL`, el procesamiento no toma archivos ni escribe la base: esperan en `PROCESSING`.
+3. **Confirmar:** el dueño valida su entidad; `files` comprueba que el original esté y que su tamaño coincida, lo copia al contenedor definitivo y marca el registro como confirmado. Si el dueño indica el tipo de documento, un archivo de otro tipo responde como inexistente y no se confirma.
+4. **Procesar la vista previa:** el archivo confirmado queda en `PROCESSING` (salvo un XLSX, que no se procesa) y entra a la cola, que es la propia tabla `file` ([ADR-017](../decisiones/017-cola-y-conversor-de-vistas-previas.md)). `ProcessPendingPreviews` toma de a uno con `FOR UPDATE SKIP LOCKED`, llama al conversor por el puerto `PreviewGeneratorPort` (el conversor lee el original y escribe los derivados directo en S3) y deja el archivo en `READY` o `NO_PREVIEW`. Una falla definitiva (`422` del conversor) no se reintenta; una de infraestructura se reintenta hasta 4 intentos en total, con esperas de 1, 5 y 15 minutos. Un bloqueo de más de 10 minutos se retoma. Sin `FILE_CONVERTER_URL`, el procesamiento no toma archivos ni escribe la base: esperan en `PROCESSING`.
 
 Las llamadas a S3 van **fuera** de la transacción. El control de permisos lo hacen los guards.
 
@@ -326,10 +345,11 @@ Los buckets, las claves, los vencimientos y cómo mirar el almacenamiento en loc
 
 Las tareas que se disparan por tiempo usan `@nestjs/schedule` ([ADR-001](../decisiones/001-backend-framework.md), [ADR-025](../decisiones/025-procesos-automaticos.md)):
 
-Las tareas implementadas son las de `files`:
+Las tareas implementadas son:
 
-- `PurgeUnconfirmedFiles`: corre cada hora y elimina el original subido y el registro de las subidas sin confirmar que tienen 24 horas o más.
-- `ProcessPendingPreviews`: corre cada 5 segundos, sin superponerse (`waitForCompletion`), y además se dispara sin esperarla al confirmar una subida. Un solo proceso hace una conversión por vez.
+- `PurgeUnconfirmedFiles`, de `files`: corre cada hora y elimina el original subido y el registro de las subidas sin confirmar que tienen 24 horas o más.
+- `ProcessPendingPreviews`, de `files`: corre cada 5 segundos, sin superponerse (`waitForCompletion`), y además se dispara sin esperarla al confirmar una subida. Un solo proceso hace una conversión por vez.
+- `ExpireOverdueQuotations`, de `quoting`: corre todos los días a las 00:05, en la zona del negocio, y vence las cotizaciones cuya validez terminó (CU-22).
 
 - El disparador vive en `infrastructure/scheduler/` y es un **adaptador de entrada**, igual que un controller: solo invoca casos de uso.
 - Los casos de uso son **idempotentes**: ejecutarlos dos veces el mismo día no duplica efectos.
@@ -383,9 +403,9 @@ Los errores se agrupan en familias. Las familias son clases abstractas de `share
 
 - **Los filtros de módulo que ya existen siguen como están.** Reemplazarlos es una tarea aparte: no se hace al pasar por un módulo, ni se migran sus errores.
 - **Un error nuevo** extiende una familia, y un controller nuevo no agrega filtro propio.
-- **Un filtro de controller tiene prioridad sobre el global.** Si un error de familia sale por un controller con filtro propio, lo traduce ese filtro y no el global. `QuotingDomainErrorFilter` (cotizaciones, ítems, condiciones comerciales, responsables y piezas de una fábrica) traduce por `code`, así que:
+- **Un filtro de controller tiene prioridad sobre el global.** Si un error de familia sale por un controller con filtro propio, lo traduce ese filtro y no el global. `QuotingDomainErrorFilter` (cotizaciones, ítems, condiciones comerciales, responsables, piezas de una fábrica y orden de compra) traduce por `code`, así que:
   - el `code` tiene que estar en sus listas; si no, responde 500;
-  - el `details` de un `ValidationError` no lo usa: arma `details` con el `field` del error.
+  - una validación puede informar varios campos: responde con la lista `issues` (la orden de compra) o `details` del error; si no trae ninguna, arma `details` con su `field`.
 
   Por eso, si un caso de uso que se invoca desde esos controllers empieza a lanzar un error de familia nuevo, se agrega su `code` a ese filtro, con el mismo status que le da su familia.
 
@@ -408,7 +428,7 @@ Las escrituras que pueden competir entre pedidos simultáneos se hacen con un `W
 
 ### Reloj y zona horaria
 
-El dominio **nunca** llama a `new Date()`. Usa un `ClockPort` de `shared/clock/`, con tres operaciones: `now()`, `today()` y el fin de día. Ese módulo resuelve la zona horaria del negocio, configurada en `APP_TIMEZONE`.
+El dominio **nunca** llama a `new Date()`. Usa un `ClockPort` de `shared/clock/`, con cuatro operaciones: `now()`, `today()`, el día calendario de un instante (`dateOf()`) y el fin de día. Ese módulo resuelve la zona horaria del negocio, configurada en `APP_TIMEZONE`.
 
 - Los instantes se guardan en UTC.
 - Los vencimientos se calculan en la zona del negocio. Por ejemplo, una oferta que vence "el martes" vence al final del martes local.
@@ -493,7 +513,7 @@ El estado de cada decisión está en el encabezado de su ADR, y no se repite ac�
 
 | ID | Tema | Qué falta decidir |
 | --- | --- | --- |
-| DA-01 | Frontera entre `quoting` y `work-orders` | Decidido en [ADR-014](../decisiones/014-subsistemas.md#referencias-y-pendientes): `purchase_order` es de `quoting`; `work_order` y su historial de estados son de `work-orders`, con una FK a `quote_item`. Falta: **(1)** resolver las consecuencias de cómo lee `work-orders` los datos de la cotización. La consulta de OT (CU-19) muestra la descripción, la cantidad, el código de la cotización, el plan cotizado, los archivos del ítem y sus componentes, y la fábrica, el encargado y la pieza. Decisión del equipo (2026-12-17): `work-orders` los pide a `quoting` por un puerto, con su adaptador en `infrastructure/acl/` que invoca un caso de uso exportado de `quoting`, y la OT no guarda copia. Con eso los dos subsistemas dependen uno del otro (la otra dirección es crear la OT al adjudicar, DA-02). Falta definir cómo se resuelve ese ciclo entre sus módulos de NestJS, que `fronteras.mjs` lo admita, y cómo se filtra y pagina el listado de OT por datos de la cotización (descripción, cliente, fábrica), por ejemplo pidiendo a `quoting` los ids de ítem que cumplen el filtro. **(2)** El dueño de CompraDeMaterial, EjecucionProceso, Remito y Factura, cuando se diseñen. **(3)** El dueño de `part`: ADR-014 y el código lo asignan a `customers`; [BD3-05](../database/cambios-bdd-sprint3.md#2-decisiones-del-equipo) dice `quoting` |
+| DA-01 | Frontera entre `quoting` y `work-orders` | Decidido en [ADR-014](../decisiones/014-subsistemas.md#referencias-y-pendientes): `purchase_order` es de `quoting`; `work_order` y su historial de estados son de `work-orders`, con una FK a `quote_item`. Falta: **(1)** resolver las consecuencias de cómo lee `work-orders` los datos de la cotización. La consulta de OT (CU-19) muestra la descripción, la cantidad, el código de la cotización, el plan cotizado, los archivos del ítem y sus componentes, y la fábrica, el encargado y la pieza. Decisión del equipo (2026-12-17): `work-orders` los pide a `quoting` por un puerto, con su adaptador en `infrastructure/acl/` que invoca un caso de uso exportado de `quoting`, y la OT no guarda copia. Con eso los dos subsistemas dependen uno del otro (la otra dirección es crear la OT al adjudicar, DA-02). El ciclo no llega a los módulos de NestJS: `QuotingModule` importa `WorkOrderRegistryModule` y `WorkOrdersModule` importa `QuotingModule` ([detalle](#dependencia-mutua-dos-módulos-en-work-orders)). Para filtrar el listado por la descripción, `work-orders` pide a `quoting` los ids de los ítems que cumplen (`FindItemIdsByDescription`). **(2)** El dueño de CompraDeMaterial, EjecucionProceso, Remito y Factura, cuando se diseñen. **(3)** El dueño de `part`: ADR-014 y el código lo asignan a `customers`; [BD3-05](../database/cambios-bdd-sprint3.md#2-decisiones-del-equipo) dice `quoting` |
 | DA-02 | Creación de la OT al adjudicar (RN33, C8) | Puerto síncrono o evento en el mismo proceso. La recomendación es síncrono, porque C8 es atómica |
 | DA-03 | Convenciones transversales de la API | Nombres de filtros (`name`, `nameContains`, `search`), activos por defecto, límite de página (100 en el contrato, 1000 en `openapi.yaml`), versionado y `restore`. La baja con `DELETE` ya está decidida |
 | DA-04 | Autenticación y RBAC | Dónde viven los guards, cómo se verifica la sesión en cada pedido y en qué capa se ocultan los campos que JT no ve |
