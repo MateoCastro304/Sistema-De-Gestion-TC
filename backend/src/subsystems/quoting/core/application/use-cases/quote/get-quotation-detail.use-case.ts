@@ -21,11 +21,39 @@ import {
   SupplierRef,
 } from '../../../domain/ports/catalog-directory.port';
 import { ItemDocument, ItemDocuments } from '../../../domain/ports/item-documents.port';
+import { ItemWorkOrder, ItemWorkOrders } from '../../../domain/ports/item-work-orders.port';
 import { PartDirectory, PartRef } from '../../../domain/ports/part-directory.port';
 import { QuotationHeader, QuotationHeaderReader } from '../../../domain/ports/quotation-header-reader.port';
+import { PurchaseOrderDocument, PurchaseOrderDocuments } from '../../../domain/ports/purchase-order-documents.port';
+import { PurchaseOrderRepository, StoredPurchaseOrder } from '../../../domain/ports/purchase-order.repository';
+import { QuotationHistoryReader } from '../../../domain/ports/quotation-history-reader.port';
 import { RequesterDirectory } from '../../../domain/ports/requester-directory.port';
-import { StaffDirectory } from '../../../domain/ports/staff-directory.port';
+import { StaffDirectory, StaffRef } from '../../../domain/ports/staff-directory.port';
+import type { PurchaseOrderType } from '../../../domain/value-objects/purchase-order.vo';
 import { QuotationRepository } from '../../../domain/ports/quotation.repository';
+
+/** La orden de compra de la cotización, con su documento y quien la registró (contrato §3.16). */
+export type PurchaseOrderDetail = {
+  type: PurchaseOrderType;
+  number: string | null;
+  reference: string;
+  date: string;
+  document: PurchaseOrderDocument | null;
+  notes: string | null;
+  totalAmount: number;
+  registeredAt: Date;
+  registeredBy: StaffRef;
+};
+
+/** Un cambio de estado del historial (RN49). */
+export type StatusChangeDetail = {
+  at: Date;
+  from: string | null;
+  to: string;
+  actor: 'USER' | 'SYSTEM';
+  user: StaffRef | null;
+  reason: string | null;
+};
 
 /** Lo que tiene un ítem en cualquier nivel: el de primer nivel y cada uno de sus componentes. */
 export type NodeDetail = {
@@ -48,12 +76,21 @@ export type NodeDetail = {
 
 export type ComponentDetail = NodeDetail & { quantityPerAssembly: number; effectiveQuantity: number };
 
+/** Lo que la orden de compra dejó en un ítem de primer nivel (contrato §3.16). Los componentes no lo llevan. */
+export type ItemAward = {
+  /** `null` antes de la orden de compra; después, si la orden incluyó el ítem. */
+  awarded: boolean | null;
+  agreedUnitPrice: number | null;
+  agreedTotalPrice: number | null;
+  workOrder: Omit<ItemWorkOrder, 'quoteItemId'> | null;
+};
+
 export type ItemDetail = NodeDetail & {
   quantity: number;
   deliveryDays: number;
   discount: ItemDiscount | null;
   pricing: ItemPricing;
-};
+} & ItemAward;
 
 /** Lo que informan los otros subsistemas sobre todos los ítems de la cotización. */
 type ItemReferences = {
@@ -70,6 +107,9 @@ export type QuotationDetail = {
   projectedExpiresAt: string | null;
   items: ItemDetail[];
   totals: QuotationTotals;
+  /** `null` salvo en una cotización adjudicada (total o parcialmente). */
+  purchaseOrder: PurchaseOrderDetail | null;
+  history: StatusChangeDetail[];
 };
 
 @Injectable()
@@ -83,6 +123,10 @@ export class GetQuotationDetail {
     private readonly requesters: RequesterDirectory,
     private readonly staff: StaffDirectory,
     private readonly clock: ClockPort,
+    private readonly purchaseOrders: PurchaseOrderRepository,
+    private readonly purchaseOrderDocuments: PurchaseOrderDocuments,
+    private readonly itemWorkOrders: ItemWorkOrders,
+    private readonly history: QuotationHistoryReader,
   ) {}
 
   /** Une lo que `quoting` calcula (costos, precios, totales) con lo que le informan los otros subsistemas. */
@@ -95,9 +139,22 @@ export class GetQuotationDetail {
     const header = await this.header(quotationId);
     const references = await this.references(items.flatMap((item) => item.tree()));
 
-    const details = items.map((item) => GetQuotationDetail.itemDetail(quotation, item, references));
+    const storedOrder = await this.purchaseOrders.findByQuotationId(quotationId);
+    const workOrders = await this.itemWorkOrders.findByItemIds(items.flatMap((item) => item.getId() ?? []));
+
+    const details = items.map((item) => ({
+      ...GetQuotationDetail.itemDetail(quotation, item, references),
+      ...GetQuotationDetail.awardOf(item, storedOrder !== null, workOrders),
+    }));
     const projectedExpiresAt = quotation.isDraft() ? BusinessDays.add(this.clock.today(), header.validityDays) : null;
-    return { header, projectedExpiresAt, items: details, totals: quotation.totals() };
+    return {
+      header,
+      projectedExpiresAt,
+      items: details,
+      totals: quotation.totals(),
+      purchaseOrder: storedOrder ? await this.purchaseOrderOf(quotation, header.code, storedOrder) : null,
+      history: await this.historyOf(quotationId),
+    };
   }
 
   private async references(nodes: QuoteItem[]): Promise<ItemReferences> {
@@ -114,6 +171,42 @@ export class GetQuotationDetail {
       documents.set(node, await this.documents.describe(node.getDocumentIds()));
     }
     return { parts, itemsByPart, catalog, documents };
+  }
+
+  private async purchaseOrderOf(
+    quotation: Quotation,
+    quotationCode: string,
+    stored: StoredPurchaseOrder,
+  ): Promise<PurchaseOrderDetail> {
+    const { order } = stored;
+    const documentId = order.getDocumentId();
+    return {
+      type: order.getType(),
+      number: order.getNumber(),
+      reference: order.reference(quotationCode),
+      date: order.getDate(),
+      document: documentId ? await this.purchaseOrderDocuments.find(stored.quotationId, documentId) : null,
+      notes: order.getNotes(),
+      totalAmount: quotation.agreedTotalAmount(),
+      registeredAt: stored.registeredAt,
+      registeredBy: await this.staff.user(stored.registeredByUserId),
+    };
+  }
+
+  private async historyOf(quotationId: number): Promise<StatusChangeDetail[]> {
+    const changes = await this.history.ofQuotation(quotationId);
+    const users = new Map<number, StaffRef>();
+    for (const userId of new Set(changes.flatMap((change) => change.changedByUserId ?? []))) {
+      users.set(userId, await this.staff.user(userId));
+    }
+    return changes.map((change) => ({
+      at: change.at,
+      from: change.from,
+      to: change.to,
+      actor: change.changedByUserId === null ? 'SYSTEM' : 'USER',
+      user: change.changedByUserId === null ? null : (users.get(change.changedByUserId) as StaffRef),
+      reason: change.reason,
+    }));
   }
 
   /** Completa lo que la cotización y su solicitud guardan como referencias con lo que informan `customers` e `identity`. */
@@ -144,7 +237,11 @@ export class GetQuotationDetail {
     };
   }
 
-  private static itemDetail(quotation: Quotation, item: QuoteItem, references: ItemReferences): ItemDetail {
+  private static itemDetail(
+    quotation: Quotation,
+    item: QuoteItem,
+    references: ItemReferences,
+  ): Omit<ItemDetail, keyof ItemAward> {
     const quantity = item.getQuantity();
     return {
       ...GetQuotationDetail.nodeDetail(item, quantity, quotation.positionOf(item), references),
@@ -152,6 +249,24 @@ export class GetQuotationDetail {
       deliveryDays: item.getDeliveryDays() as number,
       discount: item.getDiscount(),
       pricing: quotation.pricingOf(item),
+    };
+  }
+
+  private static awardOf(item: QuoteItem, hasOrder: boolean, workOrders: ItemWorkOrder[]): ItemAward {
+    const workOrder = workOrders.find((order) => order.quoteItemId === item.getId());
+    return {
+      awarded: hasOrder ? item.isAwarded() : null,
+      agreedUnitPrice: item.getAgreedUnitPrice(),
+      agreedTotalPrice: item.getAgreedTotalPrice(),
+      workOrder: workOrder
+        ? {
+            id: workOrder.id,
+            code: workOrder.code,
+            status: workOrder.status,
+            delayed: workOrder.delayed,
+            agreedDeliveryDate: workOrder.agreedDeliveryDate,
+          }
+        : null,
     };
   }
 

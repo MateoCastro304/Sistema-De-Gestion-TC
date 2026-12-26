@@ -70,6 +70,7 @@ export class QuotationPrismaMapper {
       // En un componente es la cantidad por conjunto, y no tiene plazo (ck_quote_item_root_or_component).
       quantity: row.quantity,
       deliveryDays: row.deliveryDays,
+      agreedUnitPrice: numOrNull(row.agreedUnitPrice),
       documentIds: row.files.map((file) => file.fileId),
       material: material && {
         materialId: material.materialId,

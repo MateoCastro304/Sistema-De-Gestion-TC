@@ -1,13 +1,8 @@
-/**
- * Claves del recurso ítem y de sus componentes (contrato vigente, 3.13), ordenadas alfabéticamente.
- *
- * Desvío del contrato: el ítem de primer nivel, también para el ERP, define además `awarded`, `agreedUnitPrice`,
- * `agreedTotalPrice` y `workOrder`, en `null` antes de la orden de compra (3.13 "El recurso ítem" y 3.16). El
- * backend todavía no los envía: quedan para HU-23 (adjudicación y orden de compra). Con ella se suman a
- * `EC_ITEM_KEYS` y `ERP_ITEM_KEYS`, y a las listas propias de `register-quote-item.int.spec.ts` y
- * `apply-commercial-conditions.int.spec.ts`.
- */
+/** Claves del recurso ítem y de sus componentes (contrato vigente, 3.13 y 3.16), ordenadas alfabéticamente. */
 export const EC_ITEM_KEYS = [
+  'agreedTotalPrice',
+  'agreedUnitPrice',
+  'awarded',
   'components',
   'costs',
   'deliveryDays',
@@ -30,9 +25,13 @@ export const EC_ITEM_KEYS = [
   'totalPrice',
   'type',
   'unitPrice',
+  'workOrder',
 ];
 
 export const ERP_ITEM_KEYS = [
+  'agreedTotalPrice',
+  'agreedUnitPrice',
+  'awarded',
   'components',
   'deliveryDays',
   'description',
@@ -49,6 +48,7 @@ export const ERP_ITEM_KEYS = [
   'totalPrice',
   'type',
   'unitPrice',
+  'workOrder',
 ];
 
 export const EC_COMPONENT_KEYS = [

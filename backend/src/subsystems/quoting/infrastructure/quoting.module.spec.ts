@@ -7,13 +7,20 @@ import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.serv
 import { TransactionManagerPort } from '../../../shared/transaction/transaction-manager.port';
 import { AssigneeDirectory } from '../core/domain/ports/assignee-directory.port';
 import { QuoteRequestRepository } from '../core/domain/ports/quote-request.repository';
+import { PurchaseOrderDocuments } from '../core/domain/ports/purchase-order-documents.port';
+import { PurchaseOrderRepository } from '../core/domain/ports/purchase-order.repository';
+import { WorkOrderCreator } from '../core/domain/ports/work-order-creator.port';
 import { RequestDocuments } from '../core/domain/ports/request-documents.port';
 import { RequestHistoryReader } from '../core/domain/ports/request-history-reader.port';
 import { RequestOffersReader } from '../core/domain/ports/request-offers-reader.port';
 import { RequesterDirectory } from '../core/domain/ports/requester-directory.port';
 import { CustomersRequesterDirectoryAdapter } from './acl/customers-requester-directory.adapter';
+import { FilesPurchaseOrderDocumentsAdapter } from './acl/files-purchase-order-documents.adapter';
 import { FilesRequestDocumentsAdapter } from './acl/files-request-documents.adapter';
 import { IdentityAssigneeDirectoryAdapter } from './acl/identity-assignee-directory.adapter';
+import { WorkOrdersCreatorAdapter } from './acl/work-orders-creator.adapter';
+import { QuotationPurchaseOrderController } from './http/controllers/quotation-purchase-order.controller';
+import { PrismaPurchaseOrderRepository } from './persistence/prisma/prisma-purchase-order.repository';
 import { QuotationRequestsController } from './http/controllers/quotation-requests.controller';
 import { PrismaQuoteRequestRepository } from './persistence/prisma/prisma-quote-request.repository';
 import { PrismaRequestHistoryReader } from './persistence/prisma/prisma-request-history.reader';
@@ -49,6 +56,10 @@ describe('QuotingModule', () => {
     expect(module.get(RequestDocuments)).toBeInstanceOf(FilesRequestDocumentsAdapter);
     expect(module.get(RequestOffersReader)).toBeInstanceOf(PrismaRequestOffersReader);
     expect(module.get(RequestHistoryReader)).toBeInstanceOf(PrismaRequestHistoryReader);
+    expect(module.get(QuotationPurchaseOrderController)).toBeDefined();
+    expect(module.get(PurchaseOrderRepository)).toBeInstanceOf(PrismaPurchaseOrderRepository);
+    expect(module.get(PurchaseOrderDocuments)).toBeInstanceOf(FilesPurchaseOrderDocumentsAdapter);
+    expect(module.get(WorkOrderCreator)).toBeInstanceOf(WorkOrdersCreatorAdapter);
     await module.close();
   });
 

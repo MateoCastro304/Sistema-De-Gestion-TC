@@ -3,7 +3,13 @@ import { Request, Response } from 'express';
 import { DomainError } from '../../../../../shared/domain/errors/domain.error';
 import type { ErrorDetail } from '../../../../../shared/domain/errors/error-detail';
 
-type CodedError = DomainError & { code?: string; field?: string; details?: readonly ErrorDetail[] };
+type CodedError = DomainError & {
+  code?: string;
+  field?: string;
+  /** Varios datos inválidos juntos (la orden de compra, el archivo). */
+  issues?: readonly ErrorDetail[];
+  details?: readonly ErrorDetail[];
+};
 
 const NOT_FOUND = new Set([
   'QUOTATION_NOT_FOUND',
@@ -22,12 +28,16 @@ const CONFLICT = new Set([
   'PART_DRAWING_EXISTS',
   'FILE_BELONGS_TO_OTHER_PART',
   'QUOTATION_REQUEST_CLOSED',
+  'QUOTATION_NOT_QUOTED',
+  'QUOTATION_EXPIRED',
+  'FILE_NOT_UPLOADED',
 ]);
 const UNPROCESSABLE = new Set([
   'QUOTATION_WITHOUT_ITEMS',
   'PAYMENT_TERMS_REQUIRED',
   'ASSEMBLY_WITHOUT_COMPONENTS',
   'ITEM_WITHOUT_COST',
+  'FILE_SIZE_MISMATCH',
 ]);
 
 const NAMES: Record<number, string> = {
@@ -50,9 +60,6 @@ export class QuotingDomainErrorFilter implements ExceptionFilter {
     const ctx = host.switchToHttp();
     const request = ctx.getRequest<Request>();
     const status = QuotingDomainErrorFilter.statusOf(exception);
-    // Una validación puede informar varios campos; los demás errores, a lo sumo el suyo.
-    const details =
-      exception.details ?? (exception.field ? [{ field: exception.field, message: exception.message }] : undefined);
 
     if (status === HttpStatus.INTERNAL_SERVER_ERROR) {
       this.logger.error(`DomainError sin traducir: ${exception.name} - ${exception.message}`, exception.stack);
@@ -67,8 +74,15 @@ export class QuotingDomainErrorFilter implements ExceptionFilter {
         message: exception.message,
         path: request.url,
         timestamp: new Date().toISOString(),
-        ...(details ? { details } : {}),
+        ...QuotingDomainErrorFilter.detailsOf(exception),
       });
+  }
+
+  /** Una validación puede informar varios campos; los demás errores, a lo sumo el suyo. */
+  private static detailsOf(exception: CodedError): { details?: readonly ErrorDetail[] } {
+    const listed = exception.issues ?? exception.details;
+    if (listed && listed.length > 0) return { details: listed };
+    return exception.field ? { details: [{ field: exception.field, message: exception.message }] } : {};
   }
 
   private static statusOf(exception: CodedError): HttpStatus {
