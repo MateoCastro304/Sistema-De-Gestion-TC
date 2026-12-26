@@ -15,6 +15,7 @@ import {
 } from '../../shared/contract/work-order';
 import { CLOCK_OVERRIDE } from '../../shared/factories/clock.factory';
 import { createFile, FILE_STORAGE_OVERRIDE } from '../../shared/factories/file.factory';
+import { createQuoteComponent } from '../../shared/factories/quote-component.factory';
 import { userSummary } from '../../shared/factories/quotation-query.factory';
 import {
   clearWorkOrderTables,
@@ -32,6 +33,8 @@ import { getPrisma, startTestApp, stopTestApp } from '../../shared/harness/test-
 const BASE_ID = 1_610_000_000;
 const OPEN_ID = BASE_ID + 1;
 const FINISHED_ID = BASE_ID + 2;
+const ASSEMBLY_ID = BASE_ID + 3;
+const REPAIR_ID = BASE_ID + 4;
 
 /** Hoy es 2026-11-20 (reloj fijo). */
 const OPEN_AGREED = '2026-11-18';
@@ -305,6 +308,132 @@ describe('GET /work-orders/:workOrderId', () => {
       const res = await jt.get(`/work-orders/${OPEN_ID}`);
 
       expectNoMoneyKeys(expectData(res, 200));
+    });
+  });
+
+  describe('con un conjunto o una reparación', () => {
+    let sharedFile: Awaited<ReturnType<typeof createFile>>;
+    let ownFile: Awaited<ReturnType<typeof createFile>>;
+
+    beforeAll(async () => {
+      const fileSeed = { quoteRequestId: ctx.quoteRequest.id, uploadedByUserId: jt.userId, partId: ctx.part.id };
+      sharedFile = await createFile(fileSeed);
+      ownFile = await createFile(fileSeed);
+      const orderSeed = {
+        status: 'PENDING_MATERIAL_PURCHASE',
+        createdAt: new Date('2026-11-03T12:00:00.000Z'),
+        agreedDeliveryDate: '2026-11-30',
+      } as const;
+      const component = { partId: ctx.part.id, refs: ctx.refs, quantityPerAssembly: 1 };
+
+      const assembly = await createOrder(ctx, { ...orderSeed, id: ASSEMBLY_ID, fileIds: [sharedFile.id] });
+      const root = assembly.item;
+      const box = await createQuoteComponent({ ...component, root, description: 'Caja', withoutMaterial: true });
+      await createQuoteComponent({ ...component, root, description: 'Eje', fileIds: [sharedFile.id] });
+      // La tapa se da de alta después del eje: el recorrido en profundidad la pone antes.
+      await createQuoteComponent({ ...component, root, parent: box, description: 'Tapa', fileIds: [ownFile.id] });
+
+      const repair = await createOrder(ctx, { ...orderSeed, id: REPAIR_ID });
+      await getPrisma().quotedSparePart.create({
+        data: {
+          quoteItemId: repair.item.id,
+          id: 1,
+          supplierId: ctx.refs.replacementSupplier.id,
+          description: 'Rodamiento 6205 2RS',
+          quantityPerUnit: 2,
+          unitPrice: 1000,
+          costPerUnit: 2000,
+        },
+      });
+      await getPrisma().quoteItem.update({ where: { id: repair.item.id }, data: { lastSparePartId: 1 } });
+      await createQuoteComponent({
+        ...component,
+        root: repair.item,
+        containerType: 'REPAIR',
+        description: 'Buje',
+      });
+    });
+
+    function materialStep(position: number, componentPath: string[]) {
+      const { material, materialSupplier } = ctx.refs;
+      return {
+        position,
+        kind: 'MATERIAL',
+        componentPath,
+        name: `${material.name} ${material.quality}`,
+        description: 'Barra',
+        hoursPerUnit: null,
+        quantity: 10,
+        unit: 'KG',
+        supplier: { id: materialSupplier.id, legalName: materialSupplier.legalName },
+      };
+    }
+
+    function processStep(position: number, componentPath: string[]) {
+      return {
+        position,
+        kind: 'OWN_PROCESS',
+        componentPath,
+        name: ctx.refs.processType.name,
+        description: 'Torneado',
+        hoursPerUnit: 0.5,
+        quantity: null,
+        unit: null,
+        supplier: null,
+      };
+    }
+
+    it('recorre los componentes de un conjunto en profundidad, en el plan y en los archivos', async () => {
+      const res = await jt.get(`/work-orders/${ASSEMBLY_ID}`);
+
+      const body = expectData(res, 200);
+      expect(body).toMatchObject({ itemType: 'ASSEMBLY', componentCount: 3 });
+      expect(body.plannedSteps).toEqual([
+        materialStep(1, []),
+        processStep(2, []),
+        processStep(3, ['Caja']),
+        materialStep(4, ['Caja', 'Tapa']),
+        processStep(5, ['Caja', 'Tapa']),
+        materialStep(6, ['Eje']),
+        processStep(7, ['Eje']),
+      ]);
+      for (const document of body.documents) expect(Object.keys(document).sort()).toEqual(WORK_ORDER_DOCUMENT_KEYS);
+      expect(
+        body.documents.map((document: { id: string; componentPath: string[] }) => [
+          document.id,
+          document.componentPath,
+        ]),
+      ).toEqual([
+        [sharedFile.id, []],
+        [ownFile.id, ['Caja', 'Tapa']],
+        [sharedFile.id, ['Eje']],
+      ]);
+      expectNoMoneyKeys(body);
+    });
+
+    it('en una reparación pone los repuestos del ítem antes de los pasos de sus componentes', async () => {
+      const res = await jt.get(`/work-orders/${REPAIR_ID}`);
+
+      const body = expectData(res, 200);
+      const { replacementSupplier } = ctx.refs;
+      expect(body).toMatchObject({ itemType: 'REPAIR', componentCount: 1 });
+      expect(body.plannedSteps).toEqual([
+        materialStep(1, []),
+        processStep(2, []),
+        {
+          position: 3,
+          kind: 'SPARE_PART',
+          componentPath: [],
+          name: 'Rodamiento 6205 2RS',
+          description: 'Rodamiento 6205 2RS',
+          hoursPerUnit: null,
+          quantity: 2,
+          unit: null,
+          supplier: { id: replacementSupplier.id, legalName: replacementSupplier.legalName },
+        },
+        materialStep(4, ['Buje']),
+        processStep(5, ['Buje']),
+      ]);
     });
   });
 

@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { QuoteItemNotFound } from '../../../domain/errors/quote-item-not-found.error';
-import { UnsupportedItemType } from '../../../domain/errors/unsupported-item-type.error';
 import { CatalogDirectory, ItemCatalog } from '../../../domain/ports/catalog-directory.port';
 import { ItemDocument, ItemDocuments } from '../../../domain/ports/item-documents.port';
 import { WorkOrderItemPlan, WorkOrderItemReader } from '../../../domain/ports/work-order-item-reader.port';
@@ -31,7 +30,10 @@ export type WorkOrderItemData = WorkOrderItemSummary & {
 /** Un paso todavía sin número ni ruta: eso lo pone la lista completa. */
 type StepData = Omit<PlannedStep, 'position' | 'componentPath'>;
 
-/** Un ítem cotizado con su plan sin importes y sus archivos (CU-19). Hoy, solo piezas individuales. */
+/** El plan de un ítem o de un componente, con las descripciones que llevan a él desde el ítem. */
+type PlanLevel = { componentPath: string[]; plan: WorkOrderItemPlan };
+
+/** Un ítem cotizado con el plan sin importes y los archivos de él y de todos sus componentes (CU-19). */
 @Injectable()
 export class GetWorkOrderItemData {
   constructor(
@@ -46,33 +48,60 @@ export class GetWorkOrderItemData {
     if (!record) {
       throw new QuoteItemNotFound(itemId);
     }
-    if (record.itemType !== 'SINGLE_PART') {
-      throw new UnsupportedItemType(itemId, record.itemType);
-    }
     const plan = await this.items.findPlan(itemId);
     if (!plan) {
       throw new QuoteItemNotFound(itemId);
     }
     const [summary] = await this.summaries.execute([itemId]);
-    const catalog = await this.catalog.resolve(GetWorkOrderItemData.references(plan));
-    const documents = await this.documents.describe(plan.documentIds);
+    const levels = GetWorkOrderItemData.levels(plan);
+    const catalog = await this.catalog.resolve(GetWorkOrderItemData.references(levels));
 
     return {
       ...summary,
       itemType: record.itemType,
-      // Una pieza individual no tiene componentes, y por eso sus pasos y archivos van sin ruta.
-      componentCount: 0,
+      // El primer nivel es el propio ítem.
+      componentCount: levels.length - 1,
       deliveryDays: record.deliveryDays,
-      plannedSteps: GetWorkOrderItemData.steps(plan, catalog).map((step, index) => ({
-        position: index + 1,
-        componentPath: [],
-        ...step,
-      })),
-      documents: documents.map((document) => ({ ...document, componentPath: [] })),
+      plannedSteps: levels
+        .flatMap(({ componentPath, plan }) =>
+          GetWorkOrderItemData.steps(plan, catalog).map((step) => ({ componentPath, ...step })),
+        )
+        .map((step, index) => ({ position: index + 1, ...step })),
+      documents: await this.describeDocuments(levels),
     };
   }
 
-  private static references(plan: WorkOrderItemPlan) {
+  /** Un archivo vinculado en varios niveles se pide una sola vez y se informa una vez por vínculo (D-123). */
+  private async describeDocuments(levels: PlanLevel[]): Promise<WorkOrderItemData['documents']> {
+    const ids = new Set(levels.flatMap(({ plan }) => plan.documentIds));
+    const documents = await this.documents.describe([...ids]);
+    return levels.flatMap(({ componentPath, plan }) =>
+      plan.documentIds.flatMap((id) =>
+        documents.filter((document) => document.id === id).map((document) => ({ ...document, componentPath })),
+      ),
+    );
+  }
+
+  /** El ítem y sus componentes en todos los niveles, cada uno seguido de los suyos. */
+  private static levels(plan: WorkOrderItemPlan, componentPath: string[] = []): PlanLevel[] {
+    return [
+      { componentPath, plan },
+      ...plan.components.flatMap((component) =>
+        GetWorkOrderItemData.levels(component.plan, [...componentPath, component.description]),
+      ),
+    ];
+  }
+
+  private static references(levels: PlanLevel[]) {
+    const perLevel = levels.map(({ plan }) => GetWorkOrderItemData.referencesOf(plan));
+    return {
+      materialIds: perLevel.flatMap((level) => level.materialIds),
+      processTypeIds: perLevel.flatMap((level) => level.processTypeIds),
+      supplierIds: perLevel.flatMap((level) => level.supplierIds),
+    };
+  }
+
+  private static referencesOf(plan: WorkOrderItemPlan) {
     return {
       materialIds: plan.material ? [plan.material.materialId] : [],
       processTypeIds: plan.ownProcesses.map((process) => process.processTypeId),

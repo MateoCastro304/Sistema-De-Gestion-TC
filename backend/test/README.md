@@ -31,7 +31,7 @@ backend/test/
     │               quotation-history.factory.ts → filas de historial de estados y cotizaciones con fechas propias (createRequestStatusChange, createQuoteStatusChange, createDatedQuote, setQuoteRequestStatus, clearStatusChanges), para probar la consulta de solicitudes
     │               assembly.factory.ts → anAssemblyBody() y aComponentBody() (cuerpo de un conjunto y de un componente), createAssembly() y createSubassembly() (un conjunto guardado, de uno o dos niveles) y findStoredItems(), que lee los ítems de todos los niveles con sus costos
     │               material.factory.ts · supplier-factory.ts → además, deactivateMaterial(id) y deactivateSupplier(id), que dan de baja un registro existente (`isActive` en falso) para probar el rechazo y el aviso de bajas en un ítem
-    │               work-order.factory.ts · quote-component.factory.ts → siembran con Prisma una orden de trabajo en cualquier estado y su historial (createWorkOrder, createWorkOrderStatusChange; clearWorkOrders va antes de borrar las cotizaciones) y un componente de un conjunto (createQuoteComponent)
+    │               work-order.factory.ts · quote-component.factory.ts → siembran con Prisma una orden de trabajo en cualquier estado y su historial (createWorkOrder, createWorkOrderStatusChange; clearWorkOrders va antes de borrar las cotizaciones) y un componente de un conjunto o una reparación, de primer o segundo nivel (createQuoteComponent)
     └── fakes/      file-storage.fake.ts → FakeFileStorage, en lugar del almacenamiento de archivos · mutable-clock.fake.ts → MutableClock, un reloj al que se le cambia el día · failing-quoting-repositories.fake.ts → repositorios de `quoting` que fallan para los ids elegidos
 ```
 

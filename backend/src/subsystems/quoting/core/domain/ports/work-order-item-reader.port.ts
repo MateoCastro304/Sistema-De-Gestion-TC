@@ -17,7 +17,7 @@ export type WorkOrderItemRecord = {
   managerId: number;
 };
 
-/** Lo cotizado para fabricar el ítem, sin importes, con las referencias sin resolver. */
+/** Lo cotizado para fabricar un ítem y sus componentes, sin importes, con las referencias sin resolver. */
 export type WorkOrderItemPlan = {
   material: {
     materialId: number;
@@ -32,6 +32,8 @@ export type WorkOrderItemPlan = {
   painting: { paintType: string; supplierId: number; hoursPerUnit: number } | null;
   spareParts: { description: string; supplierId: number; quantityPerUnit: number }[];
   documentIds: string[];
+  /** Los componentes directos, en orden de alta; vacío en una pieza individual. */
+  components: { description: string; plan: WorkOrderItemPlan }[];
 };
 
 /** Lectura de los ítems cotizados que necesitan las órdenes de trabajo (CU-19). Solo ítems de primer nivel. */
@@ -40,5 +42,6 @@ export abstract class WorkOrderItemReader {
   abstract findIdsByDescription(descriptionKey: string): Promise<number[]>;
   /** Los ítems que existan, ordenados por id. */
   abstract findByIds(itemIds: number[]): Promise<WorkOrderItemRecord[]>;
+  /** El plan del ítem con el de todos sus componentes, en todos los niveles. */
   abstract findPlan(itemId: number): Promise<WorkOrderItemPlan | null>;
 }

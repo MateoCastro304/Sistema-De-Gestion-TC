@@ -5,14 +5,17 @@ import {
   WorkOrderItemRecord,
 } from '../../../core/domain/ports/work-order-item-reader.port';
 
-const EMPTY_PLAN: WorkOrderItemPlan = {
+/** Un plan sin nada cotizado, salvo lo que se indique. */
+export const aPlan = (overrides: Partial<WorkOrderItemPlan> = {}): WorkOrderItemPlan => ({
   material: null,
   ownProcesses: [],
   outsourcedProcesses: [],
   painting: null,
   spareParts: [],
   documentIds: [],
-};
+  components: [],
+  ...overrides,
+});
 
 /** Ítems en memoria: lo que no se agregó no existe. */
 export class InMemoryWorkOrderItemReader extends WorkOrderItemReader {
@@ -36,7 +39,7 @@ export class InMemoryWorkOrderItemReader extends WorkOrderItemReader {
       ...overrides,
     };
     this.records.set(itemId, record);
-    this.plans.set(itemId, { ...EMPTY_PLAN, ...plan });
+    this.plans.set(itemId, aPlan(plan));
     return record;
   }
 

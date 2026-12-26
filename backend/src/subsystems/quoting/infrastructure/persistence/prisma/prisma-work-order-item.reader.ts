@@ -26,6 +26,7 @@ const PLAN_INCLUDE = {
   files: { orderBy: { fileId: 'asc' } },
 } satisfies Prisma.QuoteItemInclude;
 
+type PlanRow = Prisma.QuoteItemGetPayload<{ include: typeof PLAN_INCLUDE }>;
 type RecordRow = Prisma.QuoteItemGetPayload<{ include: typeof RECORD_INCLUDE }>;
 
 /** Lee de solo lectura los ítems cotizados, que son de `quoting`. */
@@ -52,12 +53,28 @@ export class PrismaWorkOrderItemReader implements WorkOrderItemReader {
   }
 
   async findPlan(itemId: number): Promise<WorkOrderItemPlan | null> {
-    const row = await this.clients.current().quoteItem.findFirst({
-      where: { id: itemId, parentItemId: null },
-      include: PLAN_INCLUDE,
-    });
-    if (!row) return null;
+    const { quoteItem } = this.clients.current();
+    const root = await quoteItem.findFirst({ where: { id: itemId, parentItemId: null }, include: PLAN_INCLUDE });
+    if (!root) return null;
 
+    // Una consulta por nivel del árbol, hasta el que no tiene componentes.
+    const componentsOf = new Map<number, PlanRow[]>();
+    let level = [root];
+    while (level.length > 0) {
+      level = await quoteItem.findMany({
+        where: { parentItemId: { in: level.map((row) => row.id) } },
+        include: PLAN_INCLUDE,
+        orderBy: { id: 'asc' },
+      });
+      for (const row of level) {
+        const parentId = row.parentItemId as number;
+        componentsOf.set(parentId, [...(componentsOf.get(parentId) ?? []), row]);
+      }
+    }
+    return PrismaWorkOrderItemReader.toPlan(root, componentsOf);
+  }
+
+  private static toPlan(row: PlanRow, componentsOf: Map<number, PlanRow[]>): WorkOrderItemPlan {
     const { material, painting } = row;
     // Se copian los campos uno a uno: los costos de las filas no salen de `quoting` por esta vía.
     return {
@@ -89,6 +106,10 @@ export class PrismaWorkOrderItemReader implements WorkOrderItemReader {
         quantityPerUnit: part.quantityPerUnit.toNumber(),
       })),
       documentIds: row.files.map((file) => file.fileId),
+      components: (componentsOf.get(row.id) ?? []).map((component) => ({
+        description: component.description,
+        plan: PrismaWorkOrderItemReader.toPlan(component, componentsOf),
+      })),
     };
   }
 
