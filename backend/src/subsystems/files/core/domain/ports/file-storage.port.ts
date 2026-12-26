@@ -35,8 +35,10 @@ export abstract class FileStoragePort {
   abstract deleteUpload(key: string): Promise<void>;
 
   /**
-   * Borra una copia definitiva. Solo para una que ningún registro referencia: la
-   * de un intento de confirmación que no se guardó.
+   * Borra un objeto del lugar definitivo: una copia o un derivado. Solo para lo que
+   * nadie va a volver a leer: la copia de un intento de confirmación que no se
+   * guardó, o lo de un archivo sin usar que se está eliminando. Borrar un objeto
+   * que no existe no es un error.
    */
   abstract deleteKept(key: string): Promise<void>;
 
