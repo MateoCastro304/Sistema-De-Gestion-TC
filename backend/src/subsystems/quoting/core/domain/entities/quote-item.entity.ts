@@ -390,11 +390,11 @@ export class QuoteItem {
   }
 
   /**
-   * Si el ítem tiene material cotizado, lo que decide el estado inicial de su orden de trabajo (RN37). Un ítem de una
-   * sola pieza siempre lo tiene; con componentes habrá que mirar también los de todos los niveles.
+   * Si el ítem o alguno de sus componentes, en cualquier nivel, tiene material cotizado: decide el estado inicial de su
+   * orden de trabajo (RN37).
    */
   hasMaterial(): boolean {
-    return true;
+    return this.tree().some((item) => item.state.material !== null);
   }
 
   getId(): number | null {

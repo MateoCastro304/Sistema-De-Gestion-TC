@@ -371,6 +371,4 @@ describe('Documento de la orden de compra', () => {
 
 /*
  * Escenarios de nivel I de esta HU sin test en este archivo: ninguno.
- * Pendientes hasta nuevo aviso (conjuntos y componentes, HU-14.2): 4, 6a, 6b, 6d y la parte "ítem sin material" del 3;
- * están anotados al final de purchase-order.int.spec.ts.
  */

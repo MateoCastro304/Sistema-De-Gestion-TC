@@ -448,6 +448,40 @@ describe('QuoteItem', () => {
       expect(item.getType()).toBe('REPAIR');
     });
 
+    describe('hasMaterial()', () => {
+      /** Un componente sin material: un conjunto con costo propio. */
+      const withoutMaterial = (components: QuoteItem[] = []) =>
+        aSavedNode({ type: 'ASSEMBLY', material: null, components });
+      const aSavedNode = (overrides: Partial<Parameters<typeof QuoteItem.reconstruct>[0]> = {}) =>
+        QuoteItem.reconstruct({
+          id: 1,
+          partId: 1,
+          description: 'Pieza',
+          quantity: 1,
+          deliveryDays: null,
+          documentIds: [],
+          material: shaftMaterial,
+          ownProcesses: [],
+          outsourcedProcesses: [],
+          painting: null,
+          spareParts: [],
+          discount: null,
+          lastOwnProcessId: 0,
+          lastOutsourcedProcessId: 0,
+          lastSparePartId: 0,
+          ...overrides,
+        });
+
+      it.each([
+        ['el material propio', aSavedNode(), true],
+        ['el material de un componente', withoutMaterial([withoutMaterial(), aSavedNode()]), true],
+        ['el material de un subcomponente', withoutMaterial([withoutMaterial([aSavedNode()])]), true],
+        ['ningún material en el árbol', withoutMaterial([withoutMaterial()]), false],
+      ])('con %s', (_, item, expected) => {
+        expect(item.hasMaterial()).toBe(expected);
+      });
+    });
+
     it('admite partidas propias en el conjunto, numeradas desde 1', () => {
       const item = QuoteItem.create(
         aReducerProps({

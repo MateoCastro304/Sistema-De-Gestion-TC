@@ -155,11 +155,25 @@ async function updateQuoteTotals(quoteId: number): Promise<void> {
   });
 }
 
+/** Qué componentes de `createAssembly` llevan material. El conjunto nunca tiene material propio. */
+type ComponentMaterials = { shaft: boolean; housing: boolean };
+
 /**
  * Guarda con Prisma el reductor: conjunto de 3 (plano RED-100, costo total 39.000) con el Eje (2 por
  * conjunto, P-210, total 18.000) y la Carcasa (1 por conjunto, P-211, total 15.000).
+ *
+ * Con `componentMaterials` se le puede sacar el material a un componente, algo que la API no admite en una pieza
+ * individual y por eso se siembra directo. Sus costos bajan en lo que valía el material (Eje 12.000, Carcasa 9.000).
  */
-export async function createAssembly(options: AssemblyOptions) {
+export async function createAssembly(options: AssemblyOptions & { componentMaterials?: ComponentMaterials }) {
+  const { shaft: shaftMaterial, housing: housingMaterial } = options.componentMaterials ?? {
+    shaft: true,
+    housing: true,
+  };
+  const shaftBatchCost = shaftMaterial ? 12000 : 0;
+  const housingBatchCost = housingMaterial ? 9000 : 0;
+  const componentsCost = shaftBatchCost + 6000 + (housingBatchCost + 6000);
+
   const root = await createNode(options, {
     parentItemId: null,
     itemType: 'ASSEMBLY',
@@ -167,7 +181,7 @@ export async function createAssembly(options: AssemblyOptions) {
     description: 'Reductor de velocidad',
     quantity: 3,
     process: { hoursPerUnit: 1, hourlyRate: 2000 },
-    costs: { batchCost: 0, unitCost: 2000, ownCost: 6000, componentsCost: 33000, totalCost: 39000 },
+    costs: { batchCost: 0, unitCost: 2000, ownCost: 6000, componentsCost, totalCost: 6000 + componentsCost },
   });
   const shaft = await createNode(options, {
     parentItemId: root.id,
@@ -175,9 +189,15 @@ export async function createAssembly(options: AssemblyOptions) {
     drawingNumber: 'P-210',
     description: 'Eje',
     quantity: 2,
-    material: { quantity: 12, unitPrice: 1000 },
+    material: shaftMaterial ? { quantity: 12, unitPrice: 1000 } : undefined,
     process: { hoursPerUnit: 0.5, hourlyRate: 2000 },
-    costs: { batchCost: 12000, unitCost: 1000, ownCost: 18000, componentsCost: 0, totalCost: 18000 },
+    costs: {
+      batchCost: shaftBatchCost,
+      unitCost: 1000,
+      ownCost: shaftBatchCost + 6000,
+      componentsCost: 0,
+      totalCost: shaftBatchCost + 6000,
+    },
   });
   const housing = await createNode(options, {
     parentItemId: root.id,
@@ -185,9 +205,15 @@ export async function createAssembly(options: AssemblyOptions) {
     drawingNumber: 'P-211',
     description: 'Carcasa',
     quantity: 1,
-    material: { quantity: 30, unitPrice: 300 },
+    material: housingMaterial ? { quantity: 30, unitPrice: 300 } : undefined,
     process: { hoursPerUnit: 1, hourlyRate: 2000 },
-    costs: { batchCost: 9000, unitCost: 2000, ownCost: 15000, componentsCost: 0, totalCost: 15000 },
+    costs: {
+      batchCost: housingBatchCost,
+      unitCost: 2000,
+      ownCost: housingBatchCost + 6000,
+      componentsCost: 0,
+      totalCost: housingBatchCost + 6000,
+    },
   });
   await updateQuoteTotals(options.quoteId);
 
@@ -196,7 +222,8 @@ export async function createAssembly(options: AssemblyOptions) {
 
 /**
  * Suma al reductor de `createAssembly` un tercer componente que es conjunto: la Caja (1 por conjunto,
- * total 6.000) con la Tapa (4 por conjunto, total 3.000). El reductor pasa a costar 45.000.
+ * total 6.000) con la Tapa (4 por conjunto, total 3.000, con material). El reductor suma 6.000 (pasa de
+ * 39.000 a 45.000 si todos sus componentes tienen material).
  */
 export async function createSubassembly(options: AssemblyOptions, rootId: number) {
   const box = await createNode(options, {
@@ -218,15 +245,18 @@ export async function createSubassembly(options: AssemblyOptions, rootId: number
     process: { hoursPerUnit: 0.5, hourlyRate: 300 },
     costs: { batchCost: 1200, unitCost: 150, ownCost: 3000, componentsCost: 0, totalCost: 3000 },
   });
+  const root = await getPrisma().quoteItem.findUniqueOrThrow({ where: { id: rootId } });
+  const totalCost = Number(root.totalCost) + 6000;
+  const unitPrice = totalCost / root.quantity;
   await getPrisma().quoteItem.update({
     where: { id: rootId },
     data: {
-      componentsCost: 39000,
-      totalCost: 45000,
-      grossUnitPrice: 15000,
-      grossTotalPrice: 45000,
-      unitPrice: 15000,
-      totalPrice: 45000,
+      componentsCost: Number(root.componentsCost) + 6000,
+      totalCost,
+      grossUnitPrice: unitPrice,
+      grossTotalPrice: totalCost,
+      unitPrice,
+      totalPrice: totalCost,
     },
   });
   await updateQuoteTotals(options.quoteId);

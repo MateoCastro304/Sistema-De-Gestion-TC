@@ -652,12 +652,5 @@ describe('POST /quotations/{quotationId}/purchase-order', () => {
 });
 
 /*
- * Escenarios que quedan pendientes hasta nuevo aviso (el backend no soporta conjuntos ni componentes, HU-14.2):
- * - 4: una OT nace en PENDING_MATERIAL_PURCHASE si un componente tiene material.
- * - 6a: un conjunto con componentes genera una sola OT.
- * - 6b: itemId de un componente -> 400 en items[0].itemId.
- * - 3 (parte "ítem sin material"): la OT del ítem sin material nace en PENDING_CONSTRUCTION. Todos los ítems de
- *   estas pruebas tienen material, así que solo se verifica PENDING_MATERIAL_PURCHASE; por lo mismo, de los
- *   escenarios 1 y 31 se verifica la entrega (28/12 y 21/12) pero no el estado inicial del ítem 2.
  * Sin test por decisión del plan: 20 y 21 (solo del cliente) y 21b (deuda técnica, D-109).
  */
