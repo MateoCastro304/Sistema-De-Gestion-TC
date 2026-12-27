@@ -1,8 +1,36 @@
 # Plan: optimizar los tests de integración del backend
 
-Estado: pasos 1 y 2 hechos y verificados (`verificar.mjs` completo en verde: 1025 de integración en 64 s); sin commit. Falta aprobar el paso 3
+Estado: pasos 1 y 2 commiteados (`0284ba6`). Paso 3 hecho y verificado (cupo por archivo, §0.c), sin commit.
+Falta aprobar el paso 4
 Rama: `refactor/optimize-integration-test`
 Fecha: 2026-12-26
+
+## 0.c Paso 3 (2026-12-27)
+
+**Hecho.** No hay tope fijo (el desarrollador pidió flexibilidad): cada test declara un motivo de una lista
+cerrada, cada endpoint que escribe responde un mínimo y el cupo del archivo sale de las filas del plan de tests
+aprobado. `scripts/presupuesto-integracion.json` arranca con la cantidad actual de las 69 suites (937 pruebas;
+la de autorización está exenta). `verificar.mjs` completo falla si un archivo supera su cupo o no lo tiene;
+avisa si ejecuta menos, y lista los cupos que suben respecto de `develop`. Reglas en `backend-tests.md`,
+`autor-tests`, `revisor-hu`, la skill, la plantilla `tests.md` y las dos guías. Probado: con los cupos
+adulterados falla; con los reales, verde. El 403 queda en uno por endpoint hasta la tabla del paso 5.
+
+**Sin verificar.** Las reglas no se probaron con una HU real. Los cupos actuales incluyen lo redundante: el
+recorte es de los pasos 6 y 7.
+
+| Motivo | Cuántos |
+| --- | --- |
+| Éxito y lo que queda guardado | 1 o 2 por endpoint |
+| Regla que depende de la base | 1 por código de error |
+| Comunicación entre módulos (puerto + ACL) | los que hagan falta: cada cruce y cada resultado que cambia la respuesta o lo guardado |
+| Transacción, concurrencia, restricción de la base | los que hagan falta |
+| `400`, `403`, `404` | 1 representativo |
+
+Mínimo de cada endpoint que escribe (un test o «no aplica» con su razón): qué guarda en cada tabla, qué errores
+dependen de los datos, con qué módulos se comunica, qué pasa si falla a mitad de camino y si dos pedidos pueden
+chocar. Un test que entra en dos motivos se cuenta una vez.
+
+**Aparte.** `correr.mjs` da 299 de 301: los dos casos «G10 sin HU activa» dependen de que no haya HU abiertas.
 
 ## 0.b Resultado del paso 2 (2026-12-27)
 

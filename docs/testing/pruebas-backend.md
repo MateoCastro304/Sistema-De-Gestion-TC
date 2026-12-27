@@ -99,10 +99,11 @@ La configuración está en `backend/test/jest-integration.config.ts` (por archiv
 
   Hay archivos de las dos formas, por ejemplo `categories.int.spec.ts` y `register-quotation-request.int.spec.ts`; las dos son válidas.
 - **Como mucho 5 `describe` por archivo, cada uno con hasta 5 `it`.** Si no alcanza, el archivo se divide por caso de uso. Las variantes del mismo caso van con `it.each`.
+- **Cada archivo tiene un cupo de pruebas ejecutadas** (cada fila de `it.each` cuenta), el que aprobó su plan de tests, en `scripts/presupuesto-integracion.json`. `verificar.mjs` completo lo controla contra el reporte de Jest, informa los cupos que suben respecto de `develop` y las cinco suites más lentas. Cada prueba tiene además un motivo de una lista cerrada ([`rules/backend-tests.md`](../../.claude/rules/backend-tests.md), «Qué va a integración»).
 - **Un `describe` por recurso y uno anidado por endpoint**, por ejemplo `describe('POST /categories')`. En un archivo por caso de uso, un `describe` por situación. El `it` describe el comportamiento esperado.
 - **Cada test sigue cuatro pasos:** Preparar → Ejecutar → Contrato → Base.
   - Un `2xx` no alcanza: hay que confirmar qué se guardó.
-  - Un `4xx` tampoco: hay que confirmar que **no** se guardó nada.
+  - Un `4xx` tampoco: en el rechazo representativo de cada escritura hay que confirmar que **no** se guardó nada.
 - **Limpieza en `beforeEach`:** `deleteMany()` de las tablas del spec, empezando por las hijas (`customer` → `factory` → `category`). Se borran datos, no el contenedor.
 - **Rutas sin prefijo.** Nginx quita `/api` antes de llegar al backend.
 - **La base es real.** No se mockean repositorios ni `PrismaService`.
@@ -187,7 +188,7 @@ Al 26/12/2026 hay 2143 pruebas unitarias y 1003 de integración, sin contar las 
 Otros puntos pendientes de la suite:
 
 - **`expectList` desactualizado.** En `envelopes.ts` espera un array plano, pero los listados devuelven `{ items, total, page, limit }`. No lo usa ningún test.
-- **Autenticación.** Los tests de integración inician sesión de verdad con `signInAs` (`test/shared/harness/auth.ts`). Cada endpoint suma un 401 y, si exige un permiso, un 403 representativos, y `authorization.int.spec.ts` comprueba además que ninguna ruta registrada quede abierta. `test/shared/auth/login-as.ts` sigue comentado y sin uso: es de antes del módulo de sesión y se puede borrar.
+- **Autenticación.** Los tests de integración inician sesión de verdad con `signInAs` (`test/shared/harness/auth.ts`). El 401 lo cubre `authorization.int.spec.ts`, que comprueba que ninguna ruta registrada quede abierta: las suites no lo repiten. Un endpoint que exige un permiso suma como mucho un 403, con un solo rol sin permiso. `test/shared/auth/login-as.ts` sigue comentado y sin uso: es de antes del módulo de sesión y se puede borrar.
 
 ---
 

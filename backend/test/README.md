@@ -88,17 +88,18 @@ El fake guarda claves y tamaños, no contenido: no comprueba las URL firmadas ni
 - **Organización:**
   - Un archivo por recurso (`categories.int.spec.ts`) o por caso de uso específico (`register-supplier.int.spec.ts`). Las dos formas son válidas y conviven (por ejemplo, `quoting/` tiene un archivo por caso de uso).
   - **Como mucho 5 `describe` por archivo, cada uno con hasta 5 `it`.** Si no alcanza, el archivo se divide por caso de uso. Las variantes del mismo caso van con `it.each`.
+  - **Cada archivo tiene un cupo de pruebas ejecutadas** (cada fila de `it.each` cuenta), el que aprobó su plan de tests, en `scripts/presupuesto-integracion.json`. La verificación completa falla si un archivo lo supera o no lo tiene.
   - Un `describe` por recurso y uno anidado por endpoint, por ejemplo `describe('POST /categories')`.
   - El `it` describe el comportamiento esperado, sin etiquetas de caso de uso.
 - **Cuatro pasos en cada prueba:** Preparar → Ejecutar → Contrato → Base.
   - Un `2xx` no alcanza: hay que confirmar que se guardó.
-  - Un `4xx` tampoco: hay que confirmar que **no** se guardó nada.
+  - Un `4xx` tampoco: en el rechazo representativo de cada escritura hay que confirmar que **no** se guardó nada.
 - **Qué se prueba:** solo lo que necesita HTTP y una base real. Las reglas del dominio ya están probadas en las unitarias, así que acá alcanza con un caso representativo por regla, sin recorrer todas las combinaciones de validación.
 - **Limpieza:** en `beforeEach`, `deleteMany()` de las tablas del spec (en cotizaciones, `clearQuotingTables()` borra `quote`, `file` y `part` enteras), empezando por las hijas (`customer` → `factory` → `category`; en fábricas y encargados, `clearCustomersTables()` suma antes las cotizaciones y solicitudes). Se borran datos, no el contenedor. Las suites que comparten base corren en serie.
 - **Rutas sin prefijo:** nginx quita `/api` antes de llegar al backend.
 - **Errores:** se distinguen por `statusCode`, `error` y `details`, nunca por el texto de `message`. La forma esperada es `{ statusCode, error, message, path, timestamp, details? }`.
 - **La base es real:** no se mockean repositorios ni `PrismaService`.
-- **Autenticación:** las pruebas inician sesión con `signInAs` (`shared/harness/auth.ts`). Cada endpoint suma un 401 y, si exige un permiso, un 403 representativos.
+- **Autenticación:** las pruebas inician sesión con `signInAs` (`shared/harness/auth.ts`). El 401 lo cubre `modules/identity/authorization.int.spec.ts` para todas las rutas registradas: las suites no lo repiten. Un endpoint que exige un permiso suma como mucho un 403, con un solo rol sin permiso. Qué más va a integración: [`rules/backend-tests.md`](../../.claude/rules/backend-tests.md).
 
 ## Las pruebas obedecen al contrato
 

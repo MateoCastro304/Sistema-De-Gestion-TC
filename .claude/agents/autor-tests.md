@@ -45,12 +45,17 @@ archivos destino y los overrides disponibles (puertos externos a reemplazar, con
 6. Escribí los tests:
    - un archivo por recurso o por caso de uso; **como mucho 5 `describe` por archivo y 5 `it` por
      `describe`**; `it.each` para variantes del mismo caso;
+   - **ejecutás exactamente los casos que dice cada fila I** (columna «Casos»; cada fila de `it.each`
+     cuenta): el archivo tiene un cupo. Si ves que falta un caso, no lo escribís: lo informás como duda;
+   - cada fila I respeta su motivo y la cantidad de «Qué va a integración» de `backend-tests.md` (**sin
+     `401`**); una que no cumpla no la escribís y la informás;
    - cada test: Preparar → Ejecutar → Contrato → Base;
    - **forma exacta** del recurso: `Object.keys(body).sort()` contra la lista de `escenarios.md`, o `toEqual`
      completo;
    - **errores:** status, `error`, `code` y `details` exactos (`toEqual`); no se compara `message`;
-   - **la base sin cambios después de un error:** leés el estado antes del pedido (la fila completa y las
-     tablas relacionadas que podría tocar) y lo comparás después;
+   - **la base sin cambios después de un error**, en el rechazo representativo de cada escritura: leés el
+     estado antes del pedido (la fila completa y las tablas relacionadas que podría tocar) y lo comparás
+     después;
    - reloj fijo si el resultado depende de la fecha, con los valores de `escenarios.md`;
    - sin etiquetas de HU, CU ni número de escenario en los nombres: `describe` lleva el endpoint, `it` el
      comportamiento esperado;

@@ -107,17 +107,19 @@ Delegá en **analista-spec**, en primer plano (necesitás el resultado):
 2. Decidí: subsistema dueño, entidades y VO, puertos, caso de uso, adaptadores, ¿ACL?, ¿cambio de esquema?
 3. Escribí `tests.md` desde la plantilla: cada escenario → `U` / `I` / `—` (motivo) / `→` (cita). No quites
    ni reescribas escenarios. Anotá los overrides que va a necesitar el autor-tests (puertos externos, con
-   archivo y firma).
+   archivo y firma). En las filas `I`, el motivo y los casos; y completá el mínimo de integración y los cupos.
 4. Completá la tabla de pasos de `progreso.md`: quitá los que no aplican, ajustá los archivos previstos.
 5. `Estado: plan`. ⏸ **Aprobación del plan**, en un solo mensaje:
    - qué encontraste (lo que ya existe y se reutiliza);
    - escenarios (cantidad y los no obvios) y dudas resueltas;
    - diseño: dónde va cada cosa y por qué;
-   - la tabla de pasos y `tests.md` (conteo previsto U/I);
+   - la tabla de pasos y `tests.md` (conteo previsto U/I y, por endpoint, cuántas de integración y por qué
+     motivos, con los cupos que cambian);
    - migración prevista, riesgos y lo que no se va a hacer.
 
-Con la aprobación: `Plan aprobado: sí (<fecha>)`, anotá la decisión y lanzá al **autor-tests en segundo
-plano**, para que trabaje mientras hacés los pasos:
+Con la aprobación: `Plan aprobado: sí (<fecha>)`, anotá la decisión, escribí los cupos aprobados en
+`scripts/presupuesto-integracion.json` y lanzá al **autor-tests en segundo plano**, para que trabaje mientras
+hacés los pasos:
 
 > HU-<nn>. Escenarios en `.claude/plans/HU-<nn>/escenarios.md`; filas de nivel I en
 > `.claude/plans/HU-<nn>/tests.md`. Contrato vigente: `<ruta del contrato>`. Archivos destino:

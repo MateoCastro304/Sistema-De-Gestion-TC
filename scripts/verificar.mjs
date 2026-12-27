@@ -11,14 +11,25 @@
 //   Con --workers <n> (solo --front), los E2E corren con n workers de Playwright en vez de los que elige
 //   por defecto (por ejemplo --workers 1, en las máquinas donde los E2E se cortan por tiempo).
 //
+// La completa controla además el presupuesto de integración: que cada archivo no ejecute más pruebas que
+// su cupo, el que aprobó su plan de tests (scripts/lib/presupuesto.mjs y scripts/presupuesto-integracion.json).
+//
 // Si todo da verde, deja una marca por área en .claude/state/ con el hash de los cambios; el hook de
 // cierre la compara para saber si lo que se cambió está verificado.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { enBackend, estadoBackend } from "./lib/docker.mjs";
+import { compose, enBackend, estadoBackend } from "./lib/docker.mjs";
+import {
+	ARCHIVO_CUPOS,
+	contarPorSuite,
+	cuposQueSuben,
+	masLentas,
+	revisarCupos,
+} from "./lib/presupuesto.mjs";
 import {
 	hashArea,
 	hashBackend,
@@ -27,6 +38,8 @@ import {
 } from "../.claude/hooks/lib/estado.mjs";
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// Ruta dentro del contenedor del reporte JSON de la integración.
+const REPORTE_INT = "/tmp/int-report.json";
 const rapido = process.argv.includes("--rapido");
 const front = process.argv.includes("--front");
 const e2eArg = (() => {
@@ -67,7 +80,7 @@ const PASOS = [
 	{ nombre: "unitarios", comando: "npm test --silent", jest: true },
 	{
 		nombre: "integración",
-		comando: "npm run test:int:all --silent",
+		comando: `npm run test:int:all --silent -- --json --outputFile=${REPORTE_INT}`,
 		jest: true,
 		completa: true,
 		limiteSegundos: 480,
@@ -142,6 +155,8 @@ for (const paso of PASOS) {
 		break;
 	}
 }
+
+if (!fallo && !rapido) revisarPresupuesto();
 
 if (!fallo) {
 	const r = spawnSync(
@@ -218,6 +233,70 @@ escribirMarca(
 console.log(
 	`\n✅ Verificación ${rapido ? "rápida" : "completa"} en verde. Marca guardada.`,
 );
+
+// ---------------------------------------------------------------------------------------------------
+// Presupuesto de integración
+
+/** Los cupos como están donde la rama se separó de develop; null si ahí no existían. */
+function cuposAnteriores() {
+	const git = (...args) =>
+		spawnSync("git", args, { cwd: RAIZ, encoding: "utf8" });
+	for (const rama of ["develop", "origin/develop"]) {
+		const origen = git("merge-base", "HEAD", rama);
+		if (origen.status !== 0) continue;
+		const r = git("show", `${origen.stdout.trim()}:${ARCHIVO_CUPOS}`);
+		return r.status === 0 ? JSON.parse(r.stdout) : null;
+	}
+	return null;
+}
+
+function revisarPresupuesto() {
+	const nombre = "presupuesto de integración";
+	const destino = path.join(tmpdir(), "tc-int-report.json");
+	let problemas;
+	const avisos = [];
+	try {
+		const copia = compose(["cp", `backend:${REPORTE_INT}`, destino], {
+			raiz: RAIZ,
+		});
+		if (copia.status !== 0) throw new Error(copia.salida.trim());
+		const reporte = JSON.parse(readFileSync(destino, "utf8"));
+		const cupos = JSON.parse(
+			readFileSync(path.join(RAIZ, ARCHIVO_CUPOS), "utf8"),
+		);
+		const revision = revisarCupos(contarPorSuite(reporte), cupos);
+		problemas = revision.problemas;
+		avisos.push(...revision.avisos);
+		const anteriores = cuposAnteriores();
+		const suben = anteriores ? cuposQueSuben(cupos, anteriores) : [];
+		if (suben.length) {
+			avisos.push(
+				`Cupos que suben respecto de develop (tienen que estar en un plan aprobado): ${suben.join(", ")}.`,
+			);
+		}
+		avisos.push(
+			`Las más lentas: ${masLentas(reporte)
+				.map((s) => `${s.suite} ${s.segundos.toFixed(1)}s (${s.cantidad})`)
+				.join(" · ")}`,
+		);
+	} catch (e) {
+		problemas = [`no se pudo controlar: ${e.message}`];
+	} finally {
+		rmSync(destino, { force: true });
+	}
+
+	if (problemas.length === 0) {
+		resultados[nombre] = "ok";
+		console.log(`✅ ${nombre} (cada archivo dentro de su cupo)`);
+	} else {
+		resultados[nombre] = "falla";
+		console.log(
+			`❌ ${nombre}\n\n${problemas.map((p) => `- ${p}`).join("\n")}\n\nEl cupo sale de las filas I del plan de tests aprobado (\`.claude/rules/backend-tests.md\`): no se sube sin esa aprobación.\n`,
+		);
+		fallo = nombre;
+	}
+	for (const aviso of avisos) console.log(`   ${aviso}`);
+}
 
 // ---------------------------------------------------------------------------------------------------
 // Frontend
