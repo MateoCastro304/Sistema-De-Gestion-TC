@@ -23,6 +23,12 @@ interface PartHistoryProps {
   backTo: string
   /** A dónde lleva "Ver": el detalle de solo lectura de esa cotización. */
   viewPath: (quotationId: number) => string
+  /**
+   * "Usar como base" (CU-17): solo al dar de alta un ítem del primer nivel, y en
+   * las filas que son ítems (un componente no se usa como base). Sin él, el
+   * historial es de solo lectura.
+   */
+  onUseAsBase?: (quotationId: number, itemId: number) => void
 }
 
 /** El título de la tarjeta de una pieza: "P-450 rev. B · variante · con chaveta" (prototipo, `pzLabel`). */
@@ -34,10 +40,11 @@ const cotizaciones = (count: number) => (count === 1 ? '1 cotización' : `${coun
 /**
  * CU-16 Consultar historial de cotizaciones de una pieza: las cotizaciones
  * emitidas (vigentes o no) de un plano en la fábrica de la solicitud, con todas
- * sus revisiones y variantes, una tarjeta por pieza. Es de solo lectura: desde
- * acá se vuelve a la carga del ítem o se abre el detalle de una cotización.
+ * sus revisiones y variantes, una tarjeta por pieza. Desde acá se vuelve a la
+ * carga del ítem, se abre el detalle de una cotización o, en el alta de un
+ * ítem, se la usa como base (CU-17).
  */
-export function PartHistory({ factoryId, factoryName, query, onBack, backTo, viewPath }: PartHistoryProps) {
+export function PartHistory({ factoryId, factoryName, query, onBack, backTo, viewPath, onUseAsBase }: PartHistoryProps) {
   const showToast = useToast()
   const navigate = useNavigate()
   const { data, isPending, error, refetch } = usePartHistory(factoryId, query)
@@ -110,6 +117,9 @@ export function PartHistory({ factoryId, factoryName, query, onBack, backTo, vie
             >
               Hoja de ruta
             </button>
+          )}
+          {onUseAsBase && !q.isComponent && (
+            <Button onClick={() => onUseAsBase(q.quotationId, q.itemId)}>Usar como base</Button>
           )}
         </span>
       ),
