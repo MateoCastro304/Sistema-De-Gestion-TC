@@ -84,12 +84,12 @@ Cada test hace una **petición HTTP real** a la aplicación completa y verifica,
 
 | Pieza | Ubicación | Qué hace |
 | --- | --- | --- |
-| Base de datos | `test/shared/harness/global-setup.ts`, `global-teardown.ts` | Levanta un PostgreSQL 16 efímero con Testcontainers, **uno por corrida**, aplica las migraciones con `prisma migrate deploy` y corre el seed mínimo con `prisma db seed` (los estados de la tabla `status`) |
+| Base de datos | `test/shared/harness/global-setup.ts`, `global-teardown.ts` | Levanta un PostgreSQL 16 efímero con Testcontainers, **uno por corrida**, aplica las migraciones con `prisma migrate deploy` y corre el seed mínimo con `prisma db seed` (los estados de la tabla `status`). Con varios workers clona esa base, una por worker, y `worker-database.ts` apunta cada uno a la suya |
 | Aplicación | `test/shared/harness/test-app.ts` | `startTestApp([overrides])`, `stopTestApp()` y `getPrisma()`. Usa `AppModule` con `configureApp()`, la misma configuración HTTP que `main.ts`. Los `overrides` reemplazan el proveedor de un puerto que sale del proceso (por ejemplo, el almacenamiento S3 con `FILE_STORAGE_OVERRIDE`; ver la [guía de almacenamiento](../arquitectura/almacenamiento.md#6-pruebas)) |
 | Contrato | `test/shared/contract/envelopes.ts`, `<recurso>.ts` | `expectData`, `expectError` y `expectNoContent` con las reglas de `docs/api-contract/openapi/`; `<recurso>.ts` (por ejemplo `work-order.ts`) fija las claves exactas de un recurso |
 | Datos | `test/shared/factories/<entidad>.factory.ts`, `<subsistema>-db.ts` | `a<Entidad>Body()` arma el cuerpo de la petición con los nombres del contrato; `create<Entidad>()` guarda el estado previo con Prisma; `<subsistema>-db.ts` (por ejemplo `work-order-db.ts`) limpia las tablas del subsistema y arma el contexto previo compuesto |
 
-La configuración está en `backend/test/jest-integration.config.ts`. La suite corre en serie (`maxWorkers: 1`).
+La configuración está en `backend/test/jest-integration.config.ts` (por archivo, en serie) y en `jest-integration-all.config.ts` (la corrida completa, con varios workers; `INT_WORKERS` los fija, de 1 a 4).
 
 ### Convenciones
 
@@ -158,7 +158,7 @@ O entrando al contenedor con `make backend-shell` y corriendo los comandos desde
 | `make backend-test-int SUITE=categories` | Integración de los archivos cuya ruta coincide (desde el host, sin entrar al contenedor) |
 | `npm run test:cov` | Cobertura de las unitarias |
 
-Las pruebas de integración necesitan Docker: el contenedor `backend` usa el `docker.sock` del host para que Testcontainers levante la base. `test:int:all` carga todas las `*.int.spec.ts` de `test/modules/` desde `test/int-all.entry.spec.ts`, dentro de un `describe('[<ruta>]')` por suite: el reporte muestra el archivo de cada una. Para correr una sola suite o filtrar por ruta se usa `test:int`. Los scripts usan `node --experimental-vm-modules`, porque el runtime de Prisma carga su compilador WASM con `import()` dinámico dentro de la VM de Jest.
+Las pruebas de integración necesitan Docker: el contenedor `backend` usa el `docker.sock` del host para que Testcontainers levante la base. `test:int:all` reparte las `*.int.spec.ts` de `test/modules/` entre los workers y cada uno carga las suyas desde `test/int-all/`, dentro de un `describe('[<ruta>]')` por suite: el reporte muestra el archivo de cada una. Para correr una sola suite o filtrar por ruta se usa `test:int`. Los scripts usan `node --experimental-vm-modules`, porque el runtime de Prisma carga su compilador WASM con `import()` dinámico dentro de la VM de Jest.
 
 ### En la CI
 

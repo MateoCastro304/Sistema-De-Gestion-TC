@@ -70,8 +70,19 @@ const PASOS = [
 		comando: "npm run test:int:all --silent",
 		jest: true,
 		completa: true,
+		limiteSegundos: 480,
 	},
 ].filter((p) => !rapido || !p.completa);
+
+// El límite va dentro del contenedor: cortar desde afuera mata `docker compose exec` pero deja el
+// proceso corriendo adentro. Tiene que ser menor que el `timeoutMs` de scripts/lib/docker.mjs.
+function conLimite({ comando, limiteSegundos }) {
+	return limiteSegundos
+		? `timeout -k 10 ${limiteSegundos} ${comando}`
+		: comando;
+}
+// Con estos estados, `timeout` cortó el comando (TERM o, si no alcanzó, KILL).
+const CORTADO_POR_TIEMPO = [124, 137, 143];
 
 function conteoJest(salida) {
 	const linea = salida
@@ -109,7 +120,7 @@ let fallo = null;
 
 for (const paso of PASOS) {
 	const inicio = Date.now();
-	const r = enBackend(paso.comando, { raiz: RAIZ });
+	const r = enBackend(conLimite(paso), { raiz: RAIZ });
 	const segundos = Math.round((Date.now() - inicio) / 1000);
 	const conteo = paso.jest ? conteoJest(r.salida) : null;
 	if (r.status === 0) {
@@ -122,6 +133,11 @@ for (const paso of PASOS) {
 		console.log(
 			`❌ ${paso.nombre}${conteo ? ` ${conteo}` : ""} (${segundos}s)\n\n${ultimasLineas(r.salida)}\n`,
 		);
+		if (paso.limiteSegundos && CORTADO_POR_TIEMPO.includes(r.status)) {
+			console.log(
+				`⏱️ "${paso.nombre}" superó los ${paso.limiteSegundos}s y se cortó: algo se colgó. Para acotarlo: \`make backend-test-int SUITE=<patrón>\`.\n`,
+			);
+		}
 		fallo = paso.nombre;
 		break;
 	}

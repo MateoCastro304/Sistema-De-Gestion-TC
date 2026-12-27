@@ -207,7 +207,7 @@ const orderIds = (orders: { getId(): number | null }[]) => orders.map((order) =>
 /** La suite escribe en la base: solo corre contra el contenedor efímero de Testcontainers. */
 function assertEphemeralDatabase(): void {
   const url = new URL(process.env.DATABASE_URL!);
-  if (url.username !== 'test' || url.pathname !== '/test') {
+  if (url.username !== 'test' || !/^\/test(_w\d+)?$/.test(url.pathname)) {
     throw new Error('DATABASE_URL no apunta a la base efímera de Testcontainers: la suite no se ejecuta.');
   }
 }
