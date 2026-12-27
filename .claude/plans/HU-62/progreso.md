@@ -1,6 +1,6 @@
 # Progreso — HU-62 Registrar Desestimación de Solicitud de Cotización
 
-Estado: esperando-aprobacion (paso 6)
+Estado: esperando-aprobacion (paso 7)
 Plan aprobado: sí (2026-12-26)
 Rama: `feature/DTC-231-dismiss-quotation-request-backend`
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-62-registrar-desestimacion-de-solicitud-de-cotizacion.md` (Jira: DTC-231)
@@ -24,7 +24,7 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 2 | Puerto `findByRequest` (con sus dos adaptadores, para que compile) y caso de uso + spec | `core/domain/ports/quotation.repository.ts`, `persistence/{in-memory,prisma}/*quotation.repository.ts`, `core/application/use-cases/quote-request/dismiss-quote-request.use-case(.spec).ts` | `verificar.mjs --rapido` | ✅ | 2026-12-26 |
 | 4 | Persistencia: guardar el motivo en el historial de la solicitud | `persistence/prisma/prisma-quote-request.repository(.spec).ts` | `verificar.mjs --rapido` | ✅ | 2026-12-26 |
 | 5 | HTTP y módulo: DTO, ruta, filtro (`blockingQuotations`), módulo | `infrastructure/http/{dto/dismiss-quote-request.request.dto(.spec).ts, controllers/quotation-requests.controller(.spec).ts, filters/quoting-domain-error.filter(.spec).ts}`, `quoting.module.ts` | `verificar.mjs --rapido` | ✅ | 2026-12-27 |
-| 6 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/modules/quoting/dismiss-quotation-request.int.spec.ts`, `backend/test/shared/**` | `verificar.mjs --rapido` (compilan) | ⏳ | |
+| 6 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/modules/quoting/dismiss-quotation-request.int.spec.ts`, `backend/test/shared/**` | `verificar.mjs --rapido` (compilan) | ✅ | 2026-12-27 |
 | 7 | Verificación completa | — | `verificar.mjs` | ⏳ | |
 | 8 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` | relectura contra el código | ⏳ | |
 | 9 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ⏳ | |
@@ -59,3 +59,4 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-26 — Paso 2 hecho: `QuotationRepository.findByRequest` (Prisma y memoria) y `DismissQuoteRequest` con su spec (rojo observado). Verificación rápida en verde (2145/2145).
 - 2026-12-26 — Paso 4 hecho: el repositorio de la solicitud guarda `reason` en el historial. Sin spec unitario (mockearía Prisma); lo cubre el test de integración, todavía sin correr. Verificación rápida en verde.
 - 2026-12-27 — Pasos 1, 2 y 4 commiteados (un commit por paso, a pedido del desarrollador; regla desde ahora). Paso 5 hecho: DTO, ruta `POST /quotation-requests/:requestId/dismissal`, filtro y módulo, con specs (rojo observado). Verificación rápida en verde (2156/2156).
+- 2026-12-27 — Paso 5 commiteado. Paso 6: `dismiss-quotation-request.int.spec.ts` del autor-tests (15 `it`) mostrado; compila con la verificación rápida, sin ejecutarse todavía.
