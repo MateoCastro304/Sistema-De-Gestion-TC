@@ -33,6 +33,12 @@ export class QuotationInMemoryRepository implements QuotationRepository {
     return this.quotations.get(id) ?? null;
   }
 
+  async findByRequest(requestId: number): Promise<Quotation[]> {
+    return Array.from(this.quotations.values())
+      .filter((quotation) => quotation.getQuoteRequestId() === requestId)
+      .sort((a, b) => a.getId() - b.getId());
+  }
+
   async create(draft: NewQuotation): Promise<Quotation> {
     const created = Quotation.reconstruct({
       id: this.nextQuotationId++,

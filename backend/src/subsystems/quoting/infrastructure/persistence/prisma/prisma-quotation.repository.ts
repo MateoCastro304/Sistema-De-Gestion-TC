@@ -16,6 +16,15 @@ export class PrismaQuotationRepository implements QuotationRepository {
     return row ? QuotationPrismaMapper.toDomain(row) : null;
   }
 
+  async findByRequest(requestId: number): Promise<Quotation[]> {
+    const rows = await this.clients.current().quote.findMany({
+      where: { quoteRequestId: requestId },
+      include: QUOTATION_INCLUDE,
+      orderBy: { id: 'asc' },
+    });
+    return rows.map((row) => QuotationPrismaMapper.toDomain(row));
+  }
+
   async create(draft: NewQuotation): Promise<Quotation> {
     const client = this.clients.current();
     const status = await client.status.findUniqueOrThrow({

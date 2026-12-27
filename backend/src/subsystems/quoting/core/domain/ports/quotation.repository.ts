@@ -14,6 +14,8 @@ export abstract class QuotationRepository {
   abstract save(quotation: Quotation): Promise<Quotation>;
   /** Elimina la cotización con sus ítems, componentes y vínculos a archivos. Los archivos se conservan. */
   abstract delete(quotationId: number): Promise<void>;
+  /** Todas las cotizaciones de la solicitud, en cualquier estado, por id. */
+  abstract findByRequest(requestId: number): Promise<Quotation[]>;
   /** Cuántas cotizaciones tiene la solicitud. */
   abstract countByRequest(requestId: number): Promise<number>;
   /** En cuántos ítems, de cualquier cotización, figura la pieza (RN47). */
