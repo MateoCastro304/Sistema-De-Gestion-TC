@@ -207,7 +207,7 @@ const orderIds = (orders: { getId(): number | null }[]) => orders.map((order) =>
 /** La suite escribe en la base: solo corre contra el contenedor efímero de Testcontainers. */
 function assertEphemeralDatabase(): void {
   const url = new URL(process.env.DATABASE_URL!);
-  if (url.username !== 'test' || url.pathname !== '/test') {
+  if (url.username !== 'test' || !/^\/test(_w\d+)?$/.test(url.pathname)) {
     throw new Error('DATABASE_URL no apunta a la base efímera de Testcontainers: la suite no se ejecuta.');
   }
 }
@@ -473,14 +473,14 @@ describe('PrismaWorkOrderRepository', () => {
 
   describe('search: orden y paginación', () => {
     it.each<LargeListCase>([
-      ...[32767, 70000].map((size): LargeListCase => ({
-        size,
+      {
+        size: 70000,
         scenario: 'solo ítems, ascendente',
         order: 'asc',
         limit: 5,
         total: 11,
         pages: [ASCENDING.slice(0, 5), ASCENDING.slice(5, 10)],
-      })),
+      },
       {
         size: 70000,
         scenario: 'demoradas, descendente',

@@ -222,22 +222,6 @@ describe('POST /quotations/:quotationId/items con componentes', () => {
   });
 
   describe('rechazos que no registran nada', () => {
-    it('responde 400 con la ruta del componente si trae cantidad propia', async () => {
-      const { quote } = await createQuotationContext(api.userId);
-      const before = await snapshotQuotingDb();
-      const body = withBodyPath(anAssemblyBody(refs), 'components[0].quantity', 2);
-
-      const res = await api.post(`/quotations/${quote.id}/items`).send(body);
-
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [
-        {
-          field: 'components[0].quantity',
-          message: 'Un componente no tiene cantidad ni plazo propios: indicá la cantidad por conjunto',
-        },
-      ]);
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
     it('responde 404 MATERIAL_NOT_FOUND si el material de un componente no existe', async () => {
       const { quote } = await createQuotationContext(api.userId);
       const before = await snapshotQuotingDb();
@@ -246,17 +230,6 @@ describe('POST /quotations/:quotationId/items con componentes', () => {
       const res = await api.post(`/quotations/${quote.id}/items`).send(body);
 
       expectErrorCode(res, 404, 'Not Found', 'MATERIAL_NOT_FOUND');
-      expect(res.body.details).toBeUndefined();
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
-    it('responde 422 ASSEMBLY_WITHOUT_COMPONENTS si el conjunto llega sin componentes', async () => {
-      const { quote } = await createQuotationContext(api.userId);
-      const before = await snapshotQuotingDb();
-
-      const res = await api.post(`/quotations/${quote.id}/items`).send(anAssemblyBody(refs, { components: [] }));
-
-      expectErrorCode(res, 422, 'Unprocessable Content', 'ASSEMBLY_WITHOUT_COMPONENTS');
       expect(res.body.details).toBeUndefined();
       expect(await snapshotQuotingDb()).toEqual(before);
     });

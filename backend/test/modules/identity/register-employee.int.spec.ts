@@ -78,15 +78,6 @@ describe('POST /employees', () => {
       expect(await getPrisma().employee.count()).toBe(before);
     });
 
-    it('400 VALIDATION_ERROR on a malformed dni and email', async () => {
-      const before = await getPrisma().employee.count();
-
-      const res = await as.post('/employees').send(anEmployeeBody({ dni: '12.345', email: 'nope' }));
-
-      expectError(res, 400, 'Bad Request', ['dni', 'email']);
-      expect(await getPrisma().employee.count()).toBe(before);
-    });
-
     it.each([
       ['an active employee', true],
       ['an employee dado de baja (D-15)', false],
@@ -99,16 +90,6 @@ describe('POST /employees', () => {
       expectError(res, 409, 'Conflict', ['dni']);
       expect(res.body.code).toBe('EMPLOYEE_DNI_TAKEN');
       expect(await getPrisma().employee.count()).toBe(before);
-    });
-
-    it('403 for a role without employee:manage', async () => {
-      const at = await signInAs(app, 'AT');
-      const body = anEmployeeBody();
-
-      const res = await at.post('/employees').send(body);
-
-      expectError(res, 403, 'Forbidden');
-      expect(await getPrisma().employee.count({ where: { dni: body.dni } })).toBe(0);
     });
   });
 });

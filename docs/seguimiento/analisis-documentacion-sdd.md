@@ -76,7 +76,7 @@ La cadena se corta en cuatro lugares:
 | OpenAPI | [openapi.yaml](../api-contract/openapi/openapi.yaml) | **Listo** | 39 operaciones, `Error` estándar con `code` y `x-roles`. Inconsistencias internas en §5 |
 | Arquitectura del backend | [backend.md](../arquitectura/backend.md), [ADR-013](../decisiones/013-arquitectura-interna-backend.md), [ADR-014](../decisiones/014-subsistemas.md) | **Parcial** | Creados en este relevamiento. Quedan 8 decisiones abiertas (DA-01 a DA-08) |
 | Base de datos | [DER](../database/der-sprint-1-2.md), [cambios del Sprint 2](../database/cambios-bdd-sprint2.md) | **Listo** | El DER coincide con `schema.prisma`. Los encabezados quedaron viejos (§4) |
-| Testing | [pruebas del backend](../testing/pruebas-backend.md), [backend/test/README](../../backend/test/README.md) | **Listo** | Reorganizado el 22/10/2026: dos niveles (unitario e integración), 70/30 por caso de uso y sin redundancia. Queda unificar los tests de proveedores ([A-06](pendientes-actuales.md#a-06--p2--unificar-los-tests-de-proveedores-y-quitar-el-nivel-de-api)) |
+| Testing | [pruebas del backend](../testing/pruebas-backend.md), [backend/test/README](../../backend/test/README.md) | **Listo** | Reorganizado el 22/10/2026: dos niveles (unitario e integración), 70/30 por caso de uso y sin redundancia |
 | Plantillas | [plantillas/](../plantillas/) | **Parcial** | Son de redacción. Ninguna sirve para escribir una historia con criterios de aceptación, un endpoint o un caso de prueba |
 | Contexto del agente | [`.claude/CLAUDE.md`](../../.claude/CLAUDE.md), [regla del flujo HU](../../.claude/plans/_historico/flujo-hu-backend.md) | **Parcial** | Actualizados en este relevamiento. Quedan sin corregir los 7 roles y la tabla de ADR hasta el 009 |
 

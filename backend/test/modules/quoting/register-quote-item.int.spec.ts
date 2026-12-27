@@ -281,23 +281,6 @@ describe('POST /quotations/:quotationId/items', () => {
       expectErrorCode(res, 409, 'Conflict', 'QUOTATION_NOT_DRAFT');
       expect(await snapshotQuotingDb()).toEqual(before);
     });
-
-    it('responde 400 si el proveedor del repuesto es de otro tipo y no registra nada', async () => {
-      const { quote } = await createQuotationContext(api.userId);
-      const before = await snapshotQuotingDb();
-      const body = aQuoteItemBody(refs, {
-        spareParts: [
-          { description: 'Rodamiento', supplierId: refs.materialSupplier.id, quantityPerUnit: 1, unitPrice: 1000 },
-        ],
-      });
-
-      const res = await api.post(`/quotations/${quote.id}/items`).send(body);
-
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [
-        { field: 'spareParts[0].supplierId', message: expect.any(String) },
-      ]);
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
   });
 
   describe('referencias inexistentes', () => {

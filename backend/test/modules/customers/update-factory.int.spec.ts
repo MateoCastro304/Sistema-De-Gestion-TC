@@ -1,9 +1,7 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 
 import { startTestApp, stopTestApp, getPrisma } from '../../shared/harness/test-app';
 import { Api, signInAs } from '../../shared/harness/auth';
-import { ROLES_WITHOUT_ACCESS, signInEachRole } from '../../shared/harness/roles';
 import { expectData } from '../../shared/contract/envelopes';
 import { expectErrorCode } from '../../shared/contract/errors';
 import { createCategory } from '../../shared/factories/category.factory';
@@ -29,12 +27,10 @@ function dashed(cuit: string): string {
 describe('PATCH /factories/:id', () => {
   let app: INestApplication;
   let api: Api;
-  let others: Record<string, Api>;
 
   beforeAll(async () => {
     app = await startTestApp();
     api = await signInAs(app, 'ERP');
-    others = await signInEachRole(app, ['EC', ...ROLES_WITHOUT_ACCESS]);
   });
 
   afterAll(async () => {
@@ -144,7 +140,7 @@ describe('PATCH /factories/:id', () => {
     });
   });
 
-  describe('estado y permisos', () => {
+  describe('estado y existencia', () => {
     it('rechaza modificar una fábrica dada de baja', async () => {
       const factory = await createFactory({ isActive: false });
       const before = await snapshotCustomersDb();
@@ -159,26 +155,6 @@ describe('PATCH /factories/:id', () => {
       const res = await api.patch('/factories/999999').send({ legalName: 'X' });
 
       expectErrorCode(res, 404, 'Not Found', 'FACTORY_NOT_FOUND');
-    });
-
-    it.each(['EC', ...ROLES_WITHOUT_ACCESS])('responde 403 con la sesión de %s y no cambia nada', async (role) => {
-      const factory = await createFactory();
-      const before = await snapshotCustomersDb();
-
-      const res = await others[role].patch(`/factories/${factory.id}`).send({ legalName: 'Otro Nombre' });
-
-      expectErrorCode(res, 403, 'Forbidden', 'FORBIDDEN');
-      expect(await snapshotCustomersDb()).toEqual(before);
-    });
-
-    it('responde 401 sin sesión y no cambia nada', async () => {
-      const factory = await createFactory();
-      const before = await snapshotCustomersDb();
-
-      const res = await request(app.getHttpServer()).patch(`/factories/${factory.id}`).send({ legalName: 'Otro' });
-
-      expectErrorCode(res, 401, 'Unauthorized', 'UNAUTHENTICATED');
-      expect(await snapshotCustomersDb()).toEqual(before);
     });
   });
 });

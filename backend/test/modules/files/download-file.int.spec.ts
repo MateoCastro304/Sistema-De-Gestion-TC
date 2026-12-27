@@ -1,5 +1,4 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 
 import { FileStoragePort } from '../../../src/subsystems/files/core/domain/ports/file-storage.port';
 import { expectData } from '../../shared/contract/envelopes';
@@ -75,30 +74,17 @@ describe('GET /files/{fileId}/download', () => {
 
   describe('descarga no concedida', () => {
     it.each([
-      [
-        'el fileId está mal formado',
-        400,
-        'Bad Request',
-        'INVALID_PATH_PARAMETER',
-        [{ field: 'fileId', message: expect.any(String) }],
-        'no-es-un-uuid',
-        true,
-      ],
-      ['el pedido no trae sesión', 401, 'Unauthorized', 'UNAUTHENTICATED', undefined, 'existente', false],
-      ['el archivo no existe', 404, 'Not Found', 'FILE_NOT_FOUND', undefined, UNKNOWN_FILE_ID, true],
-      ['el rol no tiene acceso a archivos', 404, 'Not Found', 'FILE_NOT_FOUND', undefined, 'existente', 'AT'],
-    ])('no deja auditoría si %s', async (_name, status, errorName, code, details, fileId, session) => {
+      ['el archivo no existe', UNKNOWN_FILE_ID, true],
+      ['el rol no tiene acceso a archivos', 'existente', false],
+    ])('no deja auditoría si %s', async (_name, fileId, hasAccess) => {
       const file = await createFile({ quoteRequestId: requestId, uploadedByUserId: api.userId });
       const url = `/files/${fileId === 'existente' ? file.id : fileId}/download`;
       const before = await snapshotFilesDb();
 
-      let res: request.Response;
-      if (session === false) res = await request(app.getHttpServer()).get(url);
-      else if (session === 'AT') res = await withoutAccess.get(url);
-      else res = await api.get(url);
+      const res = await (hasAccess ? api : withoutAccess).get(url);
 
-      expectErrorCode(res, status, errorName, code);
-      expect(res.body.details).toEqual(details);
+      expectErrorCode(res, 404, 'Not Found', 'FILE_NOT_FOUND');
+      expect(res.body.details).toBeUndefined();
       expect(await snapshotFilesDb()).toEqual(before);
       expect(await getPrisma().fileDownload.count()).toBe(0);
       expect(storage.signedDownloads).toEqual([]);

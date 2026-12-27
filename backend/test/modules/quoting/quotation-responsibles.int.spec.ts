@@ -1,10 +1,8 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 
 import { getPrisma, startTestApp, stopTestApp } from '../../shared/harness/test-app';
 import { Api, signInAs } from '../../shared/harness/auth';
 import { expectData } from '../../shared/contract/envelopes';
-import { expectErrorCode } from '../../shared/contract/errors';
 import { createFactory } from '../../shared/factories/factory.factory';
 import { createManager } from '../../shared/factories/manager.factory';
 import { createQuotationRecord, renameUser, userSummary } from '../../shared/factories/quotation-query.factory';
@@ -69,26 +67,12 @@ describe('GET /quotation-responsibles', () => {
       ]);
     });
 
-    const cases: Array<[string, string[] | null, number, string, string]> = [
-      ['sin sesión', null, 401, 'Unauthorized', 'UNAUTHENTICATED'],
-      ['JT', ['JT'], 403, 'Forbidden', 'FORBIDDEN'],
-      ['ER', ['ER'], 403, 'Forbidden', 'FORBIDDEN'],
-      ['AT', ['AT'], 403, 'Forbidden', 'FORBIDDEN'],
-      ['AS', ['AS'], 403, 'Forbidden', 'FORBIDDEN'],
-      ['ERP', ['ERP'], 200, '', ''],
-    ];
+    it('devuelve la lista al ERP', async () => {
+      const erp = await signInAs(app, 'ERP');
 
-    it.each(cases)('según la sesión (%s) responde %s', async (_label, roles, status, errorName, code) => {
-      const res = roles
-        ? await (await signInAs(app, ...roles)).get('/quotation-responsibles')
-        : await request(app.getHttpServer()).get('/quotation-responsibles');
+      const res = await erp.get('/quotation-responsibles');
 
-      if (status === 200) {
-        expect(expectData(res, 200)).toEqual({ items: [] });
-      } else {
-        expectErrorCode(res, status, errorName, code);
-        expect(res.body.details).toBeUndefined();
-      }
+      expect(expectData(res, 200)).toEqual({ items: [] });
     });
   });
 });

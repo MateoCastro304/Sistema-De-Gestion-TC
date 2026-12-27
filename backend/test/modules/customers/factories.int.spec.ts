@@ -1,9 +1,7 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 
 import { startTestApp, stopTestApp } from '../../shared/harness/test-app';
 import { Api, signInAs } from '../../shared/harness/auth';
-import { ROLES_WITHOUT_ACCESS, signInEachRole } from '../../shared/harness/roles';
 import { expectData } from '../../shared/contract/envelopes';
 import { expectErrorCode } from '../../shared/contract/errors';
 import { createCategory } from '../../shared/factories/category.factory';
@@ -26,12 +24,10 @@ const FACTORY_KEYS = [
 describe('Factories (lectura)', () => {
   let app: INestApplication;
   let api: Api;
-  let others: Record<string, Api>;
 
   beforeAll(async () => {
     app = await startTestApp();
     api = await signInAs(app, 'ERP');
-    others = await signInEachRole(app, ['EC', ...ROLES_WITHOUT_ACCESS]);
   });
 
   afterAll(async () => {
@@ -141,37 +137,6 @@ describe('Factories (lectura)', () => {
       expect(unknown.status).toBe(200);
       expect(unknown.body.items).toEqual([]);
       expect(unknown.body.total).toBe(0);
-    });
-  });
-
-  describe('permisos de lectura', () => {
-    it('ERP y EC pueden listar y leer una fábrica', async () => {
-      const factory = await createFactory();
-
-      for (const who of [api, others.EC]) {
-        expect((await who.get('/factories')).status).toBe(200);
-        expect((await who.get(`/factories/${factory.id}`)).status).toBe(200);
-      }
-    });
-
-    it.each(ROLES_WITHOUT_ACCESS)('responde 403 a la sesión de %s', async (role) => {
-      const factory = await createFactory();
-
-      const list = await others[role].get('/factories');
-      const one = await others[role].get(`/factories/${factory.id}`);
-
-      expectErrorCode(list, 403, 'Forbidden', 'FORBIDDEN');
-      expectErrorCode(one, 403, 'Forbidden', 'FORBIDDEN');
-    });
-
-    it('responde 401 sin sesión', async () => {
-      const factory = await createFactory();
-
-      const list = await request(app.getHttpServer()).get('/factories');
-      const one = await request(app.getHttpServer()).get(`/factories/${factory.id}`);
-
-      expectErrorCode(list, 401, 'Unauthorized', 'UNAUTHENTICATED');
-      expectErrorCode(one, 401, 'Unauthorized', 'UNAUTHENTICATED');
     });
   });
 

@@ -17,14 +17,14 @@ Cada prueba de integración:
 ```
 backend/test/
 ├── jest-integration.config.ts       ← `test:int`: un archivo por suite
-├── jest-integration-all.config.ts   ← `test:int:all`: copia de la anterior, con `int-all.entry.spec.ts` como único testMatch
-├── int-all.entry.spec.ts            ← carga todas las suites en un solo registro de módulos
+├── jest-integration-all.config.ts   ← `test:int:all`: copia de la anterior, con varios workers y las entradas de `int-all/`
+├── int-all/                         ← load-shard.ts reparte las suites; shard-<n>.entry.spec.ts carga una parte
 ├── tsconfig.json
 ├── modules/<subsistema>/<recurso>.int.spec.ts       ← las pruebas, un archivo por recurso…
 ├── modules/<subsistema>/<caso-de-uso>.int.spec.ts   ← …o por caso de uso específico
 │   (technical-catalog/process-type/ usa <verbo>-<recurso>: post-process-type, get-process-type, get-exchange-rate)
 └── shared/
-    ├── harness/    global-setup, global-teardown, container-registry, test-app
+    ├── harness/    global-setup, global-teardown, worker-database, container-registry, test-app
     ├── contract/   envelopes.ts → expectData / expectError / expectNoContent · errors.ts → expectErrorCode (status, `error`, `code` y `details` exactos) · <recurso>.ts → la forma exacta de un recurso (por ejemplo `quotation.ts` y `work-order.ts`)
     ├── factories/  <entidad>.factory.ts → a<Entidad>Body() y create<Entidad>() · <subsistema>-db.ts → limpieza y estado previo compuesto de un subsistema (por ejemplo `work-order-db.ts`)
     │               purchase-order.factory.ts → cotizaciones cotizadas con ítems de precio fijo (createQuotationToAward: el precio sale de los componentes, no de las columnas de precio), documentos de orden de compra y su limpieza (createPurchaseOrderDocument, aPurchaseOrderBody, agreedLines, snapshotPurchaseOrderState, clearPurchaseOrderTables)
@@ -35,13 +35,11 @@ backend/test/
     └── fakes/      file-storage.fake.ts → FakeFileStorage, en lugar del almacenamiento de archivos · mutable-clock.fake.ts → MutableClock, un reloj al que se le cambia el día · failing-quoting-repositories.fake.ts → repositorios de `quoting` que fallan para los ids elegidos · failing-work-order-repository.fake.ts → el repositorio de `work-orders`, que falla al guardar la marca de demora de los ids elegidos
 ```
 
-- **Base de datos:** `global-setup` levanta un PostgreSQL efímero con Testcontainers, aplica las migraciones y corre el seed mínimo (`prisma db seed`: los estados de la tabla `status`, sin datos de demostración). Hay **un contenedor por corrida**.
+- **Base de datos:** `global-setup` levanta un PostgreSQL efímero con Testcontainers, aplica las migraciones y corre el seed mínimo (`prisma db seed`: los estados de la tabla `status`, sin datos de demostración). Hay **un contenedor por corrida** y, adentro, **una base por worker**: `global-setup` clona la base ya preparada (`<base>_w<n>`) y `worker-database.ts` apunta cada worker a la suya.
 - **Aplicación:** `startTestApp()`, `stopTestApp()` y `getPrisma()` están en `shared/harness/test-app.ts`. `startTestApp([overrides])` reemplaza el proveedor de un puerto que sale del proceso: por ejemplo, `FILE_STORAGE_OVERRIDE` (`factories/file.factory.ts`) cambia el almacenamiento S3 por un `FakeFileStorage`, que firma las lecturas como `https://files.test/<key>`, y `CLOCK_OVERRIDE` (`factories/clock.factory.ts`) fija `ClockPort.today()` en `2026-11-20` para lo que depende de la fecha.
 - **Datos:**
   - `a<Entidad>Body()` arma el **cuerpo de la petición** con los nombres del contrato y no toca la base.
   - `create<Entidad>()` **guarda** con Prisma el estado previo que necesita la prueba.
-
-> **Excepción heredada.** `modules/supplier/` tiene sus pruebas repartidas en `int/` y `api/`, con una configuración aparte (`jest-api.config.ts`, script `test:api`) y escenarios duplicados. No es el modelo a seguir: está pendiente unificarlas en `modules/supplier/*.int.spec.ts` ([A-06](../../docs/seguimiento/pendientes-actuales.md#a-06--p2--unificar-los-tests-de-proveedores-y-quitar-el-nivel-de-api)).
 
 ## Fakes
 
@@ -88,17 +86,18 @@ El fake guarda claves y tamaños, no contenido: no comprueba las URL firmadas ni
 - **Organización:**
   - Un archivo por recurso (`categories.int.spec.ts`) o por caso de uso específico (`register-supplier.int.spec.ts`). Las dos formas son válidas y conviven (por ejemplo, `quoting/` tiene un archivo por caso de uso).
   - **Como mucho 5 `describe` por archivo, cada uno con hasta 5 `it`.** Si no alcanza, el archivo se divide por caso de uso. Las variantes del mismo caso van con `it.each`.
+  - **Cada archivo tiene un cupo de pruebas ejecutadas** (cada fila de `it.each` cuenta), el que aprobó su plan de tests, en `scripts/presupuesto-integracion.json`. La verificación completa falla si un archivo lo supera o no lo tiene.
   - Un `describe` por recurso y uno anidado por endpoint, por ejemplo `describe('POST /categories')`.
   - El `it` describe el comportamiento esperado, sin etiquetas de caso de uso.
 - **Cuatro pasos en cada prueba:** Preparar → Ejecutar → Contrato → Base.
   - Un `2xx` no alcanza: hay que confirmar que se guardó.
-  - Un `4xx` tampoco: hay que confirmar que **no** se guardó nada.
+  - Un `4xx` tampoco: en el rechazo representativo de cada escritura hay que confirmar que **no** se guardó nada.
 - **Qué se prueba:** solo lo que necesita HTTP y una base real. Las reglas del dominio ya están probadas en las unitarias, así que acá alcanza con un caso representativo por regla, sin recorrer todas las combinaciones de validación.
-- **Limpieza:** en `beforeEach`, `deleteMany()` de las tablas del spec (en cotizaciones, `clearQuotingTables()` borra `quote`, `file` y `part` enteras), empezando por las hijas (`customer` → `factory` → `category`; en fábricas y encargados, `clearCustomersTables()` suma antes las cotizaciones y solicitudes). Se borran datos, no el contenedor. La suite corre en serie (`maxWorkers: 1`).
+- **Limpieza:** en `beforeEach`, `deleteMany()` de las tablas del spec (en cotizaciones, `clearQuotingTables()` borra `quote`, `file` y `part` enteras), empezando por las hijas (`customer` → `factory` → `category`; en fábricas y encargados, `clearCustomersTables()` suma antes las cotizaciones y solicitudes). Se borran datos, no el contenedor. Las suites que comparten base corren en serie.
 - **Rutas sin prefijo:** nginx quita `/api` antes de llegar al backend.
 - **Errores:** se distinguen por `statusCode`, `error` y `details`, nunca por el texto de `message`. La forma esperada es `{ statusCode, error, message, path, timestamp, details? }`.
 - **La base es real:** no se mockean repositorios ni `PrismaService`.
-- **Autenticación:** las pruebas inician sesión con `signInAs` (`shared/harness/auth.ts`). Cada endpoint suma un 401 y, si exige un permiso, un 403 representativos.
+- **Autenticación:** las pruebas inician sesión con `signInAs` (`shared/harness/auth.ts`). El 401 y el 403 por rol los cubre `modules/identity/authorization.int.spec.ts` para todas las rutas registradas, con una tabla de ruta → roles: las suites no los repiten y una ruta nueva suma su fila ahí. Qué más va a integración: [`rules/backend-tests.md`](../../.claude/rules/backend-tests.md).
 
 ## Las pruebas obedecen al contrato
 
@@ -116,7 +115,13 @@ make dev-up
 make backend-test-int
 ```
 
-`make backend-test-int` corre `npm run test:int:all`: todas las suites en una sola corrida, con el archivo de cada una en el reporte (`[identity/login] › …`). El grafo de `AppModule` se carga una vez en vez de una por suite, y la corrida tarda aproximadamente la mitad. Cada suite sigue levantando y cerrando su propia app. Las suites no deben declarar `beforeAll`/`afterAll` fuera de su `describe`, y las dos configs (`jest-integration*.config.ts`) deben mantenerse iguales salvo por `testMatch`.
+`make backend-test-int` corre `npm run test:int:all`: todas las suites en una sola corrida, con el archivo de cada una en el reporte (`[identity/login] › …`). Las suites se reparten entre los workers y cada uno carga el grafo de `AppModule` una sola vez, no una por suite. Cada suite sigue levantando y cerrando su propia app. Las suites no deben declarar `beforeAll`/`afterAll` fuera de su `describe`, y las dos configs (`jest-integration*.config.ts`) deben mantenerse iguales salvo por `displayName`, `testMatch`, `maxWorkers` y `globals`.
+
+**Workers.** Por defecto, la mitad de los núcleos y como mucho 3. `INT_WORKERS` lo cambia, de 1 a 4; cada worker suma unos 0,4 GB de memoria. Desde `make backend-shell`:
+
+```bash
+INT_WORKERS=1 npm run test:int:all
+```
 
 Para un solo archivo o una carpeta, `SUITE=<patrón de ruta>`, que corre `npm run test:int` (un archivo por suite) solo con los que coinciden:
 

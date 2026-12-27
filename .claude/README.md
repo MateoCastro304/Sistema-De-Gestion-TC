@@ -180,8 +180,9 @@ Qué pasa:
                  (o retoma la HU donde quedó, repitiendo el último corte)
 A. ESPECIFICACIÓN  analista-spec ──► escenarios.md + dudas
                  ⏸ si hay dudas o inconsistencias en la documentación, te las muestra con las citas
-B. PLAN          diseño + tests.md (dónde se prueba cada escenario) + tabla de pasos
-                 ⏸ aprobás el plan · el autor-tests arranca en segundo plano
+B. PLAN          diseño + tests.md (dónde se prueba cada escenario, con motivo y casos de cada prueba
+                 de integración, mínimo por endpoint y cupos) + tabla de pasos
+                 ⏸ aprobás el plan y sus cupos · el autor-tests arranca en segundo plano
 C. PASOS         uno por capa, cada uno con su corte ⏸:
                  1 dominio · 2 puertos y caso de uso · 3 esquema (⏸ migración, la corrés vos)
                  4 persistencia · 5 HTTP y módulo · 6 tests de integración (los muestra)
@@ -205,11 +206,100 @@ node scripts/verificar.mjs
 | Modo | Qué corre (dentro del contenedor `backend`) | Cuándo |
 | --- | --- | --- |
 | `--rapido` | `tsc` (código y tests) + unitarios + fronteras · ~1 min | en cada corte de paso |
-| completo | lo anterior + `lint` + `format:check` + `test:int` · ~3-4 min | antes de revisar y de cerrar |
+| completo | lo anterior + `lint` + `format:check` + integración (`test:int:all`) + control de cupos · ~3-4 min | antes de revisar y de cerrar |
 
 Corta en el primer error. Si todo da verde, guarda una marca en `.claude/state/` con un hash de los cambios de
 `backend/` (incluye los archivos nuevos sin versionar). Al final lista lo que **no** verificó (sentido de
 negocio, migraciones pendientes, contrato si se tocó HTTP).
+
+### 4.3 Tests de integración
+
+El harness decide **cuántos** tests de integración puede haber y **quién** los escribe. Cómo se escriben está
+en `.claude/rules/backend-tests.md` y `backend/test/README.md`: si esto y la regla difieren, manda la regla.
+
+#### Qué cambió en el harness
+
+| Cambio | Dónde | Qué significa para vos |
+| --- | --- | --- |
+| La corrida ya no se cuelga | `infrastructure/docker/docker-compose.dev.yaml` (sin `TESTCONTAINERS_HOST_OVERRIDE`), `forceExit` en las configs de Jest | Si tu contenedor `backend` es anterior al cambio, recrealo con `make dev-up` |
+| Límite de tiempo | `scripts/verificar.mjs` | La integración se corta a los 8 minutos y lo informa |
+| Corrida en paralelo | `backend/test/jest-integration-all.config.ts`, `backend/test/int-all/` | Varios workers, cada uno con su propia copia de la base |
+| Cada prueba tiene un motivo | `rules/backend-tests.md`, plantilla `tests.md` | Lo que no entra en un motivo va a unitario |
+| Cupo por archivo | `scripts/presupuesto-integracion.json`, `scripts/lib/presupuesto.mjs`, `verificar.mjs` | La verificación completa falla si un archivo supera su cupo |
+| Permisos en una sola suite | `backend/test/modules/identity/authorization.int.spec.ts` | Las demás suites no prueban `401` ni `403` por rol |
+| Agentes y skill al día | `agents/autor-tests.md`, `agents/revisor-hu.md`, `implementar-hu-backend` | El plan de una HU trae motivos, mínimo y cupos; el revisor los controla |
+
+#### Cómo correrlos
+
+Con el backend arriba (`make dev-up`):
+
+| Para | Comando | Controla cupos |
+| --- | --- | --- |
+| Verificar antes de revisar o cerrar | `node scripts/verificar.mjs` | sí |
+| Correr toda la integración | `make backend-test-int` | no |
+| Correr algunas suites mientras trabajás (en serie) | `make backend-test-int SUITE=<patrón>` | no |
+
+`verificar.mjs --rapido` **no** corre integración.
+
+```powershell
+make backend-test-int SUITE=modules/supplier
+```
+
+Los workers son la mitad de los núcleos y como mucho 3; la variable `INT_WORKERS` lo cambia (de 1 a 4) y cada
+worker suma unos 0,4 GB de memoria. Desde `make backend-shell`:
+
+```bash
+INT_WORKERS=1 npm run test:int:all
+```
+
+#### Qué va a integración
+
+Solo lo que un unitario no puede demostrar. Cada prueba declara **un motivo**:
+
+| Motivo | Cuántos |
+| --- | --- |
+| Éxito: forma exacta y lo guardado | 1 o 2 por endpoint |
+| Regla que depende de la base | 1 por `code` |
+| Comunicación entre módulos (puerto + ACL) | los que hagan falta |
+| Transacción, concurrencia, restricción de la base | los que hagan falta |
+| `400` de forma | 1 por endpoint; el resto, en el spec del DTO |
+| `403` que depende del recurso o de su estado | los que hagan falta |
+| `404` | 1 por recurso |
+| Id de ruta inválido, orden entre errores | 1 por recurso |
+
+Además, por cada endpoint que escribe, el plan responde (con una prueba o con «no aplica» y su razón): qué
+guarda en cada tabla, qué errores dependen de los datos, con qué módulos habla, qué pasa si falla a mitad de
+camino y si dos pedidos a la vez pueden chocar.
+
+#### Cupos
+
+`scripts/presupuesto-integracion.json` dice cuántas pruebas puede ejecutar cada archivo. La clave es la ruta
+dentro de `backend/test/modules/` sin `.int.spec.ts` (`supplier/suppliers`), y cada fila de un `it.each`
+cuenta una. No hay un número fijo para todos: sale del plan de tests aprobado, así un alta de rubro y el
+registro de una cotización no tienen el mismo tope. `identity/authorization` está exenta.
+
+| La verificación dice | Qué hacer |
+| --- | --- |
+| `ejecuta N pruebas y su cupo es M` | Sobran pruebas: quitarlas, o aprobar el cupo nuevo en un plan |
+| `no tiene cupo` | Es un archivo nuevo: sumar su entrada, con un plan aprobado |
+| `tiene cupo y no ejecuta ninguna prueba` | El archivo se borró o quedó vacío: quitar la entrada |
+| `ejecuta N de M` (aviso, no falla) | Falta un caso del plan, o hay que bajar el cupo |
+| `Cupos que suben respecto de develop` (aviso) | Comprobar que cada uno esté en un plan que aprobaste |
+
+Subir o sumar un cupo lo decidís vos. Como está en `scripts/`, la IA te pide confirmación para editarlo.
+
+#### Casos habituales
+
+- **HU nueva:** `/implementar-hu-backend HU-<nn>`. En el plan revisás, por endpoint, cuántas pruebas hay y por
+  qué motivo, y qué cupos cambian. Al aprobarlo, la IA los anota y el `autor-tests` escribe exactamente esos
+  casos.
+- **Ruta nueva:** sumar su fila (ruta → roles, según el contrato) en `identity/authorization.int.spec.ts`. Sin
+  esa fila la suite falla y nombra la ruta.
+- **Fix o refactor fuera de una HU:** decí en el plan qué pruebas se suman o se quitan y con qué cupo. Si hay
+  alguna HU de backend con plan aprobado, los tests de integración y `backend/test/shared/` los escribe solo
+  el `autor-tests` (G10), así que pedile a la IA que se lo delegue.
+- **Quitar pruebas:** antes hay que poder citar dónde queda cubierto lo que se saca; si no lo cubre nada,
+  primero va el unitario. Después se baja el cupo.
 
 ---
 
@@ -328,9 +418,11 @@ Playwright, te lo dice.
 scripts/
 ├── init.mjs                   estado del entorno
 ├── verificar.mjs              verificación rápida y completa, del back y del front (--front)
+├── presupuesto-integracion.json   cupo de pruebas de cada archivo de integración
 └── lib/
     ├── docker.mjs             el comando docker compose del entorno dev, en un solo lugar
-    └── fuentes.mjs            contrato vigente y ruta de una HU
+    ├── fuentes.mjs            contrato vigente y ruta de una HU
+    └── presupuesto.mjs        cuenta lo ejecutado y lo compara con los cupos
 ```
 
 Todo en Node (`.mjs`) sin dependencias: funciona igual en Windows, Linux y macOS.
@@ -466,7 +558,8 @@ edición de esos archivos.
 
 1. Hacé el cambio (la IA te pide confirmación para hooks, agentes y settings).
 2. Si es un hook, agregá casos en `.claude/hooks/pruebas/*.casos.mjs`: los que tienen que bloquear **y** los
-   que tienen que pasar.
+   que tienen que pasar. La lógica de los cupos (`scripts/lib/presupuesto.mjs`) se prueba en
+   `.claude/hooks/pruebas/correr.mjs`.
 3. Corré `node .claude/hooks/pruebas/correr.mjs` y `node .claude/hooks/fronteras.mjs --todo`.
 4. Si cambiaste un agente o una skill, abrí una sesión nueva: se cargan al empezar la sesión.
 
@@ -515,9 +608,18 @@ el contrato (o el prototipo) y te pregunta.
 OneDrive dejó solo en la nube (ver sección 2). Lo segundo: faltan los navegadores, `npx playwright install` en
 `frontend/`.
 
-**La verificación completa del back falla en `authorization.int.spec.ts` con `read ECONNRESET`.** Es una
-falla que ya existía (no la causa el harness). Mientras no se corrija, la verificación completa no puede dar
-verde.
+**La integración se corta a los 8 minutos (`superó los 480s`).** Algo se colgó. Acotalo con
+`make backend-test-int SUITE=<patrón>`.
+
+**La integración falla con `ENOMEM` o `No tests found`.** El contenedor no pudo leer la carpeta montada desde
+Windows; se vio con muy poca RAM libre. Comprobá con `docker exec torneria-backend ls /app` y repetí; si
+sigue, reiniciá Docker.
+
+**`identity/authorization` falla nombrando una ruta.** Falta su fila en la tabla de roles, o quedó una fila de
+una ruta que ya no existe (ver 4.3).
+
+**`correr.mjs` marca dos casos `G10 sin HU activa`.** Esos casos suponen que no hay ninguna HU de backend
+con plan aprobado en `.claude/plans/`. Cuando la hay, el hook bloquea en lugar de preguntar y los dos fallan.
 
 ---
 
@@ -533,3 +635,8 @@ verde.
   entre carpetas del front las revisa ESLint y el revisor-front. Pasar las fronteras del back a ESLint
   (`eslint-plugin-boundaries`) queda como mejora, para que también corran en el CI.
 - **El CI no corre `fronteras.mjs`** todavía.
+- **El CI no controla los cupos de integración:** solo lo hace `verificar.mjs` en tu máquina.
+- **G10 cubre la edición de archivos, no la consola.** El `autor-tests` no puede borrar archivos, así que un
+  borrado aprobado en un plan lo hace la IA principal por consola.
+- **El `autor-tests` no puede leer `.claude/rules/backend-tests.md`**, aunque sus instrucciones se lo piden:
+  `acceso-agente.mjs` no incluye esa ruta.

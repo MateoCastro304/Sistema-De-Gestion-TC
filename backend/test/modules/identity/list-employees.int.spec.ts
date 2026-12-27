@@ -108,11 +108,5 @@ describe('GET /employees', () => {
       expectError(res, 400, 'Bad Request', ['page', 'limit']);
       expect(res.body.code).toBe('VALIDATION_ERROR');
     });
-
-    it('403 for a role without employee:manage', async () => {
-      const ec = await signInAs(app, 'EC');
-
-      expectError(await ec.get('/employees'), 403, 'Forbidden');
-    });
   });
 });
