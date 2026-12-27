@@ -1,6 +1,6 @@
 # Progreso — HU-62 Registrar Desestimación de Solicitud de Cotización
 
-Estado: esperando-aprobacion (paso 8)
+Estado: esperando-aprobacion (paso 9)
 Plan aprobado: sí (2026-12-26)
 Rama: `feature/DTC-231-dismiss-quotation-request-backend`
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-62-registrar-desestimacion-de-solicitud-de-cotizacion.md` (Jira: DTC-231)
@@ -26,7 +26,7 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 5 | HTTP y módulo: DTO, ruta, filtro (`blockingQuotations`), módulo | `infrastructure/http/{dto/dismiss-quote-request.request.dto(.spec).ts, controllers/quotation-requests.controller(.spec).ts, filters/quoting-domain-error.filter(.spec).ts}`, `quoting.module.ts` | `verificar.mjs --rapido` | ✅ | 2026-12-27 |
 | 6 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/modules/quoting/dismiss-quotation-request.int.spec.ts`, `backend/test/shared/**` | `verificar.mjs --rapido` (compilan) | ✅ | 2026-12-27 |
 | 7 | Verificación completa | — | `verificar.mjs` | ✅ | 2026-12-27 |
-| 8 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` | relectura contra el código | ⏳ | |
+| 8 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` | relectura contra el código | ✅ | 2026-12-27 |
 | 9 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ⏳ | |
 | 10 | Cierre: `tests.md` y `progreso.md` finales, resumen | `.claude/plans/HU-62/**` | — | ⏳ | |
 
@@ -62,3 +62,4 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-27 — Paso 5 commiteado. Paso 6: `dismiss-quotation-request.int.spec.ts` del autor-tests (15 `it`) mostrado; compila con la verificación rápida, sin ejecutarse todavía.
 - 2026-12-27 — Paso 7 sin cerrar: `verificar.mjs` da verde en tsc, lint, formato (tras Prettier en 2 specs) y unitarios 2156/2156, pero la integración completa supera el límite de 10 min de `scripts/lib/docker.mjs` y se corta. El spec de la HU corrido aparte, con `npm run test:int`: 16/16. El resto de la integración NO está verificado. Revisión de Gentle AI salteada por el desarrollador.
 - 2026-12-27 — Paso 7 hecho, a pedido del desarrollador con la integración corrida por fuera de `verificar.mjs`: copia de `backend/` dentro del contenedor y `npm run test:int:all`, 1014/1014 en 405 s. El resto (tsc, lint, formato, unitarios 2156/2156, fronteras) en verde. No quedó marca de verificación completa. Pendiente aparte: `verificar.mjs` corta la integración a los 10 min leyendo `backend/` desde Windows.
+- 2026-12-27 — Paso 8 hecho: `docs/arquitectura/backend.md` (estado de `quoting` y filtro de errores). `docs/testing/pruebas-backend.md` y `backend/test/README.md` sin cambios: la HU no agregó helpers ni convenciones. Regla del desarrollador: la integración se corre desde una copia dentro del contenedor.
