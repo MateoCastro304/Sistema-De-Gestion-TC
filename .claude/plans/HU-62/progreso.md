@@ -1,6 +1,6 @@
 # Progreso — HU-62 Registrar Desestimación de Solicitud de Cotización
 
-Estado: esperando-aprobacion (paso 7)
+Estado: esperando-aprobacion (paso 11)
 Plan aprobado: sí (2026-12-26)
 Rama: `feature/DTC-231-dismiss-quotation-request-backend`
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-62-registrar-desestimacion-de-solicitud-de-cotizacion.md` (Jira: DTC-231)
@@ -66,3 +66,5 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-27 — Paso 8 hecho: `docs/arquitectura/backend.md` (estado de `quoting` y filtro de errores). `docs/testing/pruebas-backend.md` y `backend/test/README.md` sin cambios: la HU no agregó helpers ni convenciones. Regla del desarrollador: la integración se corre desde una copia dentro del contenedor.
 - 2026-12-27 — Paso 9: el revisor-hu pide cambios en 1 punto (2): una emisión simultánea puede perderse al desestimar. Se propone el paso 10.
 - 2026-12-27 — Paso 10 hecho: `QuotationRepository.deleteDraft` (borra solo si sigue en borrador) y `DismissQuoteRequest` reevalúa y revierte si no borró. Test de la emisión simultánea (rojo observado). Verificación rápida 2157/2157. Falta repetir 7 y 9.
+- 2026-12-27 — Paso 7 repetido tras la corrección: tsc, lint, formato, unitarios 2157/2157 y fronteras en verde; integración 1014/1014 en 382 s desde la copia en el contenedor.
+- 2026-12-27 — Re-revisión del punto 2: veredicto del revisor-hu "Lista para cerrar".
