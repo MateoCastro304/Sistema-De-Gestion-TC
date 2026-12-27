@@ -301,6 +301,25 @@ export interface PurchaseOrderUploadTicket {
   }
 }
 
+/** Cómo muestra el informe los componentes de los conjuntos (`ReportComponents`, §3.12). */
+export type ReportComponents = 'NONE' | 'DESCRIPTION' | 'WITH_PRICE'
+
+/** Cómo muestra el informe los descuentos (`ReportDiscounts`, §3.12). */
+export type ReportDiscounts = 'ITEMIZED' | 'INCLUDED'
+
+/** Cuerpo de `POST /quotations/{quotationId}/report` (CU-20). `components` es `NONE` si falta. */
+export interface ReportRequest {
+  components?: ReportComponents
+  discounts: ReportDiscounts
+}
+
+/** El informe generado: el PDF se ve con la URL firmada, que vence en 1 hora. */
+export interface Report {
+  fileName: string
+  url: string
+  expiresAt: string
+}
+
 /** Cuerpo de `POST /quotations/{quotationId}/purchase-order` (§3.16). */
 export interface PurchaseOrderCreate {
   type: PurchaseOrderType

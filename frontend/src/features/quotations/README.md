@@ -33,6 +33,7 @@ Para `ERP` y `EC` (módulo `quotations`), con entrada "Cotizaciones" en el menú
 | Detalle | Los mismos bloques de la carga (ítems con acumulado, datos generales, condiciones comerciales, solicitud con su documentación y resumen), sin acciones de carga (`readOnly` en `DraftItems` y `CommercialConditions`). Un aviso por estado: Borrador (distinto para EC y ERP), Vencido, Adjudicado y Adjudicado parcial | `pages/QuotationDetailPage.tsx`, `components/QuotationNotice.tsx`, `utils/notice.ts` |
 | Retomar | Solo sobre un Borrador y solo para el EC (módulo `quoting`). No hay endpoint: lleva a `/cotizar/borrador/:id` | `QuotationDetailPage.tsx`, `utils/notice.ts` (`canResumeDraft`) |
 | Registrar orden de compra | Solo sobre una Cotizada y solo para el ERP (módulo `purchaseOrders`). Si la oferta ya venció, abre "La cotización está vencida" en el mismo detalle | `QuotationDetailPage.tsx`, `components/ExpiredQuotationModal.tsx` |
+| Generar informe | Solo sobre una cotización emitida (no un Borrador) y solo para el EC (módulo `quoting`). Abre "Generar informe": el nivel de detalle de los componentes (solo si algún ítem los tiene) y de los descuentos, ambos obligatorios y sin conservarse de una vez a la otra; con componentes con precio, "Incluidos" no se ofrece. `POST /quotations/{id}/report` devuelve el PDF por URL firmada y se muestra en "Informe COT-n-m" con "Descargar PDF", "Imprimir" y "Cerrar". Si el servicio de PDF falla, el aviso queda en el formulario y se reintenta con el mismo botón. El contenido del PDF lo arma el backend | `QuotationDetailPage.tsx`, `components/ReportModal.tsx`, `utils/report.ts`; la ventana del PDF es `PdfPreviewModal` de `features/files` |
 | Orden registrada | La tarjeta "Orden de compra" con sus datos, "Descargar documento" si lo tiene y una fila por OT; el número lleva a la OT solo con acceso a `workOrders`. Cada ítem dice "Adjudicado" o "No adjudicado" | `components/PurchaseOrderCard.tsx`, `components/DraftItems.tsx` |
 | Historial de estados | `history` de la cotización, del cambio más reciente al más antiguo; sin cambios no se muestra la tarjeta | `components/QuotationHistory.tsx` |
 
@@ -139,6 +140,7 @@ La pantalla sigue el prototipo V4.0 (`oc`): las tarjetas "Orden de compra" e "Í
 | `e2e/quotations/items/items.e2e.spec.ts` | 41, `@sprint3` | `.claude/plans/HU-14.1/tests-front.md` |
 | `e2e/quotations/assembly-components/assembly-components.e2e.spec.ts` | 23, `@sprint4` | `.claude/plans/HU-14.2/tests-front.md` |
 | `e2e/quotations/purchase-order/purchase-order.e2e.spec.ts` | 47, `@sprint4` | `.claude/plans/HU-23/tests-front.md` |
+| `e2e/quotations/report/report.e2e.spec.ts` | 10, `@sprint4` | `.claude/plans/HU-20/tests-front.md` |
 | `e2e/quotations/item-base/item-base.e2e.spec.ts` | 12, `@sprint4` | `.claude/plans/HU-17/tests-front.md` |
 
 Cada plan dice qué escenario cubre cada test y cuáles no tienen test (son de la API o de otra historia).

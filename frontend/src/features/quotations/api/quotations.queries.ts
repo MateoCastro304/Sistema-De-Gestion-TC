@@ -10,6 +10,7 @@ import type {
   Quotation,
   QuotationListParams,
   QuotationUpdate,
+  ReportRequest,
 } from '../types/quotation'
 import {
   confirmPurchaseOrderDocument,
@@ -17,6 +18,7 @@ import {
   createQuotation,
   deleteItem,
   deleteQuotation,
+  generateReport,
   getQuotation,
   issueQuotation,
   listFactoryOptions,
@@ -184,6 +186,14 @@ export function useIssueQuotation(id: number) {
       void queryClient.invalidateQueries({ queryKey: requestKeys.detail(quotation.request.id) })
     },
   })
+}
+
+/**
+ * Genera el informe de una cotización (CU-20). No toca la cotización ni se guarda
+ * nada en la caché: la URL firmada del PDF vence y cada pedido genera uno nuevo.
+ */
+export function useGenerateReport(id: number) {
+  return useMutation({ mutationFn: (input: ReportRequest) => generateReport(id, input) })
 }
 
 /**

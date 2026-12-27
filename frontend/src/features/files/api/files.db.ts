@@ -108,6 +108,9 @@ export function pollFile(file: StoredFile): void {
   if (polls >= POLLS_UNTIL_READY) file.status = 'READY'
 }
 
+/** El PDF de ejemplo con que los mocks responden al informe de una cotización (CU-20): siempre el mismo. */
+export const reportSamplePdf = orderPdf
+
 /** La vista web de un archivo `READY`. */
 export function previewOf(file: StoredFile) {
   const derivatives = derivativesOf(file)

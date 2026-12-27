@@ -15,7 +15,7 @@ import {
   toPart,
   type PartRow,
 } from '@/features/parts/api/parts.db'
-import { filesDb } from '@/features/files/api/files.db'
+import { filesDb, reportSamplePdf, signedUrl } from '@/features/files/api/files.db'
 import { findRequestRow } from '@/features/requests/api/requests.db'
 import { runDailyControl } from '@/features/work-orders/api/work-orders.db'
 import type {
@@ -1167,6 +1167,22 @@ const MOCK_STORAGE = 'https://mock-storage.local'
  */
 export const MOCK_PURCHASE_ORDER_FAILURE_KEY = 'castro-mock-purchase-order-failure'
 
+/**
+ * Sólo para los tests E2E (HU-20, escenarios 29 y 30): con esta clave en
+ * `localStorage`, `POST …/report` responde `502 REPORT_GENERATION_FAILED`, como si
+ * el servicio de PDF no pudiera generar el informe. No cambia nada.
+ */
+export const MOCK_REPORT_FAILURE_KEY = 'castro-mock-report-failure'
+
+/** Opciones del informe (§3.12, `ReportComponents` y `ReportDiscounts`) y mensajes del contrato. */
+const REPORT_COMPONENTS = ['NONE', 'DESCRIPTION', 'WITH_PRICE']
+const REPORT_DISCOUNTS = ['ITEMIZED', 'INCLUDED']
+const REPORT_MESSAGES = {
+  discountsMissing: 'Elegí cómo mostrar los descuentos',
+  discountsRequired: 'Con componentes con precio, los descuentos tienen que ir discriminados',
+  invalidOption: 'Elegí una de las opciones',
+}
+
 const PURCHASE_ORDER_EXTENSIONS = ['pdf', 'xlsx', 'jpg', 'jpeg', 'png']
 const MAX_DOCUMENT_BYTES = 50 * 1024 * 1024
 const MAX_PURCHASE_ORDER_NUMBER = 60
@@ -1437,6 +1453,48 @@ const purchaseOrderHandlers = [
       registeredAt: new Date().toISOString(),
     })
     return HttpResponse.json(toQuotation(row, seesBreakdown(caller)), { status: 201 })
+  }),
+  // Informe de la cotización (CU-20, §3.12). El contrato no fija qué error gana si
+  // coinciden varios (duda 5 de HU-20): el mock valida el cuerpo, después que la
+  // cotización exista y al final que esté emitida. El PDF es siempre el mismo.
+  http.post('/api/quotations/:quotationId/report', async ({ request, params }) => {
+    const caller = authorize(request, WRITE_ROLES)
+    if (caller instanceof Response) return caller
+    const id = readId(request, params.quotationId)
+    if (id instanceof Response) return id
+
+    const body = (await request.json().catch(() => ({}))) as { components?: unknown; discounts?: unknown }
+    const errors: FieldError[] = []
+    if (body.components !== undefined && body.components !== null && !REPORT_COMPONENTS.includes(body.components as string)) {
+      errors.push({ field: 'components', message: REPORT_MESSAGES.invalidOption })
+    }
+    if (isMissing(body.discounts)) errors.push({ field: 'discounts', message: REPORT_MESSAGES.discountsMissing })
+    else if (!REPORT_DISCOUNTS.includes(body.discounts as string)) {
+      errors.push({ field: 'discounts', message: REPORT_MESSAGES.invalidOption })
+    } else if (body.components === 'WITH_PRICE' && body.discounts === 'INCLUDED') {
+      errors.push({ field: 'discounts', message: REPORT_MESSAGES.discountsRequired })
+    }
+    if (errors.length > 0) return validationError(request, errors)
+
+    const row = findQuotationRow(id)
+    if (!row) return notFound(request)
+    if (row.status === 'DRAFT') {
+      return apiError(request, 409, 'La cotización está en borrador: emitila para generar el informe.', {
+        code: 'QUOTATION_NOT_ISSUED',
+      })
+    }
+
+    // Escenarios 29 y 30: el servicio de PDF no responde; la cotización no cambia.
+    if (localStorage.getItem(MOCK_REPORT_FAILURE_KEY) !== null) {
+      return apiError(request, 502, 'No se pudo generar el PDF del informe. No se guardó ningún cambio: intentá de nuevo.', {
+        code: 'REPORT_GENERATION_FAILED',
+      })
+    }
+
+    return HttpResponse.json({
+      fileName: `Cotización ${quotationCode(row)} - Tornería Castro.pdf`,
+      ...signedUrl(reportSamplePdf, 3600),
+    })
   }),
 ]
 

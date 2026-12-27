@@ -2656,3 +2656,22 @@ button.item-types__type { font-family: inherit; cursor: pointer; }
 .history-ver { border: none; background: #eef1f7; color: #0f3483; cursor: pointer; transition: background .2s ease, color .2s ease; }
 .history-ver:hover { background: #0f3483; color: #fff; }
 .history-futuro { border: 1.5px dashed #c3c9d6; background: transparent; color: #8a909c; cursor: not-allowed; }
+
+/* Informe de cotización (CU-20): el formulario "Generar informe" y sus opciones. */
+.report-form { display: flex; flex-direction: column; gap: 18px; margin-top: 16px; }
+.report-options { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.report-option {
+  position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px;
+  border: 1.5px solid var(--rp-linea); border-radius: var(--rp-r-tarjeta); background: #fff;
+  cursor: pointer; transition: border-color .2s ease;
+}
+.report-option:hover { border-color: var(--rp-acento); }
+.report-option--selected { border-color: var(--rp-azul); background: #eef2fa; }
+.report-option--disabled { cursor: not-allowed; background: var(--rp-suave); }
+.report-option--disabled:hover { border-color: var(--rp-linea); }
+.report-option__input { margin: 3px 0 0; width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--rp-azul); cursor: inherit; }
+.report-option__text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.report-option__title { font-size: 15px; font-weight: 800; color: var(--rp-navy); }
+.report-option__help { font-size: 13.5px; color: var(--rp-texto); }
+.report-option--disabled .report-option__title { color: var(--rp-texto-sec); }
+.report-group { display: flex; flex-direction: column; }

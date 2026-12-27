@@ -429,6 +429,15 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
 - **Falla del registro:** con la clave `castro-mock-purchase-order-failure` en
   `localStorage`, `POST …/purchase-order` responde `500` y no cambia nada (lo
   usan los tests E2E).
+- **Informe de la cotización (HU-20, §3.12):** `POST /quotations/{id}/report` valida
+  el cuerpo (falta `discounts`, valor fuera del enumerado, `WITH_PRICE` con
+  `INCLUDED`), después que la cotización exista (`404`) y esté emitida (`409
+  QUOTATION_NOT_ISSUED`); el contrato no fija ese orden. Responde con
+  `Cotización COT-n-m - Tornería Castro.pdf` y una URL firmada de 1 hora de un PDF
+  de ejemplo (`reportSamplePdf` de `files.db.ts`): siempre el mismo, así que el
+  contenido del informe no se prueba. Con la clave `castro-mock-report-failure` en
+  `localStorage` responde `502 REPORT_GENERATION_FAILED` y no cambia nada (lo usan
+  los tests E2E).
 - **Semilla:** COT-119-1 y COT-118-1 ya tienen su orden informal (OT-0001 en
   adelante; las fechas son relativas a hoy, ver [Órdenes de trabajo](#órdenes-de-trabajo-sprint-4)). Para HU-23 se agregaron las solicitudes COT-108 a COT-111, sus piezas
   (Lácteos Sierras, Agro Pampa y dos de EDASA con plano) y cotizaciones Cotizadas
