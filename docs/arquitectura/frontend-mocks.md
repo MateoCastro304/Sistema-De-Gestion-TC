@@ -52,8 +52,8 @@ los junta todos:
 | Usuarios           | `catalogs/users/api/users.{db,mocks}.ts`                       | `/users`                                      |
 | Tipos de proceso   | `catalogs/process-types/api/process-types.{db,mocks}.ts`       | `/process-types`, `/exchange-rate`            |
 | Materiales         | `catalogs/materials/api/materials.{db,mocks}.ts`               | `/materials`, `/materials/names`              |
-| Solicitudes        | `requests/api/requests.{db,mocks}.ts` y `requests/api/quotation-requests.mocks.ts` | `/quotation-requests` (listado, alta y detalle), `/quotation-requests/{id}/documents` (y `…/{fileId}/confirm`), `/quotation-assignees` |
-| Piezas             | `parts/api/parts.{db,mocks}.ts`                                | `/factories/{id}/parts`, `/factories/{id}/parts/without-drawing` |
+| Solicitudes        | `requests/api/requests.{db,mocks}.ts` y `requests/api/quotation-requests.mocks.ts` | `/quotation-requests` (listado, alta y detalle), `/quotation-requests/{id}/dismissal`, `/quotation-requests/{id}/documents` (y `…/{fileId}/confirm`), `/quotation-assignees` |
+| Piezas             | `parts/api/parts.{db,mocks}.ts`                                | `/factories/{id}/parts`, `/factories/{id}/parts/without-drawing`, `/factories/{id}/parts/history` |
 | Archivos           | `files/api/files.{db,mocks}.ts` y `files/api/mock-assets/`     | `/files/{id}`, `/files/{id}/preview`, `/files/{id}/printable`, `/files/{id}/download` |
 | Órdenes de trabajo | `work-orders/api/work-orders.{db,mocks}.ts` (las OT salen de los ítems de `quotations.db.ts`) | `/work-orders`, `/work-orders/{id}` |
 
@@ -273,8 +273,8 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   `GET /quotation-requests` responde la lista vacía (lo usan los tests E2E).
 - **Listado y detalle (HU-67):** el listado ordena por fecha de solicitud y después
   por número, los dos de mayor a menor, filtra por `assigneeId` y calcula
-  `expiredOffersWarning` (todas vencidas hace más de 5 días, con la fecha de
-  Córdoba). El detalle arma `history` con la solicitud y sus cotizaciones: la
+  `expiredOffersWarning` (todas vencidas, sin días de gracia: `EXPIRED`, o `QUOTED` con
+  el vencimiento anterior a la fecha de Córdoba, D-117). El detalle arma `history` con la solicitud y sus cotizaciones: la
   registra `createdByUserId` (Mónica Ríos en la semilla), el vencimiento lo hace el
   sistema y la adjudicación, quien registró la orden de compra.
 - **Semilla de HU-67:** COT-103 a COT-106, Pendientes, de Daniel Castro, sin
@@ -297,8 +297,24 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   y 50.000 × 4), y 9 = COT-112-1, con un ítem de 100.000 × 3 (redondeo a 33.333,33).
 - **El estado de la solicitud no se guarda:** se calcula con sus cotizaciones (RN45):
   sin cotizaciones, Pendiente; todas en estado final y al menos una adjudicada,
-  Concretada; si no, En cotización. Desestimada solo por la marca de la semilla
-  (COT-115): desestimar es CU-62.
+  Concretada; si no, En cotización. Desestimada cuando la solicitud tiene
+  `dismissal` (COT-115 en la semilla, o al desestimarla, CU-62).
+- **Desestimar (HU-62):** `POST /quotation-requests/{id}/dismissal`
+  (`requests.mocks.ts`) valida el motivo (vacío o más de 500 caracteres), responde
+  `409 QUOTATION_REQUEST_CLOSED` si ya está Concretada o Desestimada y
+  `409 QUOTATION_REQUEST_NOT_DISMISSABLE` con `blockingQuotations` si tiene una
+  adjudicada o una Cotizada vigente (vence hoy o después en Córdoba). Si se
+  admite, elimina los borradores y las piezas que quedan sin ítems (sus archivos
+  quedan sin pieza) y guarda `dismissal`. Si el borrador eliminado era el que
+  pasó la solicitud a En cotización, la desestimación guarda ese cambio
+  (`dismissal.inQuotation`) para que el historial lo conserve (D-126).
+  Con la clave `castro-mock-dismissal-failure` en `localStorage` responde `500`
+  y no cambia nada (lo usan los tests E2E).
+- **Semilla de HU-62:** COT-118-2, Cotizada vigente (fechas relativas a hoy) junto
+  a COT-118-1 Adjudicado parcial: COT-118 queda En cotización y no se puede
+  desestimar. Va al final de `quotations.db.ts` para no correr los ids de
+  cotizaciones e ítems, y usa OXY-PL-210 para no cambiar las cotizaciones
+  emitidas de OXY-0001 que cuenta HU-14.1.
 - **El número de la cotización** sale del último número usado de la solicitud
   (`lastSequence`), que nunca baja: eliminar un borrador no libera su número.
 - **Precios:** los ítems se calculan como dice D-71, redondeando a dos decimales
@@ -326,6 +342,10 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   se elimina (RN47). Cada ítem trae `part.otherItemCount` (D-97), contado sobre
   todas las cotizaciones de la semilla. Las búsquedas van antes de la guardia de
   `/api/factories*` del Sprint 1, que es para el `ERP` (`app/mocks/handlers.ts`).
+  El historial de una pieza (HU-16) sale de las cotizaciones emitidas del mock de
+  cotizaciones (`issuedAppearancesOf`, en `quotations.db.ts`): ítems y componentes,
+  sin borradores; `costDeviation` siempre `null` (D-118) y `workOrderId` el de la
+  orden del ítem, si la tiene.
 - **Archivos de los ítems:** al registrar un ítem, sus archivos pasan a ser de su
   pieza (§3.15, "Archivo y pieza"). Los de los ítems de la semilla ya son de la
   pieza de su ítem: "P-450 rev B Brida ciega.pdf" de COT-120 no se puede vincular
@@ -362,6 +382,14 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   condición de pago y del motivo, el `409` de las condiciones): son propios, en el
   estilo del contrato.
 
+### Consulta de cotizaciones (HU-15)
+
+- **Endpoints:** `GET /quotations` (ERP y EC, con borradores; orden por fecha de solicitud, número de solicitud y secuencia, de más nuevo a más viejo) y `GET /quotation-responsibles` (quienes crearon alguna cotización, ordenados por nombre, sin paginar). Los registra `quotations.mocks.ts`.
+- **Filtros:** `factoryId`, `managerId` (pide `factoryId`), `drawing` (contiene, sin distinguir mayúsculas, espacios ni guiones; sobre el número de plano o el código interno de las piezas de los ítems, de cualquier revisión o variante), `status`, `responsibleId` (el que creó la cotización, no el asignado a la solicitud), `search` (descripción, sin distinguir mayúsculas ni acentos) y `requestDateFrom` / `requestDateTo` inclusivos. El rango invertido responde `400 VALIDATION_ERROR` con el mensaje del contrato en `requestDateTo`.
+- **Mensajes propios:** los de los parámetros mal formados (entero, estado, fecha y largos máximos) no están en el contrato y llevan "(mock)" en el código; los del rango invertido sí son los del contrato, letra por letra.
+- **Encargados del filtro "Cliente":** lee `GET /managers?includeInactive=true&search=` (también de `customers.db.ts`) y al elegir uno se completa la fábrica con la del encargado. Por el desvío de abajo, los ids de esas fábricas pueden no coincidir con los de las cotizaciones; los E2E eligen primero la fábrica EDASA.
+- **Fábricas del filtro:** el filtro "Fábrica" lee `GET /factories`, que sirve `customers.db.ts`, y ese catálogo solo tiene EDASA, OxyCAM, Agro Pampa y Tornería Del Valle. Las cotizaciones se arman sobre las fábricas de `requests.db.ts`, con otros ids (Lácteos Sierras y Metalúrgica Tecnovial no están en `customers.db.ts`, y el id 4 es otra fábrica en cada uno). Los E2E filtran con EDASA y OxyCAM. Desvío conocido, sin corregir.
+
 ### Orden de compra (Sprint 4)
 
 - **Endpoints (§3.16):** `POST /quotations/{id}/purchase-order-documents`, el
@@ -369,7 +397,7 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   aparte del de la solicitud), `…/confirm` y `POST /quotations/{id}/purchase-order`.
   Solo el `ERP` (`MODULE_ROLES.purchaseOrders`). Un XLSX confirmado queda
   `NO_PREVIEW`; un PDF o una imagen, `PROCESSING`.
-- **Orden de los errores del registro:** el contrato no lo fija. El mock valida el
+- **Orden de los errores del registro:** el contrato no lo fija; es el del backend. El mock valida el
   cuerpo, después que la cotización exista, lo que depende de ella (fecha entre la
   emisión y hoy, ítems de primer nivel sin repetir, documento confirmado de esa
   cotización, observaciones si un precio difiere del cotizado) y al final que la
@@ -381,8 +409,13 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   crea una OT por ítem adjudicado con el número correlativo global (`OT-0001`…),
   en `PENDING_MATERIAL_PURCHASE` si el ítem o un componente tiene material y si no
   en `PENDING_CONSTRUCTION`, con la entrega pactada en días hábiles desde la fecha
-  de la orden; pasa la cotización a `AWARDED` o `PARTIALLY_AWARDED`. El historial
-  de la cotización es de HU-15.
+  de la orden; pasa la cotización a `AWARDED` o `PARTIALLY_AWARDED`.
+- **Historial de la cotización:** no se guarda; `quotationHistory` lo arma con la
+  creación, la emisión, el vencimiento (sistema) y la adjudicación, con la fecha y el
+  usuario del registro de la orden. El `history` de la solicitud usa el mismo.
+- **Documento de la orden:** al confirmarlo queda en `filesDb.purchaseOrderDocuments`,
+  así que `/files/{id}` y `/files/{id}/download` lo encuentran.
+- **OT demoradas:** `GET /quotations/{id}` corre `runDailyControl` antes de responder.
 - **Falla del registro:** con la clave `castro-mock-purchase-order-failure` en
   `localStorage`, `POST …/purchase-order` responde `500` y no cambia nada (lo
   usan los tests E2E).

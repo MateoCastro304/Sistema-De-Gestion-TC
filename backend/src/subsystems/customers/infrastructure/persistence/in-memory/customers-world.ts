@@ -1,4 +1,5 @@
 import { ClockPort } from '../../../../../shared/clock/clock.port';
+import { SystemClock } from '../../../../../shared/clock/system-clock';
 import { InMemoryTransactionManager } from '../../../../../shared/infrastructure/in-memory/in-memory-transaction-manager';
 import { FactoryInMemoryRepository } from './factory.repository';
 import { ManagerInMemoryRepository } from './managers.repository';
@@ -21,6 +22,10 @@ export class FixedClock extends ClockPort {
   now(): Date {
     return this.current;
   }
+  dateOf(instant: Date): string {
+    return new SystemClock().dateOf(instant);
+  }
+
   today(): string {
     return this.current.toISOString().slice(0, 10);
   }

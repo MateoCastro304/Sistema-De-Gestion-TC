@@ -30,8 +30,18 @@ export interface RequestRow {
   documents: RequestDocument[]
   /** Último número de orden asignado a una cotización, aunque se haya eliminado (escenario 8). */
   lastSequence: number
-  /** `at`: fecha y hora, ISO 8601 (Sprint 4, D-103). */
-  dismissal: { at: string; reason: string; byUserId: number } | null
+  /**
+   * `at`: fecha y hora, ISO 8601 (Sprint 4, D-103). `inQuotation` guarda el
+   * paso a `IN_QUOTATION` de la solicitud cuando la desestimación (CU-62)
+   * eliminó la cotización que lo produjo: el historial de la solicitud lo
+   * conserva aunque el del borrador se vaya con él (D-126).
+   */
+  dismissal: {
+    at: string
+    reason: string
+    byUserId: number
+    inQuotation?: { at: string; userId: number }
+  } | null
   createdAt: string
   /** Quién la registró: el primer cambio del historial (alta en `PENDING`). */
   createdByUserId: number
@@ -187,7 +197,8 @@ export const requestsDb = {
     request(118, '2026-10-15', MANAGERS.martin, FACTORIES.oxycam, 'OC-2026-098',
       'Bujes de bronce a partir de pieza patrón y ejes porta buje según plano.',
       [photo('buje-patron.jpg', 1850), drawing('OXY-PL-210 rev C Eje.pdf', 1100)],
-      '08:52', DCASTRO, 1),
+      // HU-62: COT-118-1 (Adjudicado parcial) y COT-118-2 (Cotizado vigente).
+      '08:52', DCASTRO, 2),
     request(117, '2026-10-27', MANAGERS.martin, FACTORIES.oxycam, 'OC-2026-110',
       'Bridas ciegas P-450 rev. B: primera oferta, el cliente no respondió a tiempo.',
       [drawing('P-450 rev B Brida ciega.pdf', 950)],

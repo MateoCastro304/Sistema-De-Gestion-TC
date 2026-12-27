@@ -6,6 +6,7 @@ import { DOCUMENT_TYPES, type QuotationRequestSummary } from '../types/quotation
 import { formatDay } from '../utils/dates'
 import { DOCUMENT_GROUP, fileCountLabel } from '../utils/documents'
 import { requestPath } from '../utils/paths'
+import { personFullName } from '../utils/requestDetail'
 import { RequestStatusBadge } from './RequestStatusBadge'
 
 interface QuotationRequestsTableProps {
@@ -32,7 +33,7 @@ export function QuotationRequestsTable({
       render: (r) => (
         <span className="cell-stack">
           <span>
-            {r.manager.firstName} {r.manager.lastName}
+            {personFullName(r.manager)}
           </span>
           <span className="cell-icon cell-stack__sub">
             <EntityIcon name="fabrica" />

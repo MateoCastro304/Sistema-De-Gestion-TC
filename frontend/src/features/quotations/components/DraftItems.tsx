@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { EmptyState } from '@/shared/components/feedback/EmptyState'
-import { Button, Table, TrashButton, type Column } from '@/shared/components/ui'
+import { Badge, Button, Table, TrashButton, type Column } from '@/shared/components/ui'
 import { countComponents } from '../schemas/item.schema'
 import type { Quotation, QuotationItem } from '../types/quotation'
 import { formatAmount, formatPercentage, itemCountLabel, partReference } from '../utils/format'
@@ -9,6 +9,8 @@ import { itemTypeText } from '../utils/itemText'
 import { DeleteItemModal } from './DeleteItemModal'
 
 interface DraftItemsProps {
+  /** El detalle de la consulta (CU-15): se ven los ítems, sin acciones de carga ni siquiera en un borrador. */
+  readOnly?: boolean
   quotation: Quotation
 }
 
@@ -25,10 +27,11 @@ const itemPath = (quotationId: number, itemId: number | 'nuevo') => `/cotizar/bo
  * Los ítems de la cotización. En un borrador se agregan, se modifican y se
  * eliminan (HU-14.1); emitida, solo se ven.
  */
-export function DraftItems({ quotation }: DraftItemsProps) {
+export function DraftItems({ quotation, readOnly = false }: DraftItemsProps) {
   const navigate = useNavigate()
   const [deleting, setDeleting] = useState<QuotationItem | null>(null)
-  const isDraft = quotation.status === 'DRAFT'
+  const isAwarded = quotation.status === 'AWARDED' || quotation.status === 'PARTIALLY_AWARDED'
+  const isDraft = quotation.status === 'DRAFT' && !readOnly
   const amount = (value: number) => formatAmount(quotation.currency, value)
   const addItem = () => void navigate(itemPath(quotation.id, 'nuevo'))
 
@@ -56,6 +59,12 @@ export function DraftItems({ quotation }: DraftItemsProps) {
           {/* El descuento propio del ítem (HU-14.3, prototipo 3.2). */}
           {item.discount && (
             <span className="quotation-item__discount">Desc. − {formatPercentage(item.discount.percentage)}</span>
+          )}
+          {/* Con la orden de compra registrada (CU-23), si el ítem entró o no. */}
+          {isAwarded && (
+            <span>
+              <Badge variant={item.awarded ? 'verde' : 'neutral'}>{item.awarded ? 'Adjudicado' : 'No adjudicado'}</Badge>
+            </span>
           )}
         </div>
       ),

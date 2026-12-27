@@ -65,13 +65,25 @@ export class PrismaFileRepository extends FileRepository {
 
   /**
    * La condición va en el mismo UPDATE: en PostgreSQL, el segundo que llega
-   * espera el bloqueo de la fila, vuelve a evaluarla y no escribe.
+   * espera el bloqueo de la fila, vuelve a evaluarla y no escribe. Guarda también
+   * la vista previa, que un archivo sin visor ya tiene resuelta al confirmarse.
    */
   async saveConfirmation(file: StoredFile): Promise<boolean> {
-    const { id, uploadConfirmedAt, bucket, key } = file.toSnapshot();
-    const { count } = await this.clients.current().file.updateMany({
+    const { id, uploadConfirmedAt, bucket, key, previewStatus, processedAt, processingError } = file.toSnapshot();
+    const client = this.clients.current();
+    const status = await client.status.findUniqueOrThrow({
+      where: { scope_name: { scope: 'PREVIEW', name: previewStatus } },
+    });
+    const { count } = await client.file.updateMany({
       where: { id, isActive: true, uploadConfirmedAt: null },
-      data: { uploadConfirmedAt, s3Bucket: bucket, s3Key: key },
+      data: {
+        uploadConfirmedAt,
+        s3Bucket: bucket,
+        s3Key: key,
+        previewStatusId: status.id,
+        processedAt,
+        processingError,
+      },
     });
     return count > 0;
   }
@@ -118,6 +130,94 @@ export class PrismaFileRepository extends FileRepository {
       });
     } catch (error) {
       if (!PrismaFileRepository.isSlotConflict(error)) throw error;
+    }
+  }
+
+  async findUndownloadedConfirmedUpTo(documentType: FileDocumentType, cutoff: Date): Promise<StoredFile[]> {
+    const rows = await this.clients.current().file.findMany({
+      where: { documentType, uploadConfirmedAt: { lte: cutoff }, downloads: { none: {} } },
+      include: { previewStatus: true },
+      orderBy: [{ uploadConfirmedAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map((row) => StoredFilePrismaMapper.toDomain(row));
+  }
+
+  /** Si `lockForUse` tiene la fila, este UPDATE espera a que termine esa transacción. */
+  async claimConfirmedForPurge(id: string): Promise<boolean> {
+    const { count } = await this.clients.current().file.updateMany({
+      where: { id, uploadConfirmedAt: { not: null }, downloads: { none: {} } },
+      data: { isActive: false },
+    });
+    return count > 0;
+  }
+
+  async releaseConfirmedFromPurge(ids: string[]): Promise<void> {
+    await this.clients.current().file.updateMany({
+      where: { id: { in: ids }, isActive: false, uploadConfirmedAt: { not: null } },
+      data: { isActive: true },
+    });
+  }
+
+  async deleteClaimed(id: string): Promise<boolean> {
+    const { count } = await this.clients.current().file.deleteMany({ where: { id, isActive: false } });
+    return count > 0;
+  }
+
+  /**
+   * Escribe el mismo valor solo para tomar el bloqueo de la fila. Si la limpieza la reservó antes, al liberarse el
+   * bloqueo PostgreSQL vuelve a evaluar la condición y no escribe.
+   */
+  async lockForUse(id: string): Promise<boolean> {
+    const { count } = await this.clients.current().file.updateMany({
+      where: { id, isActive: true, uploadConfirmedAt: { not: null } },
+      data: { isActive: true },
+    });
+    return count > 0;
+  }
+
+  /**
+   * Una sola sentencia: el `SELECT … FOR UPDATE SKIP LOCKED` elige el más antiguo al que le toca (con espera cumplida y
+   * sin bloqueo vigente) y el `UPDATE` cuenta el intento y lo bloquea. Una réplica que llega en el mismo instante se
+   * salta la fila ya tomada y no hay duplicados. Si el bloqueo venció, el archivo se retoma. Las condiciones repiten
+   * `StoredFile.isDueForPreview`.
+   */
+  async claimNextPendingPreview(now: Date): Promise<StoredFile | null> {
+    const lockExpiredUpTo = StoredFile.lockExpiredUpTo(now);
+    const claimed = await this.clients.current().$queryRaw<{ id: string }[]>`
+      UPDATE "file"
+      SET "processing_attempts" = "processing_attempts" + 1,
+          "processing_locked_at" = ${now},
+          "next_attempt_at" = NULL,
+          "updated_at" = ${now}
+      WHERE "id" = (
+        SELECT f."id"
+        FROM "file" f
+        JOIN "status" s ON s."id" = f."preview_status_id"
+        WHERE f."is_active"
+          AND f."upload_confirmed_at" IS NOT NULL
+          AND f."processed_at" IS NULL
+          AND s."scope" = 'PREVIEW' AND s."name" = 'PROCESSING'
+          AND (f."next_attempt_at" IS NULL OR f."next_attempt_at" <= ${now})
+          AND (f."processing_locked_at" IS NULL OR f."processing_locked_at" <= ${lockExpiredUpTo})
+        ORDER BY f."created_at", f."id"
+        LIMIT 1
+        FOR UPDATE OF f SKIP LOCKED
+      )
+      RETURNING "id"::text AS "id"`;
+    return claimed[0] ? await this.findById(claimed[0].id) : null;
+  }
+
+  /** La condición va en el mismo UPDATE: si otro ya resolvió el archivo, no se escribe. */
+  async saveProcessing(file: StoredFile): Promise<boolean> {
+    try {
+      await this.clients.current().file.update({
+        where: { id: file.getId(), processedAt: null },
+        data: StoredFilePrismaMapper.toProcessingData(file),
+      });
+      return true;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') return false;
+      throw error;
     }
   }
 

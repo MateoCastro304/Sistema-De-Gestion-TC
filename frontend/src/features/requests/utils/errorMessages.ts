@@ -39,6 +39,22 @@ export function quotationRequestErrorMessage(error: unknown, fallback: string): 
   return fallback
 }
 
+/** El `400` del motivo de la desestimación (CU-62): su mensaje va en el campo. */
+export function dismissalReasonError(error: unknown): string | null {
+  if (!isApiError(error)) return null
+  return error.details.find((detail) => detail.field === 'reason')?.message ?? null
+}
+
+/**
+ * El aviso cuando la desestimación falla y no es un error del motivo. La
+ * solicitud ya cerrada y la sesión traen su texto; el resto (red, servidor)
+ * es el del prototipo: no cambió nada y se puede reintentar.
+ */
+export function dismissalErrorMessage(error: unknown): string {
+  if (isApiError(error) && (error.code === 'QUOTATION_REQUEST_CLOSED' || error.isAuth)) return error.message
+  return 'No se pudo desestimar la solicitud. No se guardó ningún cambio: intentá de nuevo.'
+}
+
 /**
  * El mensaje de un archivo que no se pudo subir después del alta. El contrato
  * pide informar cuál es (§3.11): en un 400 el texto está en `details` (formato y

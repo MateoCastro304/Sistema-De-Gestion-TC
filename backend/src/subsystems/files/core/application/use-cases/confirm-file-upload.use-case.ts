@@ -1,16 +1,19 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ClockPort } from '../../../../../shared/clock/clock.port';
-import type { FileOwner, StoredFile } from '../../domain/entities/stored-file.entity';
+import type { FileDocumentType, FileOwner, StoredFile } from '../../domain/entities/stored-file.entity';
 import { FileNotFound } from '../../domain/errors/file-not-found.error';
 import { FileNotUploaded } from '../../domain/errors/file-not-uploaded.error';
 import { FileSizeMismatch } from '../../domain/errors/file-size-mismatch.error';
 import { FileRepository } from '../../domain/ports/file.repository';
 import { FileStoragePort, KeptObject } from '../../domain/ports/file-storage.port';
 import { OwnedFileView, FileViewMapper } from './file-view';
+import { ProcessPendingPreviews } from './process-pending-previews.use-case';
 
 export type ConfirmFileUploadInput = {
   owner: FileOwner;
   fileId: string;
+  /** Si llega, un archivo de otro tipo se trata como inexistente y no se confirma. */
+  documentType?: FileDocumentType;
 };
 
 /**
@@ -23,6 +26,9 @@ export type ConfirmFileUploadInput = {
  * Cada intento copia a una clave propia y el registro guarda la del único que
  * gana. Así, la copia de un archivo confirmado no la sobrescribe ni la borra
  * ningún otro intento, reemplazo o limpieza.
+ *
+ * Al confirmar, dispara sin esperarla una pasada de la cola de vistas previas (ADR-017): si falla, la confirmación
+ * sigue valiendo y el scheduler retoma el archivo.
  */
 @Injectable()
 export class ConfirmFileUpload {
@@ -32,11 +38,15 @@ export class ConfirmFileUpload {
     private readonly files: FileRepository,
     private readonly storage: FileStoragePort,
     private readonly clock: ClockPort,
+    private readonly previews: ProcessPendingPreviews,
   ) {}
 
   async execute(input: ConfirmFileUploadInput): Promise<OwnedFileView> {
     const file = await this.files.findById(input.fileId);
     if (!file || !file.belongsTo(input.owner)) {
+      throw new FileNotFound();
+    }
+    if (input.documentType && file.getDocumentType() !== input.documentType) {
       throw new FileNotFound();
     }
     if (file.isConfirmed()) {
@@ -74,7 +84,17 @@ export class ConfirmFileUpload {
       await this.dropOwnCopy(keptKey);
       return this.currentState(file, new FileNotFound());
     }
+    if (file.isPendingPreview()) {
+      this.startPreview();
+    }
     return FileViewMapper.from(file);
+  }
+
+  /** Sin esperar: la respuesta de la confirmación no depende de que la vista previa termine. */
+  private startPreview(): void {
+    this.previews.execute().catch((error: unknown) => {
+      this.logger.error(`No se pudo iniciar la vista previa tras confirmar: ${String(error)}`);
+    });
   }
 
   /** Primero el contenido: si falla, el registro se conserva. */

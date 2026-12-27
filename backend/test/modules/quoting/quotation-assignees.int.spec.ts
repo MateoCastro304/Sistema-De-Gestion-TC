@@ -2,7 +2,6 @@ import { INestApplication } from '@nestjs/common';
 
 import { FileStoragePort } from '../../../src/subsystems/files/core/domain/ports/file-storage.port';
 import { expectData } from '../../shared/contract/envelopes';
-import { expectErrorCode } from '../../shared/contract/errors';
 import { clearIdentityTables } from '../../shared/factories/identity-cleanup';
 import {
   clearQuotingTables,
@@ -11,7 +10,6 @@ import {
 } from '../../shared/factories/quotation-request.factory';
 import { FakeFileStorage } from '../../shared/fakes/file-storage.fake';
 import { signInAs } from '../../shared/harness/auth';
-import { ROLES_WITHOUT_ACCESS } from '../../shared/harness/roles';
 import { getPrisma, startTestApp, stopTestApp } from '../../shared/harness/test-app';
 
 describe('Encargados de Cotización asignables', () => {
@@ -77,14 +75,6 @@ describe('Encargados de Cotización asignables', () => {
       const res = await api.get('/quotation-assignees');
 
       expect(expectData(res, 200)).toEqual({ items: [] });
-    });
-
-    it.each(ROLES_WITHOUT_ACCESS)('responde 403 con la sesión de %s', async (role) => {
-      const api = await signInAs(app, role);
-
-      const res = await api.get('/quotation-assignees');
-
-      expectErrorCode(res, 403, 'Forbidden', 'FORBIDDEN');
     });
 
     it('permite al EC consultar los asignables, el listado y el detalle de solicitudes', async () => {

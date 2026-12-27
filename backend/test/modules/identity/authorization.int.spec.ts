@@ -1,6 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import request from 'supertest';
+import request, { Response } from 'supertest';
 
 import { ExchangeRateProvider } from '../../../src/subsystems/technical-catalog/core/domain/ports/exchange-rate-provider.port';
 import { BcryptPasswordHasher } from '../../../src/subsystems/identity/infrastructure/external/bcrypt-password-hasher';
@@ -9,18 +9,93 @@ import { clearIdentityTables } from '../../shared/factories/identity-cleanup';
 import { Api, signInAs } from '../../shared/harness/auth';
 import { getPrisma, startTestApp, stopTestApp } from '../../shared/harness/test-app';
 
-const FORBIDDEN_MESSAGE = 'No tenés permisos para realizar esta operación.';
 const ROLES = ['JT', 'ERP', 'EC', 'ER', 'AT', 'AS'] as const;
+type Role = (typeof ROLES)[number];
 
-/** Qué roles pueden con cada recurso del Sprint 1 y del Sprint 2 (contrato, "Permisos por rol"). */
-const RESOURCES = [
-  { name: 'suppliers', path: '/suppliers', roles: ['AT', 'EC'] },
-  { name: 'process types', path: '/process-types', roles: ['AT', 'EC'] },
-  { name: 'exchange rate', path: '/exchange-rate', roles: ['AT', 'EC'] },
-  { name: 'categories', path: '/categories', roles: ['ERP'] },
-  { name: 'factories', path: '/factories', roles: ['ERP', 'EC'] },
-  { name: 'managers', path: '/managers', roles: ['ERP', 'EC'] },
-  { name: 'employees', path: '/employees', roles: ['AS'] },
+/**
+ * Qué roles pueden usar cada ruta protegida (contrato vigente, "Resumen de Endpoints" y "Permisos por rol").
+ * Es la única prueba de permisos por rol del backend: una ruta nueva suma su fila acá.
+ *
+ * `ROLES` en una fila quiere decir que ningún rol recibe 403: o alcanza con tener sesión, o el permiso
+ * depende del recurso y no de la ruta (los archivos).
+ */
+const ROUTE_ROLES: [route: string, allowed: readonly Role[]][] = [
+  ['POST /auth/change-password', ROLES],
+
+  ['POST /employees', ['AS']],
+  ['GET /employees', ['AS']],
+  ['GET /employees/:employeeId', ['AS']],
+  ['POST /users', ['AS']],
+  ['GET /users', ['AS']],
+  ['GET /users/:userId', ['AS']],
+
+  ['POST /process-types', ['AT', 'EC']],
+  ['GET /process-types', ['AT', 'EC']],
+  ['GET /process-types/:processTypeId', ['AT', 'EC']],
+  ['PATCH /process-types/:processTypeId', ['AT', 'EC']],
+  ['GET /process-types/:processTypeId/history', ['AT', 'EC']],
+  ['GET /exchange-rate', ['AT', 'EC']],
+  ['POST /materials', ['AT', 'EC']],
+  ['GET /materials', ['AT', 'EC']],
+  ['GET /materials/names', ['AT', 'EC']],
+  ['POST /suppliers', ['AT', 'EC']],
+  ['GET /suppliers', ['AT', 'EC']],
+  ['GET /suppliers/:id', ['AT', 'EC']],
+  ['PATCH /suppliers/:id', ['AT', 'EC']],
+  ['DELETE /suppliers/:id', ['AT', 'EC']],
+
+  ['POST /categories', ['ERP']],
+  ['GET /categories', ['ERP']],
+  ['GET /categories/:id', ['ERP']],
+  ['PATCH /categories/:id', ['ERP']],
+  ['POST /categories/:id/restore', ['ERP']],
+  ['DELETE /categories/:id', ['ERP']],
+  ['POST /factories', ['ERP']],
+  ['GET /factories', ['ERP', 'EC']],
+  ['GET /factories/:factoryId', ['ERP', 'EC']],
+  ['PATCH /factories/:factoryId', ['ERP']],
+  ['DELETE /factories/:factoryId', ['ERP']],
+  ['GET /managers', ['ERP', 'EC']],
+  ['POST /factories/:factoryId/managers', ['ERP']],
+  ['GET /factories/:factoryId/managers/:managerId', ['ERP']],
+  ['PATCH /factories/:factoryId/managers/:managerId', ['ERP']],
+  ['DELETE /factories/:factoryId/managers/:managerId', ['ERP']],
+
+  ['GET /factories/:factoryId/parts', ['EC']],
+  ['GET /factories/:factoryId/parts/without-drawing', ['EC']],
+  ['GET /factories/:factoryId/parts/history', ['EC']],
+
+  ['POST /quotation-requests', ['ERP']],
+  ['GET /quotation-requests', ['ERP', 'EC']],
+  ['GET /quotation-requests/:requestId', ['ERP', 'EC']],
+  ['POST /quotation-requests/:requestId/dismissal', ['EC']],
+  ['POST /quotation-requests/:requestId/documents', ['ERP']],
+  ['POST /quotation-requests/:requestId/documents/:fileId/confirm', ['ERP']],
+  ['GET /quotation-assignees', ['ERP', 'EC']],
+  ['GET /quotation-responsibles', ['ERP', 'EC']],
+
+  // Sin acceso a un archivo la respuesta es 404 FILE_NOT_FOUND, no 403.
+  ['GET /files/:fileId', ROLES],
+  ['GET /files/:fileId/preview', ROLES],
+  ['GET /files/:fileId/printable', ROLES],
+  ['GET /files/:fileId/download', ROLES],
+
+  ['POST /quotations', ['EC']],
+  ['GET /quotations', ['ERP', 'EC']],
+  ['GET /quotations/:quotationId', ['ERP', 'EC']],
+  ['PATCH /quotations/:quotationId', ['EC']],
+  ['DELETE /quotations/:quotationId', ['EC']],
+  ['POST /quotations/:quotationId/issue', ['EC']],
+  ['PUT /quotations/:quotationId/commercial-conditions', ['EC']],
+  ['POST /quotations/:quotationId/items', ['EC']],
+  ['PATCH /quotations/:quotationId/items/:itemId', ['EC']],
+  ['DELETE /quotations/:quotationId/items/:itemId', ['EC']],
+  ['POST /quotations/:quotationId/purchase-order-documents', ['ERP']],
+  ['POST /quotations/:quotationId/purchase-order-documents/:fileId/confirm', ['ERP']],
+  ['POST /quotations/:quotationId/purchase-order', ['ERP']],
+
+  ['GET /work-orders', ['JT', 'ERP']],
+  ['GET /work-orders/:workOrderId', ['JT', 'ERP']],
 ];
 
 describe('Authorization (all the endpoints require a session and a permission)', () => {
@@ -38,45 +113,8 @@ describe('Authorization (all the endpoints require a session and a permission)',
     await stopTestApp();
   });
 
-  const as = (role: (typeof ROLES)[number]) => clients.get(role) as Api;
+  const as = (role: Role) => clients.get(role) as Api;
   const server = () => app.getHttpServer();
-
-  describe('without a session', () => {
-    it.each([
-      ['GET', '/suppliers'],
-      ['GET', '/suppliers/1'],
-      ['POST', '/suppliers'],
-      ['PATCH', '/suppliers/1'],
-      ['DELETE', '/suppliers/1'],
-      ['GET', '/categories'],
-      ['POST', '/categories'],
-      ['GET', '/categories/1'],
-      ['POST', '/categories/1/restore'],
-      ['GET', '/factories'],
-      ['POST', '/factories'],
-      ['DELETE', '/factories/1'],
-      ['DELETE', '/factories/1/managers/1'],
-      ['GET', '/managers'],
-      ['GET', '/factories/1/managers/1'],
-      ['POST', '/factories/1/managers'],
-      ['GET', '/process-types'],
-      ['POST', '/process-types'],
-      ['PATCH', '/process-types/1'],
-      ['GET', '/process-types/1/history'],
-      ['GET', '/exchange-rate'],
-      ['GET', '/employees'],
-      ['POST', '/employees'],
-      ['GET', '/employees/1'],
-    ])('401 UNAUTHENTICATED on %s %s, also on the endpoints of Sprint 1', async (method, path) => {
-      const res = await (request(server()) as unknown as Record<string, (url: string) => request.Test>)[
-        method.toLowerCase()
-      ](path);
-
-      expectError(res, 401, 'Unauthorized');
-      expect(res.body.code).toBe('UNAUTHENTICATED');
-      expect(res.body.items).toBeUndefined();
-    });
-  });
 
   describe('route inventory: nothing is open by accident', () => {
     /** Las únicas rutas que no exigen sesión. Cualquier otra, existente o futura, tiene que dar 401. */
@@ -123,22 +161,46 @@ describe('Authorization (all the endpoints require a session and a permission)',
       // Se compara contra la lista completa: si falla, el mensaje dice qué ruta quedó abierta.
       expect(results.filter(({ status, code }) => status !== 401 || code !== 'UNAUTHENTICATED')).toEqual([]);
     });
+
+    it('has a row in the role table for every protected route, and no row without its route', () => {
+      const registered = registeredRoutes()
+        .map(({ method, path }) => `${method} ${path}`)
+        .filter((route) => !PUBLIC_ROUTES.includes(route));
+      const listed = ROUTE_ROLES.map(([route]) => route);
+
+      // Si falla, el mensaje nombra la ruta que falta en la tabla o la fila que sobra.
+      expect({
+        routesWithoutRow: registered.filter((route) => !listed.includes(route)),
+        rowsWithoutRoute: listed.filter((route) => !registered.includes(route)),
+      }).toEqual({ routesWithoutRow: [], rowsWithoutRoute: [] });
+    });
   });
 
-  describe('the role matrix', () => {
-    const cases = RESOURCES.flatMap((resource) => ROLES.map((role) => ({ ...resource, role })));
+  describe('the role table', () => {
+    it.each(ROUTE_ROLES)('%s: 403 FORBIDDEN only to the roles without permission', async (route, allowed) => {
+      const [method, path] = route.split(' ');
+      const verb = method.toLowerCase() as 'get' | 'post' | 'put' | 'patch' | 'delete';
+      const url = path.replace(/:[A-Za-z]+/g, '1');
 
-    it.each(cases)('GET $path as $role', async ({ path, roles, role }) => {
-      const res = await as(role).get(path);
+      // Sin cuerpo: el permiso se verifica antes que la validación. En serie, como el inventario de rutas.
+      const responses: { role: Role; res: Response }[] = [];
+      for (const role of ROLES) responses.push({ role, res: await as(role)[verb](url) });
 
-      if (roles.includes(role)) {
-        expect(res.status).toBe(200);
-      } else {
+      expect(responses.filter(({ res }) => res.status === 401).map(({ role }) => role)).toEqual([]);
+
+      const rejected = responses.filter(({ res }) => res.status === 403);
+      expect(rejected.map(({ role }) => role)).toEqual(ROLES.filter((role) => !allowed.includes(role)));
+      for (const { res } of rejected) {
         expectError(res, 403, 'Forbidden');
-        expect(res.body).toMatchObject({ code: 'FORBIDDEN', message: FORBIDDEN_MESSAGE });
-        // No devuelve ningún dato de la operación pedida.
-        expect(res.body.items).toBeUndefined();
-        expect(res.body.id).toBeUndefined();
+        // El sobre exacto: no viaja ningún dato de la operación pedida.
+        expect(res.body).toEqual({
+          statusCode: 403,
+          error: 'Forbidden',
+          code: 'FORBIDDEN',
+          message: expect.any(String),
+          path: expect.any(String),
+          timestamp: expect.any(String),
+        });
       }
     });
 
@@ -147,11 +209,6 @@ describe('Authorization (all the endpoints require a session and a permission)',
 
       expectError(res, 403, 'Forbidden');
       expect(await getPrisma().supplier.count({ where: { legalName: 'No debe guardarse' } })).toBe(0);
-    });
-
-    it('EC inherits what AT has, and the system administrator has none of it', async () => {
-      expect((await as('EC').get('/suppliers')).status).toBe(200);
-      expectError(await as('AS').get('/suppliers'), 403, 'Forbidden');
     });
   });
 

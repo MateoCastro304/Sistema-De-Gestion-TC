@@ -30,6 +30,18 @@ export const WORK_ORDER_STATUS_LABEL: Record<WorkOrderStatus, string> = {
   CANCELLED: 'Cancelado',
 }
 
+/** El color de la etiqueta de cada estado (`status-badge--*`; prototipo, `EST_OT`). */
+export const WORK_ORDER_STATUS_TONE: Record<WorkOrderStatus, 'ambar' | 'azul' | 'verde' | 'neutral'> = {
+  PENDING_MATERIAL_PURCHASE: 'ambar',
+  MATERIAL_ORDERED: 'ambar',
+  PENDING_CONSTRUCTION: 'azul',
+  IN_CONSTRUCTION: 'azul',
+  FINISHED: 'verde',
+  DELIVERED: 'verde',
+  INVOICED: 'neutral',
+  CANCELLED: 'neutral',
+}
+
 /**
  * Los cuatro estados abiertos: en ellos el control diario marca la demora y
  * solo en ellos se muestra "Demorada" (RN38; contrato §3.17).

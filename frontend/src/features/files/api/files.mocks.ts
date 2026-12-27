@@ -2,9 +2,8 @@ import { http, HttpResponse } from 'msw'
 import { MODULE_ROLES } from '@/domain/roles'
 import { apiError } from '@/shared/mocks/errors'
 import { authorize } from '@/shared/mocks/session'
-import type { RequestDocument } from '@/features/requests/types/request'
 import { isWorkOrderFile } from '@/features/work-orders/api/work-orders.db'
-import { downloadOf, findFile, pollFile, presentFile, previewOf, printableOf } from './files.db'
+import { downloadOf, findFile, pollFile, presentFile, previewOf, printableOf, type StoredFile } from './files.db'
 
 /**
  * MSW handlers de los archivos, según el contrato del Sprint 3 (§3.15,
@@ -38,7 +37,7 @@ const ALL_FILES_ROLES = MODULE_ROLES.quotationRequests
  * de Taller lee solo los archivos de una orden de trabajo, del ítem y de sus
  * componentes (D-110, D-123); cualquier otro es `404` para él.
  */
-function readFile(request: Request, rawId: unknown): RequestDocument | Response {
+function readFile(request: Request, rawId: unknown): StoredFile | Response {
   const caller = authorize(request, [...ALL_FILES_ROLES, ...MODULE_ROLES.workOrders])
   if (caller instanceof Response) return caller.status === 403 ? notFound(request) : caller
   const fileId = String(rawId)

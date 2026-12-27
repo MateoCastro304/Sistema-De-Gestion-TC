@@ -86,11 +86,11 @@ export interface QuotationRequestSummary {
   requestDate: string
   customerReference: string | null
   description: string
-  manager: { factoryId: string; id: string; firstName: string; lastName: string }
+  manager: { factoryId: string; id: string; firstName: string; lastName: string | null }
   factory: { id: string; legalName: string; code: string }
   assignee: Assignee
   documentCounts: Record<DocumentType, number>
-  /** Aviso "Ofertas vencidas" (Sprint 4, D-100). La pantalla lo muestra solo al EC. */
+  /** Aviso "Ofertas vencidas" (Sprint 4, D-100, D-117). La pantalla lo muestra solo al EC. */
   expiredOffersWarning: boolean
 }
 
@@ -121,7 +121,7 @@ export interface RequesterOption {
   id: string
   factoryId: string
   firstName: string
-  lastName: string
+  lastName: string | null
   mail: string | null
   phone: string | null
   isActive: boolean

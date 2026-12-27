@@ -1,8 +1,8 @@
-# Cotizaciones: registrar cotización (DTC-1 · CU-14), ítems (DTC-228 · CU-14.1), componentes de conjunto (DTC-230 · CU-14.2), condiciones comerciales (DTC-229 · CU-14.3) y orden de compra (DTC-10 · CU-23)
+# Cotizaciones: consultar cotizaciones (DTC-3 · CU-15), registrar cotización (DTC-1 · CU-14), ítems (DTC-228 · CU-14.1), componentes de conjunto (DTC-230 · CU-14.2), condiciones comerciales (DTC-229 · CU-14.3) y orden de compra (DTC-10 · CU-23)
 
-El Encargado de Cotización (`EC`) arma una cotización a partir de una solicitud: carga los datos generales, la deja en Borrador, la retoma las veces que haga falta y la emite. La fuente de verdad es el contrato vigente (`docs/api-contract/API_CONTRACT_SPRINT_<n>.md` con el `<n>` más alto), en la sección de cotizaciones. Sobre el borrador se cargan los ítems (HU-14.1): cada uno con su pieza, material, procesos, pintura y repuestos, en una carga guiada por pasos; un conjunto o una reparación lleva además sus componentes, en cualquier nivel (HU-14.2). También las condiciones comerciales (HU-14.3): condición de pago, descuento general, descuentos por ítem y seña. El listado y el detalle de solo lectura con "Retomar" (HU-15) son de otra historia.
+El Encargado de Cotización (`EC`) arma una cotización a partir de una solicitud: carga los datos generales, la deja en Borrador, la retoma las veces que haga falta y la emite. La fuente de verdad es el contrato vigente (`docs/api-contract/API_CONTRACT_SPRINT_<n>.md` con el `<n>` más alto), en la sección de cotizaciones. Sobre el borrador se cargan los ítems (HU-14.1): cada uno con su pieza, material, procesos, pintura y repuestos, en una carga guiada por pasos; un conjunto o una reparación lleva además sus componentes, en cualquier nivel (HU-14.2). También las condiciones comerciales (HU-14.3): condición de pago, descuento general, descuentos por ítem y seña. El listado y el detalle de solo lectura con "Retomar" son de HU-15 (ver "Consultar cotizaciones").
 
-Rutas, solo para `EC` (módulo `quoting` de `MODULE_ROLES`). No tienen entrada en el menú: se llega desde el botón "Cotizar" de la solicitud (HU-13) y desde "Retomar" (HU-15). Mientras tanto, por URL.
+Rutas de la carga, solo para `EC` (módulo `quoting` de `MODULE_ROLES`). No tienen entrada en el menú: se llega desde el botón "Cotizar" de la solicitud (HU-13) y desde "Retomar" del detalle (HU-15).
 
 | Ruta | Pantalla |
 | --- | --- |
@@ -12,9 +12,29 @@ Rutas, solo para `EC` (módulo `quoting` de `MODULE_ROLES`). No tienen entrada e
 | `/cotizar/borrador/:id/items/:itemId` | `ItemPage`: "Editar ítem". Si la cotización no es un borrador o el ítem no existe, vuelve al borrador |
 | `/cotizar/borrador/:id/condiciones` | `CommercialConditionsPage`: las condiciones comerciales del borrador. Sin borrador con ítems, vuelve a la cotización |
 
-"Cancelar", "Salir" y "Eliminar borrador" vuelven al detalle de la solicitud, `/solicitudes/:id`, que es de HU-13.
+La flecha "Volver" y "Cancelar" de los datos generales vuelven a la pantalla desde la que se llegó (`BackLink`, `useGoBack`). "Salir" y "Eliminar borrador" vuelven al detalle de la solicitud, `/solicitudes/:id`, que es de HU-13.
 
-La orden de compra (HU-23) es del Encargado de Recepción (`ERP`, módulo `purchaseOrders`): `/cotizaciones/:id/orden-de-compra` → `PurchaseOrderPage`. Se llega desde el detalle de la cotización (HU-15) y vuelve a él, `/cotizaciones/:id`; mientras tanto, por URL.
+La orden de compra (HU-23) es del Encargado de Recepción (`ERP`, módulo `purchaseOrders`): `/cotizaciones/:id/orden-de-compra` → `PurchaseOrderPage`. Se llega con "Registrar orden de compra" del detalle y vuelve al detalle de la cotización, `/cotizaciones/:id` (HU-15).
+
+## Consultar cotizaciones (CU-15)
+
+Para `ERP` y `EC` (módulo `quotations`), con entrada "Cotizaciones" en el menú (grupo Cotizaciones). Solo lectura: el `JT` ve "Acceso denegado".
+
+| Ruta | Pantalla |
+| --- | --- |
+| `/cotizaciones` | `QuotationsPage`: todas las cotizaciones, borradores incluidos, de la solicitud más reciente a la más antigua |
+| `/cotizaciones/:id` | `QuotationDetailPage`: el detalle en solo lectura, también el de un borrador |
+
+| Qué | Cómo | Dónde |
+| --- | --- | --- |
+| Listado | Columnas Número, Cliente (encargado y fábrica), Descripción, Fecha de solicitud, Estado, Responsable y Precio final (en la moneda de la cotización; guion si no tiene ítems: D-120, el prototipo no la muestra), y "Ver". Tocar la fila también abre el detalle. Sin filas: "Todavía no hay cotizaciones." o, con filtros, "No hay cotizaciones para esos filtros." | `pages/QuotationsPage.tsx`, `components/QuotationsTable.tsx` |
+| Filtros | En vivo, con una espera de 300 ms: Cliente, Fábrica, Plano o código, Estado, Responsable, Solicitud desde / hasta, y el buscador por descripción ("Buscar cotizaciones"). "Limpiar filtros" aparece con alguno activo. Con el rango de fechas invertido avisa en el campo "Solicitud hasta" y no vuelve a buscar. Cliente es un buscador de encargados (`GET /managers?includeInactive=true&search=`) siempre habilitado: al elegir uno se completa la fábrica, porque el contrato pide `factoryId` junto con `managerId`; si se cambia la fábrica, se quita el encargado | `components/QuotationFilters.tsx`, `components/ManagerFilter.tsx`, `utils/listFilters.ts` |
+| Opciones | Fábricas (`GET /factories?includeInactive=true`), encargados de todas las fábricas, con su fábrica y buscados por lo escrito (`GET /managers?includeInactive=true&search=…`) y responsables (`GET /quotation-responsibles`) | `api/quotations.api.ts`, `quotations.queries.ts` |
+| Detalle | Los mismos bloques de la carga (ítems con acumulado, datos generales, condiciones comerciales, solicitud con su documentación y resumen), sin acciones de carga (`readOnly` en `DraftItems` y `CommercialConditions`). Un aviso por estado: Borrador (distinto para EC y ERP), Vencido, Adjudicado y Adjudicado parcial | `pages/QuotationDetailPage.tsx`, `components/QuotationNotice.tsx`, `utils/notice.ts` |
+| Retomar | Solo sobre un Borrador y solo para el EC (módulo `quoting`). No hay endpoint: lleva a `/cotizar/borrador/:id` | `QuotationDetailPage.tsx`, `utils/notice.ts` (`canResumeDraft`) |
+| Registrar orden de compra | Solo sobre una Cotizada y solo para el ERP (módulo `purchaseOrders`). Si la oferta ya venció, abre "La cotización está vencida" en el mismo detalle | `QuotationDetailPage.tsx`, `components/ExpiredQuotationModal.tsx` |
+| Orden registrada | La tarjeta "Orden de compra" con sus datos, "Descargar documento" si lo tiene y una fila por OT; el número lleva a la OT solo con acceso a `workOrders`. Cada ítem dice "Adjudicado" o "No adjudicado" | `components/PurchaseOrderCard.tsx`, `components/DraftItems.tsx` |
+| Historial de estados | `history` de la cotización, del cambio más reciente al más antiguo; sin cambios no se muestra la tarjeta | `components/QuotationHistory.tsx` |
 
 ## Datos generales (CU-14, pasos 1 a 7)
 
@@ -51,6 +71,7 @@ La carga sigue el prototipo 3.2: una sola pantalla con la barra de pasos, la tar
 | Componentes | Material, procesos propios (proponen el costo hora del catálogo en la moneda de la cotización), tercerizados, pintura y repuestos, cada uno con su proveedor del tipo que corresponde | `components/ItemMaterialStep.tsx`, `ItemOwnProcessesStep.tsx`, `ItemOutsourcedStep.tsx`, `ItemPaintingStep.tsx`, `ItemSparePartsStep.tsx`, `ItemRows.tsx`, `ItemSupplierField.tsx`, `useItemCatalogs.ts` |
 | Nuevos sin salir | Material, proveedor y tipo de proceso nuevos en una ventana; lo cargado en el ítem se conserva | `QuickSupplierModal.tsx`, `QuickProcessTypeModal.tsx`; el material usa `MaterialFormModal` de `catalogs/materials` |
 | Costos | Lote y por unidad con la fórmula del contrato (D-71) mientras se carga; el que vale es el que devuelve la API | `utils/itemCosts.ts`, `components/ItemCostCard.tsx`, `ItemCostsStep.tsx` |
+| Historial de la pieza | "Consultar historial" (en el paso de la pieza, con plano escrito o pieza sin plano elegida) abre el historial de esa pieza en la fábrica de la solicitud: una tarjeta por pieza (revisión y variante) con sus cotizaciones emitidas, con "Ver" (detalle en solo lectura; el "Volver" de ahí regresa al historial) y "Hoja de ruta" (avisa que se incorpora más adelante). Es una entrada de URL `?historial=<plano>` de `ItemPage`: la carga queda montada y oculta, y "Volver a la carga del ítem" la devuelve como estaba. "Usar como base" es de CU-17 | `components/PartHistory.tsx`, `utils/partHistory.ts`, `ItemPartField.tsx`; el pedido es de `features/parts` |
 | Confirmar | "Confirmar ítem" valida todos los pasos; en el alta pregunta antes si faltan tercerizaciones ("Sí, falta cargar" vuelve a Tercerizados). `POST` o `PATCH` y vuelve al borrador con su aviso | `ItemPage.tsx` |
 | Cancelar | Sin cambios vuelve al borrador; con cambios, "Cancelar el ítem" / "Cancelar la edición" con "Seguir cargando" / "Descartar" | `ItemPage.tsx` |
 | Eliminar | Desde la fila del borrador. La confirmación dice si la pieza se conserva o también se elimina, con `part.otherItemCount` (D-97) | `components/DeleteItemModal.tsx`, `DraftItems.tsx` |
@@ -105,7 +126,7 @@ La pantalla sigue el prototipo V4.0 (`oc`): las tarjetas "Orden de compra" e "Í
 | `e2e/quotations/commercial-conditions/commercial-conditions.e2e.spec.ts` | 24, `@sprint3` | `.claude/plans/HU-14.3/tests-front.md` |
 | `e2e/quotations/items/items.e2e.spec.ts` | 41, `@sprint3` | `.claude/plans/HU-14.1/tests-front.md` |
 | `e2e/quotations/assembly-components/assembly-components.e2e.spec.ts` | 23, `@sprint4` | `.claude/plans/HU-14.2/tests-front.md` |
-| `e2e/quotations/purchase-order/purchase-order.e2e.spec.ts` | 36, `@sprint4` | `.claude/plans/HU-23/tests-front.md` |
+| `e2e/quotations/purchase-order/purchase-order.e2e.spec.ts` | 47, `@sprint4` | `.claude/plans/HU-23/tests-front.md` |
 
 Cada plan dice qué escenario cubre cada test y cuáles no tienen test (son de la API o de otra historia).
 

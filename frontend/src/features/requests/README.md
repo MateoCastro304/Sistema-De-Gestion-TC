@@ -1,6 +1,6 @@
-# Solicitudes de cotización (DTC-2, CU-13; DTC-252, CU-67)
+# Solicitudes de cotización (DTC-2, CU-13; DTC-252, CU-67; DTC-231, CU-62)
 
-Esta feature tiene el listado de solicitudes, el alta de una solicitud con su documentación (CU-13) y su detalle (CU-67). La fuente de verdad es el contrato vigente: §3.11 (solicitudes y Encargados de Cotización asignables), §3.10 (`GET /managers`) y §3.15 (archivos). Las pantallas y sus textos salen del prototipo.
+Esta feature tiene el listado de solicitudes, el alta de una solicitud con su documentación (CU-13), su detalle (CU-67) y su desestimación (CU-62). La fuente de verdad es el contrato vigente: §3.11 (solicitudes y Encargados de Cotización asignables), §3.10 (`GET /managers`) y §3.15 (archivos). Las pantallas y sus textos salen del prototipo.
 
 | Ruta | Pantalla | Roles |
 | --- | --- | --- |
@@ -19,12 +19,12 @@ Esta feature tiene el listado de solicitudes, el alta de una solicitud con su do
 
 ## Cómo funciona el detalle
 
-`GET /quotation-requests/{id}` (`useQuotationRequest`). Solo consulta.
+`GET /quotation-requests/{id}` (`useQuotationRequest`). La única acción que resuelve esta feature es "Desestimar" (ver abajo).
 
 | Parte | Qué muestra | Dónde |
 | --- | --- | --- |
 | Encabezado | "Fábrica · descripción" (cortada a 60 caracteres), el estado y "COT-n · Pedido x · fecha · asignada a …" | `pages/QuotationRequestDetailPage.tsx`, `utils/requestDetail.ts` |
-| Acciones | Solo en Pendiente y En cotización. Quien cotiza: "Desestimar" (deshabilitado hasta HU-62) y "Cotizar" o "Nueva cotización" (`/cotizar/:id`). Quien registra: "Modificar" deshabilitado con la etiqueta "A futuro" (CU-68 no tiene endpoint) | `components/RequestActions.tsx` |
+| Acciones | Solo en Pendiente y En cotización. Quien cotiza: "Desestimar" (abre la desestimación) y "Cotizar" o "Nueva cotización" (`/cotizar/:id`). Quien registra: "Modificar" deshabilitado con la etiqueta "A futuro" (CU-68 no tiene endpoint) | `components/RequestActions.tsx` |
 | Aviso | Desestimada (fecha, hora, quién y motivo), Concretada, u ofertas vencidas hace N días (solo quien cotiza) | `components/RequestNotice.tsx` |
 | Datos | Número, estado, fecha, N.º de pedido ("Sin número"), asignado y descripción | `components/RequestData.tsx` |
 | Cliente | Encargado, contacto, fábrica y código, rubro, CUIT y condición de pago. "Ver encargado" solo con permiso `customers` (ERP) | `components/RequestCustomer.tsx` |
@@ -33,6 +33,19 @@ Esta feature tiene el listado de solicitudes, el alta de una solicitud con su do
 | Historial | `history` en el orden de la API. Crear la primera cotización son dos cambios a la misma hora: van en una línea ("COT-120-1 creada · En cotización"). Un cambio del sistema dice "Sistema (control diario)" | `components/RequestHistory.tsx`, `utils/requestDetail.ts` |
 
 Los rótulos de los estados de la cotización están repetidos en `utils/requestDetail.ts`: los de `quotations` no se pueden importar, porque esa feature ya depende de esta.
+
+## Cómo funciona la desestimación
+
+Solo quien cotiza (`quoting`), en una solicitud Pendiente o En cotización. `POST /quotation-requests/{id}/dismissal` (`useDismissQuotationRequest`).
+
+| Qué | Cómo | Dónde |
+| --- | --- | --- |
+| No se puede | Con una cotización adjudicada o Cotizada vigente (vence hoy o después, en Córdoba), "Desestimar" abre "No se puede desestimar" con el motivo, las cotizaciones que lo impiden y "Entendido", sin llamar a la API. Una Cotizada cuyo vencimiento ya pasó no bloquea (D-117) | `components/DismissRequestModal.tsx`, `utils/dismissal.ts` |
+| Confirmación | "Desestimar solicitud": la advertencia de que es definitiva, los borradores que se eliminan ("Se elimina con sus ítems"), las vencidas que se conservan ("Se conserva sin cambios") y el campo "Motivo" (obligatorio, hasta 500 caracteres). "Cancelar" no llama a la API | `components/DismissRequestModal.tsx`, `schemas/dismissal.schema.ts` |
+| Con éxito | El detalle toma la solicitud que devuelve la API y se invalida todo lo de solicitudes. Aviso `info`: "Solicitud COT-n desestimada." y, si había, "Se eliminó el borrador …" (los borradores se toman del detalle al abrir: la API no los devuelve, D-127) | `api/requests.queries.ts`, `utils/dismissal.ts` |
+| Errores | El `409 QUOTATION_REQUEST_NOT_DISMISSABLE` se lee con `validateStatus` (por `blockingQuotations`) y pasa al modal "No se puede desestimar". Un `400` del motivo va al campo. Una falla del servidor avisa "No se pudo desestimar la solicitud. No se guardó ningún cambio: intentá de nuevo." y deja el modal abierto para reintentar | `api/requests.api.ts`, `utils/errorMessages.ts` |
+
+Los textos son los del prototipo (`modalDesestimar`), no el `message` de la API, que es informativo. El formato "jueves 26/11/2026" de "Vigente hasta el …" está repetido en `utils/dismissal.ts` por el mismo motivo que los rótulos de las cotizaciones.
 
 ## Cómo funciona el alta
 
@@ -51,11 +64,12 @@ El `PUT` va a un host externo (el almacenamiento), así que `http` no le agrega 
 
 ## Textos propios
 
-Los que no están en el prototipo ni en el contrato: el rótulo "Quitar <archivo>" del botón para sacar un archivo, los textos vacíos del buscador de encargado cliente, "No se pudo registrar la solicitud." para un error que no es de un campo y el prefijo «archivo»: del aviso de una subida que falla, cuando el mensaje de la API no nombra el archivo.
+Los que no están en el prototipo ni en el contrato: el rótulo "Quitar <archivo>" del botón para sacar un archivo, los textos vacíos del buscador de encargado cliente, "No se pudo registrar la solicitud." para un error que no es de un campo y el prefijo «archivo»: del aviso de una subida que falla, cuando el mensaje de la API no nombra el archivo. De la desestimación: "Desestimando…" en el botón mientras se registra y "No se pudo desestimar la solicitud." si un `409` llega sin mensaje.
 
 ## Fuera de alcance
 
-- Desestimar (HU-62), modificar una solicitud (CU-68) y el detalle de una cotización (HU-15).
+- Modificar una solicitud (CU-68) y el detalle de una cotización (HU-15).
+- En el historial, "Se eliminaron los borradores …" después del motivo de la desestimación: el contrato no guarda qué borradores se eliminaron (D-127).
 - "+ Nuevo cliente" desde el buscador de encargado cliente.
 
 ## Inconsistencias registradas

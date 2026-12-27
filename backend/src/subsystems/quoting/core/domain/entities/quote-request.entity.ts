@@ -1,5 +1,6 @@
 import { AssigneeNotAvailable } from '../errors/assignee-not-available.error';
 import { QuoteRequestClosed } from '../errors/quote-request-closed.error';
+import { QuoteRequestNotDismissable } from '../errors/quote-request-not-dismissable.error';
 import { RequesterInactive } from '../errors/requester-inactive.error';
 import type { QuoteRequestDetails } from '../value-objects/quote-request-details.vo';
 import { StatusChange } from '../value-objects/status-change.vo';
@@ -40,6 +41,15 @@ export type QuoteRequestSnapshot = {
   assigneeId: number;
   createdByUserId: number;
   createdAt: Date;
+};
+
+/** Lo que se pide para desestimar (CU-62). `today` es `YYYY-MM-DD` en la zona del negocio. */
+export type Dismissal = {
+  quotations: { id: number; sequence: number; status: QuotationStatus; expiresAt: string | null }[];
+  today: string;
+  reason: string;
+  at: Date;
+  userId: number;
 };
 
 type QuoteRequestFields = Omit<QuoteRequestSnapshot, 'id' | 'number'> & {
@@ -117,19 +127,54 @@ export class QuoteRequest {
   }
 
   /**
+   * La solicitud terminó sin trabajo (T6 y T7, CU-62). Una cerrada no se desestima, y tampoco una con cotizaciones
+   * adjudicadas o cotizadas vigentes (el día del vencimiento todavía lo están). Los borradores no lo impiden: los
+   * elimina el caso de uso. Devuelve el cambio para el historial.
+   */
+  dismiss(dismissal: Dismissal): StatusChange<QuoteRequestStatus> {
+    if (this.isClosed()) {
+      throw new QuoteRequestClosed('DISMISSAL');
+    }
+
+    const blocking = dismissal.quotations.filter(
+      ({ status, expiresAt }) =>
+        AWARDED_QUOTATION_STATUSES.includes(status) ||
+        (status === 'QUOTED' && (expiresAt === null || expiresAt >= dismissal.today)),
+    );
+    if (blocking.length > 0) {
+      const code = `COT-${this.fields.number}`;
+      throw new QuoteRequestNotDismissable(
+        code,
+        blocking.map(({ id, sequence, status, expiresAt }) => ({
+          id,
+          code: `${code}-${sequence}`,
+          status,
+          expiresAt,
+        })),
+      );
+    }
+
+    const from = this.fields.status;
+    this.fields = { ...this.fields, status: 'DISMISSED' };
+    return StatusChange.byUser<QuoteRequestStatus>(from, 'DISMISSED', dismissal.at, dismissal.userId, dismissal.reason);
+  }
+
+  /**
    * Evalúa su cierre cuando una cotización llega a un estado final (T5, RN45): una solicitud en cotización pasa a
    * concretada si todas sus cotizaciones están en un estado final y al menos una fue adjudicada. Recibe los estados de
-   * todas sus cotizaciones. Devuelve el cambio para el historial, hecho por el sistema en `at`, o `null` si sigue como
-   * estaba: le quedan borradores o cotizadas, vencieron todas sin adjudicarse (el EC decide si cotiza de nuevo o la
-   * desestima), o no está en cotización (una desestimada no se reabre).
+   * todas sus cotizaciones y el instante en que cambió la que lo provoca (`causedAt`). Devuelve el cambio para el
+   * historial, hecho por el sistema un milisegundo después, para que figure a continuación de su causa, o `null` si
+   * sigue como estaba: le quedan borradores o cotizadas, vencieron todas sin adjudicarse (el EC decide si cotiza de
+   * nuevo o la desestima), o no está en cotización (una desestimada no se reabre).
    */
-  evaluateClosure(quotationStatuses: QuotationStatus[], at: Date): StatusChange<QuoteRequestStatus> | null {
+  evaluateClosure(quotationStatuses: QuotationStatus[], causedAt: Date): StatusChange<QuoteRequestStatus> | null {
     const allFinal = quotationStatuses.every((status) => FINAL_QUOTATION_STATUSES.includes(status));
     const anyAwarded = quotationStatuses.some((status) => AWARDED_QUOTATION_STATUSES.includes(status));
     if (this.fields.status !== 'IN_QUOTATION' || !allFinal || !anyAwarded) {
       return null;
     }
     this.fields = { ...this.fields, status: 'CONCLUDED' };
+    const at = new Date(causedAt.getTime() + 1);
     return StatusChange.bySystem<QuoteRequestStatus>('IN_QUOTATION', 'CONCLUDED', at);
   }
 

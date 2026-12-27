@@ -1,8 +1,9 @@
 import { http, HttpResponse } from 'msw'
 import { MODULE_ROLES } from '@/domain/roles'
 import { apiError, validationError, type FieldError } from '@/shared/mocks/errors'
-import { readPathId } from '@/shared/mocks/paging'
+import { paginate, readPageOrError, readPathId } from '@/shared/mocks/paging'
 import { authorize, type Caller } from '@/shared/mocks/session'
+import { comparable, containsText } from '@/shared/mocks/text'
 import { findMaterial } from '@/features/catalogs/materials/api/materials.db'
 import { findProcessTypeRow } from '@/features/catalogs/process-types/api/process-types.db'
 import { findSupplierRow } from '@/features/catalogs/suppliers/api/suppliers.db'
@@ -14,7 +15,9 @@ import {
   toPart,
   type PartRow,
 } from '@/features/parts/api/parts.db'
+import { filesDb } from '@/features/files/api/files.db'
 import { findRequestRow } from '@/features/requests/api/requests.db'
+import { runDailyControl } from '@/features/work-orders/api/work-orders.db'
 import type {
   CommercialConditionsInput,
   Discount,
@@ -25,6 +28,7 @@ import type {
   PurchaseOrderDocumentInput,
   PurchaseOrderUploadTicket,
   QuotationCreate,
+  QuotationStatus,
   QuotationUpdate,
 } from '../types/quotation'
 import {
@@ -36,10 +40,12 @@ import {
   partInUse,
   quotationCode,
   quotationsDb,
+  quotationResponsibles,
   quotedUnitPrice,
   registerPurchaseOrder,
   requestStatus,
   todayInCordoba,
+  toListItem,
   toQuotation,
   type ComponentRow,
   type ItemRow,
@@ -54,8 +60,8 @@ import {
  * la modificación y la baja de ítems (CU-14.1, §3.13), también de conjuntos y
  * reparaciones con sus componentes (CU-14.2). La orden de compra
  * (CU-23, §3.16): pedido de subida del documento, su `PUT` al almacenamiento,
- * la confirmación y el registro, solo para el `ERP`. El listado
- * (`GET /quotations`) y los responsables son de HU-15.
+ * la confirmación y el registro, solo para el `ERP`. La consulta (CU-15,
+ * §3.12): el listado con sus siete filtros y los responsables para el filtro.
  *
  * Lectura: `ERP` o `EC`. Escritura: `EC`, sobre cualquier borrador, sea o no
  * su responsable (D-73).
@@ -73,6 +79,13 @@ const MESSAGES = {
   currencyMissing: 'Elegí la moneda de la cotización',
   currencyInvalid: 'La moneda tiene que ser ARS o USD', // (mock)
   currencyLocked: 'La moneda no se puede modificar',
+  // Consulta (CU-15): el contrato solo define el del rango de fechas; el resto es del mock, con el campo y un mensaje en español.
+  invertedRange: 'El rango de fechas es inválido: la fecha «desde» es posterior a la fecha «hasta».',
+  positiveInteger: 'Debe ser un número entero mayor o igual a 1.', // (mock)
+  managerWithoutFactory: 'Para filtrar por encargado hay que indicar también la fábrica.', // (mock)
+  invalidStatus: 'Debe ser uno de: DRAFT, QUOTED, EXPIRED, AWARDED, PARTIALLY_AWARDED.', // (mock)
+  invalidDate: 'Debe ser una fecha con formato AAAA-MM-DD.', // (mock)
+  tooLong: (max: number) => `No puede superar los ${max} caracteres.`, // (mock)
   exchangeRateMissing: 'Ingresá el valor del dólar',
   exchangeRateInvalid: 'El valor del dólar tiene que ser un número mayor a 0 (hasta dos decimales)',
   validityDaysMissing: 'Ingresá el plazo de validez',
@@ -1159,8 +1172,15 @@ const MAX_DOCUMENT_BYTES = 50 * 1024 * 1024
 const MAX_PURCHASE_ORDER_NUMBER = 60
 const MAX_PURCHASE_ORDER_NOTES = 1000
 
-/** Mensajes del contrato (§3.16). Los marcados "(mock)" no están en el contrato (duda 7 del analista). */
+/**
+ * Mensajes del contrato (§3.16). Los marcados "(backend)" no están en el
+ * contrato: son los del backend (comentario de DTC-10 en Jira). Los "(mock)"
+ * son propios.
+ */
 const PO_MESSAGES = {
+  typeInvalid: 'Elegí si la orden de compra es formal o informal', // (backend)
+  tooLong: (max: number) => `Tiene que tener hasta ${max} caracteres`, // (backend)
+  dateFormat: 'La fecha es inválida: tiene que tener el formato AAAA-MM-DD', // (backend)
   numberMissing: 'Ingresá el número de la orden de compra',
   numberOnInformal: 'Una orden de compra informal no lleva número: se identifica con su referencia interna',
   documentMissing: 'Adjuntá el documento de la orden de compra',
@@ -1242,26 +1262,25 @@ function validateDocumentRequest(body: Partial<PurchaseOrderDocumentInput>): Fie
 function validatePurchaseOrderBody(body: Partial<PurchaseOrderCreate>): FieldError[] {
   const errors: FieldError[] = []
   const formal = body.type === 'FORMAL'
-  if (body.type !== 'FORMAL' && body.type !== 'INFORMAL') errors.push({ field: 'type', message: PO_MESSAGES.generic })
+  if (body.type !== 'FORMAL' && body.type !== 'INFORMAL') errors.push({ field: 'type', message: PO_MESSAGES.typeInvalid })
 
   const number = typeof body.number === 'string' ? body.number.trim() : body.number
   if (formal && !number) errors.push({ field: 'number', message: PO_MESSAGES.numberMissing })
   else if (body.type === 'INFORMAL' && number) errors.push({ field: 'number', message: PO_MESSAGES.numberOnInformal })
   else if (typeof number === 'string' && number.length > MAX_PURCHASE_ORDER_NUMBER) {
-    errors.push({ field: 'number', message: PO_MESSAGES.generic })
+    errors.push({ field: 'number', message: PO_MESSAGES.tooLong(MAX_PURCHASE_ORDER_NUMBER) })
   }
 
   if (isMissing(body.date)) errors.push({ field: 'date', message: PO_MESSAGES.dateMissing })
-  else if (!isIsoDate(body.date)) errors.push({ field: 'date', message: PO_MESSAGES.generic })
+  else if (!isIsoDate(body.date)) errors.push({ field: 'date', message: PO_MESSAGES.dateFormat })
 
   if (formal && isMissing(body.documentId)) errors.push({ field: 'documentId', message: PO_MESSAGES.documentMissing })
 
   if (typeof body.notes === 'string' && body.notes.trim().length > MAX_PURCHASE_ORDER_NOTES) {
-    errors.push({ field: 'notes', message: PO_MESSAGES.generic })
+    errors.push({ field: 'notes', message: PO_MESSAGES.tooLong(MAX_PURCHASE_ORDER_NOTES) })
   }
 
-  if (!Array.isArray(body.items)) errors.push({ field: 'items', message: PO_MESSAGES.generic })
-  else if (body.items.length === 0) errors.push({ field: 'items', message: PO_MESSAGES.itemsMissing })
+  if (!Array.isArray(body.items) || body.items.length === 0) errors.push({ field: 'items', message: PO_MESSAGES.itemsMissing })
   else {
     body.items.forEach((it, index) => {
       // Mayor a 0 y con hasta dos decimales (escenario 11).
@@ -1374,11 +1393,12 @@ const purchaseOrderHandlers = [
     }
     upload.confirmed = true
     if (upload.file.extension === 'xlsx') upload.file.status = 'NO_PREVIEW'
+    filesDb.purchaseOrderDocuments.set(fileId, upload.file)
     return HttpResponse.json(upload.file)
   }),
 
-  // El contrato no fija qué error gana si coinciden varios (duda 10 del
-  // analista): el mock valida el cuerpo, después que la cotización exista, lo
+  // El contrato no fija qué error gana si coinciden varios; el orden es el del
+  // backend (comentario de DTC-10 en Jira): el mock valida el cuerpo, después que la cotización exista, lo
   // que depende de ella (fecha, ítems, documento, observaciones) y al final
   // que admita la orden (`409`).
   http.post('/api/quotations/:quotationId/purchase-order', async ({ request, params }) => {
@@ -1419,6 +1439,93 @@ const purchaseOrderHandlers = [
     return HttpResponse.json(toQuotation(row, seesBreakdown(caller)), { status: 201 })
   }),
 ]
+
+// ── Consulta (CU-15) ───────────────────────────────────────────────────
+
+const STATUSES: QuotationStatus[] = ['DRAFT', 'QUOTED', 'EXPIRED', 'AWARDED', 'PARTIALLY_AWARDED']
+
+/** Número de plano o código interno sin mayúsculas, acentos, espacios ni guiones (escenarios 4 y 5). */
+const planText = (value: string | null) => comparable(value ?? '').replace(/[\s-]/g, '')
+
+/** Entero positivo de la query, o `null` si viene mal. `undefined` si no viene. */
+function readPositiveInt(params: URLSearchParams, name: string): number | null | undefined {
+  const raw = params.get(name)
+  if (raw === null || raw === '') return undefined
+  const value = Number(raw)
+  return Number.isInteger(value) && value >= 1 ? value : null
+}
+
+interface ListFilters {
+  factoryId?: number
+  managerId?: number
+  drawing: string
+  status?: QuotationStatus
+  responsibleId?: number
+  search: string
+  requestDateFrom?: string
+  requestDateTo?: string
+}
+
+/** Los filtros de `GET /quotations`, o los errores de los parámetros que no son válidos (400). */
+function readListFilters(params: URLSearchParams): ListFilters | FieldError[] {
+  const errors: FieldError[] = []
+  const integer = (name: string) => {
+    const value = readPositiveInt(params, name)
+    if (value === null) errors.push({ field: name, message: MESSAGES.positiveInteger })
+    return value ?? undefined
+  }
+  const factoryId = integer('factoryId')
+  const managerId = integer('managerId')
+  const responsibleId = integer('responsibleId')
+  if (managerId !== undefined && factoryId === undefined) {
+    errors.push({ field: 'managerId', message: MESSAGES.managerWithoutFactory })
+  }
+
+  const drawing = params.get('drawing')?.trim() ?? ''
+  if (drawing.length > 60) errors.push({ field: 'drawing', message: MESSAGES.tooLong(60) })
+  const search = params.get('search')?.trim() ?? ''
+  if (search.length > 120) errors.push({ field: 'search', message: MESSAGES.tooLong(120) })
+
+  const rawStatus = params.get('status')
+  const status = rawStatus ? (rawStatus as QuotationStatus) : undefined
+  if (rawStatus && !STATUSES.includes(status!)) errors.push({ field: 'status', message: MESSAGES.invalidStatus })
+
+  const date = (name: string) => {
+    const value = params.get(name)
+    if (!value) return undefined
+    if (!isIsoDate(value)) errors.push({ field: name, message: MESSAGES.invalidDate })
+    return value
+  }
+  const requestDateFrom = date('requestDateFrom')
+  const requestDateTo = date('requestDateTo')
+  if (requestDateFrom && requestDateTo && isIsoDate(requestDateFrom) && isIsoDate(requestDateTo) && requestDateFrom > requestDateTo) {
+    errors.push({ field: 'requestDateTo', message: MESSAGES.invertedRange })
+  }
+
+  if (errors.length > 0) return errors
+  return { factoryId, managerId, drawing, status, responsibleId, search, requestDateFrom, requestDateTo }
+}
+
+/** Si la cotización cumple todos los filtros que vinieron (se combinan, escenario 11). */
+function matchesFilters(row: QuotationRow, f: ListFilters): boolean {
+  const request = findRequestRow(row.requestId)
+  if (!request) return false
+  if (f.factoryId !== undefined && request.factory.id !== String(f.factoryId)) return false
+  if (f.managerId !== undefined && request.manager.id !== String(f.managerId)) return false
+  if (f.status && row.status !== f.status) return false
+  if (f.responsibleId !== undefined && row.responsibleUserId !== f.responsibleId) return false
+  if (f.search && !containsText(request.description, f.search)) return false
+  if (f.requestDateFrom && request.requestDate < f.requestDateFrom) return false
+  if (f.requestDateTo && request.requestDate > f.requestDateTo) return false
+  if (f.drawing) {
+    const wanted = planText(f.drawing)
+    const found = row.items.some(
+      (item) => planText(item.part.drawingNumber).includes(wanted) || planText(item.part.internalCode).includes(wanted),
+    )
+    if (!found) return false
+  }
+  return true
+}
 
 export const quotationHandlers = [
   ...itemHandlers,
@@ -1463,6 +1570,36 @@ export const quotationHandlers = [
     return HttpResponse.json(toQuotation(row, true), { status: 201 })
   }),
 
+  // Consulta (CU-15): incluye los borradores, de la solicitud más reciente a la más vieja.
+  http.get('/api/quotations', ({ request }) => {
+    const caller = authorize(request, READ_ROLES)
+    if (caller instanceof Response) return caller
+    const pageParams = readPageOrError(request)
+    if (pageParams instanceof Response) return pageParams
+    const filters = readListFilters(new URL(request.url).searchParams)
+    if (Array.isArray(filters)) {
+      return validationError(request, filters, 'Los parámetros de consulta no son válidos.')
+    }
+
+    const matching = quotationsDb.quotations
+      .filter((row) => matchesFilters(row, filters))
+      .map(toListItem)
+      .sort(
+        (a, b) =>
+          b.request.requestDate.localeCompare(a.request.requestDate) ||
+          b.request.id - a.request.id ||
+          b.id - a.id,
+      )
+    return HttpResponse.json(paginate(matching, pageParams))
+  }),
+
+  // El filtro "Responsable": nombres de quienes crearon alguna cotización (D-66).
+  http.get('/api/quotation-responsibles', ({ request }) => {
+    const caller = authorize(request, READ_ROLES)
+    if (caller instanceof Response) return caller
+    return HttpResponse.json({ items: quotationResponsibles() })
+  }),
+
   http.get('/api/quotations/:quotationId', ({ request, params }) => {
     const caller = authorize(request, READ_ROLES)
     if (caller instanceof Response) return caller
@@ -1470,6 +1607,8 @@ export const quotationHandlers = [
     if (id instanceof Response) return id
     const row = findQuotationRow(id)
     if (!row) return notFound(request)
+    // Las OT vencidas se marcan demoradas antes de responder, como en el listado de OT.
+    runDailyControl()
     return HttpResponse.json(toQuotation(row, seesBreakdown(caller)))
   }),
 

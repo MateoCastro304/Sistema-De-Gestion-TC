@@ -1,6 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 
-import { ExpireOverdueQuotations } from '../../../src/subsystems/quoting/core/application/use-cases/expire-overdue-quotations.use-case';
+import { ExpireOverdueQuotations } from '../../../src/subsystems/quoting/core/application/use-cases/quote/expire-overdue-quotations.use-case';
 import { QuotationStatusName, QuoteRequestStatusName } from '../../shared/factories/quotation.factory';
 import { createQuote, createQuoteRequest } from '../../shared/factories/quote-request.factory';
 import { clearQuotingTables } from '../../shared/factories/quoting-db';
@@ -259,7 +259,7 @@ describe('ExpireOverdueQuotations', () => {
           to: 'CONCLUDED',
           changedByUserId: null,
           reason: null,
-          changedAt: new Date('2026-12-02T03:05:00.000Z'),
+          changedAt: new Date('2026-12-02T03:05:00.001Z'),
         },
       ]);
     });

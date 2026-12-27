@@ -181,6 +181,18 @@ class EnvironmentVariables {
   @IsString()
   @IsNotEmpty()
   S3_BACKEND_SECRET_KEY?: string;
+
+  // Dirección interna del conversor de vistas previas (ADR-017). Sin ella los archivos esperan en PROCESSING.
+  @IsOptional()
+  @IsUrl({ require_tld: false, require_protocol: true, protocols: ['http', 'https'] })
+  FILE_CONVERTER_URL?: string;
+
+  // Cuánto espera el backend la respuesta del conversor, en milisegundos.
+  @IsOptional()
+  @IsInt()
+  @Min(1000)
+  @Max(600000)
+  FILE_CONVERTER_TIMEOUT_MS?: number;
 }
 
 export function validate(config: Record<string, unknown>) {

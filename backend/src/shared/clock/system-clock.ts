@@ -4,6 +4,14 @@ import { ClockPort } from './clock.port';
 export const DEFAULT_TIME_ZONE = 'America/Argentina/Cordoba';
 
 /**
+ * La zona del negocio para lo que se evalúa al cargar una clase, antes de que exista `ConfigService`, como el
+ * decorador de una tarea programada (ADR-025, punto 5): se lee de `process.env`, que en cada entorno carga el
+ * `env_file` de Docker Compose al arrancar el proceso, con el mismo valor por defecto que `SystemClock`. Una zona
+ * inválida igual frena el arranque: `SystemClock` la valida al construirse.
+ */
+export const BUSINESS_TIME_ZONE = process.env.APP_TIMEZONE || DEFAULT_TIME_ZONE;
+
+/**
  * Reloj real. Resuelve el día calendario en la zona del negocio con `Intl`,
  * sin depender de que la zona tenga o no horario de verano. Una zona inválida
  * hace fallar la construcción, o sea el arranque de la aplicación.
@@ -31,7 +39,11 @@ export class SystemClock extends ClockPort {
   }
 
   today(): string {
-    const { year, month, day } = this.localParts(this.now());
+    return this.dateOf(this.now());
+  }
+
+  dateOf(instant: Date): string {
+    const { year, month, day } = this.localParts(instant);
     return `${year}-${month}-${day}`;
   }
 

@@ -11,6 +11,7 @@ The project uses Docker Compose to orchestrate multiple services:
 - **frontend**: Development-only Vite dev server for the React application. In production there is no `frontend` service: the `web` image builds the application and serves it
 - **migrate**: One-shot container that applies the Prisma migrations and the minimal seed (and, in development, regenerates the Prisma client)
 - **web**: Nginx, the single entry point. In development it proxies `/` to the Vite dev server and `/api/` to the backend; in production it serves the built frontend and proxies `/api/` to the backend
+- **file-converter**: Python service that generates thumbnails and web previews of uploaded files ([README](../../services/file-converter/README.md))
 - **seaweed**, **storage-init**, **backup**: Development-only local S3 (SeaweedFS), its bucket setup and the daily DB backup (profile `storage`)
 - **adminer**, **openapi-build**, **openapi-docs**: Development-only tools: DB web UI, and the OpenAPI bundler and Swagger UI (profile `tools`)
 
@@ -51,14 +52,28 @@ The NestJS backend application built from `backend/Dockerfile`.
 **Configuration:**
 
 - Container name: `torneria-backend` (production: `torneria-backend-prod`)
-- Network: `torneria-network`
+- Networks: `torneria-network` and `converter-network`
 - Restart policy: `unless-stopped`
-- Depends on: PostgreSQL (waits for its health check) and `migrate` (waits for it to finish successfully)
+- Depends on: PostgreSQL (waits for its health check) and `migrate` (waits for it to finish successfully). In production, also on `file-converter` being healthy
 
 **Build targets:**
 
 - `development`: Used in development environment with source code mounted as volume and `npm run start:dev` command
 - `production`: Optimized production build with smaller image size
+
+### File Converter Service
+
+Built from `services/file-converter/Dockerfile` (target `production` in every environment). Only the backend calls it. What it converts, its API and its limits are in its [README](../../services/file-converter/README.md).
+
+**Configuration:**
+
+- Container name: `torneria-file-converter` (`-dev`, `-prod` or `-test` in each environment)
+- Network: `converter-network` only, shared with the backend (and SeaweedFS in development). The database is not in it. It is a plain bridge network: outbound traffic is not filtered
+- No published ports, no `env_file` (it receives no secrets)
+- Hardening: non-root user, read-only filesystem with a `tmpfs` on `/tmp`, all capabilities dropped, `no-new-privileges`, `init: true`
+- Health check: `GET /health` on port 8090
+- Code is not mounted: after changing it, rebuild with `make dev-build`
+- Test environment: behind the `previews` profile, so it is not built or started unless asked for
 
 ### Postgres Service
 
@@ -159,6 +174,10 @@ The backend validates its variables on startup (`backend/src/config/env.validati
 | `S3_BACKUP_ACCESS_KEY`, `S3_BACKUP_SECRET_KEY` | Dev | Compose (SeaweedFS) | **In `.env.storage.dev`**, not `.env.dev`: the backend loads `.env.dev` whole. Backup service credential, limited to the backups bucket. Same format |
 | `S3_ADMIN_ACCESS_KEY`, `S3_ADMIN_SECRET_KEY` | Dev | Compose (SeaweedFS) | **In `.env.storage.dev`**. Admin credential, used only by `storage-init` to configure the buckets. Same format |
 | `S3_CORS_ORIGINS` | Dev | Compose (SeaweedFS) | Comma-separated origins allowed to call the storage directly (presigned URLs). Separate from `ALLOWED_ORIGINS` |
+| `FILE_CONVERTER_URL` | No | Backend | Where the converter is. Dev and prod compose set `http://file-converter:8090`. Unset: confirmed files wait in `PROCESSING` |
+| `FILE_CONVERTER_TIMEOUT_MS` | No | Backend | How long the backend waits for one conversion. Compose sets `120000` |
+| `CONVERTER_ALLOWED_HOSTS` | No | Converter | Storage `host[:port]`, the only place it reads and writes. Default in dev: `seaweed:8333`; in prod: `<S3_BUCKET>.s3.<S3_REGION>.amazonaws.com` |
+| `CONVERTER_JOB_TIMEOUT_SECONDS`, `CONVERTER_JOB_MEMORY_MB` | No | Converter | Limits per file. Empty: 90 s and 650 MB |
 
 To generate a secret:
 
@@ -244,6 +263,7 @@ Not every developer needs every container. A frontend developer working with moc
 | Services | Profile | Started by |
 | --- | --- | --- |
 | `postgres`, `migrate`, `backend`, `frontend`, `web` | none (core) | `make dev-up`, or by name from the role commands |
+| `file-converter` | none | `make dev-up`, `make storage-up` |
 | `seaweed`, `storage-init`, `backup` | `storage` | `make storage-up`, `make backup-up`, `make dev-up` |
 | `adminer`, `openapi-build`, `openapi-docs` | `tools` | `make tools-up` |
 
@@ -252,7 +272,7 @@ Not every developer needs every container. A frontend developer working with moc
 | Working on the frontend with mocks | `make frontend-up` | Only `frontend`, with `VITE_USE_MOCKS=true`. No backend, no DB |
 | Working on the frontend against the real API, or on everything | `make dev-up` | Core + `storage`, with `VITE_USE_MOCKS=false`. Not Adminer or Swagger |
 | Working on the backend | `make backend-up` | `postgres` + `migrate` + `backend`; waits until the backend is healthy |
-| Working on the backend and uploading files | `make backend-up` then `make storage-up` | Adds SeaweedFS and the bucket setup |
+| Working on the backend and uploading files | `make backend-up` then `make storage-up` | Adds SeaweedFS, the bucket setup and the file converter |
 | Needing the DB UI or the API docs | `make tools-up` | Adminer (`:8080`) and Swagger UI (`:8081`) |
 | Testing the DB backup | `make backup-up` | The daily backup cron (it is **not** part of `storage-up`) |
 
@@ -386,6 +406,7 @@ make dev-env
   - Backend — CPU: limited to 1 core / Memory: limited to 512MB with 256MB reservation
   - PostgreSQL — CPU: limited to 1 core / Memory: limited to 512MB with 256MB reservation
   - Web — CPU: limited to 1 core with 0.5 reservation / Memory: limited to 256MB with 128MB reservation (Nginx serving static files is lightweight compared to the backend)
+  - File converter — CPU: limited to 1 core / Memory: limited to 768MB with 256MB reservation
 - **Single Entry Point**: only `web` publishes a port; the other services communicate internally through the network
 - **Persistent Database**: Data persists in `postgres_prod_data` volume
 - **Plain HTTP for now**: `web` listens on port 80 only. TLS is not configured yet (see [Pending](#pending--next-steps))
@@ -447,11 +468,12 @@ echo "Custom PostgreSQL setup"
 
 ## Networking
 
-All services communicate through the `torneria-network` bridge network:
+Services communicate through the `torneria-network` bridge network. The file converter is apart, on `converter-network`, which the backend (and SeaweedFS in development) also join:
 
 - **Backend**: Connects to PostgreSQL at hostname `postgres:5432`
 - **Frontend** (development only): Reachable internally at hostname `frontend:5173`, where `web` proxies `/`
 - **Web**: Proxies `/api/` to `backend:3000`; publishes port 80 to the host in development and production
+- **File converter**: reached by the backend at `file-converter:8090`
 - **Database URL** (for backend):
   ```
   postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
@@ -510,11 +532,12 @@ docker compose -f infrastructure/docker/docker-compose.yaml -f infrastructure/do
 - **Backend**: Context is `../../backend/` (the backend directory)
 - **Postgres**: Context is `./postgres/` (the postgres subdirectory)
 - **Frontend** (the `frontend` service in development, `web` in production): Context is `../../frontend/` (the frontend directory). The Nginx config is not part of the image, so nothing outside `frontend/` is needed.
+- **File converter**: Context is `../../services/file-converter/`. The first build compiles LibreDWG and takes several minutes; the image is about 2 GB
 - **OpenAPI tooling**: Context is `../../tooling/openapi/`. Used by `openapi-build`; `openapi-docs` uses the stock `swaggerapi/swagger-ui` image with no build step of its own.
 
 ## Health Checks
 
-PostgreSQL, the backend and SeaweedFS implement health checks. PostgreSQL (simplified; the file also sets `start_period: 30s` and `start_interval: 1s`):
+PostgreSQL, the backend, the file converter and SeaweedFS implement health checks. PostgreSQL (simplified; the file also sets `start_period: 30s` and `start_interval: 1s`):
 
 ```yaml
 healthcheck:

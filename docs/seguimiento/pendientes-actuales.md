@@ -11,10 +11,11 @@ Relevamiento del 15 de octubre de 2026 sobre `develop`. Reemplaza en la práctic
 | A-03 | Borrar ramas remotas ya mergeadas u obsoletas | P2 | Pendiente |
 | A-04 | Baja con `DELETE` en fábricas y encargados | P2 | Pendiente |
 | A-05 | Mover `supplier` a `technical-catalog` | P2 | Cancelado |
-| A-06 | Unificar los tests de proveedores y quitar el nivel de API | P2 | Pendiente |
+| A-06 | Unificar los tests de proveedores y quitar el nivel de API | P2 | Resuelto |
 | A-07 | CI de `develop` en rojo: formato del backend | P1 | Pendiente |
 | A-08 | Los respaldos de la base no se restauran completos | P1 | Pendiente de análisis |
 | A-09 | Tareas antes del merge de HU-13 | P1 | Pendiente |
+| A-10 | Dependencia entre HU-14.2 y HU-23 | P1 | Resuelto en la rama de integración; falta el merge a `develop` |
 | H-01 | Contrato y documentación desactualizados | P1 | Pendiente |
 | H-02 | Backend: detalles menores | P2 | Pendiente |
 | H-03 | Frontend: deuda técnica | P2 | Pendiente |
@@ -135,22 +136,7 @@ No se renombran los archivos existentes ([convención de nombres](../arquitectur
 
 ## A-06 · P2 · Unificar los tests de proveedores y quitar el nivel de API
 
-Las [pruebas del backend](../testing/pruebas-backend.md) tienen solo dos niveles: unitario e integración. El contrato HTTP se verifica dentro del test de integración, junto con la base.
-
-Proveedores es la excepción. Sus pruebas están repartidas en dos carpetas:
-
-- `backend/test/modules/supplier/int/`: `cu33-register-supplier.int.spec.ts` y `cu35-list-suppliers.int.spec.ts`.
-- `backend/test/modules/supplier/api/`: cuatro archivos `*.api.spec.ts`, que corren con otra configuración (`test/jest-api.config.ts`, script `test:api`) y que la CI no ejecuta.
-
-Varios escenarios están duplicados entre las dos carpetas. Por ejemplo, `cu35-list-suppliers` y `get-suppliers` prueban casi lo mismo.
-
-**Qué hay que hacer:**
-
-1. Unir los escenarios en `backend/test/modules/supplier/suppliers.int.spec.ts`, sin repetir ninguno y respetando el 70/30 por caso de uso.
-2. Borrar `backend/test/modules/supplier/api/`, `backend/test/jest-api.config.ts` y el script `test:api` de `backend/package.json`.
-3. Quitar la fila de `test:api` de `backend/README.md` y la excepción de `backend/test/README.md`.
-
-Mientras tanto, ningún módulo nuevo crea carpetas `api/` ni `int/`.
+**Resuelto.** Las pruebas de proveedores están en `backend/test/modules/supplier/suppliers.int.spec.ts`; se borraron las carpetas `int/` y `api/` y `test/jest-api.config.ts`.
 
 ## A-07 · P1 · CI de `develop` en rojo: formato del backend
 
@@ -180,6 +166,22 @@ Registrado el 10 de diciembre de 2026. HU-13 (registrar solicitud de cotización
 - **Preparar AWS:** dos contenedores (subidas y definitivo), CORS, expiración en el de subidas y permisos de lectura, escritura, borrado y listado en los dos.
 - **Verificar `STORAGE_DRIVER=s3` en producción:** sin él la aplicación arranca con una advertencia y las subidas responden `500`.
 - **Probar contra S3:** subida, confirmación, reemplazo del PDF y limpieza. Las pruebas automáticas usan un reemplazo del almacenamiento.
+
+## A-10 · P1 · Dependencia entre HU-14.2 y HU-23
+
+**Resuelto el 26/12/2026** en la rama `integration/DTC-7-DTC-10-DTC-230-backend`, que une HU-14.2 (DTC-230), HU-16, HU-23 (DTC-10) y HU-19 (DTC-7). Falta mergearla a `develop`.
+
+Las dos HU se desarrollaron en paralelo y se necesitaban entre sí: HU-23 adjudica ítems que pueden ser conjuntos o reparaciones, que llegan con HU-14.2, y la cotización de HU-14.2 informa datos que nacen con la orden de compra de HU-23.
+
+| Qué faltaba | Cómo quedó |
+|---|---|
+| Campos de la adjudicación en los ítems (`awarded`, `agreedUnitPrice`, `agreedTotalPrice`, `workOrder`), y `purchaseOrder` e `history` en la cotización | Los ítems de primer nivel los llevan y los componentes no. Las pruebas los exigen, así que venció la excepción de HU-14.2 |
+| HU-23, escenarios 3 y 4: estado inicial de la OT | `QuoteItem.hasMaterial()` mira el material del ítem y de sus componentes, en todos los niveles |
+| HU-23, escenario 6a: un conjunto genera una sola OT | Probado en `purchase-order-assemblies.int.spec.ts` |
+| HU-23, escenario 6b: el `itemId` de un componente se rechaza con `400` | Probado en el mismo archivo |
+| La consulta de la cotización daba por hecho que todo ítem es una pieza individual | Responde el árbol de componentes, con o sin material |
+
+**Queda abierto, para el Product Owner:** el escenario 3 de HU-23 pide que la OT de un ítem sin material nazca en Pendiente de Construcción. El sistema lo hace, pero con las reglas de carga de HU-14.2 no se puede registrar por la API un ítem sin material en ningún nivel. La prueba lo cubre con datos cargados directo en la base. Hay que confirmar si ese caso existe.
 
 ---
 

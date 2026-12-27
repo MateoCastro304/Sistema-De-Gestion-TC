@@ -5,7 +5,7 @@ import { FileNotFound } from '../../domain/errors/file-not-found.error';
 import { ConfirmFileUpload } from './confirm-file-upload.use-case';
 import { PurgeUnconfirmedFiles } from './purge-unconfirmed-files.use-case';
 import { RegisterFileUpload, RegisterFileUploadInput } from './register-file-upload.use-case';
-import { AdjustableClock } from './test-support/files-fakes';
+import { AdjustableClock, noPreviews } from './test-support/files-fakes';
 
 const OWNER = { entityType: 'QUOTE_REQUEST' as const, entityId: 1 };
 const HOUR = 3600;
@@ -45,7 +45,7 @@ describe('PurgeUnconfirmedFiles', () => {
     storage = new InMemoryFileStorage();
     clock = new AdjustableClock();
     register = new RegisterFileUpload(files, storage, clock);
-    confirm = new ConfirmFileUpload(files, storage, clock);
+    confirm = new ConfirmFileUpload(files, storage, clock, noPreviews());
     purge = new PurgeUnconfirmedFiles(files, storage, clock);
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
   });

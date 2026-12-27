@@ -1,5 +1,4 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 
 import { expectError } from '../../shared/contract/envelopes';
 import { createEmployee, deleteTestEmployees } from '../../shared/factories/employee.factory';
@@ -11,12 +10,10 @@ import { getPrisma, startTestApp, stopTestApp } from '../../shared/harness/test-
 describe('GET /users/:userId', () => {
   let app: INestApplication;
   let as: Api;
-  let jt: Api;
 
   beforeAll(async () => {
     app = await startTestApp();
     as = await signInAs(app, 'AS');
-    jt = await signInAs(app, 'JT');
   });
 
   afterAll(async () => {
@@ -75,13 +72,5 @@ describe('GET /users/:userId', () => {
     expectError(res, 400, 'Bad Request', ['userId']);
     expect(res.body.code).toBe('INVALID_PATH_PARAMETER');
     expect(res.body.details).toEqual([{ field: 'userId', message: 'Debe ser un número entero válido.' }]);
-  });
-
-  it('401 without a session', async () => {
-    expectError(await request(app.getHttpServer()).get('/users/1'), 401, 'Unauthorized');
-  });
-
-  it('403 for a role without user:manage', async () => {
-    expectError(await jt.get('/users/1'), 403, 'Forbidden');
   });
 });

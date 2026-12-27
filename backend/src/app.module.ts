@@ -9,6 +9,7 @@ import { TechnicalCatalogModule } from './subsystems/technical-catalog/infrastru
 import { QuotingModule } from './subsystems/quoting/infrastructure/quoting.module';
 import { SuppliersModule } from './subsystems/supplier/infrastructure/suppliers.module';
 import { FilesModule } from './subsystems/files/infrastructure/files.module';
+import { WorkOrdersModule } from './subsystems/work-orders/infrastructure/work-orders.module';
 
 import { validate } from './config/env.validation';
 
@@ -28,6 +29,7 @@ import { validate } from './config/env.validation';
     TechnicalCatalogModule,
     FilesModule,
     QuotingModule,
+    WorkOrdersModule,
   ],
   controllers: [],
   providers: [],

@@ -1,7 +1,15 @@
 import { FileStoragePort, KeptObject, UploadTicket } from '../../../core/domain/ports/file-storage.port';
 
 type StorageOperation =
-  'createUploadUrl' | 'statObject' | 'keepObject' | 'deleteUpload' | 'deleteKept' | 'signedReadUrl';
+  | 'createUploadUrl'
+  | 'statObject'
+  | 'keepObject'
+  | 'deleteUpload'
+  | 'deleteKept'
+  | 'signedReadUrl'
+  | 'signedDownloadUrl'
+  | 'signedInternalReadUrl'
+  | 'signedInternalWriteUrl';
 
 /** Fake del almacenamiento para los tests unitarios. */
 export class InMemoryFileStorage extends FileStoragePort {
@@ -70,6 +78,22 @@ export class InMemoryFileStorage extends FileStoragePort {
     return this.run('signedReadUrl', () =>
       this.readsUnavailable ? null : `https://files.test/${key}?ttl=${ttlSeconds}`,
     );
+  }
+
+  /** Firma falsa: `https://files.test/<key>?ttl=<segundos>&download=<nombre>`. */
+  signedDownloadUrl(key: string, ttlSeconds: number, fileName: string): Promise<string> {
+    return this.run(
+      'signedDownloadUrl',
+      () => `https://files.test/${key}?ttl=${ttlSeconds}&download=${encodeURIComponent(fileName)}`,
+    );
+  }
+
+  signedInternalReadUrl(key: string, ttlSeconds: number): Promise<string> {
+    return this.run('signedInternalReadUrl', () => `http://storage.internal/${key}?ttl=${ttlSeconds}&op=read`);
+  }
+
+  signedInternalWriteUrl(key: string, ttlSeconds: number): Promise<string> {
+    return this.run('signedInternalWriteUrl', () => `http://storage.internal/${key}?ttl=${ttlSeconds}&op=write`);
   }
 
   private run<T>(operation: StorageOperation, action: () => T): Promise<T> {

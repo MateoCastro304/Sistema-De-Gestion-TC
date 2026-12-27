@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
 import { ModifyQuoteItemRequestDto } from '../dto/modify-quote-item.request.dto';
 import { RegisterQuoteItemRequestDto } from '../dto/register-quote-item.request.dto';
 import { QuoteItemRequestMapper } from './quote-item-request.mapper';
@@ -47,5 +48,44 @@ describe('QuoteItemRequestMapper', () => {
       drawingNumber: 'P-450',
       name: 'Brida',
     });
+  });
+});
+
+describe('QuoteItemRequestMapper con un conjunto', () => {
+  const component = {
+    type: 'SINGLE_PART',
+    part: { mode: 'NEW', name: 'Eje' },
+    description: 'Eje',
+    quantityPerAssembly: 2,
+    material: { materialId: 2 },
+  };
+
+  it('arma los componentes nuevos de todos los niveles, cada uno con su pieza', () => {
+    const dto = plainToInstance(RegisterQuoteItemRequestDto, {
+      type: 'ASSEMBLY',
+      part: { mode: 'EXISTING', partId: 4 },
+      material: null,
+      components: [{ ...component, type: 'ASSEMBLY', components: [component] }],
+    });
+
+    const input = QuoteItemRequestMapper.toRegisterInput(dto, 1, 7);
+
+    expect(input).toMatchObject({ type: 'ASSEMBLY', material: null });
+    expect(input.components?.[0].components?.[0]).toMatchObject({
+      part: { mode: 'NEW', name: 'Eje' },
+      quantityPerAssembly: 2,
+    });
+  });
+
+  it('en el PATCH distingue el componente que se modifica del que se agrega', () => {
+    const dto = plainToInstance(ModifyQuoteItemRequestDto, {
+      components: [{ id: 62, quantityPerAssembly: 3 }, component],
+    });
+
+    const [changed, added] = QuoteItemRequestMapper.toModifyInput(dto, 1, 2).changes.components ?? [];
+
+    expect(JSON.parse(JSON.stringify(changed))).toEqual({ id: 62, quantityPerAssembly: 3 });
+    expect(added).not.toHaveProperty('id');
+    expect(added).toMatchObject({ part: { mode: 'NEW', name: 'Eje' }, quantityPerAssembly: 2 });
   });
 });

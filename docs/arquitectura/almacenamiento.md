@@ -28,7 +28,7 @@ configuración ([§5](#5-configuración)).
 | Bucket (nombre en dev) | Qué guarda | Quién escribe | Cuánto dura |
 | --- | --- | --- | --- |
 | `S3_BUCKET_UPLOADS` (`torneria-subidas`) | Lo que sube el navegador, antes de confirmarse | El navegador, con una URL firmada | **Se borra solo al día** (regla de expiración del bucket) |
-| `S3_BUCKET` (`torneria-archivos`) | Las copias definitivas de los archivos confirmados | Solo el backend, al confirmar | Permanente |
+| `S3_BUCKET` (`torneria-archivos`) | Las copias definitivas de los archivos confirmados | Solo el backend, al confirmar | Permanente, salvo un [documento que nadie usa](#documentos-confirmados-que-nadie-usa) |
 | `S3_BUCKET_BACKUPS` (`torneria-backups`) | Los dumps diarios de la base | Solo el servicio `backup` | Permanente |
 
 La regla de expiración la carga `storage-init` al arrancar
@@ -91,6 +91,22 @@ Por qué se copia en lugar de usar lo subido: la URL de subida puede seguir vige
 `PUT` posterior no cambia el archivo confirmado. Un archivo confirmado **no se modifica**: si cambia, se sube uno
 nuevo.
 
+### Documentos confirmados que nadie usa
+
+El documento de una orden de compra se sube **antes** de registrarla (§3.16 del contrato vigente), así que puede
+quedar confirmado sin que ninguna orden lo use. Una tarea de `quoting` (`PurgeUnusedPurchaseOrderDocuments`, cada
+hora) lo elimina entre las 24 y las 25 horas de confirmado.
+
+- **Quién hace qué.** `quoting` sabe qué documentos usa una orden; `files` busca los candidatos y los borra
+  (`PurgeUnusedFiles`).
+- **Qué se borra.** La copia de `archivos`, los derivados, lo que haya quedado en `subidas` y el registro.
+- **Qué se conserva.** El que usa una orden y el que alguien descargó: la auditoría de descargas no se puede borrar
+  (D-89).
+- **Si a la vez se registra la orden.** El registro bloquea el documento con `HoldFile` dentro de su transacción. La
+  limpieza primero lo reserva (`is_active = false`), vuelve a preguntar si se usa y recién entonces borra. Si la
+  reserva llegó antes, el registro rechaza el `documentId`.
+- **Si falla un borrado.** Ese documento queda reservado, los demás se borran igual y la corrida siguiente lo termina.
+
 ### Claves y vencimientos
 
 | Qué | Valor | Dónde se define |
@@ -99,7 +115,11 @@ nuevo.
 | Clave en `archivos` | `files/<id>/<intento>/original`: cada intento de confirmación copia a una clave propia y el registro guarda la del que gana | `StoredFile.keptKeyFor` (mismo archivo) |
 | Vigencia de la URL de subida | 30 minutos | `StoredFile.UPLOAD_URL_SECONDS` |
 | Plazo para confirmar | 24 horas | `StoredFile.UNCONFIRMED_RETENTION_HOURS` |
+| Plazo para usar el documento de una orden de compra | 24 horas desde la confirmación | `PurchaseOrderDocumentPolicy.UNUSED_RETENTION_HOURS` ([purchase-order-document-policy.ts](../../backend/src/subsystems/quoting/core/domain/purchase-order-document-policy.ts)) |
 | Vigencia de la URL de la miniatura | 1 hora | `THUMBNAIL_TTL_SECONDS` ([file-view.ts](../../backend/src/subsystems/files/core/application/use-cases/file-view.ts)) |
+| Clave de los derivados | `derivatives/<id>/thumbnail.png`, `derivatives/<id>/preview.<pdf\|glb\|ext>` y `derivatives/<id>/printable.pdf`; los escribe el conversor | `StoredFile.previewTargets` (mismo archivo) |
+| Vigencia de la URL de la vista web y del PDF imprimible | 1 hora | `PREVIEW_URL_TTL_SECONDS` (`file-view.ts`) |
+| Vigencia de la URL de descarga del original | 5 minutos | `DOWNLOAD_URL_TTL_SECONDS` (`file-view.ts`) |
 | Expiración del bucket de subidas | 1 día | [`lifecycle-subidas.json`](../../infrastructure/docker/seaweed/lifecycle-subidas.json) |
 
 `<id>` es el UUID del registro (`file.id`). Los valores salen del código: si cambian, manda el archivo citado.
@@ -120,6 +140,8 @@ nuevo.
   firma incluye el host ([§5](#5-configuración)).
 - Las llamadas al almacenamiento van **fuera de una transacción**, como toda llamada a un servicio externo
   ([backend.md](backend.md#archivos)).
+- El [conversor de vistas previas](../../services/file-converter/README.md) es el otro proceso que lee y escribe:
+  no tiene credenciales ni conoce los buckets, solo usa las URL firmadas que le pasa `files`.
 
 ### Si tu historia tiene archivos
 
@@ -128,6 +150,8 @@ nuevo.
 1. Valida su entidad: que exista, que admita archivos y el permiso.
 2. Llama a los casos de uso que exporta `files` (`RegisterFileUpload`, `ConfirmFileUpload`, `ListConfirmedFiles`,
    `GetFileViews`, `LinkFilesToPart`) desde un adaptador de su `infrastructure/acl/`, detrás de un puerto propio.
+3. Si el archivo puede quedar confirmado sin que nada lo use, programa su limpieza con `PurgeUnusedFiles` y, al
+   empezar a usarlo, lo bloquea con `HoldFile` ([cómo funciona](#documentos-confirmados-que-nadie-usa)).
 
 El ejemplo a seguir es `FilesRequestDocumentsAdapter`
 ([files-request-documents.adapter.ts](../../backend/src/subsystems/quoting/infrastructure/acl/files-request-documents.adapter.ts)):
@@ -169,9 +193,10 @@ ejemplo, en `infrastructure/docker/.env.example` y `.env.storage.example`. Las q
 | Variable | Para qué | En dev |
 | --- | --- | --- |
 | `S3_ENDPOINT` | Dónde se conecta el **backend** | `http://seaweed:8333` (el nombre del servicio en la red de Docker) |
-| `S3_PUBLIC_ENDPOINT` | El host que va dentro de las URL firmadas, las que abre el **navegador**. Sin definir, vale lo mismo que `S3_ENDPOINT` | `http://localhost:8333` (el navegador no resuelve `seaweed`) |
+| `S3_PUBLIC_ENDPOINT` | El host que va dentro de las URL firmadas, las que abre el **navegador** (miniatura, vista, imprimible y descarga). Las URL que firma el backend para el **conversor** (leer el original, escribir los derivados) usan `S3_ENDPOINT`, porque el conversor está en la red interna. Sin definir, vale lo mismo que `S3_ENDPOINT` | `http://localhost:8333` (el navegador no resuelve `seaweed`) |
 | `S3_FORCE_PATH_STYLE` | El bucket va en la ruta (`localhost:8333/bucket/clave`) y no en el subdominio | `true` (SeaweedFS lo necesita; en AWS va sin definir) |
 | `S3_REGION` | La pide el SDK | `us-east-1` (SeaweedFS la ignora) |
+| `CONVERTER_ALLOWED_HOSTS` | El único `host[:puerto]` al que el **conversor** lee y escribe. Tiene que ser el que llevan las URL que se firman con `S3_ENDPOINT`; si no coincide, responde `400` y el archivo queda sin vista previa | `seaweed:8333` |
 
 Si corrés el backend **fuera de Docker**, `S3_ENDPOINT` es `http://localhost:8333` (ver `backend/.env.example`).
 
@@ -186,7 +211,8 @@ Ninguna prueba usa S3 ni la red:
   junto a los demás fakes de `files`.
 - **Integración:** `FakeFileStorage` reemplaza el puerto con `startTestApp([FILE_STORAGE_OVERRIDE])`. Su método
   `upload(key, sizeBytes)` hace de `PUT` del navegador, y firma las lecturas como `https://files.test/<key>`.
-  `ageFile` (`test/shared/factories/file.factory.ts`) lleva un registro al pasado para probar los vencimientos.
+  Para probar los vencimientos, `ageFile` lleva al pasado la creación de un registro y `ageUploadConfirmation`, su
+  confirmación (`test/shared/factories/file.factory.ts`).
   Detalle en [pruebas-backend.md](../testing/pruebas-backend.md) y [backend/test/README.md](../../backend/test/README.md).
 
 ---
@@ -235,10 +261,9 @@ responde `AccessDenied`.
 
 - **S3 en producción.** SeaweedFS y los backups existen solo en desarrollo; el despliegue en AWS depende de
   [ADR-009](../decisiones/009-deploy-infrastructure.md).
-- **Vistas previas, impresión y descarga.** El contrato describe un proceso aparte que genera las miniaturas y las
-  vistas web; la cola y los conversores necesitan su propio ADR (P-09). Hoy los archivos se confirman en
-  `PROCESSING`.
-- **Otros dueños de archivos.** Hoy solo `quoting` registra archivos, para la documentación de las solicitudes. El
-  documento de la orden de compra (§3.16 del contrato vigente) todavía no está en el backend.
+- **El PDF imprimible.** El backend lo sabe servir, pero el conversor no lo genera (fase 4 de
+  [ADR-017](../decisiones/017-cola-y-conversor-de-vistas-previas.md)).
+- **Otros dueños de archivos.** Hoy solo `quoting` registra archivos: la documentación de las solicitudes y el
+  documento de la orden de compra. `work-orders` todavía no.
 - **La aprobación de las decisiones del almacenamiento.** El emulador local, los buckets, las credenciales y los
   vencimientos están en [ADR-024](../decisiones/024-almacenamiento-de-objetos.md), todavía en estado Propuesta.

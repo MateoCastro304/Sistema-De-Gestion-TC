@@ -1,22 +1,23 @@
 # ADR-025 — Procesos automáticos del backend y zona horaria del negocio
 
 **Fecha:** 2026-12  
-**Estado:** Propuesta  
+**Estado:** Aceptada (26/12/2026)  
 **Responsables de la decisión:** Equipo técnico
 
 ---
 
 ## Contexto y problema
 
-Un **proceso automático** es trabajo del backend que corre solo, sin un usuario ni un pedido HTTP que lo dispare. Hoy hay uno, y el Sprint 4 suma dos:
+Un **proceso automático** es trabajo del backend que corre solo, sin un usuario ni un pedido HTTP que lo dispare. Hoy hay uno, y el Sprint 4 suma tres:
 
 | Proceso | Subsistema | Frecuencia | Estado |
 | --- | --- | --- | --- |
 | Limpieza de subidas sin confirmar | `files` | Cada hora | Implementado (`PurgeUnconfirmedFilesScheduler`), sin ADR (AUD-38) |
 | Vencimiento de ofertas (CU-22, [HU-22](../dominio/historias-de-usuario/sprint4/hu-22-verificar-validez-de-oferta-de-cotizacion.md), DTC-20) | `quoting` | Diaria, 00:05 de Córdoba | Sprint 4 |
 | Trabajos demorados (CU-29, [HU-29](../dominio/historias-de-usuario/sprint4/hu-29-validar-plazo-de-entrega-de-trabajo.md), DTC-15) | Órdenes de trabajo | Diaria, 00:05 de Córdoba | Sprint 4 |
+| Limpieza de documentos de orden de compra sin usar (D-109, DTC-292) | `quoting` | Cada hora | Implementado (`PurgeUnusedPurchaseOrderDocumentsScheduler`) |
 
-El [contrato del Sprint 4](../api-contract/API_CONTRACT_SPRINT_4.md#procesos-programados) pide que los controles diarios sean idempotentes, que recuperen los días omitidos y que procesen cada registro por separado. Deja para un ADR **cómo se programa la ejecución** (P-12). Como van a aparecer más procesos de este tipo, este ADR fija la pauta para todos y no solo para estos dos.
+El [contrato del Sprint 4](../api-contract/API_CONTRACT_SPRINT_4.md#procesos-programados) pide que los controles diarios sean idempotentes, que recuperen los días omitidos y que procesen cada registro por separado. Deja para un ADR **cómo se programa la ejecución** (P-12). Como van a aparecer más procesos de este tipo, este ADR fija la pauta para todos y no solo para estos.
 
 El problema más delicado es la zona horaria. Los contenedores corren en **UTC**: se midió en el contenedor `backend` de desarrollo (`date` y `Intl.DateTimeFormat().resolvedOptions().timeZone` dan `UTC`), y ningún compose ni Dockerfile define otra zona. La instancia EC2 también usa UTC por defecto, sin importar la región. El negocio está en Córdoba (UTC−3). El desfase afecta a **dos cosas distintas**:
 
@@ -104,4 +105,3 @@ Para (b) ya hay una regla: el dominio no llama a `new Date()` y pide la hora a `
 - Auditoría DevOps: AUD-38 (decisiones implementadas sin ADR) y AUD-14 (actualización de dependencias). Este ADR usa el número 025 porque la auditoría reservó del 017 al 024.
 - **Resuelto en la HU-22:** el decorador `@Cron` se evalúa al cargar la clase y no recibe `ConfigService`, así que lee `process.env.APP_TIMEZONE`, con `DEFAULT_TIME_ZONE` (el mismo valor por defecto que `SystemClock`) si no está definida. Funciona porque el `env_file` de Docker Compose carga las variables antes de que arranque el proceso.
 - **Pendiente:** una regla de lint que impida `new Date()` en `core/` (fuera de `SystemClock`), para no depender solo de la revisión.
-- **Pendiente:** al aceptar este ADR, sumar la pauta (puntos 3 a 12) a la arquitectura del backend.

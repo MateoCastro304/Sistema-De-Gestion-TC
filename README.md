@@ -6,6 +6,8 @@ empezá por la [visión general](docs/vision-general.md).
 
 - **Backend:** NestJS + TypeScript, Prisma y PostgreSQL ([`backend/`](backend/README.md)).
 - **Frontend:** SPA React + TypeScript con Vite ([`frontend/`](frontend/README.md)).
+- **Conversor de vistas previas:** servicio Python que genera las miniaturas y las vistas web de los archivos
+  ([`services/file-converter/`](services/file-converter/README.md)).
 - **Infraestructura:** Docker Compose, con Nginx como punto de entrada ([`infrastructure/docker/`](infrastructure/docker/README.md)).
 
 ## Inicio rápido

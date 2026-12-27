@@ -1080,6 +1080,22 @@ table { border-collapse: collapse; width: 100%; }
 .form-notice p { margin: 0; }
 .form-notice svg { width: 20px; height: 20px; flex-shrink: 0; margin-top: 1px; color: var(--rp-acento); }
 
+/* Filtros de un listado (cotizaciones): una tarjeta con su título, el enlace
+   "Limpiar filtros" y una grilla de campos que se acomoda al ancho. */
+.filters { gap: 14px; padding: 18px 22px; }
+.filters__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.filters__title {
+  margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--rp-acento);
+}
+.filters__grid {
+  display: grid; align-items: start; gap: 14px 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+}
+/* La lista de encargados flota sobre los filtros de abajo, no los empuja. */
+.manager-filter { position: relative; }
+.manager-filter .inline-list { position: absolute; top: 100%; left: 0; z-index: 20; min-width: 100%; width: max-content; max-width: min(380px, 90vw); }
+
 /* Botones al pie de un formulario. */
 .form-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
 /* Al pie de la tarjeta del alta van separados por una línea (prototipo). */
@@ -2554,6 +2570,13 @@ button.item-types__type { font-family: inherit; cursor: pointer; }
 .status-badge--neutral { color: #555b66; background: #eceef2; }
 .status-badge--peligro { color: var(--rp-peligro); background: var(--rp-peligro-fondo); }
 .table__td .status-badge + .status-badge, .table__td .badge + .badge { margin-left: 6px; }
+/* Las etiquetas de una celda angosta: bajan de renglón, y también un rótulo largo. */
+.cell-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.cell-badges .status-badge { white-space: normal; }
+.table__td .cell-badges .status-badge + .status-badge { margin-left: 0; }
+/* El número de OT que lleva a su detalle (orden de compra de la cotización). */
+.work-order-link { font-weight: 800; color: #0f3483; text-decoration: none; }
+.work-order-link:hover { text-decoration: underline; }
 /* Historial en la columna del costado: una sola columna. */
 .detail-aside .history-list__item { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .detail-aside .history-list__note { grid-column: 1; }
@@ -2607,3 +2630,29 @@ button.item-types__type { font-family: inherit; cursor: pointer; }
 .main.main--lista .status-badge { font-size: 11.5px; padding: 5px 10px; border-radius: 4px; letter-spacing: .06em; }
 .main.main--lista .table__ver { border: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border-radius: 6px; background: #eef1f7; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; color: #0f3483; transition: background .2s ease, color .2s ease; }
 .main.main--lista .table__ver:hover { background: #0f3483; color: #fff; }
+
+/* ============================================================
+   HISTORIAL DE COTIZACIONES DE UNA PIEZA (CU-16, features/quotations)
+   El botón "Consultar historial" del paso "Pieza" y las tarjetas del
+   historial, como en el prototipo V4.0.
+   ============================================================ */
+/* La carga del ítem queda montada y oculta mientras se ve el historial: no ocupa lugar ni cambia el diseño. */
+.keep-mounted { display: contents; }
+.keep-mounted[hidden] { display: none; }
+
+.item-history-row { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.item-history-btn { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; min-height: 48px; flex-shrink: 0; }
+.item-history-hint { display: block; font-size: 14px; font-weight: 600; color: var(--rp-azul); }
+
+.history-group { display: flex; flex-direction: column; gap: 14px; }
+.history-group__head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.history-group__title { margin: 0; font-size: 19px; font-weight: 800; color: var(--rp-navy); }
+.history-group__name { font-size: 14px; color: var(--rp-texto); }
+.history-group .quotation-item { min-width: 190px; }
+.history-group .quotation-item__detail { white-space: nowrap; }
+.quotation-item .badge, .quotation-item .status-badge { align-self: flex-start; }
+.history-actions { display: flex; flex-wrap: nowrap; gap: 8px; justify-content: flex-end; align-items: center; }
+.history-ver, .history-futuro { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 6px; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; text-decoration: none; }
+.history-ver { border: none; background: #eef1f7; color: #0f3483; cursor: pointer; transition: background .2s ease, color .2s ease; }
+.history-ver:hover { background: #0f3483; color: #fff; }
+.history-futuro { border: 1.5px dashed #c3c9d6; background: transparent; color: #8a909c; cursor: not-allowed; }

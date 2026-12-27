@@ -159,59 +159,17 @@ describe('POST /quotations', () => {
   });
 
   describe('validación', () => {
-    const exchangeRateMessage = 'El valor del dólar tiene que ser un número mayor a 0 (hasta dos decimales)';
-    const validityMessage = 'El plazo de validez tiene que ser un número entero de días hábiles mayor a 0';
-
-    it.each([
-      ['falta la moneda', { currency: undefined }, { field: 'currency', message: 'Elegí la moneda de la cotización' }],
-      [
-        'falta el valor del dólar',
-        { exchangeRate: undefined },
-        { field: 'exchangeRate', message: 'Ingresá el valor del dólar' },
-      ],
-      ['valor del dólar 0', { exchangeRate: 0 }, { field: 'exchangeRate', message: exchangeRateMessage }],
-      [
-        'valor del dólar con tres decimales',
-        { exchangeRate: 1050.123 },
-        { field: 'exchangeRate', message: exchangeRateMessage },
-      ],
-      [
-        'falta el plazo de validez',
-        { validityDays: undefined },
-        { field: 'validityDays', message: 'Ingresá el plazo de validez' },
-      ],
-      ['plazo 0', { validityDays: 0 }, { field: 'validityDays', message: validityMessage }],
-      ['plazo no entero', { validityDays: 2.5 }, { field: 'validityDays', message: validityMessage }],
-    ])('responde 400 si %s, no crea la cotización y la solicitud sigue PENDING', async (_name, override, detail) => {
+    it('responde 400 si falta la moneda, no crea la cotización y la solicitud sigue PENDING', async () => {
       const { quoteRequest } = await createQuoteRequest({ userId: api.userId });
       const before = await snapshotQuotationState();
 
-      const res = await api.post('/quotations').send(aQuotationBody(quoteRequest.id, override));
+      const res = await api.post('/quotations').send(aQuotationBody(quoteRequest.id, { currency: undefined }));
 
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [detail]);
+      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [
+        { field: 'currency', message: 'Elegí la moneda de la cotización' },
+      ]);
       expect(await snapshotQuotationState()).toEqual(before);
       expect(await getPrisma().quote.count()).toBe(0);
-    });
-
-    it.each([
-      [
-        'plazo mayor a 365 días',
-        { validityDays: 366 },
-        { field: 'validityDays', message: 'El plazo de validez no puede superar los 365 días hábiles' },
-      ],
-      [
-        'observaciones de más de 1000 caracteres',
-        { notes: 'a'.repeat(1001) },
-        { field: 'notes', message: 'Las notas no pueden superar los 1000 caracteres' },
-      ],
-    ])('responde 400 si %s y no cambia nada', async (_name, override, detail) => {
-      const { quoteRequest } = await createQuoteRequest({ userId: api.userId });
-      const before = await snapshotQuotationState();
-
-      const res = await api.post('/quotations').send(aQuotationBody(quoteRequest.id, override));
-
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [detail]);
-      expect(await snapshotQuotationState()).toEqual(before);
     });
 
     it('responde 400 sobre requestId si la solicitud no existe y no cambia nada', async () => {

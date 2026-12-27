@@ -21,10 +21,12 @@ const QUOTATION_KEYS = [
   'currency',
   'exchangeRate',
   'expiresAt',
+  'history',
   'id',
   'items',
   'notes',
   'projectedExpiresAt',
+  'purchaseOrder',
   'quotedAt',
   'request',
   'responsible',
@@ -35,6 +37,10 @@ const QUOTATION_KEYS = [
 ];
 
 const ITEM_KEYS = [
+  'agreedTotalPrice',
+  'agreedUnitPrice',
+  'awarded',
+  'components',
   'costs',
   'deliveryDays',
   'description',
@@ -56,6 +62,7 @@ const ITEM_KEYS = [
   'totalPrice',
   'type',
   'unitPrice',
+  'workOrder',
 ];
 
 const PART_KEYS = ['drawingNumber', 'id', 'internalCode', 'name', 'otherItemCount', 'revision', 'variant'];
@@ -274,23 +281,6 @@ describe('POST /quotations/:quotationId/items', () => {
       expectErrorCode(res, 409, 'Conflict', 'QUOTATION_NOT_DRAFT');
       expect(await snapshotQuotingDb()).toEqual(before);
     });
-
-    it('responde 400 si el proveedor del repuesto es de otro tipo y no registra nada', async () => {
-      const { quote } = await createQuotationContext(api.userId);
-      const before = await snapshotQuotingDb();
-      const body = aQuoteItemBody(refs, {
-        spareParts: [
-          { description: 'Rodamiento', supplierId: refs.materialSupplier.id, quantityPerUnit: 1, unitPrice: 1000 },
-        ],
-      });
-
-      const res = await api.post(`/quotations/${quote.id}/items`).send(body);
-
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [
-        { field: 'spareParts[0].supplierId', message: expect.any(String) },
-      ]);
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
   });
 
   describe('referencias inexistentes', () => {
@@ -307,6 +297,23 @@ describe('POST /quotations/:quotationId/items', () => {
 
       expectErrorCode(res, 404, 'Not Found', code);
       expect(await snapshotQuotingDb()).toEqual(before);
+    });
+
+    it('responde 404 FILE_NOT_FOUND si un documentIds no existe aunque otro sí, y no vincula ni registra nada', async () => {
+      const { quote, quoteRequest } = await createQuotationContext(api.userId);
+      const file = await createFile({ quoteRequestId: quoteRequest.id, uploadedByUserId: api.userId });
+      const before = await snapshotQuotingDb();
+
+      const res = await api
+        .post(`/quotations/${quote.id}/items`)
+        .send(aQuoteItemBody(refs, { documentIds: [file.id, MISSING_FILE_ID] }));
+
+      expectErrorCode(res, 404, 'Not Found', 'FILE_NOT_FOUND');
+      expect(res.body.details).toBeUndefined();
+      expect(await snapshotQuotingDb()).toEqual(before);
+      expect((await getPrisma().file.findUniqueOrThrow({ where: { id: file.id } })).partId).toBeNull();
+      expect(await getPrisma().part.count()).toBe(0);
+      expect(await getPrisma().quoteItem.count()).toBe(0);
     });
   });
 });

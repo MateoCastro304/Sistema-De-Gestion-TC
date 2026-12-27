@@ -17,38 +17,33 @@ Cada prueba de integración:
 ```
 backend/test/
 ├── jest-integration.config.ts       ← `test:int`: un archivo por suite
-├── jest-integration-all.config.ts   ← `test:int:all`: copia de la anterior, con `int-all.entry.spec.ts` como único testMatch
-├── int-all.entry.spec.ts            ← carga todas las suites en un solo registro de módulos
+├── jest-integration-all.config.ts   ← `test:int:all`: copia de la anterior, con varios workers y las entradas de `int-all/`
+├── int-all/                         ← load-shard.ts reparte las suites; shard-<n>.entry.spec.ts carga una parte
 ├── tsconfig.json
 ├── modules/<subsistema>/<recurso>.int.spec.ts       ← las pruebas, un archivo por recurso…
 ├── modules/<subsistema>/<caso-de-uso>.int.spec.ts   ← …o por caso de uso específico
 │   (technical-catalog/process-type/ usa <verbo>-<recurso>: post-process-type, get-process-type, get-exchange-rate)
 └── shared/
-    ├── harness/    global-setup, global-teardown, container-registry, test-app
-    ├── contract/   envelopes.ts → expectData / expectError / expectNoContent · errors.ts → expectErrorCode (status, `error`, `code` y `details` exactos) · <recurso>.ts → la forma exacta de un recurso (por ejemplo `quotation.ts`)
-    ├── factories/  <entidad>.factory.ts → a<Entidad>Body() y create<Entidad>()
-    └── fakes/      file-storage.fake.ts → FakeFileStorage, en lugar del almacenamiento de archivos · mutable-clock.fake.ts → MutableClock, un reloj al que se le cambia el día · failing-quoting-repositories.fake.ts → repositorios de `quoting` que fallan para los ids elegidos
+    ├── harness/    global-setup, global-teardown, worker-database, container-registry, test-app
+    ├── contract/   envelopes.ts → expectData / expectError / expectNoContent · errors.ts → expectErrorCode (status, `error`, `code` y `details` exactos) · <recurso>.ts → la forma exacta de un recurso (por ejemplo `quotation.ts` y `work-order.ts`)
+    ├── factories/  <entidad>.factory.ts → a<Entidad>Body() y create<Entidad>() · <subsistema>-db.ts → limpieza y estado previo compuesto de un subsistema (por ejemplo `work-order-db.ts`)
+    │               purchase-order.factory.ts → cotizaciones cotizadas con ítems de precio fijo (createQuotationToAward: el precio sale de los componentes, no de las columnas de precio), documentos de orden de compra y su limpieza (createPurchaseOrderDocument, aPurchaseOrderBody, agreedLines, snapshotPurchaseOrderState, clearPurchaseOrderTables)
+    │               quotation-history.factory.ts → filas de historial de estados y cotizaciones con fechas propias (createRequestStatusChange, createQuoteStatusChange, createDatedQuote, setQuoteRequestStatus, clearStatusChanges), para probar la consulta de solicitudes
+    │               assembly.factory.ts → anAssemblyBody() y aComponentBody() (cuerpo de un conjunto y de un componente), createAssembly() y createSubassembly() (un conjunto guardado, de uno o dos niveles) y findStoredItems(), que lee los ítems de todos los niveles con sus costos
+    │               material.factory.ts · supplier-factory.ts → además, deactivateMaterial(id) y deactivateSupplier(id), que dan de baja un registro existente (`isActive` en falso) para probar el rechazo y el aviso de bajas en un ítem
+    │               work-order.factory.ts · quote-component.factory.ts → siembran con Prisma una orden de trabajo en cualquier estado y su historial (createWorkOrder, createWorkOrderStatusChange; clearWorkOrders va antes de borrar las cotizaciones) y un componente de un conjunto o una reparación, de primer o segundo nivel (createQuoteComponent)
+    └── fakes/      file-storage.fake.ts → FakeFileStorage, en lugar del almacenamiento de archivos · mutable-clock.fake.ts → MutableClock, un reloj al que se le cambia el día · failing-quoting-repositories.fake.ts → repositorios de `quoting` que fallan para los ids elegidos · failing-work-order-repository.fake.ts → el repositorio de `work-orders`, que falla al guardar la marca de demora de los ids elegidos
 ```
 
-- **Base de datos:** `global-setup` levanta un PostgreSQL efímero con Testcontainers, aplica las migraciones y corre el seed mínimo (`prisma db seed`: los estados de la tabla `status`, sin datos de demostración). Hay **un contenedor por corrida**.
+- **Base de datos:** `global-setup` levanta un PostgreSQL efímero con Testcontainers, aplica las migraciones y corre el seed mínimo (`prisma db seed`: los estados de la tabla `status`, sin datos de demostración). Hay **un contenedor por corrida** y, adentro, **una base por worker**: `global-setup` clona la base ya preparada (`<base>_w<n>`) y `worker-database.ts` apunta cada worker a la suya.
 - **Aplicación:** `startTestApp()`, `stopTestApp()` y `getPrisma()` están en `shared/harness/test-app.ts`. `startTestApp([overrides])` reemplaza el proveedor de un puerto que sale del proceso: por ejemplo, `FILE_STORAGE_OVERRIDE` (`factories/file.factory.ts`) cambia el almacenamiento S3 por un `FakeFileStorage`, que firma las lecturas como `https://files.test/<key>`, y `CLOCK_OVERRIDE` (`factories/clock.factory.ts`) fija `ClockPort.today()` en `2026-11-20` para lo que depende de la fecha.
 - **Datos:**
   - `a<Entidad>Body()` arma el **cuerpo de la petición** con los nombres del contrato y no toca la base.
   - `create<Entidad>()` **guarda** con Prisma el estado previo que necesita la prueba.
 
-> **Excepción heredada.** `modules/supplier/` tiene sus pruebas repartidas en `int/` y `api/`, con una configuración aparte (`jest-api.config.ts`, script `test:api`) y escenarios duplicados. No es el modelo a seguir: está pendiente unificarlas en `modules/supplier/*.int.spec.ts` ([A-06](../../docs/seguimiento/pendientes-actuales.md#a-06--p2--unificar-los-tests-de-proveedores-y-quitar-el-nivel-de-api)).
-
 ## Fakes
 
-`shared/fakes/` guarda lo que reemplaza a un puerto en las pruebas de integración:
-
-| Archivo | Qué reemplaza | Para qué |
-| --- | --- | --- |
-| `file-storage.fake.ts` (`FakeFileStorage`) | `FileStoragePort` (`files`) | Que las pruebas no usen S3 ni la red |
-| `mutable-clock.fake.ts` (`MutableClock`) | `ClockPort` | Cambiar el día entre corridas con `setToday('YYYY-MM-DD')`; `now()` son las 00:05 de Córdoba de ese día. Se pasa con `clockOverride(clock)` |
-| `failing-quoting-repositories.fake.ts` | `QuotationRepository` y `QuoteRequestRepository` (`quoting`) | Probar que una falla revierte la transacción: son los repositorios reales de Prisma, pero `saveStatusChange` lanza para los ids de `failingIds`. Después de `startTestApp` hay que llamar a `bindFailingRepositories(app)` |
-
-### `FakeFileStorage`
+`shared/fakes/` guarda implementaciones en memoria que reemplazan en las pruebas a un puerto hacia un servicio externo. Hoy hay dos: `file-storage.fake.ts`, con la clase `FakeFileStorage`, que implementa `FileStoragePort` (subsistema `files`), y `preview-generator.fake.ts`, con `FakePreviewGenerator` (ver más abajo). Así las pruebas no usan S3 ni la red.
 
 Cada suite crea su instancia y la pasa al arrancar la aplicación:
 
@@ -70,6 +65,20 @@ La usan las suites de `modules/quoting/` y `modules/files/`. Si la prueba depend
 
 El archivo exporta además los nombres de los dos contenedores, `UPLOADS_BUCKET` (subidas) y `KEPT_BUCKET` (copias definitivas), que también usa `factories/file.factory.ts`. Esa factoría arma dos clases de archivo: `createFile()`, uno confirmado y con la vista previa lista, como el que usa un ítem, y `createRequestFile()`, el de una solicitud recién subido, con la vista previa en `PROCESSING`.
 
+### Conversor de vistas previas y reloj
+
+`FakePreviewGenerator` (`shared/fakes/preview-generator.fake.ts`) reemplaza a `PreviewGeneratorPort`: ninguna prueba llama al servicio de conversión. Sin programar nada, convierte con éxito y devuelve las claves que se le pidieron. Se pasa al arrancar la app: `{ provide: PreviewGeneratorPort, useValue: generator }`. Sin ese override, la app usa el adaptador sin configurar: el procesamiento de la cola no toma archivos ni escribe la base.
+
+| Para | Se usa |
+| --- | --- |
+| Programar la respuesta de un archivo (resultado o error), una por llamada | `program(fileId, ...outcomes)` |
+| Ver las llamadas hechas, o las de un archivo | `calls`, `callsOf(fileId)` |
+| Ver cuántas conversiones corrieron a la vez | `peakInFlight` |
+| Detener las conversiones hasta soltarlas | `hold()`, que devuelve la función que las suelta |
+| Volver al estado inicial | `reset()` |
+
+Los reintentos y los bloqueos de la cola dependen de la hora, así que `MutableClock` (`shared/fakes/mutable-clock.ts`) es un reloj que la prueba mueve con `advance(ms)` o `set(fecha)`; se pasa como `{ provide: ClockPort, useValue: clock }`. Las filas de la cola se arman con `createFile()`, que acepta además `processingLockedAt`, `nextAttemptAt` y `processingAttempts` (`createRequestFile()` no).
+
 El fake guarda claves y tamaños, no contenido: no comprueba las URL firmadas ni su vencimiento, ni reproduce fallas de S3. El adaptador real tiene sus pruebas unitarias en `src/subsystems/files/infrastructure/external/`.
 
 ## Convenciones
@@ -77,17 +86,18 @@ El fake guarda claves y tamaños, no contenido: no comprueba las URL firmadas ni
 - **Organización:**
   - Un archivo por recurso (`categories.int.spec.ts`) o por caso de uso específico (`register-supplier.int.spec.ts`). Las dos formas son válidas y conviven (por ejemplo, `quoting/` tiene un archivo por caso de uso).
   - **Como mucho 5 `describe` por archivo, cada uno con hasta 5 `it`.** Si no alcanza, el archivo se divide por caso de uso. Las variantes del mismo caso van con `it.each`.
+  - **Cada archivo tiene un cupo de pruebas ejecutadas** (cada fila de `it.each` cuenta), el que aprobó su plan de tests, en `scripts/presupuesto-integracion.json`. La verificación completa falla si un archivo lo supera o no lo tiene.
   - Un `describe` por recurso y uno anidado por endpoint, por ejemplo `describe('POST /categories')`.
   - El `it` describe el comportamiento esperado, sin etiquetas de caso de uso.
 - **Cuatro pasos en cada prueba:** Preparar → Ejecutar → Contrato → Base.
   - Un `2xx` no alcanza: hay que confirmar que se guardó.
-  - Un `4xx` tampoco: hay que confirmar que **no** se guardó nada.
+  - Un `4xx` tampoco: en el rechazo representativo de cada escritura hay que confirmar que **no** se guardó nada.
 - **Qué se prueba:** solo lo que necesita HTTP y una base real. Las reglas del dominio ya están probadas en las unitarias, así que acá alcanza con un caso representativo por regla, sin recorrer todas las combinaciones de validación.
-- **Limpieza:** en `beforeEach`, `deleteMany()` de las tablas del spec (en cotizaciones, `clearQuotingTables()` borra `quote`, `file` y `part` enteras), empezando por las hijas (`customer` → `factory` → `category`; en fábricas y encargados, `clearCustomersTables()` suma antes las cotizaciones y solicitudes). Se borran datos, no el contenedor. La suite corre en serie (`maxWorkers: 1`).
+- **Limpieza:** en `beforeEach`, `deleteMany()` de las tablas del spec (en cotizaciones, `clearQuotingTables()` borra `quote`, `file` y `part` enteras), empezando por las hijas (`customer` → `factory` → `category`; en fábricas y encargados, `clearCustomersTables()` suma antes las cotizaciones y solicitudes). Se borran datos, no el contenedor. Las suites que comparten base corren en serie.
 - **Rutas sin prefijo:** nginx quita `/api` antes de llegar al backend.
 - **Errores:** se distinguen por `statusCode`, `error` y `details`, nunca por el texto de `message`. La forma esperada es `{ statusCode, error, message, path, timestamp, details? }`.
 - **La base es real:** no se mockean repositorios ni `PrismaService`.
-- **Autenticación:** las pruebas inician sesión con `signInAs` (`shared/harness/auth.ts`). Cada endpoint suma un 401 y, si exige un permiso, un 403 representativos.
+- **Autenticación:** las pruebas inician sesión con `signInAs` (`shared/harness/auth.ts`). El 401 y el 403 por rol los cubre `modules/identity/authorization.int.spec.ts` para todas las rutas registradas, con una tabla de ruta → roles: las suites no los repiten y una ruta nueva suma su fila ahí. Qué más va a integración: [`rules/backend-tests.md`](../../.claude/rules/backend-tests.md).
 
 ## Las pruebas obedecen al contrato
 
@@ -105,12 +115,22 @@ make dev-up
 make backend-test-int
 ```
 
-`make backend-test-int` corre `npm run test:int:all`: todas las suites en una sola corrida, con el archivo de cada una en el reporte (`[identity/login] › …`). El grafo de `AppModule` se carga una vez en vez de una por suite, y la corrida tarda aproximadamente la mitad. Cada suite sigue levantando y cerrando su propia app. Las suites no deben declarar `beforeAll`/`afterAll` fuera de su `describe`, y las dos configs (`jest-integration*.config.ts`) deben mantenerse iguales salvo por `testMatch`.
+`make backend-test-int` corre `npm run test:int:all`: todas las suites en una sola corrida, con el archivo de cada una en el reporte (`[identity/login] › …`). Las suites se reparten entre los workers y cada uno carga el grafo de `AppModule` una sola vez, no una por suite. Cada suite sigue levantando y cerrando su propia app. Las suites no deben declarar `beforeAll`/`afterAll` fuera de su `describe`, y las dos configs (`jest-integration*.config.ts`) deben mantenerse iguales salvo por `displayName`, `testMatch`, `maxWorkers` y `globals`.
 
-Para un solo archivo (o para filtrar por ruta), `npm run test:int`, desde `make backend-shell`:
+**Workers.** Por defecto, la mitad de los núcleos y como mucho 3. `INT_WORKERS` lo cambia, de 1 a 4; cada worker suma unos 0,4 GB de memoria. Desde `make backend-shell`:
 
 ```bash
-npm run test:int -- --testPathPatterns categories
+INT_WORKERS=1 npm run test:int:all
+```
+
+Para un solo archivo o una carpeta, `SUITE=<patrón de ruta>`, que corre `npm run test:int` (un archivo por suite) solo con los que coinciden:
+
+```bash
+make backend-test-int SUITE=categories
+```
+
+```bash
+make backend-test-int SUITE=modules/quoting
 ```
 
 Hace falta Docker. El script usa `node --experimental-vm-modules` porque el runtime de Prisma carga su compilador WASM con `import()` dinámico dentro de la VM de Jest.

@@ -14,6 +14,7 @@ import { hashArea, hashBackend, escribirMarca, anotarSesion } from '../lib/estad
 import { contratoVigente, rutaHU, numeroHU, prototipoVigente, versionPrototipo, buscarEnPrototipo } from '../../../scripts/lib/fuentes.mjs';
 import { huActivas } from '../lib/comun.mjs';
 import { casosAcceso } from './acceso.casos.mjs';
+import { contarPorSuite, cuposQueSuben, masLentas, revisarCupos } from '../../../scripts/lib/presupuesto.mjs';
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 const raizReal = path.resolve(aqui, '..', '..', '..');
@@ -287,9 +288,54 @@ function correrPlantilla(skill, nombreArchivo) {
   return { fallas, total: chequeos.length };
 }
 
+/** scripts/lib/presupuesto.mjs: el cupo de pruebas de integración de cada archivo. */
+function correrPresupuesto() {
+  const reporte = (suites) => ({
+    testResults: [
+      {
+        assertionResults: Object.entries(suites).flatMap(([suite, n]) =>
+          Array.from({ length: n }, () => ({ ancestorTitles: [`[${suite}]`, 'GET /x'], duration: 100 })),
+        ),
+      },
+    ],
+  });
+  const revisar = (suites, cupos = {}) => revisarCupos(contarPorSuite(reporte(suites)), cupos);
+  const problemas = (suites, cupos) => revisar(suites, cupos).problemas.join('\n');
+  const tira = (f) => {
+    try {
+      f();
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  const chequeos = [
+    ['cuenta las pruebas ejecutadas de cada suite', contarPorSuite(reporte({ a: 3, b: 1 })).a === 3],
+    ['justo en el cupo: sin problemas ni avisos', problemas({ a: 40 }, { a: 40 }) === '' && revisar({ a: 40 }, { a: 40 }).avisos.length === 0],
+    ['no hay tope fijo: un cupo grande vale', problemas({ a: 90 }, { a: 90 }) === ''],
+    ['una prueba sobre el cupo falla y dice cuál es', /^a: ejecuta 4 pruebas y su cupo es 3/.test(problemas({ a: 4 }, { a: 3 }))],
+    ['una suite sin cupo falla', /no tiene cupo/.test(problemas({ a: 1 }))],
+    ['menos que el cupo: avisa y no falla', problemas({ a: 2 }, { a: 3 }) === '' && /2 de 3/.test(revisar({ a: 2 }, { a: 3 }).avisos.join())],
+    ['un cupo sin pruebas falla', /no ejecuta ninguna/.test(problemas({ a: 1 }, { a: 1, viejo: 5 }))],
+    ['la suite central de autorización está exenta', problemas({ 'identity/authorization': 90 }) === ''],
+    ['informa los cupos que suben y los nuevos', cuposQueSuben({ a: 31, b: 4 }, { a: 30 }).join() === 'a 30 → 31,b nuevo (4)'],
+    ['no informa los que bajan ni los borrados', cuposQueSuben({ a: 20 }, { a: 30, b: 16 }).length === 0],
+    ['las más lentas salen primero', masLentas(reporte({ a: 1, b: 4 }), 1)[0].suite === 'b'],
+    ['un reporte vacío es un error, no un visto bueno', tira(() => contarPorSuite({ testResults: [] }))],
+    ['una prueba sin su suite es un error', tira(() => contarPorSuite({ testResults: [{ assertionResults: [{ ancestorTitles: ['GET /x'] }] }] }))],
+  ];
+  let fallas = 0;
+  for (const [nombre, ok] of chequeos) {
+    if (!ok) fallas++;
+    console.log(`${ok ? '✅' : '❌'} presupuesto.mjs · ${nombre}`);
+  }
+  return { fallas, total: chequeos.length };
+}
+
 const registrar = correrRegistrar();
 const fuentes = correrFuentes();
 const plantilla = correrPlantillas();
+const presupuesto = correrPresupuesto();
 const fallas =
   correr('guardia.mjs', casosGuardia) +
   correrReglas(casosFronteras) +
@@ -298,7 +344,8 @@ const fallas =
   Object.entries(casosAcceso).reduce((n, [perfil, casos]) => n + correr('acceso-agente.mjs', casos, [perfil]), 0) +
   registrar.fallas +
   fuentes.fallas +
-  plantilla.fallas;
+  plantilla.fallas +
+  presupuesto.fallas;
 const total =
   casosGuardia.length +
   casosFronteras.length +
@@ -307,6 +354,7 @@ const total =
   Object.values(casosAcceso).reduce((n, casos) => n + casos.length, 0) +
   registrar.total +
   fuentes.total +
-  plantilla.total;
+  plantilla.total +
+  presupuesto.total;
 console.log(`\n${total - fallas}/${total} casos OK`);
 process.exit(fallas === 0 ? 0 : 1);

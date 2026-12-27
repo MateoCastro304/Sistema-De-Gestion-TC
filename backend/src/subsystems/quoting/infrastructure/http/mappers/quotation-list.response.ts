@@ -1,4 +1,4 @@
-import { QuotationListResult } from '../../../core/application/use-cases/list-quotations.use-case';
+import { QuotationListResult } from '../../../core/application/use-cases/quote/list-quotations.use-case';
 
 /** De la lista de cotizaciones al recurso del contrato (§3.12). Los ids de fábrica y encargado viajan como texto (D-79). */
 export class QuotationListResponse {

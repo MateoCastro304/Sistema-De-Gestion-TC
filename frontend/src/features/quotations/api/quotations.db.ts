@@ -20,7 +20,10 @@ import type {
   PurchaseOrderType,
   Quotation,
   QuotationComponent,
+  QuotationHistoryEntry,
   QuotationItem,
+  QuotationListItem,
+  QuotationResponsible,
   QuotationStatus,
   QuotationTotals,
   SparePart,
@@ -145,6 +148,18 @@ function subtractBusinessDays(date: string, days: number): string {
     const weekday = current.getUTCDay()
     if (weekday !== 0 && weekday !== 6) removed++
   }
+  return current.toISOString().slice(0, 10)
+}
+
+/** Una fecha `AAAA-MM-DD` a esa hora de Córdoba (UTC−3), en ISO 8601; un ISO completo queda igual. */
+function atCordoba(value: string, time: string): string {
+  return value.length === 10 ? new Date(`${value}T${time}:00.000-03:00`).toISOString() : value
+}
+
+/** `date` + `days` días corridos, `AAAA-MM-DD`. */
+function addDays(date: string, days: number): string {
+  const current = new Date(`${date.slice(0, 10)}T12:00:00.000Z`)
+  current.setUTCDate(current.getUTCDate() + days)
   return current.toISOString().slice(0, 10)
 }
 
@@ -687,6 +702,15 @@ export const quotationsDb = {
           ],
         }),
     ]),
+    // HU-62, escenario 5: una Cotizada vigente junto a la adjudicada parcial deja a
+    // COT-118 En cotización, y las dos impiden desestimarla. Va al final para no
+    // correr los identificadores de cotizaciones e ítems que usan los tests. Usa
+    // OXY-PL-210 y no OXY-0001, cuyas cotizaciones emitidas cuenta HU-14.1 (esc. 30).
+    quotation(118, 2, 'QUOTED', DCASTRO, 'ARS', 1385.5, 10, RECENTLY_CREATED, RECENTLY_QUOTED, [
+      item(PARTS.oxyPl210, 'Eje porta buje', 2, 15,
+        material(2, 'Acero', '1045', 'Barra redonda', SUPPLIERS.hierrosFerreyra, 6, 2900),
+        [process(1, PROCESS_TYPES.cnc, 'Torneado CNC', 1, 2547)]),
+    ], conditions('Cheque a 60 días')),
     // HU-17 (CU-17): cotizaciones vencidas de P-710 en OxyCAM, para usarlas como base. Van
     // al final para no mover los números de las anteriores (las OT de HU-19 usan los de los
     // ítems) y en la solicitud 117, que sigue En cotización con todas sus ofertas vencidas.
@@ -790,7 +814,7 @@ function hasQuotedMaterial(node: NodeRow): boolean {
  * Registra la orden de compra: adjudica cada ítem de primer nivel (o lo deja
  * sin adjudicar), crea una orden de trabajo por ítem adjudicado y pasa la
  * cotización a `AWARDED` o `PARTIALLY_AWARDED`. El estado de la solicitud se
- * calcula solo (RN45). El historial de la cotización es de HU-15.
+ * calcula solo (RN45).
  */
 export function registerPurchaseOrder(row: QuotationRow, registration: PurchaseOrderRegistration): void {
   const prices = new Map(registration.items.map((i) => [i.itemId, i.agreedUnitPrice]))
@@ -894,6 +918,37 @@ export function issuedQuotationCount(partId: number): number {
     .length
 }
 
+/** Una aparición de la pieza en una cotización emitida (historial de la pieza, CU-16). */
+export interface PartAppearance {
+  quotation: QuotationRow
+  /** El ítem de primer nivel que la contiene (o que es la pieza). */
+  item: ItemRow
+  /** Posición de ese ítem en la cotización. */
+  position: number
+  isComponent: boolean
+  /** La del ítem o, en un componente, la efectiva (por conjunto × la de cada nivel). */
+  quantity: number
+}
+
+/**
+ * Las apariciones de la pieza en cotizaciones emitidas, en ítems de primer nivel
+ * y en componentes de cualquier nivel (§3.13). Una fila por aparición.
+ */
+export function issuedAppearancesOf(partId: number): PartAppearance[] {
+  const found: PartAppearance[] = []
+  for (const quotation of quotationsDb.quotations) {
+    if (quotation.status === 'DRAFT') continue
+    quotation.items.forEach((item, index) => {
+      const visit = (node: NodeRow, quantity: number, isComponent: boolean) => {
+        if (node.part.id === partId) found.push({ quotation, item, position: index + 1, isComponent, quantity })
+        for (const component of node.components) visit(component, component.quantityPerAssembly * quantity, true)
+      }
+      visit(item, item.quantity, false)
+    })
+  }
+  return found
+}
+
 /** Cuántos otros ítems o componentes, de cualquier cotización y en cualquier estado, tienen la misma pieza (D-97). */
 function otherItemCount(node: NodeRow): number {
   return quotationsDb.quotations.reduce(
@@ -948,7 +1003,7 @@ export function toQuotation(row: QuotationRow, withBreakdown: boolean): Quotatio
         factoryId: request.manager.factoryId,
         id: request.manager.id,
         firstName: request.manager.firstName,
-        lastName: request.manager.lastName,
+        lastName: request.manager.lastName ?? '',
       },
       factory: {
         id: request.factory.id,
@@ -970,8 +1025,70 @@ export function toQuotation(row: QuotationRow, withBreakdown: boolean): Quotatio
     items,
     commercialConditions: row.commercialConditions,
     totals: totalsOf(items, row.commercialConditions),
-    purchaseOrder: row.purchaseOrder,
+    purchaseOrder: row.purchaseOrder && {
+      ...row.purchaseOrder,
+      document: row.purchaseOrder.document && presentFile(row.purchaseOrder.document),
+    },
+    history: quotationHistory(row),
   }
+}
+
+/**
+ * El historial de la cotización (§4, "Historial de estados"): no se guarda, se
+ * reconstruye con sus datos. Creación, emisión, vencimiento (actor `SYSTEM`) y
+ * adjudicación, del más antiguo al más reciente. El historial de la solicitud
+ * usa el mismo.
+ */
+export function quotationHistory(row: QuotationRow): QuotationHistoryEntry[] {
+  const change = (
+    at: string,
+    from: QuotationStatus | null,
+    to: QuotationStatus,
+    user: QuotationHistoryEntry['user'],
+  ): QuotationHistoryEntry => ({ at, from, to, actor: user ? 'USER' : 'SYSTEM', user, reason: null })
+  const responsible = personName(row.responsibleUserId)
+
+  const entries = [change(row.createdAt, null, 'DRAFT', responsible)]
+  if (row.quotedAt) entries.push(change(atCordoba(row.quotedAt, '12:20'), 'DRAFT', 'QUOTED', responsible))
+  if (row.status === 'EXPIRED' && row.expiresAt) {
+    entries.push(change(atCordoba(addDays(row.expiresAt, 1), '00:05'), 'QUOTED', 'EXPIRED', null))
+  }
+  if (row.purchaseOrder) {
+    entries.push(change(row.purchaseOrder.registeredAt, 'QUOTED', row.status, row.purchaseOrder.registeredBy))
+  }
+  return entries
+}
+
+/** Una fila de `GET /quotations` (CU-15). Sin ítems, `finalPrice` es `null`. */
+export function toListItem(row: QuotationRow): QuotationListItem {
+  const quotation = toQuotation(row, false)
+  const { request } = quotation
+  return {
+    id: row.id,
+    code: quotation.code,
+    status: row.status,
+    request: {
+      id: request.id,
+      code: request.code,
+      requestDate: request.requestDate,
+      description: request.description,
+    },
+    manager: request.manager,
+    factory: { id: request.factory.id, legalName: request.factory.legalName, code: request.factory.code },
+    responsible: quotation.responsible,
+    currency: row.currency,
+    itemCount: row.items.length,
+    finalPrice: row.items.length ? quotation.totals.finalPrice : null,
+    expiresAt: row.expiresAt,
+  }
+}
+
+/** Los usuarios que crearon alguna cotización, aunque hoy estén de baja, por nombre y apellido (`GET /quotation-responsibles`). */
+export function quotationResponsibles(): QuotationResponsible[] {
+  const ids = [...new Set(quotationsDb.quotations.map((q) => q.responsibleUserId))]
+  return ids
+    .map((id) => personName(id))
+    .sort((a, b) => `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, 'es'))
 }
 
 /** Las cotizaciones de una solicitud, como las resume `GET /quotation-requests/{id}`. */

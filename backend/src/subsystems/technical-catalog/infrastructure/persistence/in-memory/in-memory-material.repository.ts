@@ -47,6 +47,7 @@ export class InMemoryMaterialRepository extends MaterialRepository {
       qualityKey: material.getQualityKey(),
       createdByUserId: material.getCreatedByUserId(),
       createdAt: new Date(),
+      active: material.getActive(),
     });
     this.saved.push(stored);
     return stored;

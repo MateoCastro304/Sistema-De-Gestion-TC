@@ -7,7 +7,7 @@
 #
 #   Frontend con mocks    make frontend-up    solo el frontend, sin backend ni DB
 #   Backend               make backend-up     postgres + migrate + backend
-#                         make storage-up     + SeaweedFS (si se tocan archivos)
+#                         make storage-up     + SeaweedFS y conversor (si se tocan archivos)
 #   Frontend con API real make dev-up         todo el núcleo + storage (sin tools)
 #   Adminer y Swagger     make tools-up       perfil "tools"
 #
@@ -166,8 +166,8 @@ frontend-up: ## Starts only the frontend with mocks, without the backend or the 
 backend-up: ## Starts only the backend (with postgres and migrate) and waits until it is healthy
 	$(DC_DEV) up -d --wait --wait-timeout $(BACKEND_WAIT) backend
 
-storage-up: ## Starts SeaweedFS (local S3) and creates the buckets (needed to upload files)
-	$(DC_STORAGE) up -d seaweed storage-init
+storage-up: ## Starts SeaweedFS (local S3), creates the buckets and starts the file converter (previews)
+	$(DC_STORAGE) up -d seaweed storage-init file-converter
 
 backup-up: ## Starts the daily DB backup (with postgres and SeaweedFS, which it needs)
 	$(DC_STORAGE) up -d backup

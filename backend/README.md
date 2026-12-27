@@ -28,7 +28,7 @@ La API queda disponible en `http://localhost:3000` (o en `http://localhost/api` 
 | `npm test` | Pruebas unitarias (`src/**/*.spec.ts`) |
 | `npm run test:cov` | Pruebas unitarias con cobertura |
 | `npm run test:int` | Pruebas de integración contra PostgreSQL real (Testcontainers), un archivo por suite |
-| `npm run test:int:all` | Todas las pruebas de integración cargando la aplicación una sola vez |
+| `npm run test:int:all` | Todas las pruebas de integración en paralelo, cargando la aplicación una vez por worker |
 | `npm run prisma:generate` | Genera Prisma Client |
 | `npm run prisma:migrate-dev` / `npm run prisma:migrate-deploy` | `prisma migrate dev` (crea y aplica, interactivo) / `prisma migrate deploy` (solo aplica las pendientes) |
 

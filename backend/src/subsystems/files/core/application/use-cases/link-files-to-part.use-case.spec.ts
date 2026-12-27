@@ -13,6 +13,7 @@ describe('LinkFilesToPart', () => {
       fileIds: [drawing.getId(), model.getId()],
       quoteRequestId: REQUEST_ID,
       partId: 7,
+      treePartIds: [7],
     });
 
     expect(world.files.saveCalls).toHaveLength(1);
@@ -27,6 +28,7 @@ describe('LinkFilesToPart', () => {
       fileIds: [drawing.getId(), drawing.getId()],
       quoteRequestId: REQUEST_ID,
       partId: 7,
+      treePartIds: [7],
     });
 
     expect(world.files.saveCalls[0]).toHaveLength(1);
@@ -41,6 +43,7 @@ describe('LinkFilesToPart', () => {
         fileIds: [drawing.getId(), '00000000-0000-4000-8000-00000000ffff'],
         quoteRequestId: REQUEST_ID,
         partId: 7,
+        treePartIds: [7],
       }),
     ).rejects.toThrow(FileNotFound);
 
@@ -58,9 +61,43 @@ describe('LinkFilesToPart', () => {
         fileIds: [free.getId(), taken.getId()],
         quoteRequestId: REQUEST_ID,
         partId: 7,
+        treePartIds: [7],
       }),
     ).rejects.toThrow(FileBelongsToOtherPart);
 
     expect(world.files.saveCalls).toEqual([]);
+  });
+
+  it.each(['PURCHASE_ORDER', 'QUOTE_DOCUMENT'] as const)(
+    'rechaza como inexistente un archivo %s',
+    async (documentType) => {
+      const world = new FilesWorld();
+      const file = world.file({ documentType });
+
+      await expect(
+        new LinkFilesToPart(world.files).execute({
+          fileIds: [file.getId()],
+          quoteRequestId: REQUEST_ID,
+          partId: 7,
+          treePartIds: [7],
+        }),
+      ).rejects.toThrow(FileNotFound);
+
+      expect(world.files.saveCalls).toEqual([]);
+    },
+  );
+
+  it('acepta el archivo de otra pieza del árbol y conserva la suya', async () => {
+    const world = new FilesWorld();
+    const file = world.file({ partId: 3 });
+
+    await new LinkFilesToPart(world.files).execute({
+      fileIds: [file.getId()],
+      quoteRequestId: REQUEST_ID,
+      partId: 7,
+      treePartIds: [3, 7],
+    });
+
+    expect(await world.savedPartId(file.getId())).toBe(3);
   });
 });

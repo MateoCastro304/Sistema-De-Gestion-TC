@@ -1,5 +1,5 @@
 import type { ItemPart, Part } from '@/features/parts'
-import type { PersonName, QuotationRequestStatus, RequestDocument } from '@/features/requests'
+import type { PersonName, QuotationRequest, QuotationRequestStatus, RequestDocument } from '@/features/requests'
 import type { WorkOrderStatus } from '@/domain/workOrders'
 
 /**
@@ -215,6 +215,13 @@ export interface PurchaseOrder {
   registeredBy: PersonName
 }
 
+/** Un cambio de estado de la cotización (§4, "Historial de estados"): como el de la solicitud, sin `quotationCode`. */
+export type QuotationHistoryEntry = Omit<QuotationRequest['history'][number], 'quotationCode' | 'from' | 'to'> & {
+  /** `null` en la creación. */
+  from: QuotationStatus | null
+  to: QuotationStatus
+}
+
 export interface CommercialConditions {
   paymentTerms: string
   generalDiscount: Discount | null
@@ -272,6 +279,8 @@ export interface Quotation {
   totals: QuotationTotals
   /** Solo en `AWARDED` y `PARTIALLY_AWARDED` (§3.16); `null` en los demás estados. */
   purchaseOrder: PurchaseOrder | null
+  /** Sus cambios de estado, del más antiguo al más reciente (Sprint 4). */
+  history: QuotationHistoryEntry[]
 }
 
 /** Cuerpo de `POST /quotations/{quotationId}/purchase-order-documents` (§3.16). */
@@ -332,6 +341,74 @@ export interface CommercialConditionsInput {
 
 /** Cuerpo de `PATCH /quotations/{id}`: al menos uno. La moneda no se modifica. */
 export type QuotationUpdate = Partial<Pick<QuotationCreate, 'exchangeRate' | 'validityDays' | 'notes'>>
+
+// ── Consulta de cotizaciones (CU-15, §3.12) ─────────────────────────────
+
+/** Una fila de `GET /quotations`. Los ids de `factory` y `manager` viajan como texto (D-79). */
+export interface QuotationListItem {
+  id: number
+  /** `COT-120-1`. */
+  code: string
+  status: QuotationStatus
+  request: {
+    id: number
+    code: string
+    /** `AAAA-MM-DD`. */
+    requestDate: string
+    description: string
+  }
+  manager: { factoryId: string; id: string; firstName: string; lastName: string }
+  factory: { id: string; legalName: string; code: string }
+  /** El usuario que creó la cotización, no el asignado a la solicitud. */
+  responsible: PersonName
+  currency: Currency
+  itemCount: number
+  /** `null` si no tiene ítems; en un borrador es el precio con lo cargado hasta ahora. */
+  finalPrice: number | null
+  /** `AAAA-MM-DD`; `null` en un borrador. */
+  expiresAt: string | null
+}
+
+/**
+ * Filtros de `GET /quotations`. `managerId` solo viaja con `factoryId`: el
+ * encargado se identifica con los dos.
+ */
+export interface QuotationListParams {
+  page?: number
+  limit?: number
+  factoryId?: number
+  managerId?: number
+  /** "N.º de plano o código interno": contiene el texto. */
+  drawing?: string
+  status?: QuotationStatus
+  responsibleId?: number
+  /** "Descripción": la de la solicitud, contiene el texto. */
+  search?: string
+  /** `AAAA-MM-DD`, inclusive. */
+  requestDateFrom?: string
+  /** `AAAA-MM-DD`, inclusive; no anterior a `requestDateFrom`. */
+  requestDateTo?: string
+}
+
+/** Un elemento de `GET /quotation-responsibles`: el filtro "Responsable". */
+export type QuotationResponsible = PersonName
+
+/** Fábrica del filtro "Fábrica" (`GET /factories`, con las inactivas). */
+export interface FactoryFilterOption {
+  id: string
+  legalName: string
+  code: string
+}
+
+/** Encargado cliente del filtro "Cliente" (`GET /managers`, con los inactivos). */
+export interface ManagerFilterOption {
+  id: string
+  factoryId: string
+  firstName: string
+  lastName: string
+  /** Resumen de su fábrica (solo en `GET /managers`). */
+  factory: { id: string; legalName: string }
+}
 
 // ── Ítems: cuerpos de alta y modificación (§3.13) ───────────────────────
 

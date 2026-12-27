@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Link, Navigate, useNavigate, useParams } from 'react-router'
+import { Navigate, useParams } from 'react-router'
 import { useCrumbTitle } from '@/app/providers/BreadcrumbContext'
 import { useToast } from '@/app/providers/ToastContext'
 import { useUnsavedChanges } from '@/app/providers/UnsavedChangesContext'
 import { isApiError } from '@/shared/api/ApiError'
 import { EmptyState } from '@/shared/components/feedback/EmptyState'
-import { Button, Modal } from '@/shared/components/ui'
+import { BackLink, Button, Modal } from '@/shared/components/ui'
+import { useGoBack } from '@/shared/hooks/useGoBack'
 import { heroPhoto } from '@/shared/lib/heroPhoto'
 import fotoCnc from '@/assets/foto-cnc.webp'
 import { useQuotation, useSaveCommercialConditions } from '../api/quotations.queries'
@@ -67,7 +68,7 @@ export function CommercialConditionsPage() {
 }
 
 function ConditionsEditor({ quotation }: { quotation: Quotation }) {
-  const navigate = useNavigate()
+  const { leaveTo } = useGoBack(draftPath(quotation.id))
   const showToast = useToast()
   const save = useSaveCommercialConditions(quotation.id)
   const form = useForm<CommercialConditionsValues>({
@@ -91,7 +92,7 @@ function ConditionsEditor({ quotation }: { quotation: Quotation }) {
       })
     : null
 
-  const backToDraft = () => void navigate(draftPath(quotation.id))
+  const backToDraft = () => leaveTo(draftPath(quotation.id))
   // Con cambios, se confirma antes de descartarlos (prototipo, `navGo`).
   const cancel = () => (dirty ? setLeaving(true) : backToDraft())
 
@@ -133,12 +134,7 @@ function ConditionsEditor({ quotation }: { quotation: Quotation }) {
       <div className="page-header page-header--foto" style={heroPhoto(fotoCnc)}>
         <div className="page-header__row">
           <div className="detail-header__left">
-            <Link to={draftPath(quotation.id)} className="back-link">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M10 3 5 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              {quotation.code}
-            </Link>
+            <BackLink fallback={draftPath(quotation.id)} onBack={cancel} />
             <div>
               <h1 className="page-header__title">Condiciones comerciales</h1>
               <p className="page-header__subtitle">

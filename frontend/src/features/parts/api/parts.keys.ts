@@ -9,5 +9,6 @@ export const partKeys = {
   all: ['parts'] as const,
   search: (factoryId: string, params: PartSearchParams) =>
     [...partKeys.all, 'search', factoryId, params] as const,
+  history: (factoryId: string, drawing: string) => [...partKeys.all, 'history', factoryId, drawing] as const,
   withoutDrawing: (factoryId: string) => [...partKeys.all, 'without-drawing', factoryId] as const,
 }

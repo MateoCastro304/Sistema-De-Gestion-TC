@@ -48,7 +48,9 @@ shared/
 | Buscar sin importar mayúsculas ni acentos                    | `normalizeText()`                     | `@/shared/lib/normalizeText`            |
 | Un diálogo o una confirmación de borrado                     | `<Modal />` (`tone="danger"` para borrar) | `@/shared/components/ui`            |
 | La cabecera con foto de un listado o de un panel             | `<PageHero />`                        | `@/shared/components/ui`                |
-| El enlace "← Clientes" de vuelta al panel                    | `<PageHero back={…} />`               | `@/shared/components/ui`                |
+| La flecha "← Volver" de un alta, un detalle o un formulario  | `<BackLink fallback={…} />`           | `@/shared/components/ui`                |
+| Volver o salir desde el código ("Cancelar", después de guardar) | `useGoBack(fallback)`              | `@/shared/hooks/useGoBack`              |
+| La flecha "← Volver" de un listado que cuelga de un panel    | `<PageHero back={…} />`               | `@/shared/components/ui`                |
 | Poner una foto de fondo en una cabecera armada a mano (alta o detalle) | `heroPhoto()`               | `@/shared/lib/heroPhoto`                |
 | Una etiqueta de categoría o estado                           | `<Badge />`                           | `@/shared/components/ui`                |
 | El cuadrado (o círculo) con iniciales o ícono de un registro | `<Avatar />`                          | `@/shared/components/ui`                |
@@ -372,7 +374,7 @@ Cabecera de un listado o de un panel: fondo azul marino con una foto del taller 
 | `title`         | Título                                                              |
 | `photo`         | Foto importada de `@/assets/`                                       |
 | `photoPosition` | Encuadre de la foto (`background-position`). Sin ella, el CSS la pone en `65% center` |
-| `back`          | `{ to, label }`: enlace de vuelta al panel, arriba del rótulo       |
+| `back`          | La URL del panel del que cuelga: muestra "← Volver" (`BackLink`) arriba del rótulo |
 | `variant`       | `list` (por defecto) deja lugar para la barra de herramientas de abajo; `panel` es para los paneles de tarjetas |
 | `children`      | Bajada debajo del título (en los listados, el total: "**5** rubros registrados") |
 
@@ -387,11 +389,20 @@ import { PANELS } from '@/features/catalogs/panels'
   title="Rubros"
   photo={fotoDisco}
   photoPosition="center 45%"
-  back={{ to: PANELS.clientes.to, label: PANELS.clientes.label }}
+  back={PANELS.clientes.to}
 />
 ```
 
 Las altas y los detalles no usan `PageHero`: arman su propia cabecera `.page-header--foto` y le pasan la foto con `heroPhoto()`.
+
+### `BackLink`
+
+"← Volver", arriba del título: va a la pantalla desde la que se llegó, como el botón del navegador, y no a una fija. `fallback` es a dónde va si se abrió la URL directo (el listado, el panel o la pantalla de la que cuelga). En un formulario, `onBack` reemplaza la vuelta para pedir confirmación si hay cambios.
+
+```tsx
+<BackLink fallback="/catalogos/fabricas" />
+<BackLink fallback={draftPath(quotation.id)} onBack={cancel} />
+```
 
 ### `Badge`
 
@@ -449,6 +460,15 @@ const { pageItems, page, setPage, pageSize, total } = usePagedList(visible)
 ```
 
 No lo uses en un listado que pagina el backend (Encargados, Proveedores): ahí la página la decide la API.
+
+### `useGoBack(fallback)` — `shared/hooks/`
+
+Lo que usa `BackLink`, para volver desde el código:
+
+- `goBack()`: a la pantalla desde la que se llegó o, con la URL directa, a `fallback`. Para "Cancelar" y para cerrar un formulario que se abrió desde la pantalla a la que se vuelve.
+- `leaveTo(path)`: a una pantalla en particular, sin que su "Volver" regrese a esta. Para pasar del alta al detalle de lo creado o salir de algo que se eliminó.
+
+Después de crear o guardar no se usa `navigate(path)`: dejaría el formulario en el historial y "Volver" regresaría a él.
 
 ### `shared/lib/`
 

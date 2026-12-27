@@ -27,7 +27,11 @@ export abstract class PartDirectory {
     drawingNumber: string,
     revision?: string | null,
   ): Promise<{ exactMatches: PartRef[]; otherVersions: PartRef[] }>;
-  abstract listWithoutDrawing(factoryId: number): Promise<{ items: PartRef[]; nextInternalCode: string }>;
+  /** Con `code`, `items` trae solo la pieza sin plano de ese código interno. */
+  abstract listWithoutDrawing(
+    factoryId: number,
+    code?: string,
+  ): Promise<{ items: PartRef[]; nextInternalCode: string }>;
   /** Los ids de las piezas cuyo plano o código interno contiene el texto, en cualquier fábrica y revisión (RN06). */
   abstract findIdsByText(text: string): Promise<number[]>;
   abstract getMany(ids: number[]): Promise<PartRef[]>;

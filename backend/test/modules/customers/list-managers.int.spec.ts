@@ -1,12 +1,9 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 
 import { startTestApp, stopTestApp } from '../../shared/harness/test-app';
 import { Api, signInAs } from '../../shared/harness/auth';
-import { ROLES_WITHOUT_ACCESS, signInEachRole } from '../../shared/harness/roles';
 import { createFactory } from '../../shared/factories/factory.factory';
 import { createManager } from '../../shared/factories/manager.factory';
-import { expectErrorCode } from '../../shared/contract/errors';
 import { clearCustomersTables } from '../../shared/factories/customers-db';
 
 const ITEM_KEYS = ['factory', 'factoryId', 'firstName', 'id', 'isActive', 'lastName', 'mail', 'phone'];
@@ -14,12 +11,10 @@ const ITEM_KEYS = ['factory', 'factoryId', 'firstName', 'id', 'isActive', 'lastN
 describe('GET /managers', () => {
   let app: INestApplication;
   let api: Api;
-  let others: Record<string, Api>;
 
   beforeAll(async () => {
     app = await startTestApp();
     api = await signInAs(app, 'ERP');
-    others = await signInEachRole(app, ['EC', ...ROLES_WITHOUT_ACCESS]);
   });
 
   afterAll(async () => {
@@ -125,21 +120,6 @@ describe('GET /managers', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.items.map((m: { id: string }) => m.id)).toEqual([String(visible.id)]);
-    });
-  });
-
-  describe('permisos', () => {
-    it('ERP y EC pueden listar', async () => {
-      expect((await api.get('/managers')).status).toBe(200);
-      expect((await others.EC.get('/managers')).status).toBe(200);
-    });
-
-    it.each([...ROLES_WITHOUT_ACCESS, 'sin sesión'])('responde 403 o 401 con la sesión de %s', async (who) => {
-      if (who === 'sin sesión') {
-        expectErrorCode(await request(app.getHttpServer()).get('/managers'), 401, 'Unauthorized', 'UNAUTHENTICATED');
-      } else {
-        expectErrorCode(await others[who].get('/managers'), 403, 'Forbidden', 'FORBIDDEN');
-      }
     });
   });
 });

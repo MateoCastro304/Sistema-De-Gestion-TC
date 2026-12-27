@@ -3,6 +3,7 @@ import { useCrumbTitle } from '@/app/providers/BreadcrumbContext'
 import { ROL_LABEL } from '@/domain/roles'
 import { isApiError } from '@/shared/api/ApiError'
 import { EmptyState } from '@/shared/components/feedback/EmptyState'
+import { BackLink } from '@/shared/components/ui'
 import { heroPhoto } from '@/shared/lib/heroPhoto'
 import fotoDispositivo from '@/assets/foto-dispositivo.webp'
 import { useUser } from '../api/users.queries'
@@ -69,12 +70,7 @@ export function UserDetailPage() {
       <div className="page-header page-header--foto" style={heroPhoto(fotoDispositivo)}>
         <div className="page-header__row">
           <div className="detail-header__left">
-            <Link to={USERS_PATH} className="back-link">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M10 3 5 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              Usuarios
-            </Link>
+            <BackLink fallback={USERS_PATH} />
             <div>
               <h1 className="page-header__title">{user.username}</h1>
               <p className="page-header__subtitle">{employeeName}</p>

@@ -110,6 +110,8 @@ describe('RequestDocumentUploadRequestDto', () => {
 
   it.each([
     ['type', 'FOTO'],
+    ['type', 'PURCHASE_ORDER'],
+    ['type', 'QUOTE_DOCUMENT'],
     ['mimeType', 'a'.repeat(101)],
     ['sizeBytes', 1.5],
   ])('rechaza un %s inválido', async (field, value) => {
@@ -129,6 +131,8 @@ describe('ListQuoteRequestsRequestDto', () => {
   it.each([
     ['page', '0'],
     ['page', '1e20'],
+    ['page', 'abc'],
+    ['limit', '0'],
     ['limit', '101'],
     ['limit', 'diez'],
     ['search', 'a'.repeat(121)],

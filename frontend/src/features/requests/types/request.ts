@@ -67,7 +67,8 @@ export interface QuotationRequest {
     factoryId: string
     id: string
     firstName: string
-    lastName: string
+    /** `null` en un encargado cargado sin apellido (contrato §3.10). */
+    lastName: string | null
     mail: string | null
     phone: string | null
     active: boolean
@@ -90,7 +91,8 @@ export interface QuotationRequest {
   dismissal: RequestDismissal | null
   /**
    * Aviso "Ofertas vencidas": en `IN_QUOTATION` con todas sus cotizaciones
-   * vencidas hace más de 5 días (D-100). La pantalla lo muestra solo al EC.
+   * vencidas (`EXPIRED`, o `QUOTED` con el vencimiento pasado), sin días de gracia
+   * (D-100, D-117). La pantalla lo muestra solo al EC.
    */
   expiredOffersWarning: boolean
   /** Cambios de estado de la solicitud y de sus cotizaciones, del más antiguo al más reciente (D-101). */
@@ -105,6 +107,24 @@ export interface RequestDismissal {
   /** El Encargado de Cotización que la desestimó. */
   by: PersonName
 }
+
+/** Una cotización que impide desestimar la solicitud: adjudicada o Cotizada vigente (§3.11, `409`). */
+export interface BlockingQuotation {
+  id: number
+  code: string
+  status: RequestQuotationSummary['status']
+  /** `AAAA-MM-DD`; `null` hasta que se emite. */
+  expiresAt: string | null
+}
+
+/**
+ * Resultado de `POST …/dismissal` (CU-62): la solicitud ya desestimada o, con
+ * un `409 QUOTATION_REQUEST_NOT_DISMISSABLE`, el motivo y las cotizaciones que
+ * lo impiden.
+ */
+export type DismissalResult =
+  | { dismissed: true; request: QuotationRequest }
+  | { dismissed: false; message: string; blockingQuotations: BlockingQuotation[] }
 
 /** `HistoryActor` (§4, "Historial de estados"). */
 export type HistoryActor = 'USER' | 'SYSTEM'

@@ -22,7 +22,31 @@ export class StoredFilePrismaMapper {
       partId: row.partId,
       thumbnailKey: row.thumbnailKey,
       printableKey: row.printableKey,
+      previewFormat: row.previewFormat,
+      previewKey: row.previewKey,
+      processedAt: row.processedAt,
+      processingError: row.processingError,
+      processingAttempts: row.processingAttempts,
+      processingLockedAt: row.processingLockedAt,
+      nextAttemptAt: row.nextAttemptAt,
     });
+  }
+
+  /** Lo que escribe el procesamiento de la vista previa: el estado, los derivados, el error y la cola. */
+  static toProcessingData(file: StoredFile): Prisma.FileUpdateInput {
+    const snapshot = file.toSnapshot();
+    return {
+      previewStatus: { connect: { scope_name: { scope: 'PREVIEW', name: snapshot.previewStatus } } },
+      previewFormat: snapshot.previewFormat,
+      previewKey: snapshot.previewKey,
+      thumbnailKey: snapshot.thumbnailKey,
+      printableKey: snapshot.printableKey,
+      processedAt: snapshot.processedAt,
+      processingError: snapshot.processingError,
+      processingAttempts: snapshot.processingAttempts,
+      processingLockedAt: snapshot.processingLockedAt,
+      nextAttemptAt: snapshot.nextAttemptAt,
+    };
   }
 
   /** El estado se enlaza por `(scope, name)`, nunca por id (ADR-016). */

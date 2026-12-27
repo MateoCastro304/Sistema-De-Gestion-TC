@@ -1,8 +1,17 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpStatus, Logger } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { DomainError } from '../../../../../shared/domain/errors/domain.error';
+import type { ErrorDetail } from '../../../../../shared/domain/errors/error-detail';
 
-type CodedError = DomainError & { code?: string; field?: string };
+type CodedError = DomainError & {
+  code?: string;
+  field?: string;
+  /** Varios datos inválidos juntos (la orden de compra, el archivo). */
+  issues?: readonly ErrorDetail[];
+  details?: readonly ErrorDetail[];
+  /** Las cotizaciones que impiden desestimar una solicitud. */
+  blockingQuotations?: readonly unknown[];
+};
 
 const NOT_FOUND = new Set([
   'QUOTATION_NOT_FOUND',
@@ -21,8 +30,18 @@ const CONFLICT = new Set([
   'PART_DRAWING_EXISTS',
   'FILE_BELONGS_TO_OTHER_PART',
   'QUOTATION_REQUEST_CLOSED',
+  'QUOTATION_REQUEST_NOT_DISMISSABLE',
+  'QUOTATION_NOT_QUOTED',
+  'QUOTATION_EXPIRED',
+  'FILE_NOT_UPLOADED',
 ]);
-const UNPROCESSABLE = new Set(['QUOTATION_WITHOUT_ITEMS', 'PAYMENT_TERMS_REQUIRED']);
+const UNPROCESSABLE = new Set([
+  'QUOTATION_WITHOUT_ITEMS',
+  'PAYMENT_TERMS_REQUIRED',
+  'ASSEMBLY_WITHOUT_COMPONENTS',
+  'ITEM_WITHOUT_COST',
+  'FILE_SIZE_MISMATCH',
+]);
 
 const NAMES: Record<number, string> = {
   [HttpStatus.BAD_REQUEST]: 'Bad Request',
@@ -58,8 +77,16 @@ export class QuotingDomainErrorFilter implements ExceptionFilter {
         message: exception.message,
         path: request.url,
         timestamp: new Date().toISOString(),
-        ...(exception.field ? { details: [{ field: exception.field, message: exception.message }] } : {}),
+        ...QuotingDomainErrorFilter.detailsOf(exception),
+        ...(exception.blockingQuotations ? { blockingQuotations: exception.blockingQuotations } : {}),
       });
+  }
+
+  /** Una validación puede informar varios campos; los demás errores, a lo sumo el suyo. */
+  private static detailsOf(exception: CodedError): { details?: readonly ErrorDetail[] } {
+    const listed = exception.issues ?? exception.details;
+    if (listed && listed.length > 0) return { details: listed };
+    return exception.field ? { details: [{ field: exception.field, message: exception.message }] } : {};
   }
 
   private static statusOf(exception: CodedError): HttpStatus {

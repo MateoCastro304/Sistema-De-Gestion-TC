@@ -100,7 +100,8 @@ export class InMemoryQuoteRequestRepository extends QuoteRequestRepository {
             text.toLowerCase().includes(search),
           ) || requesters.some((key) => key.factoryId === row.factoryId && key.managerId === row.managerId),
       )
-      .sort((a, b) => b.number - a.number);
+      .filter((row) => query.assigneeId === undefined || row.assigneeId === query.assigneeId)
+      .sort((a, b) => b.details.getRequestDate().localeCompare(a.details.getRequestDate()) || b.number - a.number);
     const start = (query.page - 1) * query.limit;
 
     return Promise.resolve({

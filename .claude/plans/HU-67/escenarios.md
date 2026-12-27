@@ -45,11 +45,11 @@ que el backend aporta (`status`, `dismissal`, `documents`, `total`, `items`). Lo
 | 16 | HU esc. 18; D-99 | Solicitudes de EC "A" y "B" | `assigneeId=<A>` | Solo las de A | `200` |
 | 17 | HU esc. 18; contrato L (3765) | — | `assigneeId` de un id que no es usuario | Lista vacía | `200` `items: []`, `total` 0 |
 | 18 | HU esc. 18; contrato L (3780) | EC sin asignadas | `assigneeId=<id>&limit=1` | `total` 0 | `200` |
-| 19 | HU esc. 19; D-100; RN45 | `IN_QUOTATION`, todas `EXPIRED`, hoy supera en más de 5 días corridos el `expiresAt` más reciente | L o D | `expiredOffersWarning: true` | `200` |
+| 19 | HU esc. 19; D-100; D-117; RN45 | `IN_QUOTATION` con al menos una cotización y todas vencidas (`EXPIRED`, o `QUOTED` con `expiresAt` anterior a hoy) | L o D | `expiredOffersWarning: true` | `200` |
 | 20 | HU esc. 19 | Una cotización `DRAFT` | L o D | `false` | `200` |
-| 21 | HU esc. 19 | Una cotización `QUOTED` | L o D | `false` | `200` |
-| 22 | HU esc. 19 | Todas `EXPIRED`, vencimiento más reciente hace exactamente 5 días | L o D | `false` | `200` |
-| 23 | HU esc. 19 | Todas `EXPIRED`, vencimiento más reciente hace 6 días | L o D | `true` | `200` |
+| 21 | HU esc. 19 | Una cotización `QUOTED` vigente (`expiresAt` de hoy o posterior) | L o D | `false` | `200` |
+| 22 | HU esc. 19; D-117 | Todas `EXPIRED`, vencimiento más reciente ayer (sin días de gracia, D-117) | L o D | `true` | `200` |
+| 23 | HU esc. 19; D-117 | `IN_QUOTATION`, una `QUOTED` con `expiresAt` anterior a hoy que el control diario todavía no pasó a `EXPIRED`, y las demás `EXPIRED` | L o D | `true` | `200` |
 | 24 | HU esc. 19; contrato (3541) | Estado distinto de `IN_QUOTATION` | L o D | `false` | `200` |
 | 25 | Contrato 5.1; HU esc. 20; RNF05 | Conjunto completo | L con y sin `search` | Responde en no más de 3 s | `200` |
 | 26 | HU esc. 8; contrato D | Solicitud existente | `GET /quotation-requests/{id}` | Recurso solicitud completo | `200` |
@@ -106,7 +106,7 @@ Detalle, claves ordenadas alfabéticamente: `[assignee, code, createdAt, custome
 
 ## Datos fijos
 
-- Reloj: `expiredOffersWarning` usa días corridos contra la fecha del día (el contrato no fija la zona horaria para este cálculo). Umbral fijo de 5 días, configuración del backend: con 5 días exactos es `false`, con 6 es `true`.
+- Reloj: `expiredOffersWarning` se calcula contra la fecha del día. No hay días de gracia (D-117): `expiresAt` anterior a hoy es vencida y `expiresAt` de hoy sigue vigente.
 - Otros: `code` es `COT-` + `number`. Valores por defecto: `page=1`, `limit=20`.
 
 ## Dudas e inconsistencias

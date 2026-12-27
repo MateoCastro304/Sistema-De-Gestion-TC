@@ -123,19 +123,19 @@
 - Cuando consulta las solicitudes,
 - Entonces no puede registrarlas ni modificarlas.
 
-### Escenario 18: Solicitudes asignadas a mí (a confirmar)
+### Escenario 18: Solicitudes asignadas a mí
 
 - Dado que hay solicitudes asignadas al EC "A" y al EC "B",
 - Cuando el EC "A" abre Solicitudes,
 - Entonces el sistema muestra por defecto las asignadas a él,
   - Y puede quitar el filtro para ver todas.
 
-### Escenario 19: Aviso de cotizaciones vencidas (a confirmar)
+### Escenario 19: Aviso de cotizaciones vencidas
 
-- Dado que el parámetro es de 5 días y una solicitud En cotización tiene todas sus cotizaciones vencidas hace más de 5 días,
+- Dado que una solicitud En cotización tiene todas sus cotizaciones vencidas (vencidas, o cotizadas con la fecha de vencimiento pasada),
 - Cuando el EC abre Solicitudes,
 - Entonces el sistema la señala para que decida entre crear una nueva cotización o desestimarla,
-  - Y no señala las que tienen una cotización vigente o en borrador, ni las vencidas hace 5 días o menos.
+  - Y no señala las que tienen una cotización vigente o en borrador.
 
 ### Escenario 20: Tiempo de respuesta
 

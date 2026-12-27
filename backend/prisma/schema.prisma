@@ -184,34 +184,39 @@ enum PreviewFormat {
 /// Una solicitud tiene un solo REQUEST_PDF activo: lo garantiza el indice unico
 /// parcial `file_request_pdf_key` (SQL a mano).
 model File {
-  id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  s3Bucket          String         @map("s3_bucket") @db.VarChar(255)
-  s3Key             String         @unique @map("s3_key") @db.VarChar(1024)
-  originalName      String         @map("original_name") @db.VarChar(255)
+  id                 String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  s3Bucket           String         @map("s3_bucket") @db.VarChar(255)
+  s3Key              String         @unique @map("s3_key") @db.VarChar(1024)
+  originalName       String         @map("original_name") @db.VarChar(255)
   /// En minusculas (CHECK).
-  extension         String         @db.VarChar(10)
-  mimeType          String         @map("mime_type") @db.VarChar(100)
+  extension          String         @db.VarChar(10)
+  mimeType           String         @map("mime_type") @db.VarChar(100)
   /// Mayor a 0 y hasta 50 MB (CHECK).
-  sizeBytes         BigInt         @map("size_bytes")
-  documentType      DocumentType   @map("document_type")
-  entityType        EntityType     @map("entity_type")
-  entityId          Int            @map("entity_id") // FK polimorfica: sin relacion declarada
-  partId            Int?           @map("part_id")
-  uploadedByUserId  Int            @map("uploaded_by_user_id")
-  uploadConfirmedAt DateTime?      @map("upload_confirmed_at") @db.Timestamptz(6)
+  sizeBytes          BigInt         @map("size_bytes")
+  documentType       DocumentType   @map("document_type")
+  entityType         EntityType     @map("entity_type")
+  entityId           Int            @map("entity_id") // FK polimorfica: sin relacion declarada
+  partId             Int?           @map("part_id")
+  uploadedByUserId   Int            @map("uploaded_by_user_id")
+  uploadConfirmedAt  DateTime?      @map("upload_confirmed_at") @db.Timestamptz(6)
   /// Estado de la vista previa (scope PREVIEW; D-83). READY exige miniatura, vista y formato: lo valida la entidad.
-  previewStatusId   Int            @map("preview_status_id")
-  previewFormat     PreviewFormat? @map("preview_format")
+  previewStatusId    Int            @map("preview_status_id")
+  previewFormat      PreviewFormat? @map("preview_format")
   /// Claves en S3 de los derivados. READY exige miniatura, vista y formato (lo valida la aplicacion).
-  thumbnailKey      String?        @map("thumbnail_key") @db.VarChar(1024)
-  previewKey        String?        @map("preview_key") @db.VarChar(1024)
-  printableKey      String?        @map("printable_key") @db.VarChar(1024)
+  thumbnailKey       String?        @map("thumbnail_key") @db.VarChar(1024)
+  previewKey         String?        @map("preview_key") @db.VarChar(1024)
+  printableKey       String?        @map("printable_key") @db.VarChar(1024)
   /// Ultimo error de conversion. No se expone.
-  processingError   String?        @map("processing_error") @db.VarChar(1000)
-  processedAt       DateTime?      @map("processed_at") @db.Timestamptz(6)
-  isActive          Boolean        @default(true) @map("is_active")
-  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  processingError    String?        @map("processing_error") @db.VarChar(1000)
+  processedAt        DateTime?      @map("processed_at") @db.Timestamptz(6)
+  /// Cola de vistas previas (ADR-017): intentos hechos, bloqueo de quien procesa y cuándo se puede reintentar.
+  /// El índice parcial de los pendientes está a mano en la migración (Prisma no lo expresa).
+  processingAttempts Int            @default(0) @map("processing_attempts")
+  processingLockedAt DateTime?      @map("processing_locked_at") @db.Timestamptz(6)
+  nextAttemptAt      DateTime?      @map("next_attempt_at") @db.Timestamptz(6)
+  isActive           Boolean        @default(true) @map("is_active")
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   part          Part?            @relation(fields: [partId], references: [id], onDelete: SetNull)
   uploadedBy    User             @relation("FileUploadedBy", fields: [uploadedByUserId], references: [id], onDelete: Restrict)

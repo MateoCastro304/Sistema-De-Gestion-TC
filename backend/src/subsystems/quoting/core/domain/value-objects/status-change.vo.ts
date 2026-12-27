@@ -9,11 +9,23 @@ export class StatusChange<S extends string> {
     private readonly to: S,
     private readonly at: Date,
     private readonly changedByUserId: number | null,
+    private readonly reason: string | null = null,
   ) {}
 
   /** Un cambio que hizo un proceso automático, sin usuario. */
   static bySystem<S extends string>(from: S, to: S, at: Date): StatusChange<S> {
     return new StatusChange(from, to, new Date(at.getTime()), null);
+  }
+
+  /** Un cambio que hizo un usuario, con su motivo si la transición lo pide (la desestimación). */
+  static byUser<S extends string>(
+    from: S,
+    to: S,
+    at: Date,
+    userId: number,
+    reason: string | null = null,
+  ): StatusChange<S> {
+    return new StatusChange(from, to, new Date(at.getTime()), userId, reason);
   }
 
   getFrom(): S {
@@ -33,6 +45,10 @@ export class StatusChange<S extends string> {
     return this.changedByUserId;
   }
 
+  getReason(): string | null {
+    return this.reason;
+  }
+
   isBySystem(): boolean {
     return this.changedByUserId === null;
   }
@@ -42,7 +58,8 @@ export class StatusChange<S extends string> {
       this.from === other.from &&
       this.to === other.to &&
       this.at.getTime() === other.at.getTime() &&
-      this.changedByUserId === other.changedByUserId
+      this.changedByUserId === other.changedByUserId &&
+      this.reason === other.reason
     );
   }
 }

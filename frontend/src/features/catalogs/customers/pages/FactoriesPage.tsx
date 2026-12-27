@@ -78,7 +78,7 @@ export function FactoriesPage() {
         title="Fábricas"
         photo={fotoTaller}
         photoPosition="center 45%"
-        back={{ to: PANELS.clientes.to, label: PANELS.clientes.label }}
+        back={PANELS.clientes.to}
       >
         {activeCount.isPending ? (
           'Cargando…'

@@ -274,7 +274,7 @@ export const quotationRequestHandlers = [
           [
             r.code,
             r.manager.firstName,
-            r.manager.lastName,
+            r.manager.lastName ?? '',
             r.factory.legalName,
             r.customerReference ?? '',
             r.description,

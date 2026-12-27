@@ -86,7 +86,7 @@ existe (decisión del desarrollador, 2026-12-17).
 
 Niveles: **E2E** Playwright contra los mocks (lo escribe el autor-e2e) · **—** sin test, con motivo · **→** ya
 cubierto, con la cita.
-Estados: ⏳ pendiente · 🔴 en rojo (antes de la pantalla) · ✅ pasa · ❌ falla · 👀 revisión manual.
+Estados: ⏳ pendiente · ✅ en rojo (antes de la pantalla) · ✅ pasa · ❌ falla · 👀 revisión manual.
 
 ## Para el autor-e2e
 
@@ -113,6 +113,25 @@ Nada (autor-e2e, paso 2).
 | Escenarios con E2E | 36 (el autor puede parametrizar 2a-2d y 23b) | 36 tests (2a-2d en uno; 23b en 4; 11a-11c en 3) |
 | Escenarios sin test (—) | 28 | 28 |
 | Ya cubiertos (→) | 6 | 6 |
+
+## Segunda parte: la orden en el detalle de la cotización (2026-12-24)
+
+El detalle de la HU-15 ya existe, así que el escenario 2 y la vuelta del 1 se prueban ahí. Mismo spec, describe
+"La orden de compra en el detalle de la cotización". En verde desde el paso 12.
+
+| Escenario | Test | Estado |
+| --- | --- | --- |
+| 2 | en una Cotizada, sin tarjeta ni etiquetas, y el botón lleva al registro | ✅ |
+| 2 | sin botón en Borrador, Vencido, Adjudicado ni Adjudicado parcial | ✅ |
+| 17 | en una Cotizada con la oferta vencida, el botón abre "La cotización está vencida" | ✅ |
+| 1 | registra una formal desde el detalle, ve la tarjeta con sus OT y descarga el documento | ✅ |
+| 9, 13 | informal con precio ajustado: la tarjeta muestra las "Observaciones" | ✅ |
+| 13 | informal sin documento: "Referencia interna" y "Sin documento" | ✅ |
+| 5 | parcial: "Adjudicado" / "No adjudicado" por ítem | ✅ |
+| 1 | tabla de OT con las demoradas; el número lleva a su detalle | ✅ |
+| 23 | EC: sin botón en una Cotizada | ✅ |
+| 1 | EC: los números de OT son texto, sin enlace | ✅ |
+| — (RN49) | "Historial de estados", del más reciente al más antiguo | ✅ |
 
 ## Revisión manual
 

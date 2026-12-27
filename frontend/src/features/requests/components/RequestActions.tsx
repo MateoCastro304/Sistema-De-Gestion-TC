@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Badge, Button } from '@/shared/components/ui'
 import type { QuotationRequest } from '../types/request'
+import { DismissRequestModal } from './DismissRequestModal'
 import { isOpen } from '../utils/requestDetail'
 
 interface RequestActionsProps {
@@ -14,9 +16,11 @@ interface RequestActionsProps {
 /**
  * Las acciones del encabezado, según el rol (contrato §3.11, "Acciones según el
  * rol y el estado"). Una solicitud concretada o desestimada no tiene ninguna.
+ * "Desestimar" abre la desestimación (CU-62).
  */
 export function RequestActions({ request, canQuote, canModify }: RequestActionsProps) {
   const navigate = useNavigate()
+  const [dismissing, setDismissing] = useState(false)
   if (!isOpen(request.status) || (!canQuote && !canModify)) return null
 
   return (
@@ -34,8 +38,7 @@ export function RequestActions({ request, canQuote, canModify }: RequestActionsP
       )}
       {canQuote && (
         <>
-          {/* La desestimación la conecta la HU-62. */}
-          <Button variant="secondary" disabled>
+          <Button variant="secondary" onClick={() => setDismissing(true)}>
             Desestimar
           </Button>
           <Button onClick={() => void navigate(`/cotizar/${request.id}`)}>
@@ -43,6 +46,8 @@ export function RequestActions({ request, canQuote, canModify }: RequestActionsP
           </Button>
         </>
       )}
+      {/* Se monta en cada apertura: el motivo y el bloqueo arrancan de cero. */}
+      {dismissing && <DismissRequestModal request={request} onClose={() => setDismissing(false)} />}
     </div>
   )
 }

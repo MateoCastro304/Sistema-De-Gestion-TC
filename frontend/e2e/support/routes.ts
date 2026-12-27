@@ -35,6 +35,7 @@ export const ROUTES = {
   newRequest: '/solicitudes/nueva',
 
   // Sprint 4 (propuestas)
+  quotations: '/cotizaciones', // listado de cotizaciones (HU-15)
   workOrders: '/ordenes-de-trabajo',
 } as const
 

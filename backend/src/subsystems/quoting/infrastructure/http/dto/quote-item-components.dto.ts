@@ -87,6 +87,9 @@ export class PaintingDto {
   hourlyRate!: number;
 }
 
+/** En la modificación la pintura cambia solo los campos que llegan. */
+export class PaintingChangesDto extends PartialType(PaintingDto) {}
+
 export class SparePartDto {
   @IsOptional()
   @IsInt({ message: 'El número del repuesto tiene que ser un entero.' })

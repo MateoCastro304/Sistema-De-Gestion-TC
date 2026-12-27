@@ -1,5 +1,6 @@
-import { useNavigate } from 'react-router'
 import { useToast } from '@/app/providers/ToastContext'
+import { BackLink } from '@/shared/components/ui'
+import { useGoBack } from '@/shared/hooks/useGoBack'
 import { heroPhoto } from '@/shared/lib/heroPhoto'
 import fotoHero from '@/assets/hero-castro.webp'
 import { useAssignees, useCreateQuotationRequest, useUploadRequestDocuments } from '../api/quotation-requests.queries'
@@ -17,7 +18,7 @@ import { REQUESTS_PATH } from '../utils/paths'
  * sigue y, si algún archivo falla, se avisa con el mensaje de la API.
  */
 export function NewQuotationRequestPage() {
-  const navigate = useNavigate()
+  const { goBack } = useGoBack(REQUESTS_PATH)
   const showToast = useToast()
   const assignees = useAssignees()
   const create = useCreateQuotationRequest()
@@ -27,7 +28,7 @@ export function NewQuotationRequestPage() {
     create.mutate(toQuotationRequestInput(values, manager), {
       onSuccess: (created) => {
         showToast('success', `Solicitud registrada correctamente. Número: ${created.code}.`)
-        void navigate(REQUESTS_PATH)
+        goBack()
 
         const toUpload: DocumentToUpload[] = DOCUMENT_TYPES.flatMap((type) =>
           documents[type].map((file) => ({ type, file })),
@@ -49,7 +50,7 @@ export function NewQuotationRequestPage() {
   }
 
   function exitWithoutAssignees() {
-    void navigate(REQUESTS_PATH)
+    goBack()
     showToast('info', 'El registro se canceló: la solicitud no se registró.')
   }
 
@@ -58,18 +59,13 @@ export function NewQuotationRequestPage() {
       assignees={assignees.data ?? []}
       assigneesLoading={assignees.isPending}
       onSubmit={handleSubmit}
-      onCancel={() => void navigate(REQUESTS_PATH)}
+      onCancel={goBack}
       header={(requestCancel) => (
         <div className="page-header page-header--foto" style={heroPhoto(fotoHero)}>
           <div className="page-header__row">
             <div className="detail-header__left">
               {/* Como "Cancelar": si hay algo cargado pide confirmar (prototipo, `cancelarSol`). */}
-              <button type="button" className="back-link" onClick={requestCancel} disabled={create.isPending}>
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <path d="M10 3 5 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                Solicitudes
-              </button>
+              <BackLink fallback={REQUESTS_PATH} onBack={() => !create.isPending && requestCancel()} />
               <div>
                 <h1 className="page-header__title">Registrar solicitud de cotización</h1>
                 <p className="page-header__subtitle">Pedido recibido por mail o WhatsApp.</p>

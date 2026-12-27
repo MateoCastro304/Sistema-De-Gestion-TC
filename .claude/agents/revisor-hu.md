@@ -60,6 +60,11 @@ Checklist (un renglón por punto en `revision.md`):
 5. **Tests (`rules/backend-tests.md`):** forma exacta (no `toMatchObject` solo), errores con `details`
    exacto, la base sin cambios después de un error, sin tests que fijen un desvío, sin redundancia entre
    niveles, máximo 5 `describe` × 5 `it`, sin etiquetas de CU en los nombres; informá el conteo U/I real.
+   Contra «Qué va a integración», es ❌: un test de integración sin motivo, que se pase de la cantidad de su
+   motivo o que repita lo que un unitario demuestra; un endpoint que escribe con una pregunta del mínimo sin
+   responder o con un «no aplica» falso (por ejemplo, habla con otro módulo); y un cupo de
+   `scripts/presupuesto-integracion.json` que no coincida con los casos del plan
+   (`git diff develop -- scripts/presupuesto-integracion.json`).
 6. **Escenarios:** cada escenario de `escenarios.md` aparece en `tests.md` con un test o con la cita de dónde
    está cubierto; ninguno borrado ni reescrito. Comprobá al menos una muestra de las citas "ya cubierto".
 7. **Desvíos:** ningún desvío nuevo respecto de la tabla de `backend.md` y ninguna entrada nueva en la línea
