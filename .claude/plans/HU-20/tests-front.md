@@ -79,9 +79,9 @@ Nada todavía: el paso 1 los crea.
 | | Previsto | Real |
 | --- | --- | --- |
 | Tests E2E | 10 | 10 (10 en verde) |
-| Escenarios con test (E2E) | 14 | |
-| Escenarios sin test (—) | 26 | |
-| Escenarios ya cubiertos (→) | 1 | |
+| Escenarios con test (E2E) | 14 | 14 |
+| Escenarios sin test (—) | 26 | 26 |
+| Escenarios ya cubiertos (→) | 1 | 1 |
 
 ## Revisión manual
 

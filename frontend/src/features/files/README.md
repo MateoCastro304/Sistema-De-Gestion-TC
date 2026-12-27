@@ -17,7 +17,6 @@ La feature no tiene pantallas propias: la usan "Plano del ítem" (`quotations/co
 | Qué | Cómo | Dónde |
 | --- | --- | --- |
 | Vista | `GET /files/{id}/preview` recién al abrir, sin caché: cada apertura pide una URL firmada nueva (D-84). Según `previewFormat`, el visor de PDF, de 3D o de imagen | `components/FileViewerModal.tsx` |
-| `components/PdfPreviewModal.tsx` | La ventana de un PDF que llega por URL firmada y no es un archivo de `/files` (el informe de una cotización, CU-20): el visor de PDF, el nombre al pie, "Descargar PDF", "Imprimir" y "Cerrar" |
 | PDF | pdf.js dibuja la hoja entera en un `canvas`, con "Página anterior" / "Página siguiente" y "n / N" si tiene más de una, y "Alejar" / "Acercar" | `components/PdfViewer.tsx`, `ZoomControls.tsx`, `utils/pdfjs.ts` |
 | 3D | three.js con el GLB (con o sin Draco): gira solo hasta que se lo toca (no si el sistema pide menos movimiento), se gira y acerca con el mouse, "Restablecer vista" | `components/ModelViewer.tsx`, `utils/threeScene.ts` |
 | Imagen | La imagen ajustada al ancho, con "Alejar" / "Acercar" | `components/ImageViewer.tsx` |
@@ -55,6 +54,7 @@ three.js y pdf.js se cargan con `import()` recién al abrir un visor: no están 
 | `api/files.db.ts`, `api/files.mocks.ts`, `api/mock-assets/` | Mocks y sus archivos de ejemplo (ver `docs/arquitectura/frontend-mocks.md`) |
 | `components/FileThumbnail.tsx` | La miniatura según el estado |
 | `components/FileViewerModal.tsx` | La ventana "Ver en grande" |
+| `components/PdfPreviewModal.tsx` | La ventana de un PDF que llega por URL firmada y no es un archivo de `/files` (el informe de una cotización, CU-20): el visor de PDF, el nombre al pie, "Descargar PDF", "Imprimir" y "Cerrar" |
 | `components/PdfViewer.tsx`, `ModelViewer.tsx`, `ImageViewer.tsx`, `ZoomControls.tsx` | Los visores |
 | `components/DownloadOriginalButton.tsx`, `FileIcon.tsx` | El botón de descarga y los íconos de la ventana |
 | `utils/fileText.ts` | Tamaño legible, el ícono del tipo de archivo y el pie de la vista |

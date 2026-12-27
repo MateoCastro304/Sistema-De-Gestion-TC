@@ -1,6 +1,6 @@
 # Progreso del front — HU-20 Generar informe de cotización
 
-Estado: paso 8b en curso
+Estado: cerrada
 Plan aprobado: sí (2026-12-27)
 Rama: feature/DTC-265-generate-quotation-report-frontend
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-20-generar-informe-de-cotizacion.md` (Jira: DTC-8; subtarea de frontend: DTC-265)
@@ -20,8 +20,10 @@ Mocks → tests → pantalla. Se quitan los pasos que no aplican; nunca se junta
 | 5 | Pantalla y conexión: "Generar informe" en el detalle de la cotización | `features/quotations/pages/QuotationDetailPage.tsx` | `verificar.mjs --front --rapido --e2e e2e/quotations/report` (verde) | ✅ | 2026-12-27 |
 | 6 | Verificación completa | — | `verificar.mjs --front` | ✅ | 2026-12-27 |
 | 7 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/frontend-estructura.md`, `frontend-shared.md` (si cambia algo de `shared/`), `frontend-mocks.md`, `docs/testing/pruebas-frontend.md`, README de `quotations` y de `files` | relectura contra el código | ✅ | 2026-12-27 |
-| 8 | Revisión independiente | `revision-front.md` | veredicto del revisor-front | 🔄 vuelta 1: requiere cambios | 2026-12-27 |
-| 9 | Cierre: `tests-front.md` y `progreso-front.md` finales, resumen | `.claude/plans/HU-20/**` | — | ⏳ | |
+| 8 | Revisión independiente | `revision-front.md` | veredicto del revisor-front | ✅ vuelta 3: lista para cerrar | 2026-12-27 |
+| 8b | Corrección de la vuelta 1: descarga del PDF con `fileName`, tests de los esc. 6 y 29, README y docs | `files/utils/download.ts`, `files/components/PdfPreviewModal.tsx`, `e2e/quotations/report/**`, README y docs | `verificar.mjs --front --rapido --e2e e2e/quotations/report` | ✅ | 2026-12-27 |
+| 8c | Corrección de la vuelta 2: fila de `PdfPreviewModal` en el README de `files` | `features/files/README.md` | idem | ✅ | 2026-12-27 |
+| 9 | Cierre: `tests-front.md` y `progreso-front.md` finales, resumen | `.claude/plans/HU-20/**` | — | ✅ | 2026-12-27 |
 
 Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
@@ -44,3 +46,6 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-27 · Paso 6 hecho: `verificar.mjs --front` lint ✅, build ✅, E2E 453/455 con 2 que pasaron al reintentarse (`auth/session` "renueva el token vencido" y `work-orders` "Más antiguas primero", de otras HU, no tocadas por esta). Marca guardada.
 - 2026-12-27 · Paso 7 hecho (aprobado durante la verificación; los README se editaron al terminar): `frontend-estructura.md`, `frontend-mocks.md`, `pruebas-frontend.md` y los README de `quotations` y `files`. Rápida de la feature 10/10.
 - 2026-12-27 · Paso 8 (vuelta 1): revisor-front "requiere cambios", 3 puntos: (3) "Descargar PDF" no descarga con `fileName` si la URL de S3 es de otro origen; (6) el esc. 29 no comprueba que la cotización no cambia y el esc. 6 prueba 3 de las 5 combinaciones; (7) dos filas mal ubicadas en los README de `quotations` y `files`, un dato del README de `files` que contradice el contrato, y falta el archivo de tests en el árbol de `pruebas-frontend.md`. Se propone el paso 8b.
+- 2026-12-27 · Paso 8b hecho (descarga del PDF a `blob:` con `fileName`, tests de los esc. 6 y 29 por el autor-e2e, docs); rápida 10/10. Paso 8 (vuelta 2): revisor-front "requiere cambios", 1 punto (7.1): la fila de `PdfPreviewModal` sigue en la tabla de "Ver en grande" del README de `files` (la corrección anterior no se aplicó). Se propone el paso 8c y una tercera vuelta, que decide el desarrollador.
+- 2026-12-27 · Paso 8c hecho (README de `files`); rápida 10/10. Paso 8 (vuelta 3): revisor-front "lista para cerrar".
+- 2026-12-27 · Paso 9 hecho: cierre. `tests-front.md` con estado y conteo reales (10 E2E en verde; 14 escenarios con test, 26 sin test, 1 cubierto). HU-20 (frontend) cerrada; sin commit ni push.
