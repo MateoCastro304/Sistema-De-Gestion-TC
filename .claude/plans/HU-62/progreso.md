@@ -1,0 +1,60 @@
+# Progreso — HU-62 Registrar Desestimación de Solicitud de Cotización
+
+Estado: esperando-aprobacion (paso 5)
+Plan aprobado: sí (2026-12-26)
+Rama: `feature/DTC-231-dismiss-quotation-request-backend`
+HU: `docs/dominio/historias-de-usuario/sprint4/hu-62-registrar-desestimacion-de-solicitud-de-cotizacion.md` (Jira: DTC-231)
+Contrato vigente: `docs/api-contract/API_CONTRACT_SPRINT_4.md`
+
+<!--
+Las dos primeras líneas las leen los hooks y init.mjs; no se repiten en otro lugar del archivo.
+  - Valores del estado: especificacion | plan | paso N en curso | esperando-aprobacion (paso N)
+    | esperando-usuario: <motivo> | cerrada
+  - La aprobación del plan queda en "no" hasta que el desarrollador lo aprueba; después "sí (<fecha>)".
+    Con "sí", los tests de integración quedan reservados al autor-tests (hook guardia, G10).
+-->
+
+## Pasos
+
+Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
+
+| # | Paso | Archivos previstos | Verificación del corte | Estado | Aprobado |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Dominio: `dismiss` en la solicitud, motivo en `StatusChange`, errores + specs | `quoting/core/domain/{entities/quote-request.entity(.spec).ts, value-objects/status-change.vo.ts, errors/quote-request-not-dismissable.error.ts, errors/quote-request-closed.error.ts}` | `verificar.mjs --rapido` | ✅ | |
+| 2 | Puerto `findByRequest` (con sus dos adaptadores, para que compile) y caso de uso + spec | `core/domain/ports/quotation.repository.ts`, `persistence/{in-memory,prisma}/*quotation.repository.ts`, `core/application/use-cases/quote-request/dismiss-quote-request.use-case(.spec).ts` | `verificar.mjs --rapido` | ✅ | 2026-12-26 |
+| 4 | Persistencia: guardar el motivo en el historial de la solicitud | `persistence/prisma/prisma-quote-request.repository(.spec).ts` | `verificar.mjs --rapido` | ✅ | 2026-12-26 |
+| 5 | HTTP y módulo: DTO, ruta, filtro (`blockingQuotations`), módulo | `infrastructure/http/{dto/dismiss-quote-request.request.dto(.spec).ts, controllers/quotation-requests.controller(.spec).ts, filters/quoting-domain-error.filter(.spec).ts}`, `quoting.module.ts` | `verificar.mjs --rapido` | ⏳ | |
+| 6 | Tests de integración (los escribe el autor-tests; se muestran) | `backend/test/modules/quoting/dismiss-quotation-request.int.spec.ts`, `backend/test/shared/**` | `verificar.mjs --rapido` (compilan) | ⏳ | |
+| 7 | Verificación completa | — | `verificar.mjs` | ⏳ | |
+| 8 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` | relectura contra el código | ⏳ | |
+| 9 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ⏳ | |
+| 10 | Cierre: `tests.md` y `progreso.md` finales, resumen | `.claude/plans/HU-62/**` | — | ⏳ | |
+
+Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
+
+## Decisiones del desarrollador
+
+- 2026-12-26 — Dudas de especificación, aprobadas las 8 resoluciones propuestas ("Apruebo la A en ambas y las demas tambien"):
+  1. No se guardan los números de los borradores eliminados (D-127).
+  2. De `IN_QUOTATION` directo a `DISMISSED`, sin volver a `PENDING` en el historial.
+  3. Orden de errores: 401/403 → 400 → 404 → 409 `QUOTATION_REQUEST_CLOSED` → 409 `QUOTATION_REQUEST_NOT_DISMISSABLE`.
+  4. `reason` se recorta; vacío o no texto → 400 "Ingresá el motivo de la desestimación".
+  5. `reason` es texto libre (queda por confirmar con el PO).
+  6. `blockingQuotations` trae todas las que bloquean; con alguna adjudicada gana el mensaje de adjudicadas.
+  7. Falla al registrar: rollback y 500 genérico, sin código nuevo.
+  8. El historial del borrador eliminado se elimina (D-126).
+
+## Pendientes
+
+- Revisar en `.claude/plans/HU-67/progreso.md` el pendiente de escribir el historial en HU-13 y HU-14 (afecta al escenario de trazabilidad).
+
+## Bitácora
+
+- 2026-12-26 — Arranque del back: HU y contrato (Sprint 4) resueltos. Frenado en la rama de la HU-23: falta la rama de la HU-62.
+- 2026-12-26 — Rama `feature/DTC-231-dismiss-quotation-request-backend` creada desde `develop` actualizado (a9e2922), a pedido del desarrollador. Cotejo con Jira: ok (2026-12-26). Especificación delegada en analista-spec.
+- 2026-12-26 — analista-spec: `escenarios.md` reescrito con 32 escenarios y 8 dudas, presentadas al desarrollador con resolución propuesta.
+- 2026-12-26 — Dudas resueltas. Se vuelve a delegar en analista-spec para incorporar las decisiones; arranca el plan.
+- 2026-12-26 — Plan aprobado. La HU-20 se mudó a un worktree (`../Torneria-Castro-SRL-worktrees/DTC-8`); la verificación del back va por turnos y esta carpeta monta el contenedor. Se lanza el autor-tests y arranca el paso 1.
+- 2026-12-26 — Paso 1 hecho: `QuoteRequest.dismiss`, motivo en `StatusChange`, `QuoteRequestNotDismissable` y variante `DISMISSAL` de `QuoteRequestClosed`, con specs (rojo observado antes de implementar). Se regeneró el cliente de Prisma, que estaba viejo tras el pull. Verificación rápida en verde (2140/2140). El autor-tests dejó `dismiss-quotation-request.int.spec.ts` (15 `it`), que compila y se muestra en el paso 6.
+- 2026-12-26 — Paso 2 hecho: `QuotationRepository.findByRequest` (Prisma y memoria) y `DismissQuoteRequest` con su spec (rojo observado). Verificación rápida en verde (2145/2145).
+- 2026-12-26 — Paso 4 hecho: el repositorio de la solicitud guarda `reason` en el historial. Sin spec unitario (mockearía Prisma); lo cubre el test de integración, todavía sin correr. Verificación rápida en verde.
