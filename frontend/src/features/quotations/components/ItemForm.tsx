@@ -27,7 +27,7 @@ import {
   quotationErrorMessage,
 } from '../utils/errorMessages'
 import { partLabel } from '../utils/format'
-import { BASE_TEXTS, hasInactiveSelected } from '../utils/itemBase'
+import { BASE_TEXTS, hasInactiveSelected, inactiveSupplierErrors, type ItemBase } from '../utils/itemBase'
 import { itemCosts } from '../utils/itemCosts'
 import { componentStepCaption, stepCaption } from '../utils/itemText'
 import { DeleteComponentModal } from './DeleteComponentModal'
@@ -46,7 +46,7 @@ import { ItemPartField } from './ItemPartField'
 import { ItemSparePartsStep } from './ItemSparePartsStep'
 import { ItemSteps } from './ItemSteps'
 import { ItemTypeAndFiles } from './ItemTypeAndFiles'
-import { useItemBase } from './useItemBase'
+import { useItemBase, type BaseRequest } from './useItemBase'
 import { usePartLookup } from './usePartLookup'
 
 /** Los pasos de `ITEM_STEPS` que se nombran acá. */
@@ -64,25 +64,34 @@ const STEP_FIELDS: Record<number, FieldPath<ItemFormValues>[]> = {
   [COMPONENTS_STEP]: ['components'],
 }
 
-/** Valida un paso y marca sus campos (`validarPaso` del prototipo). */
+/**
+ * Valida un paso y marca sus campos (`validarPaso` del prototipo). Con una base
+ * (CU-17), un proveedor dado de baja que sigue elegido en Material o en
+ * Tercerizados es un error de su campo.
+ */
 function validateStep(
   form: UseFormReturn<ItemFormValues>,
   step: number,
   status: PartLookupStatus,
   component: boolean,
+  base: ItemBase | null,
 ): boolean {
   const schema = stepSchema(step, status, component)
   if (!schema) return true
   form.clearErrors(STEP_FIELDS[step] ?? [])
   const result = schema.safeParse(form.getValues())
-  if (result.success) return true
-  for (const issue of result.error.issues) {
-    form.setError(issue.path.join('.') as FieldPath<ItemFormValues>, {
-      type: 'step',
-      message: issue.message,
-    })
+  const issues = result.success
+    ? []
+    : result.error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message }))
+  const part = step === MATERIAL_STEP ? 'material' : step === OUTSOURCED_STEP ? 'outsourcedProcesses' : null
+  if (base && part) {
+    const taken = new Set(issues.map((issue) => issue.path))
+    issues.push(...inactiveSupplierErrors(form.getValues(), base, part).filter((issue) => !taken.has(issue.path)))
   }
-  return false
+  for (const issue of issues) {
+    form.setError(issue.path as FieldPath<ItemFormValues>, { type: 'step', message: issue.message })
+  }
+  return issues.length === 0
 }
 
 /** "N.º P-450 rev. B" mientras se busca la pieza; vacío si todavía no hay plano (prototipo, `itPlano`). */
@@ -167,6 +176,10 @@ interface ItemFormProps {
   onOpenComponent: (values: ItemFormValues, state: LevelState, index: number | null) => void
   /** "Consultar historial" del paso "Pieza" (CU-16): abre el historial del plano o código indicado. */
   onOpenHistory?: (query: string) => void
+  /** El ítem elegido con "Usar como base" en el historial (CU-17): se precarga al llegar. */
+  baseRequest?: BaseRequest | null
+  /** La base pedida ya se aplicó (o no se pudo cargar). */
+  onBaseApplied?: () => void
 }
 
 /**
@@ -193,6 +206,8 @@ export function ItemForm({
   onCancel,
   onOpenComponent,
   onOpenHistory,
+  baseRequest = null,
+  onBaseApplied,
 }: ItemFormProps) {
   const showToast = useToast()
   const isComponent = component !== undefined
@@ -203,12 +218,13 @@ export function ItemForm({
   const typeLocked = isComponent ? component.editing : editingItem
   const lookup = usePartLookup(quotation.request.factory.id, values.part, partLocked)
   // La base es del ítem (CU-17): un componente no se carga desde una cotización anterior.
-  // `applyBase` lo va a llamar "Usar como base" del historial de la pieza (HU-16).
-  const itemBase = useItemBase(form, quotation)
+  const itemBase = useItemBase(form, quotation, isComponent ? null : baseRequest, onBaseApplied)
   const base = isComponent ? null : values.base
   const order = stepOrder(values.type)
 
   const [step, setStep] = useState(start.step)
+  // La marca y el aviso de lote de la base, desde el paso Material (prototipo: `I.paso >= 3`).
+  const pastGeneral = step !== 0
   const [reached, setReached] = useState(start.reached)
   const [attempted, setAttempted] = useState<number[]>([])
   const [dialog, setDialog] = useState<'outsourcing' | 'cancel' | null>(null)
@@ -225,8 +241,8 @@ export function ItemForm({
 
   // Después de un "Siguiente" con errores, los mensajes siguen lo que se corrige.
   useEffect(() => {
-    if (retry) validateStep(form, step, status, isComponent)
-  }, [form, retry, step, status, isComponent, values])
+    if (retry) validateStep(form, step, status, isComponent, base)
+  }, [form, retry, step, status, isComponent, values, base])
 
   const position = (target: number) => order.indexOf(target)
   const markAttempted = (target: number) => setAttempted((done) => (done.includes(target) ? done : [...done, target]))
@@ -238,7 +254,7 @@ export function ItemForm({
   const materialMissing = () => form.getFieldState('material.materialId').error !== undefined
 
   const next = () => {
-    if (!validateStep(form, step, status, isComponent)) {
+    if (!validateStep(form, step, status, isComponent, base)) {
       markAttempted(step)
       const message =
         step === MATERIAL_STEP && materialMissing()
@@ -315,7 +331,7 @@ export function ItemForm({
   /** "Confirmar ítem" (`itConfirmar` del prototipo): revisa todos los pasos y, en el alta del ítem, pregunta por tercerizaciones. */
   const confirm = () => {
     for (const target of order.filter((candidate) => candidate !== COSTS_STEP)) {
-      if (validateStep(form, target, status, isComponent)) continue
+      if (validateStep(form, target, status, isComponent, base)) continue
       markAttempted(target)
       go(target)
       showToast(
@@ -421,9 +437,9 @@ export function ItemForm({
         <span className="item-step-caption">
           {isComponent ? componentStepCaption(step, values.type) : stepCaption(step, values.type)}
         </span>
-        {base && <span className="item-base-chip">{BASE_TEXTS.chip(base)}</span>}
+        {base && pastGeneral && <span className="item-base-chip">{BASE_TEXTS.chip(base)}</span>}
       </div>
-      {base && <ItemBaseNotice base={base} quotation={quotation} onRemove={itemBase.removeBase} />}
+      {base && <ItemBaseNotice base={base} quotation={quotation} onRemove={itemBase.removeBase} showBatch={pastGeneral} />}
 
       {step === 0 && (
         <>

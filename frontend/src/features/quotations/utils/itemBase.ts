@@ -25,6 +25,8 @@ export interface ItemBase {
   inactive: string[]
   inactiveMaterialIds: number[]
   inactiveSupplierIds: number[]
+  /** La razón social de cada proveedor dado de baja, para el error de su campo. */
+  inactiveSupplierNames: Record<number, string>
 }
 
 type BaseNode = QuotationItem | QuotationComponent
@@ -34,11 +36,12 @@ type BaseNode = QuotationItem | QuotationComponent
  * ítem y en sus componentes (`rev` del prototipo). Un componente lleva
  * adelante su descripción: "Soporte de eje › Material: …".
  */
-function collectInactive(node: BaseNode, prefix: string, base: Pick<ItemBase, 'inactive' | 'inactiveMaterialIds' | 'inactiveSupplierIds'>) {
+function collectInactive(node: BaseNode, prefix: string, base: Pick<ItemBase, 'inactive' | 'inactiveMaterialIds' | 'inactiveSupplierIds' | 'inactiveSupplierNames'>) {
   const material = node.material
   if (material && !material.supplier.active) {
     base.inactive.push(`${prefix}Material: el proveedor ${material.supplier.legalName} fue dado de baja.`)
     base.inactiveSupplierIds.push(material.supplier.id)
+    base.inactiveSupplierNames[material.supplier.id] = material.supplier.legalName
   }
   if (material && !material.active) {
     base.inactive.push(`${prefix}El material ya no está en el catálogo.`)
@@ -48,6 +51,7 @@ function collectInactive(node: BaseNode, prefix: string, base: Pick<ItemBase, 'i
     if (process.supplier.active) continue
     base.inactive.push(`${prefix}Tercerizado «${process.name}»: el proveedor ${process.supplier.legalName} fue dado de baja.`)
     base.inactiveSupplierIds.push(process.supplier.id)
+    base.inactiveSupplierNames[process.supplier.id] = process.supplier.legalName
   }
   for (const component of node.components) collectInactive(component, `${prefix}${component.description} › `, base)
 }
@@ -66,6 +70,7 @@ export function describeBase(source: Quotation, item: QuotationItem, target: Pic
     inactive: [],
     inactiveMaterialIds: [],
     inactiveSupplierIds: [],
+    inactiveSupplierNames: {},
   }
   collectInactive(item, '', base)
   return base
@@ -81,6 +86,30 @@ export function hasInactiveSelected(values: ItemFormValues, base: ItemBase): boo
   if (supplierId !== null && base.inactiveSupplierIds.includes(supplierId)) return true
   if (values.outsourcedProcesses.some((p) => p.supplierId !== null && base.inactiveSupplierIds.includes(p.supplierId))) return true
   return values.components.some((component) => hasInactiveSelected(component, base))
+}
+
+/**
+ * Los errores de campo de los proveedores dados de baja de la base que siguen
+ * elegidos en el paso Material o Tercerizados (`validarPaso` del prototipo):
+ * no se avanza hasta elegir otro.
+ */
+export function inactiveSupplierErrors(
+  values: ItemFormValues,
+  base: ItemBase,
+  part: 'material' | 'outsourcedProcesses',
+): { path: string; message: string }[] {
+  const inactive = (supplierId: number | null) =>
+    supplierId !== null && base.inactiveSupplierIds.includes(supplierId)
+      ? BASE_TEXTS.supplierInactive(base.inactiveSupplierNames[supplierId] ?? '')
+      : null
+  if (part === 'material') {
+    const message = inactive(values.material.supplierId)
+    return message ? [{ path: 'material.supplierId', message }] : []
+  }
+  return values.outsourcedProcesses.flatMap((process, index) => {
+    const message = inactive(process.supplierId)
+    return message ? [{ path: `outsourcedProcesses.${index}.supplierId`, message }] : []
+  })
 }
 
 const CURRENCY_NAME: Record<Currency, string> = { ARS: 'pesos', USD: 'dólares' }
@@ -104,4 +133,6 @@ export const BASE_TEXTS = {
     `La base está en ${CURRENCY_NAME[base.currency]} (dólar de la base: ${formatAmount('ARS', base.exchangeRate)}) y esta cotización en ${CURRENCY_NAME[target.currency]}. Los importes no están convertidos: convertilos con el valor del dólar de la cotización (${formatAmount('ARS', target.exchangeRate)}).`,
   /** "Quitar la base" (escenario 10). */
   removed: 'Se quitó la base: el ítem sigue sin datos precargados.',
+  /** El error del campo de un proveedor dado de baja (escenarios 16 y 17). */
+  supplierInactive: (name: string) => `El proveedor ${name} fue dado de baja: elegí otro`,
 }

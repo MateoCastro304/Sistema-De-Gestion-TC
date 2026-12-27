@@ -7,6 +7,8 @@ interface ItemBaseNoticeProps {
   /** La cotización que se carga: su moneda y su dólar, para el aviso de otra moneda. */
   quotation: Pick<Quotation, 'currency' | 'exchangeRate'>
   onRemove: () => void
+  /** El aviso de los costos de lote: desde el paso Material, como en el prototipo (`hayLote`). */
+  showBatch: boolean
 }
 
 /**
@@ -16,7 +18,7 @@ interface ItemBaseNoticeProps {
  * los datos dados de baja que hay que reemplazar antes de confirmar
  * (escenario 12).
  */
-export function ItemBaseNotice({ base, quotation, onRemove }: ItemBaseNoticeProps) {
+export function ItemBaseNotice({ base, quotation, onRemove, showBatch }: ItemBaseNoticeProps) {
   return (
     <>
       <div className="item-base-banner" role="status">
@@ -29,7 +31,7 @@ export function ItemBaseNotice({ base, quotation, onRemove }: ItemBaseNoticeProp
           <span className="item-base-banner__kicker">Ítem basado en una cotización anterior</span>
           <strong className="item-base-banner__title">{BASE_TEXTS.title(base)}</strong>
           <p>{BASE_TEXTS.copied}</p>
-          <p className="item-base-banner__lote">{BASE_TEXTS.batch(base)}</p>
+          {showBatch && <p className="item-base-banner__lote">{BASE_TEXTS.batch(base)}</p>}
         </div>
         <Button variant="secondary" className="item-base-banner__quitar" onClick={onRemove}>
           Quitar la base

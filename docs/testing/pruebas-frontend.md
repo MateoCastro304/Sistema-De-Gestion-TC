@@ -108,6 +108,7 @@ frontend/
         ├── consult/consult.e2e.spec.ts            # Sprint 3: consultar cotizaciones
         ├── items/items.e2e.spec.ts                # Sprint 3: registrar ítem de cotización
         ├── assembly-components/assembly-components.e2e.spec.ts # Sprint 4: componentes de conjunto
+        ├── item-base/item-base.e2e.spec.ts        # Sprint 4: ítem a partir de una cotización anterior
         ├── commercial-conditions/commercial-conditions.e2e.spec.ts # Sprint 3: condiciones comerciales
         └── purchase-order/purchase-order.e2e.spec.ts # Sprint 4: registrar orden de compra
     └── navigation/
@@ -225,6 +226,7 @@ y cada feature se dio por terminada al llevar su archivo a verde.
 | Enlace "Volver" | `navigation/back/back.e2e.spec.ts` | — (todas las pantallas) | 11 tests. Vuelve a la pantalla desde la que se llegó (también en dos niveles y después de recargar), no regresa a un formulario ya guardado, pide confirmación con cambios (condiciones comerciales y orden de compra) y, con la URL directa, va al destino de siempre de 27 pantallas |
 | Órdenes de trabajo | `work-orders/work-orders/work-orders.e2e.spec.ts` | CU-19 (DTC-7) | 31 tests. Listado por defecto (sin Facturado ni Cancelado, de la más reciente a la más antigua) y sus columnas, filtro por estado (En construcción, Facturado, Cancelado, "Demoradas" y las opciones del filtro), búsqueda parcial sin mayúsculas ni acentos, combinada con el estado, sin resultados con "Limpiar filtros", "Más antiguas primero", la marca "Demorada · N días de atraso" que conserva el estado y el aviso del detalle con el estado real, una Finalizada entregada tarde que no se ve demorada, los cuatro indicadores (no cambian al filtrar), el detalle (datos, hoja de ruta, plano y archivos, historial), las acciones "A futuro" con su aviso, sin importes en la pantalla ni en las respuestas, OT inexistente, el JT entra desde el menú y es su inicio, el ERP también la consulta y acceso denegado (lista y detalle, un test por rol sin acceso). Las fechas son relativas a hoy. Con varios workers algunos pueden pasar el tiempo de carga: correr con `--workers 1`. Escenarios sin test, en `.claude/plans/HU-19/tests-front.md` |
 | Historial de una pieza | `quotations/part-history/part-history.e2e.spec.ts` | CU-16 (DTC-4) | 13 tests, con el EC `fpaz`, desde la carga de un ítem del borrador COT-120-2. Abre el historial en la fábrica de la solicitud; un grupo por pieza (revisión y variante) con sus cotizaciones de la más reciente a la más antigua y sus columnas; Adjudicado / No adjudicado y Adjudicado parcial; "Sin desvío"; solo cotizaciones emitidas (sin borradores, con vencidas); "Ver" y "Volver" al historial; "Hoja de ruta" solo con orden de trabajo y su aviso; comparación del plano sin distinguir mayúsculas, espacios ni guiones; pieza sin plano por código interno; pieza sin cotizaciones; sin antecedentes y "Volver a la carga del ítem" conservando lo ingresado. Escenarios sin test (31 de 52), en `.claude/plans/HU-16/tests-front.md` |
+| Ítem a partir de una cotización anterior | `quotations/item-base/item-base.e2e.spec.ts` | CU-17 (DTC-5) | 12 tests, con el EC `fpaz`, desde el historial de P-710 en la carga de un ítem del borrador COT-120-2. "Usar como base" precarga material, procesos propios, tercerizados, pintura y repuestos con sus avisos; el costo hora cotizado y no el del catálogo; el costo total con la cantidad nueva y el aviso de los costos de lote; base de otra revisión y de otra variante; conjunto con sus componentes en todos los niveles y la cantidad efectiva recalculada; cantidad y plazo vacíos y obligatorios; lo modificado no cambia la base; "Quitar la base"; cancelar sin registrar; material y proveedor de tercerizado dados de baja (no deja confirmar hasta cambiarlos); base en dólares en una cotización en pesos. Escenarios sin test, en `.claude/plans/HU-17/tests-front.md` |
 
 - Cada test que falla se reintenta una vez, también fuera de CI (`retries: 1` en
   `playwright.config.ts`): Chrome corta los pedidos en curso cuando Windows avisa
@@ -253,6 +255,10 @@ archivo pasa a verde (así se hicieron los del Sprint 2).
   test en el mismo PR y se dice por qué.
 
 ## Pendientes y observaciones
+
+- `quotations/consult` (HU-15) compara el listado completo y sus filtros con
+  códigos fijos y no incluye COT-117-2 a COT-117-5 (semilla de HU-17): sus 12
+  tests de listado y filtros fallan hasta que se actualice.
 
 - Lo que no está mockeado (los tiempos reales de la sesión y la tolerancia de
   30 segundos del refresh token) tampoco se puede probar acá: ver
