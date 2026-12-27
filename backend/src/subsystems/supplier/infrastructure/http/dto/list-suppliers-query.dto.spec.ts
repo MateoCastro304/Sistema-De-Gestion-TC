@@ -30,7 +30,10 @@ describe('ListSuppliersQueryDto', () => {
     await expect(parse({})).resolves.toMatchObject({ page: 1, limit: 20 });
   });
 
-  it('rechaza una página menor que 1', async () => {
-    await expect(fieldsOf({ page: '0' })).resolves.toContain('page');
+  it.each([
+    ['page', '0'],
+    ['limit', '1000'],
+  ])('rechaza %s=%s', async (field, value) => {
+    await expect(fieldsOf({ [field]: value })).resolves.toContain(field);
   });
 });

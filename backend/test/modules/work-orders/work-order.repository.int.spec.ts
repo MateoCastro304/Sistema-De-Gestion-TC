@@ -473,14 +473,14 @@ describe('PrismaWorkOrderRepository', () => {
 
   describe('search: orden y paginación', () => {
     it.each<LargeListCase>([
-      ...[32767, 70000].map((size): LargeListCase => ({
-        size,
+      {
+        size: 70000,
         scenario: 'solo ítems, ascendente',
         order: 'asc',
         limit: 5,
         total: 11,
         pages: [ASCENDING.slice(0, 5), ASCENDING.slice(5, 10)],
-      })),
+      },
       {
         size: 70000,
         scenario: 'demoradas, descendente',

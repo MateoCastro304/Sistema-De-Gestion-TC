@@ -47,7 +47,7 @@ const REASON = 'El cliente canceló el pedido';
 /** El instante del reloj fijo (`CLOCK_OVERRIDE`). */
 const DISMISSED_AT = '2026-11-20T15:50:00.000Z';
 
-const url = (requestId: number | string) => `/quotation-requests/${requestId}/dismissal`;
+const url = (requestId: number) => `/quotation-requests/${requestId}/dismissal`;
 
 describe('Desestimación de una solicitud de cotización', () => {
   let app: INestApplication;
@@ -404,18 +404,6 @@ describe('Desestimación de una solicitud de cotización', () => {
         const res = await api.post(url(999999999)).send({ reason: REASON });
 
         expectErrorCode(res, 404, 'Not Found', 'QUOTATION_REQUEST_NOT_FOUND');
-        expect(await snapshot()).toEqual(before);
-      });
-
-      it('responde 400 INVALID_PATH_PARAMETER si el id no es un entero', async () => {
-        await aRequestWithDraft();
-        const before = await snapshot();
-
-        const res = await api.post(url('abc')).send({ reason: REASON });
-
-        expectErrorCode(res, 400, 'Bad Request', 'INVALID_PATH_PARAMETER', [
-          { field: 'requestId', message: 'Debe ser un número entero válido.' },
-        ]);
         expect(await snapshot()).toEqual(before);
       });
 

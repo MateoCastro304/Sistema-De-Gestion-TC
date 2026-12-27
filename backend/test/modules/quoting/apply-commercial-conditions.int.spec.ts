@@ -63,22 +63,15 @@ const EC_ITEM_KEYS = [
 
 const MISSING_ID = 999999;
 
-const PAYMENT_TERMS_REQUIRED = { field: 'paymentTerms', message: 'La condición de pago es obligatoria' };
 const PERCENTAGE_OUT_OF_RANGE = 'El porcentaje tiene que ser mayor a 0 y menor a 100 (se aceptan de 0,01 a 99,99)';
-const REASON_REQUIRED = 'El motivo del descuento es obligatorio';
 const FOREIGN_ITEM = 'El ítem no es de esta cotización.';
-const REPEATED_ITEM = 'Cada ítem admite un solo descuento.';
 
 type Body = Record<string, unknown>;
-type Detail = { field: string; message: string };
 
-const url = (quotationId: number | string) => `/quotations/${quotationId}/commercial-conditions`;
+const url = (quotationId: number) => `/quotations/${quotationId}/commercial-conditions`;
 
 const aValidBody = (): Body => ({ paymentTerms: '30 días fecha factura' });
-const anInvalidBody = (): Body => ({ paymentTerms: '' });
 const aDiscount = (itemId: number) => ({ itemId, percentage: 10, reason: 'Volumen' });
-
-const byField = (a: Detail, b: Detail) => a.field.localeCompare(b.field);
 
 /** Errores que el contrato responde sin `details`. */
 function expectRejection(res: Response, status: number, errorName: string, code: string): void {
@@ -312,45 +305,6 @@ describe('PUT /quotations/:quotationId/commercial-conditions', () => {
   });
 
   describe('datos inválidos', () => {
-    const invalidBodies: Array<[string, (itemId: number) => Body, Detail]> = [
-      ['condición de pago vacía', () => anInvalidBody(), PAYMENT_TERMS_REQUIRED],
-      [
-        'descuento general sin motivo',
-        () => ({ ...aValidBody(), generalDiscount: { percentage: 3 } }),
-        { field: 'generalDiscount.reason', message: REASON_REQUIRED },
-      ],
-      [
-        'descuento de ítem sin motivo',
-        (itemId) => ({ ...aValidBody(), itemDiscounts: [{ itemId, percentage: 10 }] }),
-        { field: 'itemDiscounts[0].reason', message: REASON_REQUIRED },
-      ],
-      [
-        'porcentaje fuera de rango',
-        () => ({ ...aValidBody(), generalDiscount: { percentage: 150, reason: 'Cliente frecuente' } }),
-        { field: 'generalDiscount.percentage', message: PERCENTAGE_OUT_OF_RANGE },
-      ],
-    ];
-
-    it.each(invalidBodies)('responde 400 ante %s y no registra nada', async (_case, bodyFor, detail) => {
-      const { quote, item } = await seedWithItem();
-      const before = await snapshotQuotingDb();
-
-      const res = await ec.put(url(quote.id)).send(bodyFor(item.id));
-
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [detail]);
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
-    it('rechaza un campo que el endpoint no declara y no registra nada', async () => {
-      const { quote } = await seedWithItem();
-      const before = await snapshotQuotingDb();
-
-      const res = await ec.put(url(quote.id)).send({ ...aValidBody(), profitMargin: 10 });
-
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR');
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
     it('conserva las condiciones anteriores cuando el reemplazo se rechaza', async () => {
       const { quote, item } = await seedWithItem();
       const previous = expectData(
@@ -376,18 +330,6 @@ describe('PUT /quotations/:quotationId/commercial-conditions', () => {
       expect(after.commercialConditions).toEqual(previous.commercialConditions);
       expect(after.totals).toEqual(previous.totals);
       expect(after.items).toEqual(previous.items);
-    });
-
-    it('responde 400 INVALID_PATH_PARAMETER si el id de la cotización no es un entero', async () => {
-      await seedWithItem();
-      const before = await snapshotQuotingDb();
-
-      const res = await ec.put(url('abc')).send(aValidBody());
-
-      expectErrorCode(res, 400, 'Bad Request', 'INVALID_PATH_PARAMETER', [
-        { field: 'quotationId', message: 'Debe ser un número entero válido.' },
-      ]);
-      expect(await snapshotQuotingDb()).toEqual(before);
     });
   });
 
@@ -422,91 +364,16 @@ describe('PUT /quotations/:quotationId/commercial-conditions', () => {
       expect(await snapshotQuotingDb()).toEqual(before);
     });
 
-    it.each([
-      ['de otra cotización', 'foreign', { field: 'itemDiscounts[0].itemId', message: FOREIGN_ITEM }],
-      ['repetido', 'repeated', { field: 'itemDiscounts[1].itemId', message: REPEATED_ITEM }],
-    ] as const)(
-      'responde 400 por un ítem %s antes que por el estado de la cotización emitida',
-      async (_case, kind, detail) => {
-        const context = await seedWithItem('QUOTED');
-        const itemDiscounts =
-          kind === 'foreign'
-            ? [aDiscount((await seedForeignItem(context)).id)]
-            : [aDiscount(context.item.id), aDiscount(context.item.id)];
-        const before = await snapshotQuotingDb();
-
-        const res = await ec.put(url(context.quote.id)).send({ ...aValidBody(), itemDiscounts });
-
-        expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [detail]);
-        expect(await snapshotQuotingDb()).toEqual(before);
-      },
-    );
-  });
-
-  describe('errores del cuerpo y su precedencia', () => {
-    it('informa juntos todos los errores del cuerpo y no registra nada', async () => {
-      const { quote, item } = await seedWithItem();
+    it('responde 400 por un ítem de otra cotización antes que por el estado de la cotización emitida', async () => {
+      const context = await seedWithItem('QUOTED');
+      const foreign = await seedForeignItem(context);
       const before = await snapshotQuotingDb();
 
-      const res = await ec.put(url(quote.id)).send({
-        paymentTerms: '',
-        generalDiscount: { percentage: 3 },
-        itemDiscounts: [{ itemId: item.id, reason: 'Volumen' }],
-        downPaymentPercentage: 150,
-      });
+      const res = await ec.put(url(context.quote.id)).send({ ...aValidBody(), itemDiscounts: [aDiscount(foreign.id)] });
 
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR');
-      expect([...res.body.details].sort(byField)).toEqual(
-        [
-          PAYMENT_TERMS_REQUIRED,
-          { field: 'generalDiscount.reason', message: REASON_REQUIRED },
-          { field: 'itemDiscounts[0].percentage', message: 'Ingresá el porcentaje del descuento' },
-          { field: 'downPaymentPercentage', message: PERCENTAGE_OUT_OF_RANGE },
-        ].sort(byField),
-      );
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
-    const bodyFirstCases: Array<[string, () => Promise<{ quotationId: number; body: Body }>]> = [
-      ['una cotización inexistente', async () => ({ quotationId: MISSING_ID, body: anInvalidBody() })],
-      [
-        'una cotización emitida',
-        async () => ({ quotationId: (await seedWithItem('QUOTED')).quote.id, body: anInvalidBody() }),
-      ],
-      [
-        'un borrador sin ítems',
-        async () => ({ quotationId: (await createQuotationContext(ec.userId)).quote.id, body: anInvalidBody() }),
-      ],
-      [
-        'un ítem de otra cotización',
-        async () => {
-          const context = await seedWithItem();
-          const foreign = await seedForeignItem(context);
-          return {
-            quotationId: context.quote.id,
-            body: { ...anInvalidBody(), itemDiscounts: [aDiscount(foreign.id)] },
-          };
-        },
-      ],
-      [
-        'un ítem repetido',
-        async () => {
-          const { quote, item } = await seedWithItem();
-          return {
-            quotationId: quote.id,
-            body: { ...anInvalidBody(), itemDiscounts: [aDiscount(item.id), aDiscount(item.id)] },
-          };
-        },
-      ],
-    ];
-
-    it.each(bodyFirstCases)('responde el error del cuerpo antes que %s', async (_case, prepare) => {
-      const { quotationId, body } = await prepare();
-      const before = await snapshotQuotingDb();
-
-      const res = await ec.put(url(quotationId)).send(body);
-
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [PAYMENT_TERMS_REQUIRED]);
+      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [
+        { field: 'itemDiscounts[0].itemId', message: FOREIGN_ITEM },
+      ]);
       expect(await snapshotQuotingDb()).toEqual(before);
     });
   });

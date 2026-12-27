@@ -18,7 +18,6 @@ import { Api, signInAs } from '../../shared/harness/auth';
 import { getPrisma, startTestApp, stopTestApp } from '../../shared/harness/test-app';
 
 const SIZE = 184320;
-const MAX_SIZE = 52_428_800;
 const THIRTY_MINUTES = 30 * 60 * 1000;
 const CLOCK_TOLERANCE = 5000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -77,8 +76,8 @@ describe('Documento de la orden de compra', () => {
       ...options,
     });
 
-  const documentsUrl = (id: number | string = quoteId) => `/quotations/${id}/purchase-order-documents`;
-  const confirmUrl = (fileId: string, id: number | string = quoteId) => `${documentsUrl(id)}/${fileId}/confirm`;
+  const documentsUrl = (id: number = quoteId) => `/quotations/${id}/purchase-order-documents`;
+  const confirmUrl = (fileId: string, id: number = quoteId) => `${documentsUrl(id)}/${fileId}/confirm`;
 
   /** Pide la subida por la API y devuelve el registro que quedó sin confirmar. */
   async function requestUpload(overrides: Record<string, unknown> = {}) {
@@ -173,34 +172,13 @@ describe('Documento de la orden de compra', () => {
   });
 
   describe('validación del archivo', () => {
-    it.each([
-      [
-        'una extensión no admitida',
-        { fileName: 'orden.doc' },
-        [{ field: 'fileName', message: '«orden.doc» no es un formato admitido: subí un PDF, XLSX, JPG o PNG.' }],
-      ],
-      [
-        'más de 50 MB',
-        { fileName: 'orden.pdf', sizeBytes: 65_431_142 },
-        [{ field: 'sizeBytes', message: '«orden.pdf» pesa 62,4 MB: el máximo es 50 MB.' }],
-      ],
-    ])('rechaza %s con el details del contrato y no crea el archivo', async (_name, overrides, details) => {
+    it('rechaza una extensión no admitida con el details del contrato y no crea el archivo', async () => {
       const before = await snapshotPurchaseOrderState();
 
-      const res = await api.post(documentsUrl()).send(aDocumentBody(overrides));
+      const res = await api.post(documentsUrl()).send(aDocumentBody({ fileName: 'orden.doc' }));
 
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', details);
-      expect(await snapshotPurchaseOrderState()).toEqual(before);
-    });
-
-    it('rechaza un pedido sin tipo MIME con el campo en details', async () => {
-      const before = await snapshotPurchaseOrderState();
-
-      const res = await api.post(documentsUrl()).send(aDocumentBody({ mimeType: undefined }));
-
-      // El contrato solo dice "Ingresá …" para un dato faltante: se compara el campo exacto y que haya un mensaje.
       expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [
-        { field: 'mimeType', message: expect.any(String) },
+        { field: 'fileName', message: '«orden.doc» no es un formato admitido: subí un PDF, XLSX, JPG o PNG.' },
       ]);
       expect(await snapshotPurchaseOrderState()).toEqual(before);
     });
@@ -287,12 +265,9 @@ describe('Documento de la orden de compra', () => {
       expect(await snapshotPurchaseOrderState()).toEqual(before);
     });
 
-    it.each([
-      ['no coincide con el declarado', SIZE + 1],
-      ['supera los 50 MB', MAX_SIZE + 1],
-    ])('responde 422 FILE_SIZE_MISMATCH y descarta el archivo si el tamaño subido %s', async (_name, uploadedSize) => {
+    it('responde 422 FILE_SIZE_MISMATCH y descarta el archivo si el tamaño subido no coincide con el declarado', async () => {
       const file = await requestUpload();
-      storage.upload(file.s3Key, uploadedSize);
+      storage.upload(file.s3Key, SIZE + 1);
       const before = await snapshotPurchaseOrderState();
 
       const res = await api.post(confirmUrl(file.id));
@@ -318,14 +293,10 @@ describe('Documento de la orden de compra', () => {
       expect(await snapshotPurchaseOrderState()).toEqual(before);
     });
 
-    it.each([
-      ['la subida con un quotationId no entero', () => documentsUrl('abc'), aDocumentBody()],
-      ['la confirmación con un quotationId no entero', () => confirmUrl(randomUUID(), 'abc'), {}],
-      ['la confirmación con un fileId que no es UUID', () => confirmUrl('abc'), {}],
-    ])('responde 400 INVALID_PATH_PARAMETER en %s', async (_name, path, body) => {
+    it('responde 400 INVALID_PATH_PARAMETER en la confirmación con un fileId que no es UUID', async () => {
       const before = await snapshotPurchaseOrderState();
 
-      const res = await api.post(path()).send(body);
+      const res = await api.post(confirmUrl('abc')).send({});
 
       expectErrorCode(res, 400, 'Bad Request', 'INVALID_PATH_PARAMETER');
       expect(await snapshotPurchaseOrderState()).toEqual(before);

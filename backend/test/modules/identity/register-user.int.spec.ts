@@ -98,19 +98,14 @@ describe('POST /users', () => {
   });
 
   describe('validation', () => {
-    it('400: reports the required fields that are missing', async () => {
+    it('400: reports the required fields that are missing and saves nothing', async () => {
+      const before = await getPrisma().user.count();
+
       const res = await as.post('/users').send({});
 
       expectError(res, 400, 'Bad Request', ['employeeId', 'username', 'password', 'roles']);
       expect(res.body.code).toBe('VALIDATION_ERROR');
-    });
-
-    it('400: an unknown role code', async () => {
-      const employee = await createEmployee();
-
-      const res = await as.post('/users').send(body(employee.id, { roles: ['XX'] }));
-
-      expectError(res, 400, 'Bad Request', ['roles']);
+      expect(await getPrisma().user.count()).toBe(before);
     });
 
     it('400: an employee that does not exist, on the employeeId field', async () => {

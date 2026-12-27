@@ -1,9 +1,25 @@
 # Plan: optimizar los tests de integración del backend
 
-Estado: pasos 1 a 3 commiteados (`0284ba6`, `0ee6bd5`). Pasos 4 y 5 hechos y verificados (§0.d), sin commit.
-Falta aprobar el paso 6a
+Estado: pasos 1 a 5 commiteados (`0284ba6`, `0ee6bd5`, `4235c97`). Pasos 6 y 7 hechos y verificados (§0.e), sin
+commit. El paso 8 (opcional) no se hace y del 9 no se toca la CI, por decisión del desarrollador; quedaron al día
+la guía y el ADR-010. **Plan terminado**
 Rama: `refactor/optimize-integration-test`
 Fecha: 2026-12-26
+
+## 0.e Pasos 6 y 7 (2026-12-27)
+
+**Hecho.** Un `400` de forma por endpoint; id de ruta inválido y precedencia, uno por recurso. En
+`work-order.repository` quedó solo el tamaño de 70.000 ids y en `identity-persistence`, 9 de 19 (lo que solo la
+base puede demostrar). Salieron 125 casos: 32 de solicitudes de cotización, 53 de cotizaciones, 29 del resto y 11
+de persistencia y repositorio. Lo que no cubría ningún unitario pasó a specs de DTO.
+
+**Resultado.** Integración: de 860 a 735 (1025 al empezar el paso 4). Unitarias: 2240. 28 cupos bajan, ninguno
+sube. `verificar.mjs` completo en verde, integración en 61 s.
+
+**No se recortó.** Los `404` repetidos por recurso (la regla dice uno; ningún paso los pedía) ni las filas de
+éxito de más.
+
+**Teléfono de proveedores.** Decidido: queda como está.
 
 ## 0.d Pasos 4 y 5 (2026-12-27)
 

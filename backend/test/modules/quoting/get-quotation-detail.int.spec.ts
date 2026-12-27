@@ -229,15 +229,13 @@ describe('GET /quotations/:quotationId', () => {
       expect(Object.keys(bothDraft.items[0]).sort()).toEqual(EC_ITEM_KEYS);
     });
 
-    it('responde 404 QUOTATION_NOT_FOUND si no existe y 400 INVALID_PATH_PARAMETER si el id no es un entero, sin cambiar la base', async () => {
+    it('responde 404 QUOTATION_NOT_FOUND si no existe, sin cambiar la base', async () => {
       await seed('DRAFT');
       const before = await snapshotQuotingDb();
 
-      const missing = await ec.get('/quotations/999999');
-      const invalid = await ec.get('/quotations/abc');
+      const res = await ec.get('/quotations/999999');
 
-      expectErrorCode(missing, 404, 'Not Found', 'QUOTATION_NOT_FOUND');
-      expectErrorCode(invalid, 400, 'Bad Request', 'INVALID_PATH_PARAMETER');
+      expectErrorCode(res, 404, 'Not Found', 'QUOTATION_NOT_FOUND');
       expect(await snapshotQuotingDb()).toEqual(before);
     });
   });

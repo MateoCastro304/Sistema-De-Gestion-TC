@@ -206,12 +206,6 @@ describe('POST /auth/login', () => {
       );
       expect(await getPrisma().loginAttempt.count()).toBe(0);
     });
-
-    it('400 when the fields are missing from the body', async () => {
-      const res = await request(app.getHttpServer()).post('/auth/login').send({});
-
-      expectError(res, 400, 'Bad Request', ['username', 'password']);
-    });
   });
 
   describe('lockout', () => {

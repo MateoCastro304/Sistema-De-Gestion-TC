@@ -33,7 +33,6 @@ const TODAY = '2026-12-14';
 const NOT_OF_QUOTATION = 'El ítem no es de esta cotización';
 const DATE_OUT_OF_RANGE = 'La fecha es inválida: tiene que estar entre el 04/12/2026 (emisión de la cotización) y hoy';
 const NOTES_REQUIRED = 'Ajustaste un precio: las observaciones son obligatorias para justificarlo';
-const PRICE_INVALID = 'Tiene que ser un número mayor a 0 (hasta dos decimales)';
 const OT_CODE = /^OT-\d{4,}$/;
 
 const PURCHASE_ORDER_KEYS = [
@@ -422,12 +421,6 @@ describe('POST /quotations/{quotationId}/purchase-order', () => {
         { ...b, ...second },
       ];
     };
-    const priceRow =
-      (agreedUnitPrice: number): ((c: Ctx) => Row) =>
-      (c) => ({
-        overrides: { items: lines(c, { agreedUnitPrice }), notes: 'El cliente negoció otro precio.' },
-        details: [{ field: 'items[0].agreedUnitPrice', message: PRICE_INVALID }],
-      });
     const dateRow =
       (date: string): ((c: Ctx) => Row) =>
       () => ({
@@ -444,58 +437,10 @@ describe('POST /quotations/{quotationId}/purchase-order', () => {
         }),
       ],
       [
-        'un ítem repetido, con el error en la segunda aparición',
-        (c) => ({
-          overrides: { items: lines(c, {}, { itemId: c.items[0].id, agreedUnitPrice: c.items[0].unitPrice }) },
-          details: [{ field: 'items[1].itemId', message: NOT_OF_QUOTATION }],
-        }),
-      ],
-      [
-        'ningún ítem',
-        () => ({
-          overrides: { items: [] },
-          details: [{ field: 'items', message: 'Tiene que adjudicarse al menos un ítem' }],
-        }),
-      ],
-      [
         'un precio ajustado sin observaciones',
         (c) => ({
           overrides: { items: lines(c, {}, { agreedUnitPrice: 12000 }), notes: null },
           details: [{ field: 'notes', message: NOTES_REQUIRED }],
-        }),
-      ],
-      ['un precio en 0', priceRow(0)],
-      [
-        'una orden informal con número',
-        () => ({
-          overrides: { type: 'INFORMAL', number: '123', documentId: null },
-          details: [
-            {
-              field: 'number',
-              message: 'Una orden de compra informal no lleva número: se identifica con su referencia interna',
-            },
-          ],
-        }),
-      ],
-      [
-        'una orden formal sin número',
-        () => ({
-          overrides: { number: null },
-          details: [{ field: 'number', message: 'Ingresá el número de la orden de compra' }],
-        }),
-      ],
-      [
-        'una orden formal sin documento',
-        () => ({
-          overrides: { documentId: null },
-          details: [{ field: 'documentId', message: 'Adjuntá el documento de la orden de compra' }],
-        }),
-      ],
-      [
-        'un pedido sin fecha',
-        () => ({
-          overrides: { date: undefined },
-          details: [{ field: 'date', message: 'Ingresá la fecha de la orden de compra' }],
         }),
       ],
       ['una fecha anterior a la emisión', dateRow('2026-12-03')],
@@ -556,18 +501,6 @@ describe('POST /quotations/{quotationId}/purchase-order', () => {
         { field: 'documentId', message: 'Adjuntá el documento de la orden de compra' },
         { field: 'number', message: 'Ingresá el número de la orden de compra' },
       ]);
-      expect(await snapshotPurchaseOrderState()).toEqual(before);
-    });
-
-    it('rechaza un pedido con un tipo que no existe, con el campo en details', async () => {
-      const { quote, items } = await seed();
-      const doc = await createPurchaseOrderDocument({ quoteId: quote.id, userId: api.userId });
-      const before = await snapshotPurchaseOrderState();
-
-      const res = await api.post(url(quote.id)).send(aPurchaseOrderBody(doc.id, agreedLines(items), { type: 'OTHER' }));
-
-      // El contrato no define el texto de este error: se compara el campo exacto y que haya un mensaje.
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [{ field: 'type', message: expect.any(String) }]);
       expect(await snapshotPurchaseOrderState()).toEqual(before);
     });
 

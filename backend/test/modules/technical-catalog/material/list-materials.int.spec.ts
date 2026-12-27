@@ -109,17 +109,10 @@ describe('GET /materials', () => {
   });
 
   describe('invalid query (escenario 6)', () => {
-    it.each([
-      ['page=0', 'page=0', 'page'],
-      ['limit=0', 'limit=0', 'limit'],
-      ['limit=101', 'limit=101', 'limit'],
-      ['a name of more than 60 characters', `name=${'a'.repeat(61)}`, 'name'],
-      ['a quality of more than 60 characters', `quality=${'a'.repeat(61)}`, 'quality'],
-      ['a parameter that does not exist', 'color=rojo', 'color'],
-    ])('400 VALIDATION_ERROR for %s', async (_label, query, field) => {
-      const res = await at.get(`/materials?${query}`);
+    it('400 VALIDATION_ERROR for limit=101', async () => {
+      const res = await at.get('/materials?limit=101');
 
-      expectError(res, 400, 'Bad Request', [field]);
+      expectError(res, 400, 'Bad Request', ['limit']);
       expect(res.body.code).toBe('VALIDATION_ERROR');
     });
   });

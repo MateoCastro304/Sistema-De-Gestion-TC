@@ -13,7 +13,6 @@ import { FakeFileStorage } from '../../shared/fakes/file-storage.fake';
 import { Api, signInAs } from '../../shared/harness/auth';
 import { getPrisma, startTestApp, stopTestApp } from '../../shared/harness/test-app';
 
-const SOME_FILE_ID = '6b1f2c3d-0a41-4d7e-9a52-1c3e5f7a9b01';
 const THIRTY_MINUTES = 30 * 60 * 1000;
 const CLOCK_TOLERANCE = 5000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,7 +41,7 @@ describe('Subida de documentación de una solicitud', () => {
     requestId = (await createQuotationRequest({ userId: api.userId })).id;
   });
 
-  const documentsUrl = (id: number | string = requestId) => `/quotation-requests/${id}/documents`;
+  const documentsUrl = (id: number = requestId) => `/quotation-requests/${id}/documents`;
 
   describe('POST /quotation-requests/{requestId}/documents', () => {
     it.each([
@@ -122,48 +121,13 @@ describe('Subida de documentación de una solicitud', () => {
       expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [detail('fileName')]);
       expect(await snapshotQuotingDb()).toEqual(before);
     });
-
-    it.each([0, -1])('rechaza un tamaño de %i bytes', async (sizeBytes) => {
-      const before = await snapshotQuotingDb();
-
-      const res = await api.post(documentsUrl()).send(aFileBody({ sizeBytes }));
-
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [detail('sizeBytes')]);
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
-    it.each([
-      ['vacío', ''],
-      ['de 256 caracteres', `${'a'.repeat(252)}.pdf`],
-    ])('rechaza un nombre de archivo %s', async (_name, fileName) => {
-      const before = await snapshotQuotingDb();
-
-      const res = await api.post(documentsUrl()).send(aFileBody({ fileName }));
-
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [detail('fileName')]);
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
-    it.each(['type', 'fileName', 'mimeType', 'sizeBytes'])('rechaza un pedido sin %s', async (field) => {
-      const before = await snapshotQuotingDb();
-
-      const res = await api.post(documentsUrl()).send(aFileBody({ [field]: undefined }));
-
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [detail(field)]);
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
   });
 
   describe('rutas y orden de evaluación', () => {
-    it.each([
-      ['la subida con un requestId no entero', () => documentsUrl('abc'), aFileBody()],
-      ['la subida con un requestId no entero y datos inválidos', () => documentsUrl('abc'), {}],
-      ['la confirmación con un requestId no entero', () => `${documentsUrl('abc')}/${SOME_FILE_ID}/confirm`, {}],
-      ['la confirmación con un fileId que no es UUID', () => `${documentsUrl()}/123/confirm`, {}],
-    ])('responde INVALID_PATH_PARAMETER en %s', async (_name, url, body) => {
+    it('responde INVALID_PATH_PARAMETER en la confirmación con un fileId que no es UUID', async () => {
       const before = await snapshotQuotingDb();
 
-      const res = await api.post(url()).send(body);
+      const res = await api.post(`${documentsUrl()}/123/confirm`).send({});
 
       expectErrorCode(res, 400, 'Bad Request', 'INVALID_PATH_PARAMETER');
       expect(await snapshotQuotingDb()).toEqual(before);
@@ -180,20 +144,6 @@ describe('Subida de documentación de una solicitud', () => {
   });
 
   describe('reintento tras un archivo rechazado', () => {
-    it.each([
-      ['el formato', { fileName: 'plano.doc' }, 'fileName'],
-      ['el tamaño', { fileName: 'brida.step', type: 'MODEL_3D', sizeBytes: 52_428_801 }, 'sizeBytes'],
-    ])('deja la solicitud en PENDING y sin el archivo rechazado por %s', async (_name, overrides, field) => {
-      const before = await snapshotQuotingDb();
-
-      const rejected = await api.post(documentsUrl()).send(aFileBody(overrides));
-      const res = await api.get(`/quotation-requests/${requestId}`);
-
-      expectErrorCode(rejected, 400, 'Bad Request', 'VALIDATION_ERROR', [detail(field)]);
-      expect(expectData(res, 200)).toMatchObject({ status: 'PENDING', documents: [] });
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
     it('admite un archivo válido después del rechazo', async () => {
       const rejected = await api.post(documentsUrl()).send(aFileBody({ fileName: 'plano.doc' }));
 

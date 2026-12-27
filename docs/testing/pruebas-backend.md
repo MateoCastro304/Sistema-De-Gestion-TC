@@ -20,7 +20,7 @@ El backend tiene **solo dos niveles de prueba**.
 No hay más niveles:
 
 - **No hay un nivel de API separado.** El contrato HTTP se verifica dentro del test de integración, junto con la base.
-- **Excepción: integración directa al repositorio de `work-orders`.** `test/modules/work-orders/work-order.repository.int.spec.ts` llama a `PrismaWorkOrderRepository` sin pasar por HTTP, y solo para lo que por HTTP no se puede verificar de forma razonable: las listas de ids de ítem de 32.767 y 70.000 elementos, los ids fuera del rango de 32 bits, y los estados desconocidos o de otro alcance. El orden, la paginación, el total y el filtro de demora se prueban por HTTP y en los unitarios, no ahí.
+- **Excepción: integración directa al repositorio de `work-orders`.** `test/modules/work-orders/work-order.repository.int.spec.ts` llama a `PrismaWorkOrderRepository` sin pasar por HTTP, y solo para lo que por HTTP no se puede verificar de forma razonable: las listas de 70.000 ids de ítem, que superan el límite de parámetros de la base, los ids fuera del rango de 32 bits, y los estados desconocidos o de otro alcance. El orden, la paginación, el total y el filtro de demora se prueban por HTTP y en los unitarios, no ahí.
 - **No hay pruebas E2E del backend.**
 - **No hay catálogo de casos de prueba con identificadores propios.** Lo que se prueba sale de los criterios de aceptación de la historia, del caso de uso y del contrato.
 
@@ -165,8 +165,8 @@ Las pruebas de integración necesitan Docker: el contenedor `backend` usa el `do
 
 Según [ADR-010](../decisiones/010-continuous-integration.md):
 
-- **En cada push:** `npm test`, junto con el lint, el formato y la compilación.
-- **En los pull requests a `main`:** `npm run test:int`.
+- **En cada push a `develop` y en cada pull request:** `npm test`, junto con el lint, el formato y la compilación.
+- **En cada pull request, a `main` o a `develop`:** `npm run test:int:all`. La CI no controla los cupos por archivo: eso lo hace `scripts/verificar.mjs`.
 
 ---
 
@@ -183,7 +183,7 @@ Según [ADR-010](../decisiones/010-continuous-integration.md):
 | `work-orders` | Entidad, objetos de valor, casos de uso de alta, consulta por ítem, listado, detalle y control de plazos, scheduler, DTO, mapper de respuesta y módulo | `list-work-orders`, `get-work-order-detail` y `mark-delayed-work-orders` (`*.int.spec.ts`), más `work-order.repository` (excepción, sin HTTP: ver los niveles de prueba) | El alta se prueba desde la orden de compra (`quoting`); la ejecución, los remitos y las facturas no tienen pruebas porque no existen |
 | `shared` | `cuit.spec.ts` | — | `Mail` y `Phone` sin spec |
 
-Al 27/12/2026 hay 2209 pruebas unitarias y 860 de integración. Es decir, alrededor de 70/30.
+Al 27/12/2026 hay 2240 pruebas unitarias y 735 de integración. Es decir, alrededor de 75/25.
 
 Otros puntos pendientes de la suite:
 

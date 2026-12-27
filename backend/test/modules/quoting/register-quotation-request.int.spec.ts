@@ -202,22 +202,6 @@ describe('Registro de solicitudes de cotización', () => {
   });
 
   describe('datos de entrada', () => {
-    it.each([
-      ['sin encargado', 'managerId', undefined],
-      ['sin fecha', 'requestDate', undefined],
-      ['sin descripción', 'description', undefined],
-      ['con la descripción vacía', 'description', ''],
-      ['sin Encargado de Cotización', 'assigneeId', undefined],
-    ])('rechaza un pedido %s y no guarda nada', async (_name, field, value) => {
-      const { body } = await aValidRegistration();
-      const before = await snapshotQuotingDb();
-
-      const res = await api.post('/quotation-requests').send({ ...body, [field]: value });
-
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [detail(field)]);
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
     it('señala cada campo pendiente cuando faltan todos', async () => {
       const before = await snapshotQuotingDb();
 
@@ -234,47 +218,19 @@ describe('Registro de solicitudes de cotización', () => {
       expect(await snapshotQuotingDb()).toEqual(before);
     });
 
-    it('señala en managerId la fábrica ausente', async () => {
-      const { body } = await aValidRegistration({ factoryId: undefined });
-      const before = await snapshotQuotingDb();
-
-      const res = await api.post('/quotation-requests').send(body);
-
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [detail('managerId')]);
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
-    it.each(['managerId', 'factoryId'])('señala en managerId un %s que no es numérico', async (field) => {
-      const { body } = await aValidRegistration();
-      const before = await snapshotQuotingDb();
-
-      const res = await api.post('/quotation-requests').send({ ...body, [field]: 'abc' });
-
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [detail('managerId')]);
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
     it.each([
-      ['customerReference', 60, 201],
-      ['customerReference', 61, 400],
-      ['description', 1000, 201],
-      ['description', 1001, 400],
-    ])('con %s de %i caracteres responde %i', async (field, length, status) => {
+      ['customerReference', 60],
+      ['description', 1000],
+    ])('acepta y guarda %s de %i caracteres', async (field, length) => {
       const value = 'a'.repeat(length);
       const { body } = await aValidRegistration({ [field]: value });
-      const before = await snapshotQuotingDb();
 
       const res = await api.post('/quotation-requests').send(body);
 
-      if (status === 201) {
-        const created = expectData(res, 201);
-        expect(created[field]).toBe(value);
-        const saved = await getPrisma().quoteRequest.findUniqueOrThrow({ where: { id: created.id } });
-        expect(saved).toMatchObject({ [field]: value });
-      } else {
-        expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [detail(field)]);
-        expect(await snapshotQuotingDb()).toEqual(before);
-      }
+      const created = expectData(res, 201);
+      expect(created[field]).toBe(value);
+      const saved = await getPrisma().quoteRequest.findUniqueOrThrow({ where: { id: created.id } });
+      expect(saved).toMatchObject({ [field]: value });
     });
   });
 
@@ -325,18 +281,6 @@ describe('Registro de solicitudes de cotización', () => {
 
       expectErrorCode(res, 404, 'Not Found', 'FACTORY_NOT_FOUND');
       expect(res.body.details).toBeUndefined();
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-  });
-
-  describe('orden de evaluación', () => {
-    it('informa el dato faltante antes que el asignado no disponible', async () => {
-      const { body } = await aValidRegistration({ description: undefined, assigneeId: 999999 });
-      const before = await snapshotQuotingDb();
-
-      const res = await api.post('/quotation-requests').send(body);
-
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [detail('description')]);
       expect(await snapshotQuotingDb()).toEqual(before);
     });
   });

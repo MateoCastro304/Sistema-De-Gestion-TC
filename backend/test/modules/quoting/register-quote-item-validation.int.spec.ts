@@ -40,13 +40,4 @@ describe('POST /quotations/:quotationId/items (cableado de validación)', () => 
     ]);
     expect(await snapshotQuotingDb()).toEqual(before);
   });
-
-  it('responde 400 INVALID_PATH_PARAMETER si el quotationId no es un entero', async () => {
-    const before = await snapshotQuotingDb();
-
-    const res = await api.post('/quotations/abc/items').send(aQuoteItemBody(refs));
-
-    expectErrorCode(res, 400, 'Bad Request', 'INVALID_PATH_PARAMETER');
-    expect(await snapshotQuotingDb()).toEqual(before);
-  });
 });

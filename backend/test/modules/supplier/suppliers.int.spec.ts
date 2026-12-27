@@ -214,11 +214,8 @@ describe('Suppliers', () => {
       expect(second.body.items).toHaveLength(1);
     });
 
-    it.each([
-      { reason: 'el límite supera el máximo', query: 'limit=1000' },
-      { reason: 'el tipo no existe', query: 'type=PAI' },
-    ])('responde 400 si $reason', async ({ query }) => {
-      const response = await api.get(`/suppliers?${query}`);
+    it('responde 400 si el tipo no existe', async () => {
+      const response = await api.get('/suppliers?type=PAI');
 
       expect(response.status).toBe(400);
     });

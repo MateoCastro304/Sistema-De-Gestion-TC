@@ -93,6 +93,8 @@ describe('POST /materials', () => {
 
   describe('validation', () => {
     it('400: reports the empty fields and registers nothing (escenario 3)', async () => {
+      const before = await getPrisma().material.count();
+
       const res = await at.post('/materials').send({ name: '', quality: '   ' });
 
       expectError(res, 400, 'Bad Request', ['name', 'quality']);
@@ -101,25 +103,7 @@ describe('POST /materials', () => {
         { field: 'name', message: 'Ingresá el material' },
         { field: 'quality', message: 'Ingresá la calidad' },
       ]);
-    });
-
-    it('400: reports the missing fields', async () => {
-      const res = await at.post('/materials').send({});
-
-      expectError(res, 400, 'Bad Request', ['name', 'quality']);
-    });
-
-    it('400: a field over 60 characters', async () => {
-      const res = await at.post('/materials').send(aMaterialBody({ quality: 'a'.repeat(61) }));
-
-      expectError(res, 400, 'Bad Request', ['quality']);
-      expect(await getPrisma().material.count({ where: { name: `${PREFIX} Acero` } })).toBe(0);
-    });
-
-    it('400: a field the contract does not define', async () => {
-      const res = await at.post('/materials').send(aMaterialBody({ price: 10 }));
-
-      expectError(res, 400, 'Bad Request');
+      expect(await getPrisma().material.count()).toBe(before);
     });
   });
 

@@ -120,24 +120,12 @@ describe('PATCH /quotations/:quotationId/items/:itemId', () => {
   });
 
   describe('rechazos', () => {
-    it.each([
-      ['type', { type: 'SINGLE_PART' }],
-      ['part', { part: { mode: 'EXISTING', partId: 1 } }],
-    ])('responde 400 al modificar %s e informa ese campo', async (field, body) => {
+    it('responde 400 al modificar part e informa ese campo', async () => {
       const before = await snapshotQuotingDb();
 
-      const res = await api.patch(path).send(body);
+      const res = await api.patch(path).send({ part: { mode: 'EXISTING', partId: 1 } });
 
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [{ field, message: expect.any(String) }]);
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
-    it('responde 400 con details sobre body si el cuerpo está vacío', async () => {
-      const before = await snapshotQuotingDb();
-
-      const res = await api.patch(path).send({});
-
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [{ field: 'body', message: expect.any(String) }]);
+      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [{ field: 'part', message: expect.any(String) }]);
       expect(await snapshotQuotingDb()).toEqual(before);
     });
 

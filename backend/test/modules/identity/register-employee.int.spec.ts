@@ -78,15 +78,6 @@ describe('POST /employees', () => {
       expect(await getPrisma().employee.count()).toBe(before);
     });
 
-    it('400 VALIDATION_ERROR on a malformed dni and email', async () => {
-      const before = await getPrisma().employee.count();
-
-      const res = await as.post('/employees').send(anEmployeeBody({ dni: '12.345', email: 'nope' }));
-
-      expectError(res, 400, 'Bad Request', ['dni', 'email']);
-      expect(await getPrisma().employee.count()).toBe(before);
-    });
-
     it.each([
       ['an active employee', true],
       ['an employee dado de baja (D-15)', false],

@@ -9,26 +9,15 @@ import { snapshotQuotationState } from '../../shared/factories/quote-request.fac
 import { clearQuotingTables, createQuotationContext } from '../../shared/factories/quoting-db';
 
 type Method = 'post' | 'patch' | 'delete';
-type Id = number | string;
 
-/** Los endpoints de escritura. Cada `url` usa solo los identificadores que lleva su ruta. */
-type Endpoint = [name: string, method: Method, url: (quotationId: Id, itemId?: Id) => string];
+/** Los endpoints de escritura de la cotización. */
+type Endpoint = [name: string, method: Method, url: (quotationId: number) => string];
 
 const WRITE_ENDPOINTS: Endpoint[] = [
   ['PATCH /quotations/:quotationId', 'patch', (id) => `/quotations/${id}`],
   ['DELETE /quotations/:quotationId', 'delete', (id) => `/quotations/${id}`],
   ['POST /quotations/:quotationId/issue', 'post', (id) => `/quotations/${id}/issue`],
 ];
-
-const itemUrl: Endpoint[2] = (id, itemId) => `/quotations/${id}/items/${String(itemId)}`;
-
-/** Modificación y baja de un ítem. El alta del ítem tiene estos casos en sus propias suites. */
-const ITEM_ENDPOINTS: Endpoint[] = [
-  ['PATCH /quotations/:quotationId/items/:itemId', 'patch', itemUrl],
-  ['DELETE /quotations/:quotationId/items/:itemId', 'delete', itemUrl],
-];
-
-const PATH_ENDPOINTS: Endpoint[] = [...WRITE_ENDPOINTS, ...ITEM_ENDPOINTS];
 
 describe('endpoints de escritura de /quotations', () => {
   let app: INestApplication;
@@ -54,51 +43,39 @@ describe('endpoints de escritura de /quotations', () => {
     return body ? call.send(body) : call;
   }
 
-  /** El cuerpo válido de cada `PATCH`; los demás pedidos no llevan cuerpo. */
-  const patchBody = (method: Method, url: string) =>
-    method !== 'patch' ? undefined : url.includes('/items/') ? { description: 'Nueva' } : { notes: 'x' };
-
   /** Una cotización en borrador con un ítem. */
   async function createTarget() {
     const context = await createQuotationContext(api.userId);
     const refs = await createItemRefs();
     const part = await createPart({ factoryId: context.factory.id, createdByUserId: api.userId, drawingNumber: 'P-1' });
-    const item = await createQuoteItem({ quoteId: context.quote.id, partId: part.id, refs });
-    return { ...context, item };
+    await createQuoteItem({ quoteId: context.quote.id, partId: part.id, refs });
+    return context;
   }
 
   describe('identificadores de la ruta', () => {
-    it.each(PATH_ENDPOINTS)(
-      '%s: responde 400 INVALID_PATH_PARAMETER si quotationId no es entero',
-      async (_name, method, url) => {
-        const { item } = await createTarget();
-        const before = await snapshotQuotationState();
-        const target = url('abc', item.id);
+    it('PATCH /quotations/:quotationId: responde 400 INVALID_PATH_PARAMETER si quotationId no es entero', async () => {
+      await createTarget();
+      const before = await snapshotQuotationState();
 
-        const res = await send(method, target, patchBody(method, target));
+      const res = await send('patch', '/quotations/abc', { notes: 'x' });
 
-        expectErrorCode(res, 400, 'Bad Request', 'INVALID_PATH_PARAMETER', [
-          { field: 'quotationId', message: 'Debe ser un número entero válido.' },
-        ]);
-        expect(await snapshotQuotationState()).toEqual(before);
-      },
-    );
+      expectErrorCode(res, 400, 'Bad Request', 'INVALID_PATH_PARAMETER', [
+        { field: 'quotationId', message: 'Debe ser un número entero válido.' },
+      ]);
+      expect(await snapshotQuotationState()).toEqual(before);
+    });
 
-    it.each(ITEM_ENDPOINTS)(
-      '%s: responde 400 INVALID_PATH_PARAMETER si itemId no es entero',
-      async (_name, method, url) => {
-        const { quote } = await createTarget();
-        const before = await snapshotQuotationState();
-        const target = url(quote.id, 'abc');
+    it('PATCH /quotations/:quotationId/items/:itemId: responde 400 INVALID_PATH_PARAMETER si itemId no es entero', async () => {
+      const { quote } = await createTarget();
+      const before = await snapshotQuotationState();
 
-        const res = await send(method, target, patchBody(method, target));
+      const res = await send('patch', `/quotations/${quote.id}/items/abc`, { description: 'Nueva' });
 
-        expectErrorCode(res, 400, 'Bad Request', 'INVALID_PATH_PARAMETER', [
-          { field: 'itemId', message: 'Debe ser un número entero válido.' },
-        ]);
-        expect(await snapshotQuotationState()).toEqual(before);
-      },
-    );
+      expectErrorCode(res, 400, 'Bad Request', 'INVALID_PATH_PARAMETER', [
+        { field: 'itemId', message: 'Debe ser un número entero válido.' },
+      ]);
+      expect(await snapshotQuotationState()).toEqual(before);
+    });
 
     it.each(WRITE_ENDPOINTS)(
       '%s: responde 404 QUOTATION_NOT_FOUND si la cotización no existe',
