@@ -1,5 +1,6 @@
 import { AssigneeNotAvailable } from '../errors/assignee-not-available.error';
 import { QuoteRequestClosed } from '../errors/quote-request-closed.error';
+import { QuoteRequestNotDismissable } from '../errors/quote-request-not-dismissable.error';
 import { RequesterInactive } from '../errors/requester-inactive.error';
 import type { QuoteRequestDetails } from '../value-objects/quote-request-details.vo';
 import { StatusChange } from '../value-objects/status-change.vo';
@@ -40,6 +41,15 @@ export type QuoteRequestSnapshot = {
   assigneeId: number;
   createdByUserId: number;
   createdAt: Date;
+};
+
+/** Lo que se pide para desestimar (CU-62). `today` es `YYYY-MM-DD` en la zona del negocio. */
+export type Dismissal = {
+  quotations: { id: number; sequence: number; status: QuotationStatus; expiresAt: string | null }[];
+  today: string;
+  reason: string;
+  at: Date;
+  userId: number;
 };
 
 type QuoteRequestFields = Omit<QuoteRequestSnapshot, 'id' | 'number'> & {
@@ -114,6 +124,39 @@ export class QuoteRequest {
     if (this.fields.status === 'IN_QUOTATION' && remainingQuotations === 0) {
       this.fields = { ...this.fields, status: 'PENDING' };
     }
+  }
+
+  /**
+   * La solicitud terminó sin trabajo (T6 y T7, CU-62). Una cerrada no se desestima, y tampoco una con cotizaciones
+   * adjudicadas o cotizadas vigentes (el día del vencimiento todavía lo están). Los borradores no lo impiden: los
+   * elimina el caso de uso. Devuelve el cambio para el historial.
+   */
+  dismiss(dismissal: Dismissal): StatusChange<QuoteRequestStatus> {
+    if (this.isClosed()) {
+      throw new QuoteRequestClosed('DISMISSAL');
+    }
+
+    const blocking = dismissal.quotations.filter(
+      ({ status, expiresAt }) =>
+        AWARDED_QUOTATION_STATUSES.includes(status) ||
+        (status === 'QUOTED' && (expiresAt === null || expiresAt >= dismissal.today)),
+    );
+    if (blocking.length > 0) {
+      const code = `COT-${this.fields.number}`;
+      throw new QuoteRequestNotDismissable(
+        code,
+        blocking.map(({ id, sequence, status, expiresAt }) => ({
+          id,
+          code: `${code}-${sequence}`,
+          status,
+          expiresAt,
+        })),
+      );
+    }
+
+    const from = this.fields.status;
+    this.fields = { ...this.fields, status: 'DISMISSED' };
+    return StatusChange.byUser<QuoteRequestStatus>(from, 'DISMISSED', dismissal.at, dismissal.userId, dismissal.reason);
   }
 
   /**
