@@ -44,6 +44,7 @@ describe('QuotingDomainErrorFilter', () => {
     ['FILE_BELONGS_TO_OTHER_PART', 409, 'Conflict'],
     ['QUOTATION_REQUEST_CLOSED', 409, 'Conflict'],
     ['QUOTATION_REQUEST_NOT_FOUND', 404, 'Not Found'],
+    ['QUOTATION_REQUEST_NOT_DISMISSABLE', 409, 'Conflict'],
     ['QUOTATION_NOT_QUOTED', 409, 'Conflict'],
     ['QUOTATION_EXPIRED', 409, 'Conflict'],
     ['FILE_NOT_UPLOADED', 409, 'Conflict'],
@@ -91,6 +92,13 @@ describe('QuotingDomainErrorFilter', () => {
     expect(respondTo(Object.assign(new CodedError('VALIDATION_ERROR'), { details: issues })).body.details).toEqual(
       issues,
     );
+  });
+
+  it('informa las cotizaciones que impiden desestimar', () => {
+    const blockingQuotations = [{ id: 1, code: 'COT-123-1', status: 'QUOTED', expiresAt: '2026-12-10' }];
+    const error = Object.assign(new CodedError('QUOTATION_REQUEST_NOT_DISMISSABLE'), { blockingQuotations });
+
+    expect(respondTo(error).body.blockingQuotations).toEqual(blockingQuotations);
   });
 
   it('un code que no figura sale como 500', () => {

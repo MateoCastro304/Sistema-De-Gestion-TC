@@ -71,6 +71,7 @@ import { PrismaRequestHistoryReader } from './persistence/prisma/prisma-request-
 import { PrismaRequestOffersReader } from './persistence/prisma/prisma-request-offers.reader';
 import { QuoteRequestAssembler } from '../core/application/quote-request-assembler';
 import { ConfirmDocumentUpload } from '../core/application/use-cases/quote-request/confirm-document-upload.use-case';
+import { DismissQuoteRequest } from '../core/application/use-cases/quote-request/dismiss-quote-request.use-case';
 import { GetQuoteRequest } from '../core/application/use-cases/quote-request/get-quote-request.use-case';
 import { ListQuoteAssignees } from '../core/application/use-cases/quote-request/list-quote-assignees.use-case';
 import { ListQuoteRequests } from '../core/application/use-cases/quote-request/list-quote-requests.use-case';
@@ -120,6 +121,7 @@ import { PurgeUnusedPurchaseOrderDocumentsScheduler } from './scheduler/purge-un
     RegisterQuoteRequest,
     ListQuoteRequests,
     GetQuoteRequest,
+    DismissQuoteRequest,
     ListQuoteAssignees,
     RequestDocumentUpload,
     ConfirmDocumentUpload,

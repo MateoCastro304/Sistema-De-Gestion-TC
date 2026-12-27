@@ -25,6 +25,21 @@ describe('StatusChange', () => {
     });
   });
 
+  describe('byUser', () => {
+    it('registra el usuario y el motivo, que forma parte de su valor', () => {
+      const change = StatusChange.byUser('PENDING', 'DISMISSED', at, 7, 'Sin presupuesto');
+
+      expect(change.getChangedByUserId()).toBe(7);
+      expect(change.getReason()).toBe('Sin presupuesto');
+      expect(change.equals(StatusChange.byUser('PENDING', 'DISMISSED', at, 7, 'Otro'))).toBe(false);
+    });
+
+    it('sin motivo, queda en null', () => {
+      expect(StatusChange.byUser('DRAFT', 'QUOTED', at, 7).getReason()).toBeNull();
+      expect(StatusChange.bySystem('QUOTED', 'EXPIRED', at).getReason()).toBeNull();
+    });
+  });
+
   describe('equals', () => {
     it('compara por valor', () => {
       expect(

@@ -16,6 +16,15 @@ export class PrismaQuotationRepository implements QuotationRepository {
     return row ? QuotationPrismaMapper.toDomain(row) : null;
   }
 
+  async findByRequest(requestId: number): Promise<Quotation[]> {
+    const rows = await this.clients.current().quote.findMany({
+      where: { quoteRequestId: requestId },
+      include: QUOTATION_INCLUDE,
+      orderBy: { id: 'asc' },
+    });
+    return rows.map((row) => QuotationPrismaMapper.toDomain(row));
+  }
+
   async create(draft: NewQuotation): Promise<Quotation> {
     const client = this.clients.current();
     const status = await client.status.findUniqueOrThrow({
@@ -65,6 +74,18 @@ export class PrismaQuotationRepository implements QuotationRepository {
   // Los ítems, sus componentes y sus vínculos a archivos se eliminan en cascada. Los archivos no se tocan.
   async delete(quotationId: number): Promise<void> {
     await this.clients.current().quote.delete({ where: { id: quotationId } });
+  }
+
+  // El estado va en el WHERE del propio DELETE: si otra transacción la está emitiendo, la base espera a que termine y
+  // vuelve a evaluar la condición.
+  async deleteDraft(quotationId: number): Promise<boolean> {
+    const client = this.clients.current();
+    const draft = await client.status.findUniqueOrThrow({
+      where: { scope_name: { scope: 'QUOTE', name: 'DRAFT' } },
+      select: { id: true },
+    });
+    const { count } = await client.quote.deleteMany({ where: { id: quotationId, statusId: draft.id } });
+    return count > 0;
   }
 
   async countByRequest(requestId: number): Promise<number> {
