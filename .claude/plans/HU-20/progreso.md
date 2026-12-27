@@ -1,6 +1,6 @@
 # Progreso — HU-20 Generar Informe de Cotización
 
-Estado: cerrada con pendientes (ver "Pendientes")
+Estado: cerrada
 Plan aprobado: sí (2026-12-26)
 Rama: `feature/DTC-8-generate-quotation-report-backend`
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-20-generar-informe-de-cotizacion.md`
@@ -40,9 +40,8 @@ compartido: antes de `verificar.mjs` se pide el turno y se comprueba el montaje;
 - Integración completa del back sin una corrida en verde: la cortó el límite de 600 s. Se ve en la CI o en una corrida con la máquina libre.
 - Suite completa del conversor sin repetir después de las correcciones.
 - Segunda revisión: sus dos puntos (6 y 9) se corrigieron sin una tercera vuelta.
-- Revisar a ojo el aspecto del PDF y probarlo de punta a punta (reconstruir antes la imagen del conversor).
 - Proponer el texto para ADR-004 y para RN42 (DOC-67); no se editan desde acá.
-- Sin commit.
+- Sin revisión nativa: el commit `b03c286` supera el tamaño que admite (`lens_context_budget_exceeded`).
 
 ## Bitácora
 
@@ -59,3 +58,4 @@ compartido: antes de `verificar.mjs` se pide el turno y se comprueba el montaje;
 - 2026-12-26 — Correcciones de la revisión aplicadas ("apruebo las correcciones"): fechas sin convertir, borrado protegido, tests y documentación.
 - 2026-12-26 — Verificación completa: `tsc`, lint, formato y 2181/2181 unitarios en verde; la integración la cortó el límite de 600 s de `verificar.mjs` (sin marca). A pedido ("que no la repitamos") no se repitió. La integración de la HU-20 sola: 21/21. La corrida anterior completa de integración dio 1018/1019 (un timeout de orden de compra, antes de las correcciones). Conversor: `ruff` y 7/7 del informe.
 - 2026-12-26 — Verificación rápida final en verde (2181/2181, marca guardada). Documentación de la segunda revisión corregida.
+- 2026-12-26 — Commit `b03c286` (del desarrollador), ya en `origin`. Probado de punta a punta en desarrollo: PDF de `COT-6-1` y de `COT-6-2` en los tres modos de componentes; importes correctos y sin costos internos. HU cerrada a pedido del desarrollador.
