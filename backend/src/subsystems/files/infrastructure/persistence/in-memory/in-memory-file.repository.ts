@@ -12,6 +12,8 @@ export class InMemoryFileRepository extends FileRepository {
   private readonly rows = new Map<string, StoredFileSnapshot>();
   /** Los reservados por la limpieza: no se leen ni ocupan lugar. */
   private readonly claimed = new Set<string>();
+  /** Los que alguien descargó: en la base lo dice `file_download`. Los marca el test. */
+  readonly downloaded = new Set<string>();
   /** Los ids de cada llamada a `saveAll`, para comprobar que un pedido rechazado no guarda nada. */
   readonly saveCalls: string[][] = [];
 
@@ -104,6 +106,40 @@ export class InMemoryFileRepository extends FileRepository {
     return Promise.resolve();
   }
 
+  findUndownloadedConfirmedUpTo(documentType: FileDocumentType, cutoff: Date): Promise<StoredFile[]> {
+    const found = [...this.rows.values()].filter(
+      (row) =>
+        row.documentType === documentType &&
+        row.uploadConfirmedAt !== null &&
+        row.uploadConfirmedAt <= cutoff &&
+        !this.downloaded.has(row.id),
+    );
+    return Promise.resolve(found.map((row) => StoredFile.reconstruct(row)));
+  }
+
+  claimConfirmedForPurge(id: string): Promise<boolean> {
+    if (!this.isConfirmedRow(id) || this.downloaded.has(id)) {
+      return Promise.resolve(false);
+    }
+    this.claimed.add(id);
+    return Promise.resolve(true);
+  }
+
+  releaseConfirmedFromPurge(ids: string[]): Promise<void> {
+    for (const id of ids.filter((candidate) => this.isConfirmedRow(candidate))) {
+      this.claimed.delete(id);
+    }
+    return Promise.resolve();
+  }
+
+  deleteClaimed(id: string): Promise<boolean> {
+    return Promise.resolve(this.claimed.delete(id) && this.rows.delete(id));
+  }
+
+  lockForUse(id: string): Promise<boolean> {
+    return Promise.resolve(this.isConfirmedRow(id) && !this.claimed.has(id));
+  }
+
   /** Como la base: toma el más antiguo al que le toca y lo deja con el intento empezado. */
   claimNextPendingPreview(now: Date): Promise<StoredFile | null> {
     const next = this.all()
@@ -125,6 +161,11 @@ export class InMemoryFileRepository extends FileRepository {
     }
     this.rows.set(file.getId(), file.toSnapshot());
     return Promise.resolve(true);
+  }
+
+  private isConfirmedRow(id: string): boolean {
+    const row = this.rows.get(id);
+    return row !== undefined && row.uploadConfirmedAt !== null;
   }
 
   private all(): StoredFile[] {

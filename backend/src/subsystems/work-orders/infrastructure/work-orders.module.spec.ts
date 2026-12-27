@@ -1,5 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule, SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
 import { ClockPort } from '../../../shared/clock/clock.port';
 import { SystemClock } from '../../../shared/clock/system-clock';
@@ -42,6 +43,24 @@ describe('WorkOrdersModule', () => {
     expect(module.get(QuotedItemDirectory)).toBeInstanceOf(QuotingQuotedItemDirectoryAdapter);
     expect(module.get(StaffDirectory)).toBeInstanceOf(IdentityStaffDirectoryAdapter);
     expect(module.get(ClockPort)).toBeInstanceOf(SystemClock);
+    await module.close();
+  });
+
+  it('deja programado el control de plazos de entrega todos los días a las 00:05 de Córdoba', async () => {
+    const module = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, load: [() => ({ JWT_SECRET: 'solo-test' })] }),
+        ScheduleModule.forRoot(),
+        NoDatabaseModule,
+        WorkOrdersModule,
+      ],
+    }).compile();
+    await module.init();
+
+    const job = module.get(SchedulerRegistry).getCronJob('mark-delayed-work-orders');
+
+    expect(job.cronTime.source).toBe('5 0 * * *');
+    expect(job.cronTime.timeZone).toBe('America/Argentina/Cordoba');
     await module.close();
   });
 });

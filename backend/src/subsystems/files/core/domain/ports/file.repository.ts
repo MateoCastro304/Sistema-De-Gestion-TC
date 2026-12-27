@@ -54,6 +54,30 @@ export abstract class FileRepository {
   abstract releaseFromPurge(id: string): Promise<void>;
 
   /**
+   * Los confirmados de ese tipo en `cutoff` o antes que nadie descargó, incluidos los que quedaron reservados por una
+   * limpieza que no terminó. Uno descargado se conserva: su auditoría no se borra (D-89).
+   */
+  abstract findUndownloadedConfirmedUpTo(documentType: FileDocumentType, cutoff: Date): Promise<StoredFile[]>;
+
+  /**
+   * Reserva un confirmado para borrarlo: desde ahí no se lee ni se puede empezar a usar. Devuelve `false` si no
+   * existe, no se confirmó o alguien lo descargó.
+   */
+  abstract claimConfirmedForPurge(id: string): Promise<boolean>;
+
+  /** Deshace la reserva de los confirmados que la tengan; a los demás no los toca. */
+  abstract releaseConfirmedFromPurge(ids: string[]): Promise<void>;
+
+  /** Borrado físico, solo de un registro reservado. Devuelve `false` si no borró. */
+  abstract deleteClaimed(id: string): Promise<boolean>;
+
+  /**
+   * Bloquea un confirmado hasta que termine la transacción en curso, así la limpieza no lo reserva mientras se lo
+   * empieza a usar. Devuelve `false` si no existe, no se confirmó o ya está reservado.
+   */
+  abstract lockForUse(id: string): Promise<boolean>;
+
+  /**
    * Toma el próximo archivo de la cola de vistas previas (ADR-017): el más antiguo al que le toca procesarse
    * (`StoredFile.isDueForPreview`). Lo deja con el intento empezado (cuenta un intento y lo bloquea), en una sola
    * escritura que dos réplicas del backend no pueden ganar a la vez. Devuelve `null` si no hay ninguno.

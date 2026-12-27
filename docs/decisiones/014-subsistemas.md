@@ -70,6 +70,8 @@ Cada subsistema escribe solo en sus tablas. Las claves foráneas entre tablas de
   | Asociar archivos a una pieza | Ver [ADR-015](015-archivos-de-cotizacion.md) |
   | Describir archivos por id | Para los ítems de cotización |
   | Limpiar las subidas sin confirmar | Tarea programada de `files`, cada hora: elimina el contenido subido y el registro de las subidas que no se confirmaron en 24 horas. Nunca toca el contenedor definitivo |
+  | Bloquear un archivo en uso | Lo pide el dueño de la entidad dentro de su transacción, antes de empezar a usar un archivo confirmado, para que la limpieza de los sin usar no lo borre |
+  | Eliminar los confirmados sin usar | Elimina el contenido y el registro de los archivos de un tipo, confirmados hasta una fecha, que el dueño informa que no usa. Conserva los descargados. La tarea programada es del dueño (hoy `quoting`, cada hora, para el documento de la orden de compra) |
 
 - **Miniaturas.** Cuando la vista previa de un archivo está lista, `files` entrega su miniatura como URL firmada de 1 hora. **La generación de miniaturas y vistas previas no está implementada:** un archivo confirmado queda en procesamiento. La cola y los conversores necesitan su propio ADR (P-09 del contrato).
 - **Qué no expone.** No hay un alta genérica de archivos: el registro de una subida lo pide siempre el subsistema dueño de la entidad.

@@ -9,6 +9,8 @@ export type PurchaseOrderDocumentCandidate = {
 /** Qué archivos admite el documento de una orden de compra (contrato, §3.16; RNF07). */
 export class PurchaseOrderDocumentPolicy {
   static readonly MAX_SIZE_BYTES = 52_428_800;
+  /** Cuánto se conserva un documento confirmado que ninguna orden usa (D-109). */
+  static readonly UNUSED_RETENTION_HOURS = 24;
   private static readonly MAX_FILE_NAME_LENGTH = 255;
   private static readonly EXTENSIONS: readonly string[] = ['pdf', 'xlsx', 'jpg', 'jpeg', 'png'];
   private static readonly MEGABYTE = 1_048_576;
@@ -43,6 +45,11 @@ export class PurchaseOrderDocumentPolicy {
       throw new InvalidDocument(details);
     }
     return { extension };
+  }
+
+  /** Un documento sin usar confirmado en este instante o antes ya cumplió su plazo. */
+  static unusedUpTo(now: Date): Date {
+    return new Date(now.getTime() - PurchaseOrderDocumentPolicy.UNUSED_RETENTION_HOURS * 3600 * 1000);
   }
 
   private static extensionOf(fileName: string): string {

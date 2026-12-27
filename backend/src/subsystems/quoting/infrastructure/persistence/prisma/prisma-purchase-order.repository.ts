@@ -27,4 +27,12 @@ export class PrismaPurchaseOrderRepository implements PurchaseOrderRepository {
     const row = await this.clients.current().purchaseOrder.findUnique({ where: { quoteId: quotationId } });
     return row ? PurchaseOrderPrismaMapper.toStored(row) : null;
   }
+
+  async findDocumentIdsInUse(documentIds: string[]): Promise<string[]> {
+    const rows = await this.clients.current().purchaseOrder.findMany({
+      where: { documentFileId: { in: documentIds } },
+      select: { documentFileId: true },
+    });
+    return rows.flatMap((row) => (row.documentFileId === null ? [] : [row.documentFileId]));
+  }
 }

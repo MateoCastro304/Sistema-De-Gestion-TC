@@ -15,6 +15,8 @@ import { ConfirmFileUpload } from '../core/application/use-cases/confirm-file-up
 import { ListConfirmedFiles } from '../core/application/use-cases/list-confirmed-files.use-case';
 import { ProcessPendingPreviews } from '../core/application/use-cases/process-pending-previews.use-case';
 import { PurgeUnconfirmedFiles } from '../core/application/use-cases/purge-unconfirmed-files.use-case';
+import { HoldFile } from '../core/application/use-cases/hold-file.use-case';
+import { PurgeUnusedFiles } from '../core/application/use-cases/purge-unused-files.use-case';
 import { RegisterFileUpload } from '../core/application/use-cases/register-file-upload.use-case';
 import { VisibleFileFinder } from '../core/application/use-cases/visible-file-finder';
 import { FileDownloadLog } from '../core/domain/ports/file-download-log.port';
@@ -46,6 +48,8 @@ import { PurgeUnconfirmedFilesScheduler } from './scheduler/purge-unconfirmed-fi
     ListConfirmedFiles,
     PurgeUnconfirmedFiles,
     PurgeUnconfirmedFilesScheduler,
+    PurgeUnusedFiles,
+    HoldFile,
     ProcessPendingPreviews,
     ProcessPendingPreviewsScheduler,
     VisibleFileFinder,
@@ -82,6 +86,15 @@ import { PurgeUnconfirmedFilesScheduler } from './scheduler/purge-unconfirmed-fi
       inject: [converterConfig.KEY, ConfigService, FileStoragePort],
     },
   ],
-  exports: [RegisterFileUpload, ConfirmFileUpload, EnsureFileOwned, ListConfirmedFiles, GetFileViews, LinkFilesToPart],
+  exports: [
+    RegisterFileUpload,
+    ConfirmFileUpload,
+    EnsureFileOwned,
+    ListConfirmedFiles,
+    GetFileViews,
+    LinkFilesToPart,
+    PurgeUnusedFiles,
+    HoldFile,
+  ],
 })
 export class FilesModule {}
