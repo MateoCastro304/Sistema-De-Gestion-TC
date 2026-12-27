@@ -1,9 +1,33 @@
 # Plan: optimizar los tests de integración del backend
 
-Estado: pasos 1 y 2 commiteados (`0284ba6`). Paso 3 hecho y verificado (cupo por archivo, §0.c), sin commit.
-Falta aprobar el paso 4
+Estado: pasos 1 a 3 commiteados (`0284ba6`, `0ee6bd5`). Pasos 4 y 5 hechos y verificados (§0.d), sin commit.
+Falta aprobar el paso 6a
 Rama: `refactor/optimize-integration-test`
 Fecha: 2026-12-26
+
+## 0.d Pasos 4 y 5 (2026-12-27)
+
+**Paso 4.** Proveedores quedó en `test/modules/supplier/suppliers.int.spec.ts` (27 casos: los 16 que corrían más
+`GET :id`, `PATCH` y `DELETE`, que no tenían ninguno). Se borraron `int/`, `api/` y `jest-api.config.ts`. Los
+400 que solo estaban en `api/` pasaron a tres specs de DTO (15 casos). Cierra A-06.
+
+**Paso 5.** `identity/authorization` tiene la tabla ruta → roles (67 rutas); una ruta sin fila la hace fallar
+(probado con una ruta temporal). Las suites ya no prueban `401` ni `403` por rol: salieron 177 casos y la suite
+`work-orders-access`.
+
+**Resultado.** Integración: de 1025 a 860; `verificar.mjs` completo en verde (2209 unitarias). La integración
+tarda de 46 a 108 s según el estado de la máquina.
+
+**Pendiente de decisión.**
+
+- Teléfono de proveedores: el backend lo devuelve sin espacios ni guiones y el ejemplo del contrato (:2731), tal
+  como se envió. Ningún test fija ninguno de los dos.
+- La tabla de roles sigue el contrato donde la matriz RBAC dice otra cosa (`POST /suppliers`,
+  `POST /materials`, `GET /work-orders`).
+- «La base sin cambios» después de un `403` se comprueba solo en `POST /suppliers`.
+
+**Visto al verificar.** Con poca RAM libre, el contenedor no pudo listar `/app/test/modules` (`ENOMEM`, 9p de
+Docker Desktop) en corridas seguidas; la siguiente volvió a dar 860.
 
 ## 0.c Paso 3 (2026-12-27)
 

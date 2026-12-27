@@ -1,5 +1,4 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 
 import { expectError } from '../../../shared/contract/envelopes';
 import {
@@ -12,20 +11,16 @@ import {
 import { Api, signInAs } from '../../../shared/harness/auth';
 import { getPrisma, startTestApp, stopTestApp } from '../../../shared/harness/test-app';
 
-const ROLES_WITHOUT_ACCESS = ['JT', 'ERP', 'ER', 'AS'] as const;
-
 /** CU-37: AT o EC (`material:manage`) registran materiales. */
 describe('POST /materials', () => {
   let app: INestApplication;
   let at: Api;
   let ec: Api;
-  const withoutAccess = new Map<string, Api>();
 
   beforeAll(async () => {
     app = await startTestApp();
     at = await signInAs(app, 'AT');
     ec = await signInAs(app, 'EC');
-    for (const role of ROLES_WITHOUT_ACCESS) withoutAccess.set(role, await signInAs(app, role));
   });
 
   afterAll(async () => {
@@ -51,12 +46,6 @@ describe('POST /materials', () => {
       const stored = await getPrisma().material.findUniqueOrThrow({ where: { id: res.body.id } });
       expect(stored.createdByUserId).toBe(at.userId);
       expect(stored.isActive).toBe(true);
-    });
-
-    it('201: the Encargado de Cotización inherits the permission', async () => {
-      const res = await ec.post('/materials').send(aMaterialBody());
-
-      expect(res.status).toBe(201);
     });
 
     it('201: saves name and quality without spaces at the ends', async () => {
@@ -156,21 +145,6 @@ describe('POST /materials', () => {
 
       expect([first.status, second.status].sort()).toEqual([201, 409]);
       expect(await countMaterials(`${PREFIX} Acero`, 'SIM')).toBe(1);
-    });
-  });
-
-  describe('authentication and authorization', () => {
-    it('401 without a session (escenario 7)', async () => {
-      expectError(await request(app.getHttpServer()).post('/materials').send(aMaterialBody()), 401, 'Unauthorized');
-    });
-
-    it.each(ROLES_WITHOUT_ACCESS)('403 FORBIDDEN for the role %s (escenario 7)', async (role) => {
-      const res = await (withoutAccess.get(role) as Api).post('/materials').send(aMaterialBody());
-
-      expectError(res, 403, 'Forbidden');
-      expect(res.body.code).toBe('FORBIDDEN');
-      expect(res.body.message).toBe('No tenés permisos para realizar esta operación.');
-      expect(await countMaterials(`${PREFIX} Acero`, '4140')).toBe(0);
     });
   });
 });

@@ -15,7 +15,7 @@ niveles: unitario e integración**.
   (`infrastructure/persistence/in-memory/`); nunca un mock de Prisma.
 - **Integración:** `backend/test/modules/<subsistema>/<recurso>.int.spec.ts` o
   `<caso-de-uso>.int.spec.ts`. Solo lo que necesita HTTP y una base real (Supertest + Testcontainers). No se
-  crean carpetas `api/` ni pruebas de API separadas (la de `supplier` es una excepción heredada).
+  crean carpetas `api/` ni pruebas de API separadas.
 - **Helpers a usar:** `test/shared/harness/test-app.ts` (`startTestApp`, `stopTestApp`, `getPrisma`),
   `test/shared/harness/auth.ts` (`signInAs`), `test/shared/contract/envelopes.ts` (`expectData`,
   `expectError`, `expectNoContent`), factories `test/shared/factories/<entidad>.factory.ts` con
@@ -53,12 +53,13 @@ Solo lo que un unitario no puede demostrar. No se prueba cada respuesta posible 
 | `entre módulos`: un subsistema consulta o modifica otro (puerto + ACL) | los que hagan falta: cada cruce y cada resultado que cambia la respuesta o lo guardado |
 | `transacción`, `concurrencia`, `restricción` de la base | los que hagan falta |
 | `400` de forma del cuerpo o de la query | 1 por endpoint, el más significativo; el resto, en el spec del DTO |
-| `403` | 1 por endpoint, con un solo rol sin permiso; ninguno si la ruta ya está en la tabla de roles de `identity/authorization` |
+| `403` que depende del recurso o de su estado | los que hagan falta |
 | `404` | 1 por recurso |
 | `orden o id de ruta`: precedencia entre errores, id inválido | 1 representativo por recurso |
 
-No hay `401`: `identity/authorization.int.spec.ts` recorre todas las rutas registradas. Un test que entra en
-dos motivos se cuenta una vez.
+**Ninguna suite prueba `401` ni el `403` por rol.** `identity/authorization.int.spec.ts` recorre todas las rutas
+registradas y tiene la tabla de ruta → roles: **una ruta nueva suma su fila ahí**, y sin ella la suite falla. Un
+test que entra en dos motivos se cuenta una vez.
 
 **Mínimo.** Por cada endpoint que escribe, el plan de tests responde, con un test o con «no aplica» y su razón:
 qué guarda en cada tabla; qué errores dependen de los datos; con qué módulos habla; qué pasa si falla a mitad

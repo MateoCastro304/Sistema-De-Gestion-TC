@@ -12,12 +12,10 @@ import { getPrisma, startTestApp, stopTestApp } from '../../shared/harness/test-
 describe('POST /users', () => {
   let app: INestApplication;
   let as: Api;
-  let jt: Api;
 
   beforeAll(async () => {
     app = await startTestApp();
     as = await signInAs(app, 'AS');
-    jt = await signInAs(app, 'JT');
   });
 
   afterAll(async () => {
@@ -153,16 +151,6 @@ describe('POST /users', () => {
 
       expectError(res, 422, 'Unprocessable Content');
       expect(res.body.code).toBe('EMPLOYEE_INACTIVE');
-    });
-  });
-
-  describe('authentication and authorization', () => {
-    it('401 without a session', async () => {
-      expectError(await request(app.getHttpServer()).post('/users').send({}), 401, 'Unauthorized');
-    });
-
-    it('403 for a role without user:manage', async () => {
-      expectError(await jt.post('/users').send({}), 403, 'Forbidden');
     });
   });
 });

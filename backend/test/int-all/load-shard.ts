@@ -35,7 +35,6 @@ const SUITES_DIR = join(__dirname, '..', 'modules');
  * menor, cada suite va a la parte más liviana.
  */
 function suitesOfShard(shard: number): string[] {
-  // Las `*.api.spec.ts` de supplier (`test:api`) no terminan en SUFFIX y quedan fuera.
   const suites = readdirSync(SUITES_DIR, { recursive: true, encoding: 'utf8' })
     .map((path) => path.replace(/\\/g, '/'))
     .filter((path) => path.endsWith(SUFFIX))

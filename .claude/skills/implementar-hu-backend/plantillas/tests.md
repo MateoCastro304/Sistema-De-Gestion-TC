@@ -19,9 +19,10 @@ cubierto, con la cita.
 Estados: ⏳ pendiente · ✅ pasa · ❌ falla · 👀 revisión manual.
 
 Motivos (lista cerrada, con sus cantidades en «Qué va a integración» de `rules/backend-tests.md`): éxito ·
-regla con base · entre módulos · transacción · concurrencia · restricción · 400 · 403 · 404 · orden o id de
-ruta. «Casos» es cuántas pruebas ejecuta la fila (cada fila de un `it.each`). Un escenario de `401` va como `→`,
-citando `authorization.int.spec.ts`.
+regla con base · entre módulos · transacción · concurrencia · restricción · 400 · 403 según el recurso · 404 ·
+orden o id de ruta. «Casos» es cuántas pruebas ejecuta la fila (cada fila de un `it.each`). Un escenario de `401`
+o de `403` por rol va como `→`, citando `authorization.int.spec.ts`; si la ruta es nueva, se anota que suma su
+fila en la tabla de esa suite.
 
 ## Mínimo de integración
 

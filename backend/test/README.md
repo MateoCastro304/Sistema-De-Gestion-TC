@@ -41,8 +41,6 @@ backend/test/
   - `a<Entidad>Body()` arma el **cuerpo de la petición** con los nombres del contrato y no toca la base.
   - `create<Entidad>()` **guarda** con Prisma el estado previo que necesita la prueba.
 
-> **Excepción heredada.** `modules/supplier/` tiene sus pruebas repartidas en `int/` y `api/`, con una configuración aparte (`jest-api.config.ts`, script `test:api`) y escenarios duplicados. No es el modelo a seguir: está pendiente unificarlas en `modules/supplier/*.int.spec.ts` ([A-06](../../docs/seguimiento/pendientes-actuales.md#a-06--p2--unificar-los-tests-de-proveedores-y-quitar-el-nivel-de-api)).
-
 ## Fakes
 
 `shared/fakes/` guarda implementaciones en memoria que reemplazan en las pruebas a un puerto hacia un servicio externo. Hoy hay dos: `file-storage.fake.ts`, con la clase `FakeFileStorage`, que implementa `FileStoragePort` (subsistema `files`), y `preview-generator.fake.ts`, con `FakePreviewGenerator` (ver más abajo). Así las pruebas no usan S3 ni la red.
@@ -99,7 +97,7 @@ El fake guarda claves y tamaños, no contenido: no comprueba las URL firmadas ni
 - **Rutas sin prefijo:** nginx quita `/api` antes de llegar al backend.
 - **Errores:** se distinguen por `statusCode`, `error` y `details`, nunca por el texto de `message`. La forma esperada es `{ statusCode, error, message, path, timestamp, details? }`.
 - **La base es real:** no se mockean repositorios ni `PrismaService`.
-- **Autenticación:** las pruebas inician sesión con `signInAs` (`shared/harness/auth.ts`). El 401 lo cubre `modules/identity/authorization.int.spec.ts` para todas las rutas registradas: las suites no lo repiten. Un endpoint que exige un permiso suma como mucho un 403, con un solo rol sin permiso. Qué más va a integración: [`rules/backend-tests.md`](../../.claude/rules/backend-tests.md).
+- **Autenticación:** las pruebas inician sesión con `signInAs` (`shared/harness/auth.ts`). El 401 y el 403 por rol los cubre `modules/identity/authorization.int.spec.ts` para todas las rutas registradas, con una tabla de ruta → roles: las suites no los repiten y una ruta nueva suma su fila ahí. Qué más va a integración: [`rules/backend-tests.md`](../../.claude/rules/backend-tests.md).
 
 ## Las pruebas obedecen al contrato
 

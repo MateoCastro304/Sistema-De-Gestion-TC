@@ -1,9 +1,8 @@
 import { INestApplication } from '@nestjs/common';
-import request, { type Response } from 'supertest';
+import type { Response } from 'supertest';
 
 import { getPrisma, startTestApp, stopTestApp } from '../../shared/harness/test-app';
 import { Api, signInAs } from '../../shared/harness/auth';
-import { signInEachRole } from '../../shared/harness/roles';
 import { expectData } from '../../shared/contract/envelopes';
 import { expectErrorCode } from '../../shared/contract/errors';
 import { createPart } from '../../shared/factories/part.factory';
@@ -63,7 +62,6 @@ const EC_ITEM_KEYS = [
 ];
 
 const MISSING_ID = 999999;
-const ROLES_WITHOUT_PERMISSION = ['ERP', 'JT', 'ER', 'AT', 'AS'] as const;
 
 const PAYMENT_TERMS_REQUIRED = { field: 'paymentTerms', message: 'La condición de pago es obligatoria' };
 const PERCENTAGE_OUT_OF_RANGE = 'El porcentaje tiene que ser mayor a 0 y menor a 100 (se aceptan de 0,01 a 99,99)';
@@ -92,7 +90,6 @@ describe('PUT /quotations/:quotationId/commercial-conditions', () => {
   let app: INestApplication;
   let ec: Api;
   let otherEc: Api;
-  let withoutPermission: Record<string, Api>;
   let refs: ItemRefs;
   let partSequence = 0;
 
@@ -100,7 +97,6 @@ describe('PUT /quotations/:quotationId/commercial-conditions', () => {
     app = await startTestApp();
     ec = await signInAs(app, 'EC');
     otherEc = await signInAs(app, 'EC');
-    withoutPermission = await signInEachRole(app, ROLES_WITHOUT_PERMISSION);
   });
 
   afterAll(async () => {
@@ -447,46 +443,7 @@ describe('PUT /quotations/:quotationId/commercial-conditions', () => {
     );
   });
 
-  describe('orden de las validaciones: sesión, permiso y cuerpo', () => {
-    it.each([
-      ['sin token y con un cuerpo válido', undefined, aValidBody()],
-      ['sin token y con un cuerpo inválido', undefined, anInvalidBody()],
-      ['con un token inválido', 'Bearer no-es-un-token', aValidBody()],
-    ])('responde 401 UNAUTHENTICATED %s', async (_case, authorization, body) => {
-      const { quote } = await seedWithItem();
-      const before = await snapshotQuotingDb();
-
-      const pending = request(app.getHttpServer()).put(url(quote.id));
-      if (authorization) pending.set('Authorization', authorization);
-      const res = await pending.send(body);
-
-      expectRejection(res, 401, 'Unauthorized', 'UNAUTHENTICATED');
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
-    it.each(ROLES_WITHOUT_PERMISSION)('responde 403 FORBIDDEN al rol %s y no registra nada', async (role) => {
-      const { quote } = await seedWithItem();
-      const before = await snapshotQuotingDb();
-
-      const res = await withoutPermission[role].put(url(quote.id)).send(aValidBody());
-
-      expectRejection(res, 403, 'Forbidden', 'FORBIDDEN');
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
-    it.each([
-      ['un cuerpo inválido', false, anInvalidBody()],
-      ['una cotización inexistente', true, aValidBody()],
-    ])('responde la falta de permiso antes que %s', async (_case, missing, body) => {
-      const { quote } = await seedWithItem();
-      const before = await snapshotQuotingDb();
-
-      const res = await withoutPermission.ERP.put(url(missing ? MISSING_ID : quote.id)).send(body);
-
-      expectRejection(res, 403, 'Forbidden', 'FORBIDDEN');
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
+  describe('errores del cuerpo y su precedencia', () => {
     it('informa juntos todos los errores del cuerpo y no registra nada', async () => {
       const { quote, item } = await seedWithItem();
       const before = await snapshotQuotingDb();

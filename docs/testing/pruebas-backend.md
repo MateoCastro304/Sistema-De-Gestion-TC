@@ -19,7 +19,7 @@ El backend tiene **solo dos niveles de prueba**.
 
 No hay más niveles:
 
-- **No hay un nivel de API separado.** El contrato HTTP se verifica dentro del test de integración, junto con la base. Los tests `suppliers/api/` y la configuración `test:api` son una excepción heredada, pendiente de unificar ([A-06](../seguimiento/pendientes-actuales.md#a-06--p2--unificar-los-tests-de-proveedores-y-quitar-el-nivel-de-api)).
+- **No hay un nivel de API separado.** El contrato HTTP se verifica dentro del test de integración, junto con la base.
 - **Excepción: integración directa al repositorio de `work-orders`.** `test/modules/work-orders/work-order.repository.int.spec.ts` llama a `PrismaWorkOrderRepository` sin pasar por HTTP, y solo para lo que por HTTP no se puede verificar de forma razonable: las listas de ids de ítem de 32.767 y 70.000 elementos, los ids fuera del rango de 32 bits, y los estados desconocidos o de otro alcance. El orden, la paginación, el total y el filtro de demora se prueban por HTTP y en los unitarios, no ahí.
 - **No hay pruebas E2E del backend.**
 - **No hay catálogo de casos de prueba con identificadores propios.** Lo que se prueba sale de los criterios de aceptación de la historia, del caso de uso y del contrato.
@@ -177,18 +177,18 @@ Según [ADR-010](../decisiones/010-continuous-integration.md):
 | `customers`, rubros | Entidad y los 6 casos de uso | `categories.int.spec.ts` | — |
 | `customers`, fábricas | Entidad, objetos de valor y los 5 casos de uso | `create-factory`, `reactivate-factory`, `factories`, `update-factory` y `delete-factory` (`*.int.spec.ts`) | — |
 | `customers`, encargados | Entidad y los 5 casos de uso | `managers.int.spec.ts` y `list-managers.int.spec.ts` | — |
-| `supplier` | Entidad y los 5 casos de uso | `suppliers/int/` y `suppliers/api/` | Integración repartida en dos carpetas y dos configuraciones, con escenarios duplicados ([A-06](../seguimiento/pendientes-actuales.md#a-06--p2--unificar-los-tests-de-proveedores-y-quitar-el-nivel-de-api)) |
+| `supplier` | Entidad, los 5 casos de uso y DTO | `suppliers.int.spec.ts` | — |
 | `quoting` | Entidades, objetos de valor, políticas, casos de uso, DTO, mappers y módulo | Las suites de `test/modules/quoting/` | — |
 | `files` | Entidad, objetos de valor, casos de uso, adaptadores y módulo | `get-file`, `get-file-preview`, `download-file`, `process-previews` y `purge-unconfirmed-files` (`*.int.spec.ts`) | El almacenamiento se reemplaza por un fake: contra S3 se prueba a mano |
-| `work-orders` | Entidad, objetos de valor, casos de uso de alta, consulta por ítem, listado, detalle y control de plazos, scheduler, DTO, mapper de respuesta y módulo | `list-work-orders`, `get-work-order-detail`, `work-orders-access` y `mark-delayed-work-orders` (`*.int.spec.ts`), más `work-order.repository` (excepción, sin HTTP: ver los niveles de prueba) | El alta se prueba desde la orden de compra (`quoting`); la ejecución, los remitos y las facturas no tienen pruebas porque no existen |
+| `work-orders` | Entidad, objetos de valor, casos de uso de alta, consulta por ítem, listado, detalle y control de plazos, scheduler, DTO, mapper de respuesta y módulo | `list-work-orders`, `get-work-order-detail` y `mark-delayed-work-orders` (`*.int.spec.ts`), más `work-order.repository` (excepción, sin HTTP: ver los niveles de prueba) | El alta se prueba desde la orden de compra (`quoting`); la ejecución, los remitos y las facturas no tienen pruebas porque no existen |
 | `shared` | `cuit.spec.ts` | — | `Mail` y `Phone` sin spec |
 
-Al 26/12/2026 hay 2143 pruebas unitarias y 1003 de integración, sin contar las de `suppliers/api/`. Es decir, alrededor de 70/30.
+Al 27/12/2026 hay 2209 pruebas unitarias y 860 de integración. Es decir, alrededor de 70/30.
 
 Otros puntos pendientes de la suite:
 
 - **`expectList` desactualizado.** En `envelopes.ts` espera un array plano, pero los listados devuelven `{ items, total, page, limit }`. No lo usa ningún test.
-- **Autenticación.** Los tests de integración inician sesión de verdad con `signInAs` (`test/shared/harness/auth.ts`). El 401 lo cubre `authorization.int.spec.ts`, que comprueba que ninguna ruta registrada quede abierta: las suites no lo repiten. Un endpoint que exige un permiso suma como mucho un 403, con un solo rol sin permiso. `test/shared/auth/login-as.ts` sigue comentado y sin uso: es de antes del módulo de sesión y se puede borrar.
+- **Autenticación.** Los tests de integración inician sesión de verdad con `signInAs` (`test/shared/harness/auth.ts`). El 401 y el 403 por rol los cubre `authorization.int.spec.ts`: comprueba que ninguna ruta registrada quede abierta y compara, para cada ruta, los roles que reciben 403 contra su tabla. Las suites no los repiten; una ruta nueva sin fila hace fallar la suite. `test/shared/auth/login-as.ts` sigue comentado y sin uso: es de antes del módulo de sesión y se puede borrar.
 
 ---
 

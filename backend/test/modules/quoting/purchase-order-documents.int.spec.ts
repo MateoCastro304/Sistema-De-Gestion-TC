@@ -1,6 +1,5 @@
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import request from 'supertest';
 
 import { FileStoragePort } from '../../../src/subsystems/files/core/domain/ports/file-storage.port';
 import { expectData } from '../../shared/contract/envelopes';
@@ -16,10 +15,8 @@ import { QuotationStatusName } from '../../shared/factories/quotation.factory';
 import { FakeFileStorage } from '../../shared/fakes/file-storage.fake';
 import { clockOverride, MutableClock } from '../../shared/fakes/mutable-clock.fake';
 import { Api, signInAs } from '../../shared/harness/auth';
-import { signInEachRole } from '../../shared/harness/roles';
 import { getPrisma, startTestApp, stopTestApp } from '../../shared/harness/test-app';
 
-const ROLES_WITHOUT_ERP = ['EC', 'JT', 'AT', 'ER', 'AS'];
 const SIZE = 184320;
 const MAX_SIZE = 52_428_800;
 const THIRTY_MINUTES = 30 * 60 * 1000;
@@ -49,7 +46,6 @@ const aDocumentBody = (overrides: Record<string, unknown> = {}) => ({
 describe('Documento de la orden de compra', () => {
   let app: INestApplication;
   let api: Api;
-  let others: Record<string, Api>;
   let refs: ItemRefs;
   let quoteId: number;
   const clock = new MutableClock();
@@ -58,7 +54,6 @@ describe('Documento de la orden de compra', () => {
   beforeAll(async () => {
     app = await startTestApp([clockOverride(clock), { provide: FileStoragePort, useValue: storage }]);
     api = await signInAs(app, 'ERP');
-    others = await signInEachRole(app, ROLES_WITHOUT_ERP);
   });
 
   afterAll(async () => {
@@ -310,38 +305,7 @@ describe('Documento de la orden de compra', () => {
     });
   });
 
-  describe('permisos y ruta', () => {
-    it.each(ROLES_WITHOUT_ERP)('responde 403 con la sesión de %s al pedir la subida y al confirmar', async (role) => {
-      const file = await uploadedFile();
-      const before = await snapshotPurchaseOrderState();
-
-      const upload = await others[role].post(documentsUrl()).send(aDocumentBody());
-      const confirmation = await others[role].post(confirmUrl(file.id));
-
-      expectErrorCode(upload, 403, 'Forbidden', 'FORBIDDEN');
-      expectErrorCode(confirmation, 403, 'Forbidden', 'FORBIDDEN');
-      expect(await snapshotPurchaseOrderState()).toEqual(before);
-    });
-
-    it.each([
-      ['sin token', undefined],
-      ['con un token inválido', 'Bearer not-a-token'],
-    ])('responde 401 %s al pedir la subida y al confirmar', async (_name, authorization) => {
-      const file = await uploadedFile();
-      const before = await snapshotPurchaseOrderState();
-      const anonymous = (path: string) => {
-        const call = request(app.getHttpServer()).post(path);
-        return authorization ? call.set('Authorization', authorization) : call;
-      };
-
-      const upload = await anonymous(documentsUrl()).send(aDocumentBody());
-      const confirmation = await anonymous(confirmUrl(file.id));
-
-      expectErrorCode(upload, 401, 'Unauthorized', 'UNAUTHENTICATED');
-      expectErrorCode(confirmation, 401, 'Unauthorized', 'UNAUTHENTICATED');
-      expect(await snapshotPurchaseOrderState()).toEqual(before);
-    });
-
+  describe('ruta', () => {
     it('responde 404 QUOTATION_NOT_FOUND si la cotización no existe, al pedir la subida y al confirmar', async () => {
       const file = await uploadedFile();
       const before = await snapshotPurchaseOrderState();
@@ -368,7 +332,3 @@ describe('Documento de la orden de compra', () => {
     });
   });
 });
-
-/*
- * Escenarios de nivel I de esta HU sin test en este archivo: ninguno.
- */

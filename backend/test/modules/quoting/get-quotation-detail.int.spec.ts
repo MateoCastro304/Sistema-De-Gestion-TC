@@ -1,5 +1,4 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 
 import { getPrisma, startTestApp, stopTestApp } from '../../shared/harness/test-app';
 import { Api, signInAs } from '../../shared/harness/auth';
@@ -317,29 +316,6 @@ describe('GET /quotations/:quotationId', () => {
         [seeded.box.id, 3],
         [seeded.lid.id, 12],
       ]);
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-  });
-
-  describe('permisos', () => {
-    const cases: Array<[string, string[] | null, number, string, string]> = [
-      ['sin sesión', null, 401, 'Unauthorized', 'UNAUTHENTICATED'],
-      ['JT', ['JT'], 403, 'Forbidden', 'FORBIDDEN'],
-      ['ER', ['ER'], 403, 'Forbidden', 'FORBIDDEN'],
-      ['AT', ['AT'], 403, 'Forbidden', 'FORBIDDEN'],
-      ['AS', ['AS'], 403, 'Forbidden', 'FORBIDDEN'],
-    ];
-
-    it.each(cases)('según la sesión (%s) responde %s', async (_label, roles, status, errorName, code) => {
-      const created = await seed('QUOTED');
-      const before = await snapshotQuotingDb();
-
-      const res = roles
-        ? await (await signInAs(app, ...roles)).get(`/quotations/${created.quote.id}`)
-        : await request(app.getHttpServer()).get(`/quotations/${created.quote.id}`);
-
-      expectErrorCode(res, status, errorName, code);
-      expect(res.body.details).toBeUndefined();
       expect(await snapshotQuotingDb()).toEqual(before);
     });
   });

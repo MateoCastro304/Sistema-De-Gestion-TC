@@ -1,9 +1,7 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 
 import { startTestApp, stopTestApp, getPrisma } from '../../shared/harness/test-app';
 import { Api, signInAs } from '../../shared/harness/auth';
-import { ROLES_WITHOUT_ACCESS, signInEachRole } from '../../shared/harness/roles';
 import { expectError, expectNoContent } from '../../shared/contract/envelopes';
 import { expectErrorCode } from '../../shared/contract/errors';
 import { createFactory } from '../../shared/factories/factory.factory';
@@ -20,12 +18,10 @@ const CASCADE_REASON = 'FACTORY_DEACTIVATED';
 describe('DELETE /factories/:id', () => {
   let app: INestApplication;
   let api: Api;
-  let others: Record<string, Api>;
 
   beforeAll(async () => {
     app = await startTestApp();
     api = await signInAs(app, 'ERP');
-    others = await signInEachRole(app, ['EC', ...ROLES_WITHOUT_ACCESS]);
   });
 
   afterAll(async () => {
@@ -114,24 +110,6 @@ describe('DELETE /factories/:id', () => {
 
       expectErrorCode(res, 404, 'Not Found', 'FACTORY_NOT_FOUND');
     });
-
-    it.each(['EC', ...ROLES_WITHOUT_ACCESS, 'sin sesión'])(
-      'responde 403 o 401 con la sesión de %s y no cambia nada',
-      async (who) => {
-        const factory = await createFactory();
-        await createManager({ factoryId: factory.id });
-        const before = await snapshotCustomersDb();
-
-        if (who === 'sin sesión') {
-          const res = await request(app.getHttpServer()).delete(`/factories/${factory.id}`);
-          expectErrorCode(res, 401, 'Unauthorized', 'UNAUTHENTICATED');
-        } else {
-          const res = await others[who].delete(`/factories/${factory.id}`);
-          expectErrorCode(res, 403, 'Forbidden', 'FORBIDDEN');
-        }
-        expect(await snapshotCustomersDb()).toEqual(before);
-      },
-    );
   });
 
   describe('cotizaciones', () => {

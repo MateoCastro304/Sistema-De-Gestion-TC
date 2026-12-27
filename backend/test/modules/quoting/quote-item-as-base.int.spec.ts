@@ -1,5 +1,4 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 
 import { startTestApp, stopTestApp, getPrisma } from '../../shared/harness/test-app';
 import { Api, signInAs } from '../../shared/harness/auth';
@@ -352,16 +351,6 @@ describe('Ítem a partir de una cotización anterior', () => {
       expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [
         { field: 'spareParts[0].supplierId', message: 'El proveedor no es de tipo Repuesto.' },
       ]);
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
-    it('responde 401 UNAUTHENTICATED sin sesión y no registra nada', async () => {
-      const { quote } = await createQuotationContext(api.userId);
-      const before = await snapshotQuotingDb();
-
-      const res = await request(app.getHttpServer()).post(`/quotations/${quote.id}/items`).send(aQuoteItemBody(refs));
-
-      expectErrorCode(res, 401, 'Unauthorized', 'UNAUTHENTICATED');
       expect(await snapshotQuotingDb()).toEqual(before);
     });
 

@@ -1,5 +1,4 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 
 import { expectData } from '../../shared/contract/envelopes';
 import { expectErrorCode } from '../../shared/contract/errors';
@@ -53,7 +52,6 @@ const url = (requestId: number | string) => `/quotation-requests/${requestId}/di
 describe('Desestimación de una solicitud de cotización', () => {
   let app: INestApplication;
   let api: Api;
-  let erp: Api;
   let refs: ItemRefs;
   const failingQuotations = new FailingQuotationRepository();
   const failingRequests = new FailingQuoteRequestRepository();
@@ -66,7 +64,6 @@ describe('Desestimación de una solicitud de cotización', () => {
     ]);
     bindFailingRepositories(app);
     api = await signInAs(app, 'EC');
-    erp = await signInAs(app, 'ERP');
   });
 
   afterAll(async () => {
@@ -431,43 +428,6 @@ describe('Desestimación de una solicitud de cotización', () => {
         expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [
           { field: 'reason', message: 'Ingresá el motivo de la desestimación' },
         ]);
-        expect(await snapshot()).toEqual(before);
-      });
-    });
-
-    describe('acceso', () => {
-      it('responde 403 FORBIDDEN a un ERP, sin cambiar nada', async () => {
-        const { quoteRequest } = await aRequestWithDraft();
-        const before = await snapshot();
-
-        const res = await erp.post(url(quoteRequest.id)).send({ reason: REASON });
-
-        expectErrorCode(res, 403, 'Forbidden', 'FORBIDDEN');
-        expect(await snapshot()).toEqual(before);
-      });
-
-      it('responde 401 UNAUTHENTICATED sin sesión, sin cambiar nada', async () => {
-        const { quoteRequest } = await aRequestWithDraft();
-        const before = await snapshot();
-
-        const res = await request(app.getHttpServer()).post(url(quoteRequest.id)).send({ reason: REASON });
-
-        expectErrorCode(res, 401, 'Unauthorized', 'UNAUTHENTICATED');
-        expect(await snapshot()).toEqual(before);
-      });
-
-      it.each([
-        { who: 'sin sesión', status: 401, error: 'Unauthorized', code: 'UNAUTHENTICATED' },
-        { who: 'sin el rol EC', status: 403, error: 'Forbidden', code: 'FORBIDDEN' },
-      ])('rechaza el acceso antes que un cuerpo inválido: $who', async ({ status, error, code }) => {
-        const { quoteRequest } = await aRequestWithDraft();
-        const before = await snapshot();
-        const pending =
-          status === 401 ? request(app.getHttpServer()).post(url(quoteRequest.id)) : erp.post(url(quoteRequest.id));
-
-        const res = await pending.send({});
-
-        expectErrorCode(res, status, error, code);
         expect(await snapshot()).toEqual(before);
       });
     });

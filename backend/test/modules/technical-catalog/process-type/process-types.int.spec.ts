@@ -1,5 +1,4 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 
 import { startTestApp, stopTestApp, getPrisma } from '../../../shared/harness/test-app';
 import { Api, signInAs } from '../../../shared/harness/auth';
@@ -353,16 +352,6 @@ describe('Process types', () => {
     });
 
     describe('autor del cambio (el usuario de la sesión)', () => {
-      it('responde 401 UNAUTHENTICATED sin sesión y no modifica nada', async () => {
-        const server = app.getHttpServer();
-
-        const res = await request(server).patch(`/process-types/${processTypeId}`).send({ name: 'Otro' });
-
-        expect(res.status).toBe(401);
-        expect(res.body).toMatchObject({ statusCode: 401, error: 'Unauthorized', code: 'UNAUTHENTICATED' });
-        expect((await stored()).name).toBe('Mecanizado Torno Manual');
-      });
-
       it('responde 401 y no cambia ni el tipo ni el historial si el usuario de la sesión fue dado de baja', async () => {
         await getPrisma().user.update({ where: { id: authorId }, data: { isActive: false } });
 

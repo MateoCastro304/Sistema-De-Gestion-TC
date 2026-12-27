@@ -1,5 +1,4 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 
 import { getPrisma, startTestApp, stopTestApp } from '../../shared/harness/test-app';
 import { Api, signInAs } from '../../shared/harness/auth';
@@ -328,29 +327,6 @@ describe('GET /factories/:factoryId/parts/history', () => {
   });
 
   describe('rechazos', () => {
-    it('responde 403 FORBIDDEN y sin datos al rol JT', async () => {
-      await seedIssuedHistory();
-      const jt = await signInAs(app, 'JT');
-      const before = await snapshotQuotingDb();
-
-      const res = await jt.get(url(factoryId)).query({ drawing: 'P-450' });
-
-      expectErrorCode(res, 403, 'Forbidden', 'FORBIDDEN');
-      expect(res.body.items).toBeUndefined();
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
-    it('responde 401 UNAUTHENTICATED y sin datos sin token', async () => {
-      await seedIssuedHistory();
-      const before = await snapshotQuotingDb();
-
-      const res = await request(app.getHttpServer()).get(url(factoryId)).query({ drawing: 'P-450' });
-
-      expectErrorCode(res, 401, 'Unauthorized', 'UNAUTHENTICATED');
-      expect(res.body.items).toBeUndefined();
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
     it('responde 404 FACTORY_NOT_FOUND si la fábrica no existe', async () => {
       await seedIssuedHistory();
       const before = await snapshotQuotingDb();

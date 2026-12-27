@@ -47,8 +47,10 @@ archivos destino y los overrides disponibles (puertos externos a reemplazar, con
      `describe`**; `it.each` para variantes del mismo caso;
    - **ejecutás exactamente los casos que dice cada fila I** (columna «Casos»; cada fila de `it.each`
      cuenta): el archivo tiene un cupo. Si ves que falta un caso, no lo escribís: lo informás como duda;
-   - cada fila I respeta su motivo y la cantidad de «Qué va a integración» de `backend-tests.md` (**sin
-     `401`**); una que no cumpla no la escribís y la informás;
+   - cada fila I respeta su motivo y la cantidad de «Qué va a integración» de `backend-tests.md`; una que no
+     cumpla no la escribís y la informás;
+   - **sin `401` ni `403` por rol** en las suites: si la HU agrega una ruta, sumás su fila (ruta → roles, desde
+     el contrato) a la tabla de `identity/authorization.int.spec.ts`;
    - cada test: Preparar → Ejecutar → Contrato → Base;
    - **forma exacta** del recurso: `Object.keys(body).sort()` contra la lista de `escenarios.md`, o `toEqual`
      completo;

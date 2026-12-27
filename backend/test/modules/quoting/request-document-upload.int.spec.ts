@@ -3,7 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import { FileStoragePort } from '../../../src/subsystems/files/core/domain/ports/file-storage.port';
 import { expectData } from '../../shared/contract/envelopes';
 import { expectErrorCode } from '../../shared/contract/errors';
-import { aFileBody, createRequestFile } from '../../shared/factories/file.factory';
+import { aFileBody } from '../../shared/factories/file.factory';
 import {
   clearQuotingTables,
   createQuotationRequest,
@@ -11,10 +11,8 @@ import {
 } from '../../shared/factories/quotation-request.factory';
 import { FakeFileStorage } from '../../shared/fakes/file-storage.fake';
 import { Api, signInAs } from '../../shared/harness/auth';
-import { signInEachRole } from '../../shared/harness/roles';
 import { getPrisma, startTestApp, stopTestApp } from '../../shared/harness/test-app';
 
-const ROLES_THAT_CANNOT_UPLOAD = ['EC', 'AT', 'JT', 'ER', 'AS'];
 const SOME_FILE_ID = '6b1f2c3d-0a41-4d7e-9a52-1c3e5f7a9b01';
 const THIRTY_MINUTES = 30 * 60 * 1000;
 const CLOCK_TOLERANCE = 5000;
@@ -25,14 +23,12 @@ const detail = (field: string) => ({ field, message: expect.any(String) });
 describe('Subida de documentación de una solicitud', () => {
   let app: INestApplication;
   let api: Api;
-  let others: Record<string, Api>;
   let requestId: number;
   const storage = new FakeFileStorage();
 
   beforeAll(async () => {
     app = await startTestApp([{ provide: FileStoragePort, useValue: storage }]);
     api = await signInAs(app, 'ERP');
-    others = await signInEachRole(app, ROLES_THAT_CANNOT_UPLOAD);
   });
 
   afterAll(async () => {
@@ -158,7 +154,7 @@ describe('Subida de documentación de una solicitud', () => {
     });
   });
 
-  describe('rutas, permisos y orden de evaluación', () => {
+  describe('rutas y orden de evaluación', () => {
     it.each([
       ['la subida con un requestId no entero', () => documentsUrl('abc'), aFileBody()],
       ['la subida con un requestId no entero y datos inválidos', () => documentsUrl('abc'), {}],
@@ -170,19 +166,6 @@ describe('Subida de documentación de una solicitud', () => {
       const res = await api.post(url()).send(body);
 
       expectErrorCode(res, 400, 'Bad Request', 'INVALID_PATH_PARAMETER');
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
-    it.each(ROLES_THAT_CANNOT_UPLOAD)('responde 403 con la sesión de %s al subir y al confirmar', async (role) => {
-      const file = await createRequestFile({ requestId, userId: api.userId, confirmed: false });
-      storage.upload(file.s3Key, 245760);
-      const before = await snapshotQuotingDb();
-
-      const upload = await others[role].post(documentsUrl()).send(aFileBody());
-      const confirmation = await others[role].post(`${documentsUrl()}/${file.id}/confirm`);
-
-      expectErrorCode(upload, 403, 'Forbidden', 'FORBIDDEN');
-      expectErrorCode(confirmation, 403, 'Forbidden', 'FORBIDDEN');
       expect(await snapshotQuotingDb()).toEqual(before);
     });
 

@@ -1,5 +1,4 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 
 import { expectError } from '../../../shared/contract/envelopes';
 import {
@@ -9,8 +8,6 @@ import {
 } from '../../../shared/factories/material.factory';
 import { Api, signInAs } from '../../../shared/harness/auth';
 import { startTestApp, stopTestApp } from '../../../shared/harness/test-app';
-
-const ROLES_WITHOUT_ACCESS = ['JT', 'ERP', 'ER', 'AS'] as const;
 
 const ACERO = `${PREFIX} Acero`;
 const BRONCE = `${PREFIX} Bronce`;
@@ -22,14 +19,10 @@ const labels = (res: { body: { items: { name: string; quality: string }[] } }) =
 describe('GET /materials', () => {
   let app: INestApplication;
   let at: Api;
-  let ec: Api;
-  const withoutAccess = new Map<string, Api>();
 
   beforeAll(async () => {
     app = await startTestApp();
     at = await signInAs(app, 'AT');
-    ec = await signInAs(app, 'EC');
-    for (const role of ROLES_WITHOUT_ACCESS) withoutAccess.set(role, await signInAs(app, role));
   });
 
   afterAll(async () => {
@@ -55,10 +48,6 @@ describe('GET /materials', () => {
       page: 1,
       limit: 1,
     });
-  });
-
-  it('200: the Encargado de Cotización can consult it too', async () => {
-    expect((await ec.get(`/materials?name=${encodeURIComponent(ACERO)}`)).status).toBe(200);
   });
 
   it('orders by name and, within each name, by quality with natural number order (escenario 2)', async () => {
@@ -132,19 +121,6 @@ describe('GET /materials', () => {
 
       expectError(res, 400, 'Bad Request', [field]);
       expect(res.body.code).toBe('VALIDATION_ERROR');
-    });
-  });
-
-  describe('authentication and authorization (escenario 5)', () => {
-    it('401 without a session', async () => {
-      expectError(await request(app.getHttpServer()).get('/materials'), 401, 'Unauthorized');
-    });
-
-    it.each(ROLES_WITHOUT_ACCESS)('403 FORBIDDEN for the role %s', async (role) => {
-      const res = await (withoutAccess.get(role) as Api).get('/materials');
-
-      expectError(res, 403, 'Forbidden');
-      expect(res.body.code).toBe('FORBIDDEN');
     });
   });
 });

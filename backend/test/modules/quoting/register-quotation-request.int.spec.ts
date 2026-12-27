@@ -1,12 +1,10 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 
 import { FileStoragePort } from '../../../src/subsystems/files/core/domain/ports/file-storage.port';
 import { expectData } from '../../shared/contract/envelopes';
 import { expectErrorCode } from '../../shared/contract/errors';
 import { createCategory } from '../../shared/factories/category.factory';
 import { createFactory } from '../../shared/factories/factory.factory';
-import { aFileBody } from '../../shared/factories/file.factory';
 import { createManager } from '../../shared/factories/manager.factory';
 import {
   aQuotationRequestBody,
@@ -18,7 +16,6 @@ import {
 import { deleteTestUsers } from '../../shared/factories/user.factory';
 import { FakeFileStorage } from '../../shared/fakes/file-storage.fake';
 import { Api, signInAs } from '../../shared/harness/auth';
-import { signInEachRole } from '../../shared/harness/roles';
 import { getPrisma, startTestApp, stopTestApp } from '../../shared/harness/test-app';
 
 const REQUEST_KEYS = [
@@ -38,20 +35,16 @@ const REQUEST_KEYS = [
   'status',
 ];
 
-const ROLES_THAT_CANNOT_REGISTER = ['EC', 'AT', 'JT', 'ER', 'AS'];
-
 const detail = (field: string) => ({ field, message: expect.any(String) });
 
 describe('Registro de solicitudes de cotización', () => {
   let app: INestApplication;
   let api: Api;
-  let others: Record<string, Api>;
   const storage = new FakeFileStorage();
 
   beforeAll(async () => {
     app = await startTestApp([{ provide: FileStoragePort, useValue: storage }]);
     api = await signInAs(app, 'ERP');
-    others = await signInEachRole(app, ROLES_THAT_CANNOT_REGISTER);
   });
 
   afterAll(async () => {
@@ -336,18 +329,7 @@ describe('Registro de solicitudes de cotización', () => {
     });
   });
 
-  describe('permisos y orden de evaluación', () => {
-    it.each(ROLES_THAT_CANNOT_REGISTER)('responde 403 con la sesión de %s y no guarda nada', async (role) => {
-      const { body } = await aValidRegistration();
-      const before = await snapshotQuotingDb();
-
-      const res = await others[role].post('/quotation-requests').send(body);
-
-      expectErrorCode(res, 403, 'Forbidden', 'FORBIDDEN');
-      expect(res.body.details).toBeUndefined();
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
+  describe('orden de evaluación', () => {
     it('informa el dato faltante antes que el asignado no disponible', async () => {
       const { body } = await aValidRegistration({ description: undefined, assigneeId: 999999 });
       const before = await snapshotQuotingDb();
@@ -355,29 +337,6 @@ describe('Registro de solicitudes de cotización', () => {
       const res = await api.post('/quotation-requests').send(body);
 
       expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [detail('description')]);
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
-    it('exige la sesión antes de validar los datos', async () => {
-      const before = await snapshotQuotingDb();
-
-      const res = await request(app.getHttpServer()).post('/quotation-requests').send({});
-
-      expectErrorCode(res, 401, 'Unauthorized', 'UNAUTHENTICATED');
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
-    it('exige el permiso antes de validar los datos, en el alta y en la documentación', async () => {
-      const quotationRequest = await createQuotationRequest({ userId: api.userId });
-      const before = await snapshotQuotingDb();
-
-      const registration = await others.EC.post('/quotation-requests').send({});
-      const upload = await others.EC.post(`/quotation-requests/${quotationRequest.id}/documents`).send(
-        aFileBody({ fileName: 'plano.doc' }),
-      );
-
-      expectErrorCode(registration, 403, 'Forbidden', 'FORBIDDEN');
-      expectErrorCode(upload, 403, 'Forbidden', 'FORBIDDEN');
       expect(await snapshotQuotingDb()).toEqual(before);
     });
   });
