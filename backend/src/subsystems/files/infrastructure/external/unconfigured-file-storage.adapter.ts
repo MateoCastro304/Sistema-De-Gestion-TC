@@ -11,6 +11,10 @@ export class UnconfiguredFileStorageAdapter extends FileStoragePort {
     throw new Error(UnconfiguredFileStorageAdapter.MESSAGE);
   }
 
+  keptBucketName(): string {
+    throw new Error(UnconfiguredFileStorageAdapter.MESSAGE);
+  }
+
   createUploadUrl(): Promise<UploadTicket> {
     return this.fail();
   }

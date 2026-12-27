@@ -35,10 +35,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /srv
 
-# La fuente con la que se escriben los textos de los planos, y el OpenGL de Mesa con el que VTK dibuja las
-# miniaturas 3D sin pantalla.
+# La fuente con la que se escriben los textos de los planos, el OpenGL de Mesa con el que VTK dibuja las
+# miniaturas 3D sin pantalla, y Pango, con el que WeasyPrint arma el informe de cotización.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         fonts-dejavu-core libegl1 libegl-mesa0 libgl1 libsm6 libxext6 libxrender1 \
+        libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=libredwg /build/programs/dwg2dxf /usr/local/bin/dwg2dxf
 COPY --from=gltf-transform /usr/local/bin/node /usr/local/bin/node
@@ -68,6 +69,8 @@ COPY app ./app
 COPY tests ./tests
 RUN useradd --system --no-create-home converter
 USER converter
+# El usuario no tiene carpeta propia: Fontconfig guarda su caché en /tmp.
+ENV XDG_CACHE_HOME=/tmp/cache
 CMD ["sh", "-c", "ruff check --no-cache . && ruff format --no-cache --check . && pytest"]
 
 # ─────────────────────────────
@@ -78,6 +81,8 @@ FROM base AS production
 COPY app ./app
 RUN useradd --system --no-create-home converter
 USER converter
+# El usuario no tiene carpeta propia: Fontconfig guarda su caché en /tmp.
+ENV XDG_CACHE_HOME=/tmp/cache
 EXPOSE 8090
 # Un solo proceso: la guarda de "un trabajo a la vez" vive en memoria.
 CMD ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8090", "--workers", "1"]

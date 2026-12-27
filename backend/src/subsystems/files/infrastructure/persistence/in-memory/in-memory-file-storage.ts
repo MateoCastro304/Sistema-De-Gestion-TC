@@ -31,6 +31,10 @@ export class InMemoryFileStorage extends FileStoragePort {
     return 'test-uploads';
   }
 
+  keptBucketName(): string {
+    return 'test-files';
+  }
+
   createUploadUrl(key: string, contentType: string, expiresInSeconds: number): Promise<UploadTicket> {
     return this.run('createUploadUrl', () => ({
       url: `https://storage.test/${key}?expires=${expiresInSeconds}`,

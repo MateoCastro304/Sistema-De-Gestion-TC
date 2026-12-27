@@ -60,6 +60,10 @@ export class FakeFileStorage implements FileStoragePort {
     return UPLOADS_BUCKET;
   }
 
+  keptBucketName(): string {
+    return KEPT_BUCKET;
+  }
+
   createUploadUrl(
     key: string,
     contentType: string,

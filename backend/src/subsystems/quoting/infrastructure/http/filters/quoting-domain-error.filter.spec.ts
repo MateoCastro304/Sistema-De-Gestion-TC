@@ -52,6 +52,8 @@ describe('QuotingDomainErrorFilter', () => {
     ['PAYMENT_TERMS_REQUIRED', 422, 'Unprocessable Content'],
     ['ASSEMBLY_WITHOUT_COMPONENTS', 422, 'Unprocessable Content'],
     ['ITEM_WITHOUT_COST', 422, 'Unprocessable Content'],
+    ['QUOTATION_NOT_ISSUED', 409, 'Conflict'],
+    ['REPORT_GENERATION_FAILED', 502, 'Bad Gateway'],
   ])('traduce %s a %i', (code, status, name) => {
     const response = respondTo(new CodedError(code));
 

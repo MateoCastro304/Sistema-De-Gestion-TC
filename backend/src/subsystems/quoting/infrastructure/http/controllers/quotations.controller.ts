@@ -8,6 +8,8 @@ import { ListQuotations } from '../../../core/application/use-cases/quote/list-q
 import { GetQuotationDetail } from '../../../core/application/use-cases/quote/get-quotation-detail.use-case';
 import { IssueQuotation } from '../../../core/application/use-cases/quote/issue-quotation.use-case';
 import { ModifyQuotationGeneralData } from '../../../core/application/use-cases/quote/modify-quotation-general-data.use-case';
+import { GenerateQuotationReport } from '../../../core/application/use-cases/quote/generate-quotation-report.use-case';
+import { GenerateQuotationReportRequestDto } from '../dto/generate-quotation-report.request.dto';
 import { CreateQuotationRequestDto } from '../dto/create-quotation.request.dto';
 import { ModifyQuotationRequestDto } from '../dto/modify-quotation.request.dto';
 import { QuotingDomainErrorFilter } from '../filters/quoting-domain-error.filter';
@@ -19,7 +21,7 @@ const QUOTATION_ID = () => new ParseIntegerPathPipe('quotationId', 'El identific
 
 /**
  * Cotizaciones (contrato §3.12). La lectura es de EC y ERP, y solo el EC ve los costos (D-65). Crear, modificar,
- * eliminar y emitir son del EC, y cualquier EC opera cualquier borrador (D-73).
+ * eliminar, emitir y generar el informe son del EC, y cualquier EC opera cualquier borrador (D-73).
  */
 @Controller('quotations')
 @UseFilters(QuotingDomainErrorFilter)
@@ -31,6 +33,7 @@ export class QuotationsController {
     private readonly issueQuotation: IssueQuotation,
     private readonly listQuotations: ListQuotations,
     private readonly getQuotationDetail: GetQuotationDetail,
+    private readonly generateQuotationReport: GenerateQuotationReport,
   ) {}
 
   @Get()
@@ -86,5 +89,21 @@ export class QuotationsController {
   async issue(@Param('quotationId', QUOTATION_ID()) quotationId: number) {
     await this.issueQuotation.execute({ quotationId });
     return QuotationResponse.from(await this.getQuotationDetail.execute(quotationId), true);
+  }
+
+  @Post(':quotationId/report')
+  @RequirePermissions('quote:manage')
+  @HttpCode(200)
+  report(
+    @Param('quotationId', QUOTATION_ID()) quotationId: number,
+    @Body() body: GenerateQuotationReportRequestDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.generateQuotationReport.execute({
+      quotationId,
+      userId: user.userId,
+      components: body.components,
+      discounts: body.discounts,
+    });
   }
 }

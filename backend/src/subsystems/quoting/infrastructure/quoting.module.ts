@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import converterConfig from '../../../config/converter.config';
 import { ClockPort } from '../../../shared/clock/clock.port';
 import { SystemClock } from '../../../shared/clock/system-clock';
 import { IdentityModule } from '../../identity/infrastructure/identity.module';
@@ -30,6 +31,14 @@ import { GetWorkOrderItemData } from '../core/application/use-cases/quote-item/g
 import { GetWorkOrderItemSummaries } from '../core/application/use-cases/quote-item/get-work-order-item-summaries.use-case';
 import { WorkOrderItemReader } from '../core/domain/ports/work-order-item-reader.port';
 import { PrismaWorkOrderItemReader } from './persistence/prisma/prisma-work-order-item.reader';
+import { GenerateQuotationReport } from '../core/application/use-cases/quote/generate-quotation-report.use-case';
+import { QuotationReportRenderer } from '../core/domain/ports/quotation-report-renderer.port';
+import { QuoteDocumentRepository } from '../core/domain/ports/quote-document.repository';
+import { ReportFiles } from '../core/domain/ports/report-files.port';
+import { FilesReportFilesAdapter } from './acl/files-report-files.adapter';
+import { HttpQuotationReportRendererAdapter } from './external/http-quotation-report-renderer.adapter';
+import type { ReportConverterSettings } from './external/http-quotation-report-renderer.adapter';
+import { PrismaQuoteDocumentRepository } from './persistence/prisma/prisma-quote-document.repository';
 import { CatalogDirectory } from '../core/domain/ports/catalog-directory.port';
 import { ItemDocuments } from '../core/domain/ports/item-documents.port';
 import { ItemWorkOrders } from '../core/domain/ports/item-work-orders.port';
@@ -91,10 +100,12 @@ import { ExpireOverdueQuotationsScheduler } from './scheduler/expire-overdue-quo
  * sus ítems, sus condiciones comerciales, la búsqueda de las piezas de la fábrica (CU-14.1) y el historial de
  * cotizaciones de una pieza (CU-16). Lo que necesita de otros subsistemas pasa por sus puertos, con un adaptador en
  * `acl/` sobre los casos de uso que ellos exportan. Programa el control diario de vencimiento de ofertas (CU-22) y
- * registra la orden de compra que las adjudica (CU-23).
+ * registra la orden de compra que las adjudica (CU-23) y
+ * genera el informe al cliente (CU-20).
  */
 @Module({
   imports: [
+    ConfigModule.forFeature(converterConfig),
     CustomersModule,
     FilesModule,
     IdentityModule,
@@ -129,6 +140,14 @@ import { ExpireOverdueQuotationsScheduler } from './scheduler/expire-overdue-quo
     ExpireOverdueQuotationsScheduler,
     GetPartQuotationHistory,
     GetQuotationDetail,
+    GenerateQuotationReport,
+    { provide: ReportFiles, useClass: FilesReportFilesAdapter },
+    { provide: QuoteDocumentRepository, useClass: PrismaQuoteDocumentRepository },
+    {
+      provide: QuotationReportRenderer,
+      useFactory: (settings: ReportConverterSettings) => new HttpQuotationReportRendererAdapter(settings, fetch),
+      inject: [converterConfig.KEY],
+    },
     IssueQuotation,
     ListQuotationResponsibles,
     ListQuotations,

@@ -22,6 +22,9 @@ export abstract class FileStoragePort {
   /** El contenedor de subidas, que se guarda en el registro hasta confirmarlo. */
   abstract bucketName(): string;
 
+  /** El contenedor definitivo: se guarda en el registro de un archivo que genera el sistema, que se escribe ahí. */
+  abstract keptBucketName(): string;
+
   /** Una URL firmada para que el cliente suba el contenido sin pasar por la API. */
   abstract createUploadUrl(key: string, contentType: string, expiresInSeconds: number): Promise<UploadTicket>;
 

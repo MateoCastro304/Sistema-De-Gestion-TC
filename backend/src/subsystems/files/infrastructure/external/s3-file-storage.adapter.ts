@@ -33,6 +33,10 @@ export class S3FileStorageAdapter extends FileStoragePort {
     return this.buckets.uploads;
   }
 
+  keptBucketName(): string {
+    return this.buckets.files;
+  }
+
   async createUploadUrl(key: string, contentType: string, expiresInSeconds: number): Promise<UploadTicket> {
     const now = this.clock.now();
     const command = new PutObjectCommand({ Bucket: this.buckets.uploads, Key: key, ContentType: contentType });
