@@ -67,6 +67,15 @@ export class QuotationInMemoryRepository implements QuotationRepository {
     this.storedStatuses.delete(quotationId);
   }
 
+  /** Como la base: borra solo si la cotización guardada sigue en borrador. */
+  async deleteDraft(quotationId: number): Promise<boolean> {
+    if (this.storedStatuses.get(quotationId) !== 'DRAFT') {
+      return false;
+    }
+    await this.delete(quotationId);
+    return true;
+  }
+
   async countByRequest(requestId: number): Promise<number> {
     return Array.from(this.quotations.values()).filter((quotation) => quotation.getQuoteRequestId() === requestId)
       .length;

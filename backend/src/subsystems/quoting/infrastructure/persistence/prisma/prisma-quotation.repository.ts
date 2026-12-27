@@ -76,6 +76,18 @@ export class PrismaQuotationRepository implements QuotationRepository {
     await this.clients.current().quote.delete({ where: { id: quotationId } });
   }
 
+  // El estado va en el WHERE del propio DELETE: si otra transacción la está emitiendo, la base espera a que termine y
+  // vuelve a evaluar la condición.
+  async deleteDraft(quotationId: number): Promise<boolean> {
+    const client = this.clients.current();
+    const draft = await client.status.findUniqueOrThrow({
+      where: { scope_name: { scope: 'QUOTE', name: 'DRAFT' } },
+      select: { id: true },
+    });
+    const { count } = await client.quote.deleteMany({ where: { id: quotationId, statusId: draft.id } });
+    return count > 0;
+  }
+
   async countByRequest(requestId: number): Promise<number> {
     return await this.clients.current().quote.count({ where: { quoteRequestId: requestId } });
   }

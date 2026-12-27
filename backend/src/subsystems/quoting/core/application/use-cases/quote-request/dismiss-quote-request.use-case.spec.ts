@@ -85,6 +85,22 @@ describe('DismissQuoteRequest', () => {
     expect(world.requests.statusChanges).toHaveLength(0);
   });
 
+  it('si emiten un borrador mientras se desestima, no lo elimina y rechaza el pedido', async () => {
+    world.request({ status: 'IN_QUOTATION', lastSequence: 1 });
+    seedQuotation(1, 'DRAFT');
+    const read = world.quotations.findByRequest.bind(world.quotations);
+    jest.spyOn(world.quotations, 'findByRequest').mockImplementationOnce(async (requestId) => {
+      const found = await read(requestId);
+      seedQuotation(1, 'QUOTED', [], '2026-12-11');
+      return found;
+    });
+
+    await expect(useCase.execute(input)).rejects.toThrow(QuoteRequestNotDismissable);
+
+    expect(await world.quotations.findById(1)).not.toBeNull();
+    expect(world.requests.statusChanges).toHaveLength(0);
+  });
+
   it('lee la solicitud con bloqueo, dentro de la transacción', async () => {
     world.request();
 

@@ -1,6 +1,6 @@
 # Progreso — HU-62 Registrar Desestimación de Solicitud de Cotización
 
-Estado: esperando-aprobacion (paso 10)
+Estado: esperando-aprobacion (paso 7)
 Plan aprobado: sí (2026-12-26)
 Rama: `feature/DTC-231-dismiss-quotation-request-backend`
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-62-registrar-desestimacion-de-solicitud-de-cotizacion.md` (Jira: DTC-231)
@@ -28,7 +28,7 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 7 | Verificación completa | — | `verificar.mjs` | ✅ | 2026-12-27 |
 | 8 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` | relectura contra el código | ✅ | 2026-12-27 |
 | 9 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ✅ | 2026-12-27 |
-| 10 | Corrección de la revisión (punto 2): el borrador se borra solo si sigue en borrador; si no, se revierte todo. Después se repiten 7 y 9 | `core/domain/ports/quotation.repository.ts`, `persistence/{in-memory,prisma}/*quotation.repository.ts`, `dismiss-quote-request.use-case(.spec).ts` | `verificar.mjs --rapido` | ⏳ | |
+| 10 | Corrección de la revisión (punto 2): el borrador se borra solo si sigue en borrador; si no, se revierte todo. Después se repiten 7 y 9 | `core/domain/ports/quotation.repository.ts`, `persistence/{in-memory,prisma}/*quotation.repository.ts`, `dismiss-quote-request.use-case(.spec).ts` | `verificar.mjs --rapido` | ✅ | 2026-12-27 |
 | 11 | Cierre: `tests.md` y `progreso.md` finales, resumen | `.claude/plans/HU-62/**` | — | ⏳ | |
 
 Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
@@ -65,3 +65,4 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-27 — Paso 7 hecho, a pedido del desarrollador con la integración corrida por fuera de `verificar.mjs`: copia de `backend/` dentro del contenedor y `npm run test:int:all`, 1014/1014 en 405 s. El resto (tsc, lint, formato, unitarios 2156/2156, fronteras) en verde. No quedó marca de verificación completa. Pendiente aparte: `verificar.mjs` corta la integración a los 10 min leyendo `backend/` desde Windows.
 - 2026-12-27 — Paso 8 hecho: `docs/arquitectura/backend.md` (estado de `quoting` y filtro de errores). `docs/testing/pruebas-backend.md` y `backend/test/README.md` sin cambios: la HU no agregó helpers ni convenciones. Regla del desarrollador: la integración se corre desde una copia dentro del contenedor.
 - 2026-12-27 — Paso 9: el revisor-hu pide cambios en 1 punto (2): una emisión simultánea puede perderse al desestimar. Se propone el paso 10.
+- 2026-12-27 — Paso 10 hecho: `QuotationRepository.deleteDraft` (borra solo si sigue en borrador) y `DismissQuoteRequest` reevalúa y revierte si no borró. Test de la emisión simultánea (rojo observado). Verificación rápida 2157/2157. Falta repetir 7 y 9.

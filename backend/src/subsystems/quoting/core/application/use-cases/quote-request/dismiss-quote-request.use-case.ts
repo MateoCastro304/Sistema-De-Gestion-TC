@@ -25,27 +25,13 @@ export class DismissQuoteRequest {
    */
   async execute(input: { requestId: number; reason: string; userId: number }): Promise<void> {
     await this.transactions.runInTransaction(async () => {
-      const request = await this.requests.findByIdForUpdate(input.requestId);
-      if (!request) {
-        throw new QuoteRequestNotFound(input.requestId);
-      }
-      const quotations = await this.quotations.findByRequest(input.requestId);
-      const change = request.dismiss({
-        quotations: quotations.map((quotation) => ({
-          id: quotation.getId(),
-          sequence: quotation.getSequence(),
-          status: quotation.getStatus(),
-          expiresAt: quotation.getExpiresAt(),
-        })),
-        today: this.clock.today(),
-        reason: input.reason,
-        at: this.clock.now(),
-        userId: input.userId,
-      });
+      const { change, drafts } = await this.dismiss(input);
 
-      const drafts = quotations.filter((quotation) => quotation.isDraft());
       for (const draft of drafts) {
-        await this.quotations.delete(draft.getId());
+        if (!(await this.quotations.deleteDraft(draft.getId()))) {
+          // La emitieron mientras se desestimaba: al evaluar de nuevo, la solicitud la rechaza y se revierte todo.
+          await this.dismiss(input);
+        }
       }
       await ItemPartsAndFiles.deleteUnused(
         this.parts,
@@ -54,5 +40,27 @@ export class DismissQuoteRequest {
       );
       await this.requests.saveStatusChange(input.requestId, change);
     });
+  }
+
+  /** Lee la solicitud bloqueada y sus cotizaciones, y la desestima si ninguna lo impide. */
+  private async dismiss(input: { requestId: number; reason: string; userId: number }) {
+    const request = await this.requests.findByIdForUpdate(input.requestId);
+    if (!request) {
+      throw new QuoteRequestNotFound(input.requestId);
+    }
+    const quotations = await this.quotations.findByRequest(input.requestId);
+    const change = request.dismiss({
+      quotations: quotations.map((quotation) => ({
+        id: quotation.getId(),
+        sequence: quotation.getSequence(),
+        status: quotation.getStatus(),
+        expiresAt: quotation.getExpiresAt(),
+      })),
+      today: this.clock.today(),
+      reason: input.reason,
+      at: this.clock.now(),
+      userId: input.userId,
+    });
+    return { change, drafts: quotations.filter((quotation) => quotation.isDraft()) };
   }
 }
