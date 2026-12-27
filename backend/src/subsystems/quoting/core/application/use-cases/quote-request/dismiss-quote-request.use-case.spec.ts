@@ -22,7 +22,12 @@ describe('DismissQuoteRequest', () => {
     useCase = new DismissQuoteRequest(world.requests, world.quotations, world.parts, world.transactions, world.clock);
   });
 
-  const seedQuotation = (id: number, status: QuotationStatus, partIds: number[] = [], expiresAt: string | null = null) =>
+  const seedQuotation = (
+    id: number,
+    status: QuotationStatus,
+    partIds: number[] = [],
+    expiresAt: string | null = null,
+  ) =>
     world.quotations.seed(
       Quotation.reconstruct({
         id,

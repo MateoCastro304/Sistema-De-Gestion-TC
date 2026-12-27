@@ -10,12 +10,12 @@ Rutas relativas a `backend/`. `Q` = `src/subsystems/quoting`.
 
 | # | Nivel | Archivo › qué demuestra | Estado |
 | --- | --- | --- | --- |
-| 1 | I | `INT` › desestima una pendiente y registra fecha, motivo y EC | ⏳ |
-| 2 | I | `INT` › elimina el borrador y conserva la vencida | ⏳ |
+| 1 | I | `INT` › desestima una pendiente y registra fecha, motivo y EC | ✅ |
+| 2 | I | `INT` › elimina el borrador y conserva la vencida | ✅ |
 | 3 | U | `Q/core/application/use-cases/quote-request/dismiss-quote-request.use-case.spec.ts` › solo borradores: no pasa por `PENDING` | ✅ |
-| 4 | I | `INT` › elimina la pieza huérfana y conserva la compartida | ⏳ |
-| 5 | I | `INT` › los archivos de la pieza eliminada quedan sin pieza | ⏳ |
-| 6 | I | `INT` › 409 con `blockingQuotations` y mensaje de vigentes, sin cambios | ⏳ |
+| 4 | I | `INT` › elimina la pieza huérfana y conserva la compartida | ✅ |
+| 5 | I | `INT` › los archivos de la pieza eliminada quedan sin pieza | ✅ |
+| 6 | I | `INT` › 409 con `blockingQuotations` y mensaje de vigentes, sin cambios | ✅ |
 | 7 | U | `Q/core/domain/entities/quote-request.entity.spec.ts` › adjudicada + vigente | ✅ |
 | 8 | U | `…/quote-request.entity.spec.ts` › adjudicada parcial | ✅ |
 | 9 | U | `…/quote-request.entity.spec.ts` › adjudicada con un borrador | ✅ |
@@ -28,25 +28,25 @@ Rutas relativas a `backend/`. `Q` = `src/subsystems/quoting`.
 | 16 | U | `…/dismiss-quote-request.request.dto.spec.ts` › 500 caracteres | ✅ |
 | 17 | — | sin test: la confirmación la resuelve el cliente (cubierta en la HU de front) | — |
 | 18 | — | sin test: no confirmar no llama a la API (HU de front) | — |
-| 19 | I | `INT` › falla al registrar: 500 y rollback completo | ⏳ |
+| 19 | I | `INT` › falla al registrar: 500 y rollback completo | ✅ |
 | 20 | → | `Q/core/application/use-cases/quote/create-quotation.use-case.spec.ts` › `CONCLUDED`/`DISMISSED` | — |
 | 21 | → | `Q/core/application/use-cases/quote-request/request-document-upload.use-case.spec.ts` › rechaza una solicitud cerrada | — |
 | 22 | U | `…/quote-request.entity.spec.ts` › concluida: cerrada antes que adjudicada | ✅ |
 | 23 | U | `…/quote-request.entity.spec.ts` › ya desestimada | ✅ |
-| 24 | I | `INT` › el historial trae el cambio con usuario, fecha y motivo | ⏳ |
+| 24 | I | `INT` › el historial trae el cambio con usuario, fecha y motivo | ✅ |
 | 25 | U | `…/dismiss-quote-request.use-case.spec.ts` › un solo cambio `IN_QUOTATION` → `DISMISSED` | ✅ |
-| 26 | I | `INT` › el historial del borrador eliminado no aparece | ⏳ |
-| 27 | I | `INT` › `dismissal` sin `deletedQuotationCodes` | ⏳ |
-| 28 | I | `INT` › 403 para `ERP`, sin cambios | ⏳ |
+| 26 | I | `INT` › el historial del borrador eliminado no aparece | ✅ |
+| 27 | I | `INT` › `dismissal` sin `deletedQuotationCodes` | ✅ |
+| 28 | I | `INT` › 403 para `ERP`, sin cambios | ✅ |
 | 29 | U | `Q/infrastructure/http/controllers/quotation-requests.controller.spec.ts` › exige `quote:manage` | ✅ |
-| 30 | I | `INT` › 401 sin sesión | ⏳ |
-| 31 | I | `INT` › 404 solicitud inexistente | ⏳ |
-| 32 | I | `INT` › 400 `requestId` no entero | ⏳ |
+| 30 | I | `INT` › 401 sin sesión | ✅ |
+| 31 | I | `INT` › 404 solicitud inexistente | ✅ |
+| 32 | I | `INT` › 400 `requestId` no entero | ✅ |
 | 33 | U | `…/dismiss-quote-request.request.dto.spec.ts` › solo espacios | ✅ |
 | 34 | U | `…/dismiss-quote-request.request.dto.spec.ts` › no texto | ✅ |
 | 35 | U | `…/dismiss-quote-request.request.dto.spec.ts` › recorta el motivo | ✅ |
-| 36 | I | `INT` › sin permiso y cuerpo inválido: prevalece el acceso | ⏳ |
-| 37 | I | `INT` › inexistente y cuerpo inválido: 400 | ⏳ |
+| 36 | I | `INT` › sin permiso y cuerpo inválido: prevalece el acceso | ✅ |
+| 37 | I | `INT` › inexistente y cuerpo inválido: 400 | ✅ |
 | 38 | → | mismo mecanismo que el 37 (el `ValidationPipe` corre antes del caso de uso) | — |
 | 39 | → | mismo mecanismo que el 37 | — |
 

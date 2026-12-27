@@ -263,9 +263,7 @@ describe('QuoteRequest', () => {
     it('rechaza con una cotizada que vence hoy y dice que son vigentes', () => {
       const error = rejection([quotation(1, 'QUOTED', today)]);
 
-      expect(error.message).toBe(
-        'La solicitud COT-123 tiene cotizaciones vigentes: se podrá cerrar cuando venzan.',
-      );
+      expect(error.message).toBe('La solicitud COT-123 tiene cotizaciones vigentes: se podrá cerrar cuando venzan.');
     });
 
     it('desestima si todas vencieron', () => {
