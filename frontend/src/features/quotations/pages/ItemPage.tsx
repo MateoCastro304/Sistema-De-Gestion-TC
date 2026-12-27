@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useCrumbTitle } from '@/app/providers/BreadcrumbContext'
 import { useToast } from '@/app/providers/ToastContext'
@@ -10,6 +10,7 @@ import { useCreateItem, useQuotation, useUpdateItem } from '../api/quotations.qu
 import { ItemForm, type ComponentContext, type LevelState } from '../components/ItemForm'
 import { PartHistory } from '../components/PartHistory'
 import { useItemCatalogs } from '../components/useItemCatalogs'
+import type { BaseRequest } from '../components/useItemBase'
 import {
   COMPONENTS_STEP,
   COSTS_STEP,
@@ -150,6 +151,9 @@ function ItemEditor({ quotation, item, documents }: ItemEditorProps) {
       },
     ]
   })
+  // "Usar como base" (CU-17): el ítem elegido en el historial, hasta que la carga lo precarga.
+  const [baseRequest, setBaseRequest] = useState<BaseRequest | null>(null)
+  const baseApplied = useCallback(() => setBaseRequest(null), [])
   const [nextKey, setNextKey] = useState(1)
   const newKey = () => {
     setNextKey((key) => key + 1)
@@ -178,6 +182,12 @@ function ItemEditor({ quotation, item, documents }: ItemEditorProps) {
       setSearchParams({}, { replace: true })
     }
     window.scrollTo({ top: 0 })
+  }
+
+  /** "Usar como base" (CU-17): vuelve a la carga del ítem, que precarga la base elegida. */
+  const chooseBase = (sourceId: number, sourceItemId: number) => {
+    setBaseRequest({ quotationId: sourceId, itemId: sourceItemId })
+    closeHistory()
   }
 
   const openComponent = (values: ItemFormValues, state: LevelState, index: number | null) => {
@@ -294,6 +304,8 @@ function ItemEditor({ quotation, item, documents }: ItemEditorProps) {
           onBack={closeHistory}
           backTo={pathname}
           viewPath={quotationPath}
+          // Solo en el alta de un ítem, en el primer nivel (decisión del desarrollador).
+          onUseAsBase={!editing && depth === 0 ? chooseBase : undefined}
         />
       )}
       <div className="keep-mounted" hidden={historyQuery !== null}>
@@ -319,6 +331,8 @@ function ItemEditor({ quotation, item, documents }: ItemEditorProps) {
       onCancel={() => (component ? backToParent() : backToDraft())}
       onOpenComponent={openComponent}
       onOpenHistory={openHistory}
+      baseRequest={baseRequest}
+      onBaseApplied={baseApplied}
     />
       </div>
     </>

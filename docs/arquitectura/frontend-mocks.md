@@ -315,6 +315,16 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   desestimar. Va al final de `quotations.db.ts` para no correr los ids de
   cotizaciones e ítems, y usa OXY-PL-210 para no cambiar las cotizaciones
   emitidas de OXY-0001 que cuenta HU-14.1.
+- **Semilla de HU-17** (ítem a partir de una cotización anterior): COT-117-2 a
+  COT-117-5, vencidas, de `fpaz`, con piezas propias (P-710 rev. A, rev. B y su
+  variante "Con chavetero", P-711 y P-712) para no cambiar los conteos de P-450
+  ni de OXY-0001. COT-117-2 tiene todos los componentes de costo; COT-117-3 está
+  en dólares; COT-117-4 tiene un material que no está en el catálogo y un
+  tercerizado de Aluminios Pampa (proveedor dado de baja); COT-117-5 es un
+  conjunto con un componente y un subcomponente. Van después de COT-118-2.
+- **`active` del material y de los proveedores** (D-105): no se guarda en la
+  semilla; `breakdownOf` lo calcula con los catálogos de materiales y de
+  proveedores al responder (`StoredSupplier` es el proveedor sin `active`).
 - **El número de la cotización** sale del último número usado de la solicitud
   (`lastSequence`), que nunca baja: eliminar un borrador no libera su número.
 - **Precios:** los ítems se calculan como dice D-71, redondeando a dos decimales
@@ -337,7 +347,7 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   (D-95).
 - **Piezas** (`parts.db.ts`): la semilla del prototipo con la fábrica de cada
   pieza, más la variante de P-450 rev. B (HU-14.1, escenario 5) y las piezas de los
-  borradores de HU-14.3. La lee el mock de cotizaciones: un ítem con una pieza
+  borradores de HU-14.3, y P-710 a P-712 de HU-17. La lee el mock de cotizaciones: un ítem con una pieza
   nueva la registra, y al eliminar el último ítem de una pieza, la pieza también
   se elimina (RN47). Cada ítem trae `part.otherItemCount` (D-97), contado sobre
   todas las cotizaciones de la semilla. Las búsquedas van antes de la guardia de

@@ -11,7 +11,8 @@ import type { Part } from '@/features/quotations/types/quotation'
  * Cambios respecto de la semilla del prototipo: la variante de P-450 rev. B
  * (HU-14.1, escenario 5), las piezas de EDASA y de Metalúrgica Tecnovial de
  * los borradores de HU-14.3, las de Lácteos Sierras y Agro Pampa de HU-23 y las
- * de los conjuntos de HU-14.2.
+ * de los conjuntos de HU-14.2 y P-710 con sus componentes, de las cotizaciones
+ * base de HU-17.
  */
 
 export interface PartRow extends Part {
@@ -67,11 +68,18 @@ export const PARTS = {
   caj310: part(23, AGP, 'CAJ-310', null, 'Caja de engranajes'),
   tap311: part(24, AGP, 'TAP-311', null, 'Tapa de caja de engranajes'),
   pin312: part(25, AGP, 'PIN-312', null, 'Piñón'),
+  // No están en el prototipo: las piezas de las cotizaciones base de HU-17 (COT-117-2 a
+  // COT-117-5), con un plano propio para no cambiar los conteos de P-450 de HU-14.1.
+  p710A: part(26, OXY, 'P-710', 'A', 'Eje de bomba'),
+  p710B: part(27, OXY, 'P-710', 'B', 'Eje de bomba'),
+  p710BKeyed: part(28, OXY, 'P-710', 'B', 'Eje de bomba con chavetero', { variant: 'Con chavetero' }),
+  p711: part(29, OXY, 'P-711', null, 'Soporte de eje'),
+  p712: part(30, OXY, 'P-712', null, 'Buje de soporte'),
 } satisfies Record<string, PartRow>
 
 export const partsDb = {
   parts: Object.values(PARTS),
-  nextId: 26,
+  nextId: 31,
   /**
    * De qué pieza es cada archivo (`fileId` → `partId`), con la regla de
    * "Archivo y pieza" (§3.15): un archivo vinculado a un ítem pasa a ser de la

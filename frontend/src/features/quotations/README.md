@@ -1,4 +1,4 @@
-# Cotizaciones: consultar cotizaciones (DTC-3 · CU-15), registrar cotización (DTC-1 · CU-14), ítems (DTC-228 · CU-14.1), componentes de conjunto (DTC-230 · CU-14.2), condiciones comerciales (DTC-229 · CU-14.3) y orden de compra (DTC-10 · CU-23)
+# Cotizaciones: consultar cotizaciones (DTC-3 · CU-15), registrar cotización (DTC-1 · CU-14), ítems (DTC-228 · CU-14.1), componentes de conjunto (DTC-230 · CU-14.2), ítem a partir de una cotización anterior (DTC-5 · CU-17), condiciones comerciales (DTC-229 · CU-14.3) y orden de compra (DTC-10 · CU-23)
 
 El Encargado de Cotización (`EC`) arma una cotización a partir de una solicitud: carga los datos generales, la deja en Borrador, la retoma las veces que haga falta y la emite. La fuente de verdad es el contrato vigente (`docs/api-contract/API_CONTRACT_SPRINT_<n>.md` con el `<n>` más alto), en la sección de cotizaciones. Sobre el borrador se cargan los ítems (HU-14.1): cada uno con su pieza, material, procesos, pintura y repuestos, en una carga guiada por pasos; un conjunto o una reparación lleva además sus componentes, en cualquier nivel (HU-14.2). También las condiciones comerciales (HU-14.3): condición de pago, descuento general, descuentos por ítem y seña. El listado y el detalle de solo lectura con "Retomar" son de HU-15 (ver "Consultar cotizaciones").
 
@@ -72,11 +72,23 @@ La carga sigue el prototipo 3.2: una sola pantalla con la barra de pasos, la tar
 | Componentes | Material, procesos propios (proponen el costo hora del catálogo en la moneda de la cotización), tercerizados, pintura y repuestos, cada uno con su proveedor del tipo que corresponde | `components/ItemMaterialStep.tsx`, `ItemOwnProcessesStep.tsx`, `ItemOutsourcedStep.tsx`, `ItemPaintingStep.tsx`, `ItemSparePartsStep.tsx`, `ItemRows.tsx`, `ItemSupplierField.tsx`, `useItemCatalogs.ts` |
 | Nuevos sin salir | Material, proveedor y tipo de proceso nuevos en una ventana; lo cargado en el ítem se conserva | `QuickSupplierModal.tsx`, `QuickProcessTypeModal.tsx`; el material usa `MaterialFormModal` de `catalogs/materials` |
 | Costos | Lote y por unidad con la fórmula del contrato (D-71) mientras se carga; el que vale es el que devuelve la API | `utils/itemCosts.ts`, `components/ItemCostCard.tsx`, `ItemCostsStep.tsx` |
-| Historial de la pieza | "Consultar historial" (en el paso de la pieza, con plano escrito o pieza sin plano elegida) abre el historial de esa pieza en la fábrica de la solicitud: una tarjeta por pieza (revisión y variante) con sus cotizaciones emitidas, con "Ver" (detalle en solo lectura; el "Volver" de ahí regresa al historial) y "Hoja de ruta" (avisa que se incorpora más adelante). Es una entrada de URL `?historial=<plano>` de `ItemPage`: la carga queda montada y oculta, y "Volver a la carga del ítem" la devuelve como estaba. "Usar como base" es de CU-17 | `components/PartHistory.tsx`, `utils/partHistory.ts`, `ItemPartField.tsx`; el pedido es de `features/parts` |
+| Historial de la pieza | "Consultar historial" (en el paso de la pieza, con plano escrito o pieza sin plano elegida) abre el historial de esa pieza en la fábrica de la solicitud: una tarjeta por pieza (revisión y variante) con sus cotizaciones emitidas, con "Ver" (detalle en solo lectura; el "Volver" de ahí regresa al historial) y "Hoja de ruta" (avisa que se incorpora más adelante). Es una entrada de URL `?historial=<plano>` de `ItemPage`: la carga queda montada y oculta, y "Volver a la carga del ítem" la devuelve como estaba. En el alta de un ítem del primer nivel, las filas de ítems (no las de componentes) llevan "Usar como base" (CU-17) | `components/PartHistory.tsx`, `utils/partHistory.ts`, `ItemPartField.tsx`; el pedido es de `features/parts` |
 | Confirmar | "Confirmar ítem" valida todos los pasos; en el alta pregunta antes si faltan tercerizaciones ("Sí, falta cargar" vuelve a Tercerizados). `POST` o `PATCH` y vuelve al borrador con su aviso | `ItemPage.tsx` |
 | Cancelar | Sin cambios vuelve al borrador; con cambios, "Cancelar el ítem" / "Cancelar la edición" con "Seguir cargando" / "Descartar" | `ItemPage.tsx` |
 | Eliminar | Desde la fila del borrador. La confirmación dice si la pieza se conserva o también se elimina, con `part.otherItemCount` (D-97) | `components/DeleteItemModal.tsx`, `DraftItems.tsx` |
 | Rechazos | `ITEM_WITHOUT_COST` y `ASSEMBLY_WITHOUT_COMPONENTS` como aviso; los de `documentIds` en "Plano del ítem"; un `400` de un campo va a ese campo y a su paso; uno de un componente (`components[i]…`), a "Componentes" con el nombre del componente | `components/ItemForm.tsx`, `utils/errorMessages.ts` |
+
+## Ítem a partir de una cotización anterior (CU-17)
+
+Es una precarga del cliente, sin endpoint propio (D-105): la base se pide con `GET /quotations/{id}` y el ítem se registra con el `POST` de siempre, sin referencia a la base.
+
+| Qué | Cómo | Dónde |
+| --- | --- | --- |
+| Elegir la base | "Usar como base" en el historial de la pieza, solo en el alta de un ítem del primer nivel y en las filas de ítems. `ItemPage` guarda el ítem elegido, cierra el historial y se lo pasa a la carga, que lo precarga una sola vez | `components/PartHistory.tsx`, `pages/ItemPage.tsx`, `components/useItemBase.ts` |
+| Qué se copia | Tipo, material, procesos propios (con el costo hora cotizado, no el del catálogo), tercerizados, pintura, repuestos y los componentes en todos los niveles, sin ids. Se conservan la pieza, la descripción, los archivos, la cantidad y el plazo ya cargados | `valuesFromBase` en `schemas/item.schema.ts` |
+| Avisos | El aviso al precargar; el recuadro "Ítem basado en una cotización anterior" con la base, lo copiado y "Quitar la base"; desde el paso Material, el aviso de los costos de lote y la marca "Precargado de …" en el encabezado del paso (como el prototipo); la base en otra moneda (sin convertir) y los datos dados de baja | `components/ItemBaseNotice.tsx`, `ItemForm.tsx`, `utils/itemBase.ts` (`BASE_TEXTS`) |
+| Bajas | El material que ya no está en el catálogo y los proveedores dados de baja del material y de los tercerizados (como el prototipo; pintura y repuestos no se señalan). Un proveedor dado de baja que sigue elegido es un error de su campo ("El proveedor … fue dado de baja: elegí otro") y no deja pasar de Material o de Tercerizados; con el material fuera del catálogo, "Confirmar ítem" no registra y repite el aviso | `describeBase`, `inactiveSupplierErrors` y `hasInactiveSelected` en `utils/itemBase.ts`, `ItemForm.tsx` |
+| Quitar la base | Deja el ítem como pieza individual sin datos precargados, con lo ingresado del primer paso | `valuesWithoutBase` en `item.schema.ts` |
 
 ## Componentes de conjunto (CU-14.2)
 
@@ -129,6 +141,7 @@ La pantalla sigue el prototipo V4.0 (`oc`): las tarjetas "Orden de compra" e "Í
 | `e2e/quotations/assembly-components/assembly-components.e2e.spec.ts` | 23, `@sprint4` | `.claude/plans/HU-14.2/tests-front.md` |
 | `e2e/quotations/purchase-order/purchase-order.e2e.spec.ts` | 47, `@sprint4` | `.claude/plans/HU-23/tests-front.md` |
 | `e2e/quotations/report/report.e2e.spec.ts` | 10, `@sprint4` | `.claude/plans/HU-20/tests-front.md` |
+| `e2e/quotations/item-base/item-base.e2e.spec.ts` | 12, `@sprint4` | `.claude/plans/HU-17/tests-front.md` |
 
 Cada plan dice qué escenario cubre cada test y cuáles no tienen test (son de la API o de otra historia).
 
@@ -153,6 +166,7 @@ Cada plan dice qué escenario cubre cada test y cuáles no tienen test (son de l
 | `pages/ItemPage.tsx` | La carga del ítem: la pila de niveles (el ítem y el componente que se carga), agregar o guardar un componente y guardar el ítem |
 | `components/ItemForm.tsx` | La carga de un nivel (el ítem o un componente): pasos, validación, confirmar, cancelar y errores |
 | `components/Item*.tsx`, `OptionCard.tsx`, `Quick*Modal.tsx`, `DeleteItemModal.tsx`, `DeleteComponentModal.tsx` | Las piezas de la carga y la baja de un ítem o un componente (ver las tablas de Ítems y de Componentes) |
+| `utils/itemBase.ts`, `components/useItemBase.ts`, `ItemBaseNotice.tsx` | El ítem a partir de una cotización anterior (ver su tabla): qué avisar de la base y sus textos, la precarga y "Quitar la base", y el recuadro con los avisos |
 | `components/usePartLookup.ts`, `useItemCatalogs.ts` | Qué encontró la búsqueda de la pieza; los proveedores y tipos de proceso, pedidos de antemano |
 | `schemas/purchase-order.schema.ts` | El formulario de la orden de compra: valores iniciales, validación, cuerpo del `POST` |
 | `utils/purchaseOrder.ts` | Días hábiles, entrega pactada, referencia `OCI-`, vencimiento, conteo de componentes y el aviso de registro |
