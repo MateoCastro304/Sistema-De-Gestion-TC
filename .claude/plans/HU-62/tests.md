@@ -22,10 +22,10 @@ Rutas relativas a `backend/`. `Q` = `src/subsystems/quoting`.
 | 10 | U | `…/quote-request.entity.spec.ts` › todas vencidas | ✅ |
 | 11 | U | `…/quote-request.entity.spec.ts` › cotizada vencida por fecha | ✅ |
 | 12 | U | `…/quote-request.entity.spec.ts` › vence hoy: bloquea | ✅ |
-| 13 | U | `Q/infrastructure/http/dto/dismiss-quote-request.request.dto.spec.ts` › sin motivo | ⏳ |
-| 14 | U | `…/dismiss-quote-request.request.dto.spec.ts` › motivo vacío | ⏳ |
-| 15 | U | `…/dismiss-quote-request.request.dto.spec.ts` › 501 caracteres | ⏳ |
-| 16 | U | `…/dismiss-quote-request.request.dto.spec.ts` › 500 caracteres | ⏳ |
+| 13 | U | `Q/infrastructure/http/dto/dismiss-quote-request.request.dto.spec.ts` › sin motivo | ✅ |
+| 14 | U | `…/dismiss-quote-request.request.dto.spec.ts` › motivo vacío | ✅ |
+| 15 | U | `…/dismiss-quote-request.request.dto.spec.ts` › 501 caracteres | ✅ |
+| 16 | U | `…/dismiss-quote-request.request.dto.spec.ts` › 500 caracteres | ✅ |
 | 17 | — | sin test: la confirmación la resuelve el cliente (cubierta en la HU de front) | — |
 | 18 | — | sin test: no confirmar no llama a la API (HU de front) | — |
 | 19 | I | `INT` › falla al registrar: 500 y rollback completo | ⏳ |
@@ -38,13 +38,13 @@ Rutas relativas a `backend/`. `Q` = `src/subsystems/quoting`.
 | 26 | I | `INT` › el historial del borrador eliminado no aparece | ⏳ |
 | 27 | I | `INT` › `dismissal` sin `deletedQuotationCodes` | ⏳ |
 | 28 | I | `INT` › 403 para `ERP`, sin cambios | ⏳ |
-| 29 | U | `Q/infrastructure/http/controllers/quotation-requests.controller.spec.ts` › exige `quote:manage` | ⏳ |
+| 29 | U | `Q/infrastructure/http/controllers/quotation-requests.controller.spec.ts` › exige `quote:manage` | ✅ |
 | 30 | I | `INT` › 401 sin sesión | ⏳ |
 | 31 | I | `INT` › 404 solicitud inexistente | ⏳ |
 | 32 | I | `INT` › 400 `requestId` no entero | ⏳ |
-| 33 | U | `…/dismiss-quote-request.request.dto.spec.ts` › solo espacios | ⏳ |
-| 34 | U | `…/dismiss-quote-request.request.dto.spec.ts` › no texto | ⏳ |
-| 35 | U | `…/dismiss-quote-request.request.dto.spec.ts` › recorta el motivo | ⏳ |
+| 33 | U | `…/dismiss-quote-request.request.dto.spec.ts` › solo espacios | ✅ |
+| 34 | U | `…/dismiss-quote-request.request.dto.spec.ts` › no texto | ✅ |
+| 35 | U | `…/dismiss-quote-request.request.dto.spec.ts` › recorta el motivo | ✅ |
 | 36 | I | `INT` › sin permiso y cuerpo inválido: prevalece el acceso | ⏳ |
 | 37 | I | `INT` › inexistente y cuerpo inválido: 400 | ⏳ |
 | 38 | → | mismo mecanismo que el 37 (el `ValidationPipe` corre antes del caso de uso) | — |
