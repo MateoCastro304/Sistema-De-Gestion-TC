@@ -101,16 +101,14 @@ export function QuotationDetailPage() {
               <Button onClick={() => void navigate(draftPath(quotation.id))}>Retomar</Button>
             </div>
           )}
-          {canReport && (
+          {(canReport || canRegisterOrder) && (
             <div className="detail-header__actions">
-              <Button variant="outline" onClick={() => setReportFormOpen(true)}>
-                Generar informe
-              </Button>
-            </div>
-          )}
-          {canRegisterOrder && (
-            <div className="detail-header__actions">
-              <Button onClick={registerOrder}>Registrar orden de compra</Button>
+              {canReport && (
+                <Button variant="outline" onClick={() => setReportFormOpen(true)}>
+                  Generar informe
+                </Button>
+              )}
+              {canRegisterOrder && <Button onClick={registerOrder}>Registrar orden de compra</Button>}
             </div>
           )}
         </div>
