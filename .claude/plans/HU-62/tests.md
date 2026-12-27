@@ -64,8 +64,8 @@ Solo para el escenario 19: `QuoteRequestRepository` → un fake que falle en `sa
 
 | | Previsto | Real |
 | --- | --- | --- |
-| Unitarias | 18 | |
-| Integración | 15 | |
+| Unitarias | 18 | 19 `it` nuevos, más 2 filas en tablas que ya existían |
+| Integración | 15 | 15 `it` (16 casos ejecutados) |
 
 ## Revisión manual
 

@@ -1,6 +1,6 @@
 # Progreso — HU-62 Registrar Desestimación de Solicitud de Cotización
 
-Estado: esperando-aprobacion (paso 11)
+Estado: cerrada
 Plan aprobado: sí (2026-12-26)
 Rama: `feature/DTC-231-dismiss-quotation-request-backend`
 HU: `docs/dominio/historias-de-usuario/sprint4/hu-62-registrar-desestimacion-de-solicitud-de-cotizacion.md` (Jira: DTC-231)
@@ -29,7 +29,7 @@ Plan por capa. Se quitan los pasos que no aplican; nunca se juntan dos en uno.
 | 8 | Documentación descriptiva (`rules/docs.md`) | `docs/arquitectura/backend.md`, `docs/testing/pruebas-backend.md`, `backend/test/README.md` | relectura contra el código | ✅ | 2026-12-27 |
 | 9 | Revisión independiente | `revision.md` | veredicto del revisor-hu | ✅ | 2026-12-27 |
 | 10 | Corrección de la revisión (punto 2): el borrador se borra solo si sigue en borrador; si no, se revierte todo. Después se repiten 7 y 9 | `core/domain/ports/quotation.repository.ts`, `persistence/{in-memory,prisma}/*quotation.repository.ts`, `dismiss-quote-request.use-case(.spec).ts` | `verificar.mjs --rapido` | ✅ | 2026-12-27 |
-| 11 | Cierre: `tests.md` y `progreso.md` finales, resumen | `.claude/plans/HU-62/**` | — | ⏳ | |
+| 11 | Cierre: `tests.md` y `progreso.md` finales, resumen | `.claude/plans/HU-62/**` | — | ✅ | 2026-12-27 |
 
 Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
@@ -47,7 +47,12 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 
 ## Pendientes
 
-- Revisar en `.claude/plans/HU-67/progreso.md` el pendiente de escribir el historial en HU-13 y HU-14 (afecta al escenario de trazabilidad).
+- HU-13 y HU-14 todavía no escriben el historial: la trazabilidad puede verse incompleta (`.claude/plans/HU-67/progreso.md`).
+- Contrato: `API_CONTRACT_SPRINT_4.md:4011-4013` contradice a `:3538` y a D-127 sobre los borradores eliminados; falta que se corrija.
+- Product Owner: confirmar que el motivo es texto libre.
+- Eliminar un borrador suelto (`DeleteQuotation`) puede borrar una cotización recién emitida; es anterior a esta HU.
+- `verificar.mjs` corta la integración a los 10 min en este entorno.
+- Sin probar: desestimación y emisión simultáneas contra la base (solo en memoria).
 
 ## Bitácora
 
@@ -68,3 +73,4 @@ Estado del paso: ⏳ pendiente · 🔄 en curso · ✅ hecho.
 - 2026-12-27 — Paso 10 hecho: `QuotationRepository.deleteDraft` (borra solo si sigue en borrador) y `DismissQuoteRequest` reevalúa y revierte si no borró. Test de la emisión simultánea (rojo observado). Verificación rápida 2157/2157. Falta repetir 7 y 9.
 - 2026-12-27 — Paso 7 repetido tras la corrección: tsc, lint, formato, unitarios 2157/2157 y fronteras en verde; integración 1014/1014 en 382 s desde la copia en el contenedor.
 - 2026-12-27 — Re-revisión del punto 2: veredicto del revisor-hu "Lista para cerrar".
+- 2026-12-27 — Cierre de la HU en el backend.
