@@ -121,14 +121,16 @@ export function useSaveCommercialConditions(id: number) {
 
 /**
  * Eliminación de un borrador. La solicitud puede volver a Pendiente, así que
- * se vuelve a pedir; el detalle del borrador eliminado se descarta.
+ * se vuelve a pedir. El detalle del borrador eliminado solo se marca como
+ * viejo: la pantalla todavía lo está mostrando, y sacarlo de la caché haría que
+ * lo pida de nuevo (404).
  */
 export function useDeleteQuotation(id: number, requestId: number) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => deleteQuotation(id),
     onSuccess: () => {
-      queryClient.removeQueries({ queryKey: quotationKeys.detail(id) })
+      void queryClient.invalidateQueries({ queryKey: quotationKeys.detail(id), refetchType: 'none' })
       void queryClient.invalidateQueries({ queryKey: requestKeys.detail(requestId) })
     },
   })

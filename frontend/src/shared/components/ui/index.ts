@@ -1,5 +1,7 @@
 export { Badge } from './Badge'
 export type { BadgeVariant } from './Badge'
+export { StatusBadge } from './StatusBadge'
+export type { StatusTone } from './StatusBadge'
 export { Avatar } from './Avatar'
 export type { AvatarTone } from './Avatar'
 export { CheckBox } from './CheckBox'

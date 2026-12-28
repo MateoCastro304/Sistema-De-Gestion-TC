@@ -13,8 +13,8 @@ const UNIT_OPTIONS: { value: MeasureUnit; label: string }[] = [
   { value: 'M', label: 'Metro (m)' },
 ]
 
-/** Sugerencias del campo "Material" (el listado pagina de a 20). */
-const SUGGESTIONS = 20
+/** Sugerencias del campo "Material": las que pide el contrato (§3.6, "Cómo lo usa el prototipo"). */
+const SUGGESTIONS = 100
 /** Tope del contrato (§3.13). */
 const MAX_PRESENTATION = 100
 
@@ -46,6 +46,7 @@ export function ItemMaterialStep({ form, currency, materialCost }: ItemMaterialS
   const typed = material.materialText.trim()
   const search = useMaterials({ search: typed || undefined, limit: SUGGESTIONS })
   const found = search.data?.items ?? []
+  const searchFailed = search.isError && material.materialId === null && typed !== ''
   const perMeter = material.unit === 'M'
   const symbol = currency === 'USD' ? 'US$' : '$'
   const errorOf = errors.material
@@ -111,6 +112,10 @@ export function ItemMaterialStep({ form, currency, materialCost }: ItemMaterialS
         )}
         {errorOf?.materialId ? (
           <span className="form-field__error">{errorOf.materialId.message}</span>
+        ) : searchFailed ? (
+          <span className="form-field__error" role="alert">
+            No se pudieron buscar los materiales. Intentá de nuevo.
+          </span>
         ) : (
           <span className="form-field__hint">Se muestra como material y calidad. Si no está en la lista, registralo como nuevo.</span>
         )}

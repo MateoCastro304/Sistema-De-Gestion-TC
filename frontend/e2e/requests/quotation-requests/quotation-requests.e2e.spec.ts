@@ -434,6 +434,15 @@ test.describe('[DTC-252][CU-67] Consultar solicitudes', { tag: '@sprint4' }, () 
   test.describe('Encargado de Recepción de Pedidos', () => {
     test.use({ sessionUser: 'mrios' })
 
+    test('cada estado tiene su color en el listado', async ({ page }) => {
+      await page.goto(ROUTES.requests)
+      // Los del prototipo (`status-badge--*`): ámbar, azul, verde y gris.
+      await expect(row(page, 'COT-123').getByText('Pendiente', { exact: true })).toHaveCSS('color', 'rgb(122, 90, 18)')
+      await expect(row(page, 'COT-121').getByText('En cotización', { exact: true })).toHaveCSS('color', 'rgb(15, 52, 131)')
+      await expect(row(page, 'COT-119').getByText('Concretada', { exact: true })).toHaveCSS('color', 'rgb(31, 122, 69)')
+      await expect(row(page, 'COT-115').getByText('Desestimada', { exact: true })).toHaveCSS('color', 'rgb(85, 91, 102)')
+    })
+
     test('el listado ordena por fecha de solicitud, de la más reciente a la más antigua', async ({ page }) => {
       await page.goto(ROUTES.requests)
       await expect(row(page, 'COT-123')).toBeVisible()

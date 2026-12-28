@@ -44,7 +44,7 @@ export function RequestQuotations({ request, canQuote }: RequestQuotationsProps)
   const open = isOpen(request.status)
 
   return (
-    <section className="card">
+    <section className="card request-quotations">
       <div className="quotation-card__head">
         <h2 className="card__title">Cotizaciones</h2>
         {canQuote && open && (

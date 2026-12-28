@@ -398,10 +398,14 @@ test.describe('[DTC-1][CU-14] Registrar cotización: carga del borrador', { tag:
     const modal = dialog(page)
     await expect(modal.getByText('Es la única cotización de la solicitud: la solicitud vuelve a Pendiente.')).toBeVisible()
     await expect(modal.getByText(/Se eliminan también sus ítems y el número no se vuelve a usar/)).toBeVisible()
+    const reads = apiCalls(page, 'GET', /\/api\/quotations\/7$/)
     await modal.getByRole('button', { name: 'Eliminar borrador' }).click()
 
     await expect(toast(page, 'Borrador COT-116-1 eliminado. La solicitud volvió a Pendiente.')).toBeVisible()
     await expect(page).toHaveURL(detail.request(116))
+    await expect(page.getByRole('heading', { name: 'Datos de la solicitud' })).toBeVisible()
+    // El borrador ya no existe: no se lo vuelve a pedir.
+    expect(reads).toHaveLength(0)
   })
 
   test('eliminar un borrador que no es el único: la solicitud sigue En cotización (esc. 42)', async ({ page }) => {

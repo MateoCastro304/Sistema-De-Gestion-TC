@@ -251,6 +251,17 @@ test.describe('[DTC-7][CU-19] Consultar órdenes de trabajo', { tag: '@sprint4' 
     await expect(page.getByText(/Precio pactado|Descuento|Costo/)).toHaveCount(0)
   })
 
+  test('en celular, la acción "A futuro" entra entera en el encabezado', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(detail.workOrder(1))
+    const action = page.getByRole('button', { name: /Registrar compra de material/ })
+    await expect(action).toBeVisible()
+    expect(await action.evaluate((button) => button.scrollWidth - button.clientWidth)).toBeLessThanOrEqual(0)
+    const box = (await action.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(390)
+  })
+
   test('el detalle de una OT inexistente avisa que no existe', async ({ page }) => {
     await page.goto(detail.workOrder(9999))
     await expect(page.getByText(/no (existe|se encontr)/i).first()).toBeVisible()

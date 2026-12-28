@@ -52,7 +52,8 @@ shared/
 | Volver o salir desde el código ("Cancelar", después de guardar) | `useGoBack(fallback)`              | `@/shared/hooks/useGoBack`              |
 | La flecha "← Volver" de un listado que cuelga de un panel    | `<PageHero back={…} />`               | `@/shared/components/ui`                |
 | Poner una foto de fondo en una cabecera armada a mano (alta o detalle) | `heroPhoto()`               | `@/shared/lib/heroPhoto`                |
-| Una etiqueta de categoría o estado                           | `<Badge />`                           | `@/shared/components/ui`                |
+| Una etiqueta de categoría                                    | `<Badge />`                           | `@/shared/components/ui`                |
+| El estado de un registro en un listado, con su color         | `<StatusBadge />`                     | `@/shared/components/ui`                |
 | El cuadrado (o círculo) con iniciales o ícono de un registro | `<Avatar />`                          | `@/shared/components/ui`                |
 | El ícono de una entidad (encargado, fábrica, proveedor...)   | `<EntityIcon />`                      | `@/shared/components/ui`                |
 | El color de una fila según si está activa o dada de baja     | `toneByStatus()`                      | `@/shared/lib/rowTone`                  |
@@ -407,6 +408,10 @@ Las altas y los detalles no usan `PageHero`: arman su propia cabecera `.page-hea
 ### `Badge`
 
 Etiqueta corta. `variant`: `azul`, `ambar`, `verde`, `neutral` (registro dado de baja), `peligro` (estado que impide usar el registro, como un usuario bloqueado) o `suave` (categoría de texto libre, como el rubro de una fábrica). `azul`, `ambar`, `verde` y `suave` se ven iguales (el tipo se distingue por el ícono); sólo `neutral` y `peligro` tienen color propio, con los tonos de la paleta (`--rp-peligro`, `--rp-peligro-fondo`). `icon` agrega un `EntityIcon` a la izquierda.
+
+### `StatusBadge`
+
+El estado de un registro en un listado, con un color por `tone`: `ambar` (pendiente), `azul` (en curso), `verde` (cumplido), `neutral` (cerrado) o `peligro` (alerta, como "Ofertas vencidas"). Como en el prototipo, el estado en el encabezado de un detalle va con `Badge`.
 
 ### `Avatar`
 
