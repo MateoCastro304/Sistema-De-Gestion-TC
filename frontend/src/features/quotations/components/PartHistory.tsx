@@ -3,7 +3,7 @@ import { useToast } from '@/app/providers/ToastContext'
 import { usePartHistory, type PartHistoryGroup, type PartHistoryQuotation } from '@/features/parts'
 import { isApiError } from '@/shared/api/ApiError'
 import { EmptyState } from '@/shared/components/feedback/EmptyState'
-import { Badge, Button, Table, ValueOrDash } from '@/shared/components/ui'
+import { Button, StatusBadge, Table, ValueOrDash } from '@/shared/components/ui'
 import type { Column } from '@/shared/components/ui'
 import { heroPhoto } from '@/shared/lib/heroPhoto'
 import { formatArs } from '@/shared/lib/money'
@@ -64,7 +64,7 @@ export function PartHistory({ factoryId, factoryName, query, onBack, backTo, vie
       header: 'Ítem',
       render: (q) => (
         <span className="quotation-item">
-          <Badge variant={q.awarded ? 'verde' : 'neutral'}>{q.awarded ? 'Adjudicado' : 'No adjudicado'}</Badge>
+          <StatusBadge tone={q.awarded ? 'verde' : 'neutral'}>{q.awarded ? 'Adjudicado' : 'No adjudicado'}</StatusBadge>
           <span className="quotation-item__detail">
             {/* Un componente no tiene precio: queda el guion. */}
             {q.unitPrice === null ? '—' : `${formatAmount(q.currency, q.unitPrice)} c/u`} · {q.quantity} u.

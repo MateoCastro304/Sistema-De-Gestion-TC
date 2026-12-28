@@ -18,8 +18,14 @@ const MESSAGES: Record<string, string> = {
   ASSEMBLY_WITHOUT_COMPONENTS: 'Un conjunto o una reparación tiene que tener al menos un componente.',
 }
 
+/**
+ * Un rechazo sin `code` no es del contrato (por ejemplo, una ruta que el
+ * backend no tiene: "Cannot POST /…"): su texto es técnico y no se muestra. Los
+ * de red y los del servidor los redacta `http` y sí se muestran.
+ */
 export function quotationErrorMessage(error: unknown, fallback: string): string {
   if (!isApiError(error)) return fallback
+  if (!error.code && !error.isNetworkError && !error.isServer) return fallback
   return (error.code && MESSAGES[error.code]) || error.message || fallback
 }
 
