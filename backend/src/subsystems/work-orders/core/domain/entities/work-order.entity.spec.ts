@@ -88,6 +88,37 @@ describe('WorkOrder', () => {
     });
   });
 
+  describe('markDelayed', () => {
+    it('marca una orden abierta cuya entrega pactada ya pasó, sin cambiar su estado', () => {
+      const workOrder = aWorkOrder();
+
+      expect(workOrder.markDelayed('2026-12-22', MARKED_AT)).toBe(true);
+      expect(workOrder.getDelayedAt()).toEqual(MARKED_AT);
+      expect(workOrder.getStatus().code).toBe('IN_CONSTRUCTION');
+    });
+
+    it('no marca el día de la entrega pactada', () => {
+      const workOrder = aWorkOrder();
+
+      expect(workOrder.markDelayed('2026-12-21', MARKED_AT)).toBe(false);
+      expect(workOrder.getDelayedAt()).toBeNull();
+    });
+
+    it.each(NOT_OPEN)('no marca una orden en %s', (status) => {
+      const workOrder = aWorkOrder({ status });
+
+      expect(workOrder.markDelayed(TODAY, MARKED_AT)).toBe(false);
+      expect(workOrder.getDelayedAt()).toBeNull();
+    });
+
+    it('no vuelve a marcar una ya marcada: conserva la primera fecha', () => {
+      const workOrder = aWorkOrder({ delayedAt: MARKED_AT });
+
+      expect(workOrder.markDelayed(TODAY, new Date('2026-12-23T03:05:00.000Z'))).toBe(false);
+      expect(workOrder.getDelayedAt()).toEqual(MARKED_AT);
+    });
+  });
+
   describe('countsAsDelayed', () => {
     it.each(OPEN)('cuenta como demorada con la marca en %s', (status) => {
       expect(aWorkOrder({ status, delayedAt: MARKED_AT }).countsAsDelayed()).toBe(true);

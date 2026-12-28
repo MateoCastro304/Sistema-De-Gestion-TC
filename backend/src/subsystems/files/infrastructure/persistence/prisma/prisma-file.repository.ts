@@ -133,6 +133,48 @@ export class PrismaFileRepository extends FileRepository {
     }
   }
 
+  async findUndownloadedConfirmedUpTo(documentType: FileDocumentType, cutoff: Date): Promise<StoredFile[]> {
+    const rows = await this.clients.current().file.findMany({
+      where: { documentType, uploadConfirmedAt: { lte: cutoff }, downloads: { none: {} } },
+      include: { previewStatus: true },
+      orderBy: [{ uploadConfirmedAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map((row) => StoredFilePrismaMapper.toDomain(row));
+  }
+
+  /** Si `lockForUse` tiene la fila, este UPDATE espera a que termine esa transacción. */
+  async claimConfirmedForPurge(id: string): Promise<boolean> {
+    const { count } = await this.clients.current().file.updateMany({
+      where: { id, uploadConfirmedAt: { not: null }, downloads: { none: {} } },
+      data: { isActive: false },
+    });
+    return count > 0;
+  }
+
+  async releaseConfirmedFromPurge(ids: string[]): Promise<void> {
+    await this.clients.current().file.updateMany({
+      where: { id: { in: ids }, isActive: false, uploadConfirmedAt: { not: null } },
+      data: { isActive: true },
+    });
+  }
+
+  async deleteClaimed(id: string): Promise<boolean> {
+    const { count } = await this.clients.current().file.deleteMany({ where: { id, isActive: false } });
+    return count > 0;
+  }
+
+  /**
+   * Escribe el mismo valor solo para tomar el bloqueo de la fila. Si la limpieza la reservó antes, al liberarse el
+   * bloqueo PostgreSQL vuelve a evaluar la condición y no escribe.
+   */
+  async lockForUse(id: string): Promise<boolean> {
+    const { count } = await this.clients.current().file.updateMany({
+      where: { id, isActive: true, uploadConfirmedAt: { not: null } },
+      data: { isActive: true },
+    });
+    return count > 0;
+  }
+
   /**
    * Una sola sentencia: el `SELECT … FOR UPDATE SKIP LOCKED` elige el más antiguo al que le toca (con espera cumplida y
    * sin bloqueo vigente) y el `UPDATE` cuenta el intento y lo bloquea. Una réplica que llega en el mismo instante se

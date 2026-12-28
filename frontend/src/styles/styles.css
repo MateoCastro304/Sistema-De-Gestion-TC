@@ -412,7 +412,7 @@ table { border-collapse: collapse; width: 100%; }
    lo mandamos a la derecha para que no salte de lugar al aparecer. */
 .toolbar__cta { margin-left: auto; }
 .toolbar .btn, .toolbar .btn-trash { flex-shrink: 0; }
-.toolbar .select__trigger { flex: 0 0 230px; width: auto; }
+.toolbar .select__trigger { flex: 0 0 260px; width: auto; }
 /* Casilla con su rótulo al lado ("Incluir dadas de baja"): tocar el texto también la marca. */
 .check-label { display: flex; align-items: center; gap: 10px; flex-shrink: 0; cursor: pointer; }
 
@@ -1090,7 +1090,7 @@ table { border-collapse: collapse; width: 100%; }
 }
 .filters__grid {
   display: grid; align-items: start; gap: 14px 16px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
 }
 /* La lista de encargados flota sobre los filtros de abajo, no los empuja. */
 .manager-filter { position: relative; }
@@ -1705,6 +1705,9 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
   .page-header .detail-header__actions {
     flex-direction: column; align-items: stretch; width: 100%;
   }
+  /* Un rótulo largo ("Registrar compra de material · A futuro") ocupa dos
+     renglones en vez de cortarse a los costados. */
+  .page-header .detail-header__actions .btn { flex-wrap: wrap; white-space: normal; }
   /* El encabezado del detalle: la flecha, el avatar y el título dejan de
      competir por el ancho. */
   .page-header .detail-header__left { flex-wrap: wrap; }
@@ -1990,6 +1993,10 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .request-summary__rows { display: flex; flex-direction: column; gap: 14px; }
 .request-summary__row { display: flex; justify-content: space-between; gap: 12px; font-size: 14.5px; color: #d4d9e4; }
 .request-summary__row strong { color: #fff; font-variant-numeric: tabular-nums; text-align: right; }
+/* En los resúmenes con importes, uno que no entra baja entero a otro renglón
+   en vez de dejar el "$" solo. */
+.card--dark:has(.quotation-summary__final) .request-summary__row { flex-wrap: wrap; gap: 2px 12px; }
+.card--dark:has(.quotation-summary__final) .request-summary__row strong { margin-left: auto; }
 .request-summary__divider { height: 1px; background: rgba(255,255,255,.16); }
 .request-summary__block { display: flex; flex-direction: column; gap: 8px; }
 .request-summary__label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #9aa7c2; }
@@ -2059,8 +2066,10 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .quotation-item__accumulated { font-weight: 600; color: var(--rp-acento); font-variant-numeric: tabular-nums; }
 
 /* Resumen (costado oscuro del borrador). */
-.quotation-summary__final-block { display: flex; flex-direction: column; gap: 4px; }
-.quotation-summary__final { font-size: 30px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* El precio final se achica con el ancho del cuadro (cqi), hasta los 30px del
+   prototipo: en tablet un importe de millones se salía. */
+.quotation-summary__final-block { display: flex; flex-direction: column; gap: 4px; container-type: inline-size; }
+.quotation-summary__final { font-size: clamp(16px, 10cqi, 30px); font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .quotation-summary__expiry { font-size: 13px; line-height: 1.55; color: #9aa7c2; }
 
 .quotation-notice { margin: 8px 0 0; }
@@ -2089,7 +2098,7 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .conditions-item__meta { font-size: 13.5px; font-weight: 600; color: #8a909c; }
 .conditions-item__line { font-size: 13.5px; font-weight: 600; color: #3b5998; font-variant-numeric: tabular-nums; }
 /* Resumen de las condiciones comerciales (prototipo 3.2, `cc.res`). */
-.conditions-summary__items { display: flex; flex-direction: column; }
+.conditions-summary__items { display: flex; flex-direction: column; container-type: inline-size; }
 .conditions-summary__items > .request-summary__label { padding-bottom: 6px; }
 .conditions-summary__item { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 12px 0; border-top: 1px solid rgba(255,255,255,.14); }
 .conditions-summary__position { width: 30px; height: 30px; border-radius: 999px; background: #fff; color: var(--rp-navy); display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; }
@@ -2098,10 +2107,15 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .conditions-summary__item-qty { font-size: 13px; color: #b9c3d8; font-variant-numeric: tabular-nums; }
 .conditions-summary__item-total { padding-top: 4px; font-size: 17px; color: #fff; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .conditions-summary__item-discount { grid-column: 2 / 4; justify-self: start; padding: 2px 9px; border-radius: 999px; border: 1px solid #8f9bb5; font-size: 12px; font-weight: 700; white-space: nowrap; color: #8f9bb5; }
+/* Cuadro angosto (tablet): el total va debajo del nombre; al lado se le montaba encima. */
+@container (max-width: 240px) {
+  .conditions-summary__item-text, .conditions-summary__item-total { grid-column: 2 / 4; }
+  .conditions-summary__item-total { text-align: left; }
+}
 .conditions-summary__item-discount--on { color: #f6c76b; border-color: #f6c76b; }
 .conditions-summary__total-discount { padding-top: 10px; border-top: 1px solid rgba(255,255,255,.16); font-weight: 700; color: #fff; }
 .conditions-summary__total-discount strong { color: #f6c76b; }
-.conditions-summary__down-payment { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 8px; background: #fff; color: var(--rp-navy); box-shadow: 0 8px 20px rgba(0,0,0,.18); }
+.conditions-summary__down-payment { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; padding: 14px 16px; border-radius: 8px; background: #fff; color: var(--rp-navy); box-shadow: 0 8px 20px rgba(0,0,0,.18); }
 .conditions-summary__down-payment-text { display: flex; flex-direction: column; gap: 2px; }
 .conditions-summary__down-payment-label { font-size: 16px; font-weight: 800; }
 .conditions-summary__down-payment-note { font-size: 12.5px; font-weight: 600; color: #555b66; }
@@ -2142,6 +2156,21 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .item-steps__step--current .item-steps__number { background: #fff; color: var(--rp-azul); }
 
 .item-step-caption { font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--rp-acento); }
+.item-step-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+/* Ítem basado en una cotización anterior (CU-17): aviso destacado y marca en el encabezado de cada paso (prototipo). */
+.item-base-banner { display: flex; align-items: flex-start; gap: 16px; padding: 18px 20px; border-radius: 10px; background: #eaf6ef; border: 2px solid #1f7a45; border-left-width: 8px; }
+.item-base-banner__icon { flex-shrink: 0; width: 44px; height: 44px; border-radius: 8px; display: grid; place-items: center; background: #1f7a45; color: #fff; }
+.item-base-banner__icon svg { width: 24px; height: 24px; }
+.item-base-banner__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.item-base-banner__kicker { font-size: 11.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #1f7a45; }
+.item-base-banner__title { font-size: 19px; font-weight: 800; color: #12462a; line-height: 1.3; }
+.item-base-banner__text p { margin: 2px 0 0; font-size: 15px; line-height: 1.5; color: #1d2330; }
+.item-base-banner__text p.item-base-banner__lote { font-weight: 700; color: #7a5a12; }
+.item-base-banner__quitar { flex-shrink: 0; align-self: center; }
+.item-base-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: #1f7a45; color: #fff; font-size: 12.5px; font-weight: 700; letter-spacing: .04em; }
+.item-base-chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #bfe8cf; }
+@media (max-width: 900px) { .item-base-banner { flex-wrap: wrap; padding: 14px 16px; } .item-base-banner__icon { display: none; } .item-base-banner__quitar { width: 100%; } }
 
 .item-section-title { display: flex; flex-direction: column; gap: 10px; }
 .item-section-title h3 { margin: 0; font-size: 19px; font-weight: 800; text-transform: uppercase; color: var(--rp-navy); }
@@ -2271,7 +2300,7 @@ button.item-types__type { font-family: inherit; cursor: pointer; }
 }
 .item-new-part:hover { border-color: var(--rp-azul); }
 .item-new-part--on { border-style: solid; border-color: var(--rp-azul); background: var(--rp-azul); color: #fff; }
-.item-suggestions { list-style: none; margin: 0; padding: 4px; border: 1.5px solid var(--rp-linea); border-radius: var(--rp-r-control); background: #fff; }
+.item-suggestions { max-height: 280px; overflow-y: auto; list-style: none; margin: 0; padding: 4px; border: 1.5px solid var(--rp-linea); border-radius: var(--rp-r-control); background: #fff; }
 .item-suggestions__option {
   width: 100%; border: none; background: transparent; text-align: left; cursor: pointer;
   padding: 10px 12px; border-radius: 0 var(--rp-r-control) var(--rp-r-control) 0;
@@ -2308,17 +2337,20 @@ button.item-types__type { font-family: inherit; cursor: pointer; }
 .item-drawing__title { font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--rp-acento); }
 .item-drawing__part { font-size: 15px; font-weight: 800; color: var(--rp-navy); }
 .item-drawing__files { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 10px; }
+/* Si el nombre no entra al lado de la miniatura (columna del costado,
+   celular), baja a otro renglón con todo el ancho; el botón hace lo mismo.
+   Sin esto un nombre largo queda con una letra por línea. */
 .item-drawing__file {
-  width: 100%; display: flex; align-items: stretch; gap: 12px; padding: 8px; box-sizing: border-box;
+  width: 100%; display: flex; flex-wrap: wrap; align-items: stretch; gap: 12px; padding: 8px; box-sizing: border-box;
   border: 1.5px solid var(--rp-linea); border-radius: var(--rp-r-tarjeta); background: #fff; text-align: left; font: inherit;
 }
 /* Lista para ver: toda la tarjeta abre la ventana (prototipo). */
 .item-drawing__file--open { cursor: pointer; transition: border-color .2s ease, box-shadow .2s ease; }
 .item-drawing__file--open:hover, .item-drawing__file--open:focus-visible { border-color: var(--rp-acento); box-shadow: 0 6px 18px rgba(23,38,69,.12); }
-.item-drawing__file .btn { align-self: center; margin-left: auto; }
+.item-drawing__file .btn { align-self: center; margin-left: auto; max-width: 100%; white-space: normal; }
 .item-drawing__open { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--rp-azul); }
 .item-drawing__open svg { width: 14px; height: 14px; flex-shrink: 0; }
-.item-drawing__text { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; }
+.item-drawing__text { flex: 1 1 170px; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; }
 .item-drawing__name { font-size: 14px; font-weight: 700; line-height: 1.3; color: var(--rp-navy); overflow-wrap: anywhere; }
 .item-drawing__meta { font-size: 12.5px; color: var(--rp-texto-sec); }
 .item-drawing__empty { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 14px; line-height: 1.5; color: var(--rp-texto); }
@@ -2402,12 +2434,13 @@ button.item-types__type { font-family: inherit; cursor: pointer; }
 }
 .item-cost-card .item-section-title h3 { font-size: 15px; color: #fff; }
 .item-cost-card__list { position: relative; margin: 0; display: flex; flex-direction: column; gap: 14px; }
-.item-cost-card__row { display: flex; justify-content: space-between; gap: 12px; font-size: 14.5px; color: #d4d9e4; }
-.item-cost-card__row dd { margin: 0; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.item-cost-card__row--total { flex-direction: column; gap: 4px; }
+/* Un importe que no entra al lado de su rótulo baja a otro renglón. */
+.item-cost-card__row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 14.5px; color: #d4d9e4; }
+.item-cost-card__row dd { margin: 0 0 0 auto; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.item-cost-card__row--total { flex-flow: column nowrap; gap: 4px; }
 .item-cost-card__row--total:first-of-type, .item-cost-card__row--total { padding-top: 0; }
 .item-cost-card__row--total dt { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #9aa7c2; }
-.item-cost-card__row--total dd { font-size: 20px; font-weight: 800; }
+.item-cost-card__row--total dd { margin: 0; font-size: 20px; font-weight: 800; white-space: normal; overflow-wrap: anywhere; }
 .item-cost-card__row--total + .item-cost-card__row--total dd { font-size: 16px; }
 .item-cost-card__warning { position: relative; font-size: 13px; line-height: 1.55; font-weight: 700; color: #f6c76b; }
 .item-cost-card__note { position: relative; font-size: 12.5px; line-height: 1.5; color: #9aa7c2; }
@@ -2492,6 +2525,8 @@ button.item-types__type { font-family: inherit; cursor: pointer; }
 .btn--outline.file-action--close { color: var(--rp-navy); }
 .btn.file-action--compact { min-height: 36px; padding: 0 12px; font-size: 11.5px; flex-shrink: 0; }
 .btn.file-action--compact svg { width: 14px; height: 14px; }
+/* En celular el botón va debajo del archivo: al lado no entra y ensancha la página. */
+@media (max-width: 900px) { .request-docs__item { flex-wrap: wrap; } }
 
 /* Acercar y alejar. */
 .btn.viewer-tool { min-height: 36px; width: 36px; padding: 0; }
@@ -2531,7 +2566,10 @@ button.item-types__type { font-family: inherit; cursor: pointer; }
 .oc-items .quotation-item__total { white-space: nowrap; }
 .oc-price { min-width: 150px; }
 .oc-price .form-field { gap: 4px; }
-.oc-items .table__td, .oc-items .table__th { padding-left: 14px; padding-right: 14px; }
+.oc-items .table__td, .oc-items .table__th { padding-left: 11px; padding-right: 11px; }
+/* Las cotizaciones de una solicitud: siete columnas que entran sin desplazarse. */
+.request-quotations .table__td, .request-quotations .table__th { padding-left: 11px; padding-right: 11px; }
+.request-quotations .table__td > b { white-space: nowrap; }
 .oc-items .quotation-item { min-width: 190px; }
 .oc-file { position: relative; align-self: flex-start; cursor: pointer; }
 .oc-file__input { position: absolute; width: 1px; height: 1px; opacity: 0; }
@@ -2641,3 +2679,22 @@ button.item-types__type { font-family: inherit; cursor: pointer; }
 .history-ver { border: none; background: #eef1f7; color: #0f3483; cursor: pointer; transition: background .2s ease, color .2s ease; }
 .history-ver:hover { background: #0f3483; color: #fff; }
 .history-futuro { border: 1.5px dashed #c3c9d6; background: transparent; color: #8a909c; cursor: not-allowed; }
+
+/* Informe de cotización (CU-20): el formulario "Generar informe" y sus opciones. */
+.report-form { display: flex; flex-direction: column; gap: 18px; margin-top: 16px; }
+.report-options { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.report-option {
+  position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px;
+  border: 1.5px solid var(--rp-linea); border-radius: var(--rp-r-tarjeta); background: #fff;
+  cursor: pointer; transition: border-color .2s ease;
+}
+.report-option:hover { border-color: var(--rp-acento); }
+.report-option--selected { border-color: var(--rp-azul); background: #eef2fa; }
+.report-option--disabled { cursor: not-allowed; background: var(--rp-suave); }
+.report-option--disabled:hover { border-color: var(--rp-linea); }
+.report-option__input { margin: 3px 0 0; width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--rp-azul); cursor: inherit; }
+.report-option__text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.report-option__title { font-size: 15px; font-weight: 800; color: var(--rp-navy); }
+.report-option__help { font-size: 13.5px; color: var(--rp-texto); }
+.report-option--disabled .report-option__title { color: var(--rp-texto-sec); }
+.report-group { display: flex; flex-direction: column; }

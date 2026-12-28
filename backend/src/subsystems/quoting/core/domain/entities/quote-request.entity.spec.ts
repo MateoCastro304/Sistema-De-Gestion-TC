@@ -1,5 +1,6 @@
 import { AssigneeNotAvailable } from '../errors/assignee-not-available.error';
 import { QuoteRequestClosed } from '../errors/quote-request-closed.error';
+import { QuoteRequestNotDismissable } from '../errors/quote-request-not-dismissable.error';
 import { RequesterInactive } from '../errors/requester-inactive.error';
 import { QuoteRequestDetails } from '../value-objects/quote-request-details.vo';
 import { StatusChange } from '../value-objects/status-change.vo';
@@ -195,6 +196,96 @@ describe('QuoteRequest', () => {
 
         expect(request.evaluateClosure(['AWARDED', 'EXPIRED'], at)).toBeNull();
         expect(request.getStatus()).toBe(status);
+      },
+    );
+  });
+
+  describe('dismiss()', () => {
+    const at = new Date('2026-11-20T15:00:00.000Z');
+    const today = '2026-11-20';
+    const quotation = (sequence: number, status: QuotationStatus, expiresAt: string | null = null) => ({
+      id: 30 + sequence,
+      sequence,
+      status,
+      expiresAt,
+    });
+    const dismiss = (request: QuoteRequest, quotations: ReturnType<typeof quotation>[]) =>
+      request.dismiss({ quotations, today, reason: 'El cliente canceló el pedido', at, userId: 7 });
+    const rejection = (quotations: ReturnType<typeof quotation>[]): QuoteRequestNotDismissable => {
+      const request = stored('IN_QUOTATION');
+      try {
+        dismiss(request, quotations);
+      } catch (error) {
+        expect(request.getStatus()).toBe('IN_QUOTATION');
+        return error as QuoteRequestNotDismissable;
+      }
+      throw new Error('Se esperaba el rechazo');
+    };
+
+    it.each<QuoteRequestStatus>(['PENDING', 'IN_QUOTATION'])(
+      'desestima una solicitud %s y devuelve el cambio con el usuario y el motivo',
+      (status) => {
+        const request = stored(status);
+
+        const change = dismiss(request, []);
+
+        expect(request.getStatus()).toBe('DISMISSED');
+        expect(change).toEqual(
+          StatusChange.byUser<QuoteRequestStatus>(status, 'DISMISSED', at, 7, 'El cliente canceló el pedido'),
+        );
+      },
+    );
+
+    it('rechaza con una adjudicada y una vigente: informa las dos con el mensaje de adjudicadas', () => {
+      const error = rejection([quotation(1, 'AWARDED'), quotation(2, 'QUOTED', '2026-11-27')]);
+
+      expect(error).toBeInstanceOf(QuoteRequestNotDismissable);
+      expect(error.blockingQuotations).toEqual([
+        { id: 31, code: 'COT-123-1', status: 'AWARDED', expiresAt: null },
+        { id: 32, code: 'COT-123-2', status: 'QUOTED', expiresAt: '2026-11-27' },
+      ]);
+      expect(error.message).toBe(
+        'La solicitud COT-123 tiene cotizaciones adjudicadas: el cliente aprobó un trabajo, así que no terminó sin ' +
+          'trabajo. Se cierra como Concretada cuando todas sus cotizaciones lleguen a un estado final.',
+      );
+    });
+
+    it('rechaza con una adjudicada en parte', () => {
+      expect(rejection([quotation(1, 'PARTIALLY_AWARDED')]).message).toContain('adjudicadas');
+    });
+
+    it('rechaza con una adjudicada aunque quede un borrador, que no figura entre las que bloquean', () => {
+      const error = rejection([quotation(1, 'AWARDED'), quotation(2, 'DRAFT')]);
+
+      expect(error.blockingQuotations.map((blocking) => blocking.code)).toEqual(['COT-123-1']);
+    });
+
+    it('rechaza con una cotizada que vence hoy y dice que son vigentes', () => {
+      const error = rejection([quotation(1, 'QUOTED', today)]);
+
+      expect(error.message).toBe('La solicitud COT-123 tiene cotizaciones vigentes: se podrá cerrar cuando venzan.');
+    });
+
+    it('desestima si todas vencieron', () => {
+      const request = stored('IN_QUOTATION');
+
+      dismiss(request, [quotation(1, 'EXPIRED', '2026-11-01'), quotation(2, 'EXPIRED', '2026-11-02')]);
+
+      expect(request.getStatus()).toBe('DISMISSED');
+    });
+
+    it('desestima con una cotizada vencida por fecha que el control diario todavía no marcó', () => {
+      const request = stored('IN_QUOTATION');
+
+      dismiss(request, [quotation(1, 'QUOTED', '2026-11-19')]);
+
+      expect(request.getStatus()).toBe('DISMISSED');
+    });
+
+    it.each<QuoteRequestStatus>(['CONCLUDED', 'DISMISSED'])(
+      'rechaza por cerrada una solicitud %s, antes de mirar sus cotizaciones',
+      (status) => {
+        expect(() => dismiss(stored(status), [quotation(1, 'AWARDED')])).toThrow(QuoteRequestClosed);
       },
     );
   });

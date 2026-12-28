@@ -12,11 +12,20 @@ const MESSAGES: Record<string, string> = {
   QUOTATION_NOT_FOUND: 'La cotización ya no existe.',
   QUOTATION_WITHOUT_ITEMS: 'La cotización no tiene ítems. Agregá al menos uno para poder emitirla.',
   PAYMENT_TERMS_REQUIRED: 'Registrá la condición de pago en las condiciones comerciales antes de emitir la cotización.',
+  QUOTATION_NOT_ISSUED: 'La cotización está en borrador: emitila para generar el informe.',
+  REPORT_GENERATION_FAILED:
+    'No se pudo generar el PDF del informe. No se guardó ningún cambio: intentá de nuevo.',
   ASSEMBLY_WITHOUT_COMPONENTS: 'Un conjunto o una reparación tiene que tener al menos un componente.',
 }
 
+/**
+ * Un rechazo sin `code` no es del contrato (por ejemplo, una ruta que el
+ * backend no tiene: "Cannot POST /…"): su texto es técnico y no se muestra. Los
+ * de red y los del servidor los redacta `http` y sí se muestran.
+ */
 export function quotationErrorMessage(error: unknown, fallback: string): string {
   if (!isApiError(error)) return fallback
+  if (!error.code && !error.isNetworkError && !error.isServer) return fallback
   return (error.code && MESSAGES[error.code]) || error.message || fallback
 }
 

@@ -22,6 +22,8 @@ export type MeasureUnit = 'KG' | 'M'
 export interface SupplierRef {
   id: number
   legalName: string
+  /** Sprint 4: `false` si el proveedor se dio de baja. Avisa la baja al usar el ítem como base (CU-17, D-105). */
+  active: boolean
 }
 
 /** La pieza del ítem (§3.13): es de la feature de piezas. */
@@ -31,6 +33,8 @@ export interface ItemMaterial {
   materialId: number
   name: string
   quality: string
+  /** Sprint 4: `false` si el material se dio de baja del catálogo. Sirve a CU-17 (D-105). */
+  active: boolean
   presentation: string
   unit: MeasureUnit
   supplier: SupplierRef
@@ -295,6 +299,25 @@ export interface PurchaseOrderUploadTicket {
     headers: Record<string, string>
     expiresAt: string
   }
+}
+
+/** Cómo muestra el informe los componentes de los conjuntos (`ReportComponents`, §3.12). */
+export type ReportComponents = 'NONE' | 'DESCRIPTION' | 'WITH_PRICE'
+
+/** Cómo muestra el informe los descuentos (`ReportDiscounts`, §3.12). */
+export type ReportDiscounts = 'ITEMIZED' | 'INCLUDED'
+
+/** Cuerpo de `POST /quotations/{quotationId}/report` (CU-20). `components` es `NONE` si falta. */
+export interface ReportRequest {
+  components?: ReportComponents
+  discounts: ReportDiscounts
+}
+
+/** El informe generado: el PDF se ve con la URL firmada, que vence en 1 hora. */
+export interface Report {
+  fileName: string
+  url: string
+  expiresAt: string
 }
 
 /** Cuerpo de `POST /quotations/{quotationId}/purchase-order` (§3.16). */

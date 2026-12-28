@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { ConfirmFileUpload } from '../../../files/core/application/use-cases/confirm-file-upload.use-case';
 import type { OwnedFileView } from '../../../files/core/application/use-cases/file-view';
+import { HoldFile } from '../../../files/core/application/use-cases/hold-file.use-case';
 import { ListConfirmedFiles } from '../../../files/core/application/use-cases/list-confirmed-files.use-case';
+import { PurgeUnusedFiles } from '../../../files/core/application/use-cases/purge-unused-files.use-case';
 import { RegisterFileUpload } from '../../../files/core/application/use-cases/register-file-upload.use-case';
 import {
   NewPurchaseOrderDocument,
@@ -20,6 +22,8 @@ export class FilesPurchaseOrderDocumentsAdapter extends PurchaseOrderDocuments {
     private readonly registerFileUpload: RegisterFileUpload,
     private readonly confirmFileUpload: ConfirmFileUpload,
     private readonly listConfirmedFiles: ListConfirmedFiles,
+    private readonly holdFile: HoldFile,
+    private readonly purgeUnusedFiles: PurgeUnusedFiles,
   ) {
     super();
   }
@@ -65,6 +69,25 @@ export class FilesPurchaseOrderDocumentsAdapter extends PurchaseOrderDocuments {
       (file) => file.id === documentId && file.type === FilesPurchaseOrderDocumentsAdapter.DOCUMENT_TYPE,
     );
     return found ? this.toDocument(found) : null;
+  }
+
+  hold(quotationId: number, documentId: string): Promise<boolean> {
+    return this.holdFile.execute({
+      owner: this.ownerOf(quotationId),
+      fileId: documentId,
+      documentType: FilesPurchaseOrderDocumentsAdapter.DOCUMENT_TYPE,
+    });
+  }
+
+  purgeUnused(
+    confirmedUpTo: Date,
+    findInUse: (documentIds: string[]) => Promise<string[]>,
+  ): Promise<{ purged: number; failed: number }> {
+    return this.purgeUnusedFiles.execute({
+      documentType: FilesPurchaseOrderDocumentsAdapter.DOCUMENT_TYPE,
+      confirmedUpTo,
+      findInUse,
+    });
   }
 
   private ownerOf(quotationId: number) {

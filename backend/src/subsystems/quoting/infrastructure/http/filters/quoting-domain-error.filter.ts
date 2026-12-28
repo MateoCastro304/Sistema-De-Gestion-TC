@@ -9,6 +9,8 @@ type CodedError = DomainError & {
   /** Varios datos inválidos juntos (la orden de compra, el archivo). */
   issues?: readonly ErrorDetail[];
   details?: readonly ErrorDetail[];
+  /** Las cotizaciones que impiden desestimar una solicitud. */
+  blockingQuotations?: readonly unknown[];
 };
 
 const NOT_FOUND = new Set([
@@ -28,6 +30,7 @@ const CONFLICT = new Set([
   'PART_DRAWING_EXISTS',
   'FILE_BELONGS_TO_OTHER_PART',
   'QUOTATION_REQUEST_CLOSED',
+  'QUOTATION_REQUEST_NOT_DISMISSABLE',
   'QUOTATION_NOT_QUOTED',
   'QUOTATION_EXPIRED',
   'FILE_NOT_UPLOADED',
@@ -79,6 +82,7 @@ export class QuotingDomainErrorFilter implements ExceptionFilter {
         path: request.url,
         timestamp: new Date().toISOString(),
         ...QuotingDomainErrorFilter.detailsOf(exception),
+        ...(exception.blockingQuotations ? { blockingQuotations: exception.blockingQuotations } : {}),
       });
   }
 

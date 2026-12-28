@@ -36,4 +36,19 @@ export abstract class PurchaseOrderDocuments {
 
   /** El documento confirmado de esa cotización; `null` si no existe, no se confirmó o es de otra cotización. */
   abstract find(quotationId: number, documentId: string): Promise<PurchaseOrderDocument | null>;
+
+  /**
+   * Lo mismo que `find`, pero además bloquea el documento hasta que termine la transacción en curso, para que la
+   * limpieza no lo borre mientras la orden empieza a usarlo. `false` si no está disponible.
+   */
+  abstract hold(quotationId: number, documentId: string): Promise<boolean>;
+
+  /**
+   * Elimina los documentos confirmados en `confirmedUpTo` o antes que nadie usa. `findInUse` responde cuáles de los
+   * ids que recibe usa una orden. Uno que falla no frena a los demás.
+   */
+  abstract purgeUnused(
+    confirmedUpTo: Date,
+    findInUse: (documentIds: string[]) => Promise<string[]>,
+  ): Promise<{ purged: number; failed: number }>;
 }

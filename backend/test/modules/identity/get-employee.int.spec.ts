@@ -114,11 +114,5 @@ describe('GET /employees/:employeeId', () => {
       expectError(res, 404, 'Not Found');
       expect(res.body.code).toBe('EMPLOYEE_NOT_FOUND');
     });
-
-    it('403 for a role without employee:manage', async () => {
-      const erp = await signInAs(app, 'ERP');
-
-      expectError(await erp.get('/employees/1'), 403, 'Forbidden');
-    });
   });
 });

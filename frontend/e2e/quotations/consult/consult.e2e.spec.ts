@@ -15,6 +15,7 @@ import { detail, ROUTES } from '../../support/routes'
  *  12 COT-110-2 y 11 COT-110-1 · 30/10 · Lácteos Sierras · Cotizado · Daniel Castro
  *  13 COT-109-1 · 29/10 · Agro Pampa · Cotizado · Federico Paz
  *  14 COT-108-1 · 28/10 · Metalúrgica Tecnovial · Cotizado · Federico Paz
+ *  20 COT-117-5, 19 COT-117-4, 18 COT-117-3 y 17 COT-117-2 · 27/10 · OxyCAM · Vencido · Federico Paz (HU-17)
  *   6 COT-117-1 · 27/10 · OxyCAM · Vencido · Federico Paz
  *  15 COT-107-1 · 26/10 · Agro Pampa · Borrador · Federico Paz
  *   4 COT-119-1 · 20/10 · OxyCAM · Adjudicado · Federico Paz
@@ -25,7 +26,8 @@ import { detail, ROUTES } from '../../support/routes'
 
 const ALL_CODES = [
   'COT-116-1', 'COT-121-1', 'COT-120-2', 'COT-120-1', 'COT-113-1', 'COT-112-1', 'COT-111-1', 'COT-110-2',
-  'COT-110-1', 'COT-109-1', 'COT-108-1', 'COT-117-1', 'COT-107-1', 'COT-119-1', 'COT-118-2', 'COT-118-1',
+  'COT-110-1', 'COT-109-1', 'COT-108-1', 'COT-117-5', 'COT-117-4', 'COT-117-3', 'COT-117-2', 'COT-117-1',
+  'COT-107-1', 'COT-119-1', 'COT-118-2', 'COT-118-1',
 ]
 
 const COT_121_1 = 1 // Borrador de fpaz
@@ -78,7 +80,10 @@ test.describe('[DTC-3][CU-15] Consultar cotizaciones: listado y filtros', { tag:
   test('filtra por fábrica', async ({ page }) => {
     await openList(page)
     await chooseOption(page.getByLabel('Fábrica', { exact: true }), /^OxyCAM$/)
-    await expectCodes(page, ['COT-121-1', 'COT-120-2', 'COT-120-1', 'COT-117-1', 'COT-119-1', 'COT-118-2', 'COT-118-1'])
+    await expectCodes(page, [
+      'COT-121-1', 'COT-120-2', 'COT-120-1', 'COT-117-5', 'COT-117-4', 'COT-117-3', 'COT-117-2', 'COT-117-1',
+      'COT-119-1', 'COT-118-2', 'COT-118-1',
+    ])
   })
 
   test('filtra por número de plano: parcial, todas las revisiones, sin distinguir mayúsculas, espacios ni guiones', async ({
@@ -113,7 +118,7 @@ test.describe('[DTC-3][CU-15] Consultar cotizaciones: listado y filtros', { tag:
     await expectCodes(page, ['COT-120-1', 'COT-111-1', 'COT-110-2', 'COT-110-1', 'COT-109-1', 'COT-108-1', 'COT-118-2'])
 
     await chooseOption(status, /^Vencido$/)
-    await expectCodes(page, ['COT-117-1'])
+    await expectCodes(page, ['COT-117-5', 'COT-117-4', 'COT-117-3', 'COT-117-2', 'COT-117-1'])
 
     await chooseOption(status, /^Adjudicado$/)
     await expectCodes(page, ['COT-119-1'])

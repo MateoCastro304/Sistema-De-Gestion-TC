@@ -8,7 +8,7 @@ import {
   WorkOrderStatusChange,
   WorkOrderStatusChangeSnapshot,
 } from '../../../core/domain/value-objects/work-order-status-change.vo';
-import type { WorkOrderStatusCode } from '../../../core/domain/value-objects/work-order-status.vo';
+import { WorkOrderStatus, WorkOrderStatusCode } from '../../../core/domain/value-objects/work-order-status.vo';
 
 /** Órdenes en memoria. Numera desde OT-0051 las que se crean, y filtra, ordena y pagina como promete el puerto. */
 export class InMemoryWorkOrderRepository extends WorkOrderRepository {
@@ -94,6 +94,24 @@ export class InMemoryWorkOrderRepository extends WorkOrderRepository {
 
   async history(workOrderId: number): Promise<WorkOrderStatusChange[]> {
     return [...(this.changes.get(workOrderId) ?? [])].sort((a, b) => a.getAt().getTime() - b.getAt().getTime());
+  }
+
+  async findIdsToMarkDelayed(today: string): Promise<number[]> {
+    return [...this.orders.values()]
+      .filter((snapshot) => InMemoryWorkOrderRepository.canBeMarked(snapshot) && snapshot.agreedDeliveryDate < today)
+      .map(({ id }) => id)
+      .sort((a, b) => a - b);
+  }
+
+  async saveDelayMark(order: WorkOrder): Promise<boolean> {
+    const snapshot = this.orders.get(order.getId() as number);
+    if (!snapshot || !InMemoryWorkOrderRepository.canBeMarked(snapshot)) return false;
+    this.orders.set(snapshot.id, { ...snapshot, delayedAt: order.getDelayedAt() });
+    return true;
+  }
+
+  private static canBeMarked(snapshot: WorkOrderSnapshot): boolean {
+    return snapshot.delayedAt === null && WorkOrderStatus.of(snapshot.status).isOpen();
   }
 
   private static matches(snapshot: WorkOrderSnapshot, filter: WorkOrderFilter): boolean {

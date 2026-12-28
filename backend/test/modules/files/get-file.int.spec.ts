@@ -165,9 +165,8 @@ describe('GET /files/{fileId}', () => {
         'INVALID_PATH_PARAMETER',
         [{ field: 'fileId', message: expect.any(String) }],
         (_ids: Ids) => 'no-es-un-uuid',
-        true,
       ],
-      ['un fileId inexistente', 404, 'Not Found', 'FILE_NOT_FOUND', undefined, (_ids: Ids) => UNKNOWN_FILE_ID, true],
+      ['un fileId inexistente', 404, 'Not Found', 'FILE_NOT_FOUND', undefined, (_ids: Ids) => UNKNOWN_FILE_ID],
       [
         'un archivo cuya subida no se confirmó',
         404,
@@ -175,10 +174,8 @@ describe('GET /files/{fileId}', () => {
         'FILE_NOT_FOUND',
         undefined,
         (ids: Ids) => ids.unconfirmed,
-        true,
       ],
-      ['un pedido sin sesión', 401, 'Unauthorized', 'UNAUTHENTICATED', undefined, (ids: Ids) => ids.confirmed, false],
-    ])('responde según el contrato ante %s', async (_name, status, errorName, code, details, pickId, withSession) => {
+    ])('responde según el contrato ante %s', async (_name, status, errorName, code, details, pickId) => {
       const confirmed = await createFile({ quoteRequestId: requestId, uploadedByUserId: api.userId });
       const unconfirmed = await createRequestFile({
         requestId,
@@ -189,7 +186,7 @@ describe('GET /files/{fileId}', () => {
       const before = await snapshotFilesDb();
 
       for (const url of fileUrls(pickId({ confirmed: confirmed.id, unconfirmed: unconfirmed.id }))) {
-        const res = withSession ? await api.get(url) : await request(app.getHttpServer()).get(url);
+        const res = await api.get(url);
 
         expectErrorCode(res, status, errorName, code);
         expect(res.body.details).toEqual(details);

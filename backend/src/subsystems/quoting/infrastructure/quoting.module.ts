@@ -16,6 +16,7 @@ import { DeleteQuotation } from '../core/application/use-cases/quote/delete-quot
 import { ExpireOverdueQuotations } from '../core/application/use-cases/quote/expire-overdue-quotations.use-case';
 import { IssueQuotation } from '../core/application/use-cases/quote/issue-quotation.use-case';
 import { ModifyQuotationGeneralData } from '../core/application/use-cases/quote/modify-quotation-general-data.use-case';
+import { PurgeUnusedPurchaseOrderDocuments } from '../core/application/use-cases/quote/purge-unused-purchase-order-documents.use-case';
 import { GetQuotationDetail } from '../core/application/use-cases/quote/get-quotation-detail.use-case';
 import { ListQuotationResponsibles } from '../core/application/use-cases/quote/list-quotation-responsibles.use-case';
 import { ListQuotations } from '../core/application/use-cases/quote/list-quotations.use-case';
@@ -79,6 +80,7 @@ import { PrismaRequestHistoryReader } from './persistence/prisma/prisma-request-
 import { PrismaRequestOffersReader } from './persistence/prisma/prisma-request-offers.reader';
 import { QuoteRequestAssembler } from '../core/application/quote-request-assembler';
 import { ConfirmDocumentUpload } from '../core/application/use-cases/quote-request/confirm-document-upload.use-case';
+import { DismissQuoteRequest } from '../core/application/use-cases/quote-request/dismiss-quote-request.use-case';
 import { GetQuoteRequest } from '../core/application/use-cases/quote-request/get-quote-request.use-case';
 import { ListQuoteAssignees } from '../core/application/use-cases/quote-request/list-quote-assignees.use-case';
 import { ListQuoteRequests } from '../core/application/use-cases/quote-request/list-quote-requests.use-case';
@@ -94,14 +96,15 @@ import { QuotationAssigneesController } from './http/controllers/quotation-assig
 import { QuotationRequestDocumentsController } from './http/controllers/quotation-request-documents.controller';
 import { QuotationRequestsController } from './http/controllers/quotation-requests.controller';
 import { ExpireOverdueQuotationsScheduler } from './scheduler/expire-overdue-quotations.scheduler';
+import { PurgeUnusedPurchaseOrderDocumentsScheduler } from './scheduler/purge-unused-purchase-order-documents.scheduler';
 
 /**
  * Solicitudes de cotización (CU-13) y cotizaciones: su alta, lectura, listado, modificación, baja y emisión (CU-14),
  * sus ítems, sus condiciones comerciales, la búsqueda de las piezas de la fábrica (CU-14.1) y el historial de
  * cotizaciones de una pieza (CU-16). Lo que necesita de otros subsistemas pasa por sus puertos, con un adaptador en
  * `acl/` sobre los casos de uso que ellos exportan. Programa el control diario de vencimiento de ofertas (CU-22) y
- * registra la orden de compra que las adjudica (CU-23) y
- * genera el informe al cliente (CU-20).
+ * registra la orden de compra que las adjudica (CU-23) y genera el informe al cliente (CU-20). Cada hora elimina los
+ * documentos de orden de compra que ninguna orden usó (D-109).
  */
 @Module({
   imports: [
@@ -128,6 +131,7 @@ import { ExpireOverdueQuotationsScheduler } from './scheduler/expire-overdue-quo
     RegisterQuoteRequest,
     ListQuoteRequests,
     GetQuoteRequest,
+    DismissQuoteRequest,
     ListQuoteAssignees,
     RequestDocumentUpload,
     ConfirmDocumentUpload,
@@ -153,6 +157,8 @@ import { ExpireOverdueQuotationsScheduler } from './scheduler/expire-overdue-quo
     ListQuotations,
     ModifyQuotationGeneralData,
     ModifyQuoteItem,
+    PurgeUnusedPurchaseOrderDocuments,
+    PurgeUnusedPurchaseOrderDocumentsScheduler,
     RegisterQuoteItem,
     RegisterPurchaseOrder,
     RemoveQuoteItem,

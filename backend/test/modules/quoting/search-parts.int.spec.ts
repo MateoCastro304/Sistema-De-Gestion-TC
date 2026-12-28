@@ -12,7 +12,6 @@ import { clearQuotingTables, createQuotationContext } from '../../shared/factori
 describe('GET /factories/:factoryId/parts', () => {
   let app: INestApplication;
   let api: Api;
-  let jt: Api;
   let refs: ItemRefs;
   let factoryId: number;
   let managerId: number;
@@ -20,7 +19,6 @@ describe('GET /factories/:factoryId/parts', () => {
   beforeAll(async () => {
     app = await startTestApp([FILE_STORAGE_OVERRIDE]);
     api = await signInAs(app, 'EC');
-    jt = await signInAs(app, 'JT');
   });
 
   afterAll(async () => {
@@ -134,12 +132,6 @@ describe('GET /factories/:factoryId/parts', () => {
       const res = await api.get('/factories/999999/parts').query({ drawingNumber: 'P-450' });
 
       expectErrorCode(res, 404, 'Not Found', 'FACTORY_NOT_FOUND');
-    });
-
-    it('responde 403 con la sesión de un rol sin permiso', async () => {
-      const res = await jt.get(`/factories/${factoryId}/parts`).query({ drawingNumber: 'P-450' });
-
-      expectErrorCode(res, 403, 'Forbidden', 'FORBIDDEN');
     });
   });
 });

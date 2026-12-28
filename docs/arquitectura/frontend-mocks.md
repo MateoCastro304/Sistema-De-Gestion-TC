@@ -315,6 +315,16 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   desestimar. Va al final de `quotations.db.ts` para no correr los ids de
   cotizaciones e ítems, y usa OXY-PL-210 para no cambiar las cotizaciones
   emitidas de OXY-0001 que cuenta HU-14.1.
+- **Semilla de HU-17** (ítem a partir de una cotización anterior): COT-117-2 a
+  COT-117-5, vencidas, de `fpaz`, con piezas propias (P-710 rev. A, rev. B y su
+  variante "Con chavetero", P-711 y P-712) para no cambiar los conteos de P-450
+  ni de OXY-0001. COT-117-2 tiene todos los componentes de costo; COT-117-3 está
+  en dólares; COT-117-4 tiene un material que no está en el catálogo y un
+  tercerizado de Aluminios Pampa (proveedor dado de baja); COT-117-5 es un
+  conjunto con un componente y un subcomponente. Van después de COT-118-2.
+- **`active` del material y de los proveedores** (D-105): no se guarda en la
+  semilla; `breakdownOf` lo calcula con los catálogos de materiales y de
+  proveedores al responder (`StoredSupplier` es el proveedor sin `active`).
 - **El número de la cotización** sale del último número usado de la solicitud
   (`lastSequence`), que nunca baja: eliminar un borrador no libera su número.
 - **Precios:** los ítems se calculan como dice D-71, redondeando a dos decimales
@@ -337,7 +347,7 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   (D-95).
 - **Piezas** (`parts.db.ts`): la semilla del prototipo con la fábrica de cada
   pieza, más la variante de P-450 rev. B (HU-14.1, escenario 5) y las piezas de los
-  borradores de HU-14.3. La lee el mock de cotizaciones: un ítem con una pieza
+  borradores de HU-14.3, y P-710 a P-712 de HU-17. La lee el mock de cotizaciones: un ítem con una pieza
   nueva la registra, y al eliminar el último ítem de una pieza, la pieza también
   se elimina (RN47). Cada ítem trae `part.otherItemCount` (D-97), contado sobre
   todas las cotizaciones de la semilla. Las búsquedas van antes de la guardia de
@@ -419,6 +429,15 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
 - **Falla del registro:** con la clave `castro-mock-purchase-order-failure` en
   `localStorage`, `POST …/purchase-order` responde `500` y no cambia nada (lo
   usan los tests E2E).
+- **Informe de la cotización (HU-20, §3.12):** `POST /quotations/{id}/report` valida
+  el cuerpo (falta `discounts`, valor fuera del enumerado, `WITH_PRICE` con
+  `INCLUDED`), después que la cotización exista (`404`) y esté emitida (`409
+  QUOTATION_NOT_ISSUED`); el contrato no fija ese orden. Responde con
+  `Cotización COT-n-m - Tornería Castro.pdf` y una URL firmada de 1 hora de un PDF
+  de ejemplo (`reportSamplePdf` de `files.db.ts`): siempre el mismo, así que el
+  contenido del informe no se prueba. Con la clave `castro-mock-report-failure` en
+  `localStorage` responde `502 REPORT_GENERATION_FAILED` y no cambia nada (lo usan
+  los tests E2E).
 - **Semilla:** COT-119-1 y COT-118-1 ya tienen su orden informal (OT-0001 en
   adelante; las fechas son relativas a hoy, ver [Órdenes de trabajo](#órdenes-de-trabajo-sprint-4)). Para HU-23 se agregaron las solicitudes COT-108 a COT-111, sus piezas
   (Lácteos Sierras, Agro Pampa y dos de EDASA con plano) y cotizaciones Cotizadas

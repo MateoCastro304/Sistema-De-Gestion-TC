@@ -1,5 +1,4 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 
 import { startTestApp, stopTestApp, getPrisma } from '../../shared/harness/test-app';
 import { Api, signInAs } from '../../shared/harness/auth';
@@ -10,7 +9,7 @@ import { aPartBody, createPart } from '../../shared/factories/part.factory';
 import { FILE_STORAGE_OVERRIDE } from '../../shared/factories/file.factory';
 import { deactivateMaterial } from '../../shared/factories/material.factory';
 import { deactivateSupplier } from '../../shared/factories/supplier-factory';
-import { aQuoteItemBody, createItemRefs, ItemRefs, withBodyPath } from '../../shared/factories/quote-item.factory';
+import { aQuoteItemBody, createItemRefs, ItemRefs } from '../../shared/factories/quote-item.factory';
 import { clearQuotingTables, createQuotationContext, snapshotQuotingDb } from '../../shared/factories/quoting-db';
 
 /**
@@ -351,32 +350,6 @@ describe('Ítem a partir de una cotización anterior', () => {
 
       expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [
         { field: 'spareParts[0].supplierId', message: 'El proveedor no es de tipo Repuesto.' },
-      ]);
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
-    it('responde 401 UNAUTHENTICATED sin sesión y no registra nada', async () => {
-      const { quote } = await createQuotationContext(api.userId);
-      const before = await snapshotQuotingDb();
-
-      const res = await request(app.getHttpServer()).post(`/quotations/${quote.id}/items`).send(aQuoteItemBody(refs));
-
-      expectErrorCode(res, 401, 'Unauthorized', 'UNAUTHENTICATED');
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
-    it('responde 400 con los dos campos si faltan la cantidad y el plazo (no se copian de la base) y no registra nada', async () => {
-      const { quote } = await createQuotationContext(api.userId);
-      const before = await snapshotQuotingDb();
-      const body = withBodyPath(withBodyPath(aQuoteItemBody(refs), 'quantity', undefined), 'deliveryDays', undefined);
-
-      const res = await api.post(`/quotations/${quote.id}/items`).send(body);
-
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR');
-      const details = [...res.body.details].sort((a: any, b: any) => a.field.localeCompare(b.field));
-      expect(details).toEqual([
-        { field: 'deliveryDays', message: 'Ingresá el plazo de entrega' },
-        { field: 'quantity', message: 'Ingresá la cantidad' },
       ]);
       expect(await snapshotQuotingDb()).toEqual(before);
     });

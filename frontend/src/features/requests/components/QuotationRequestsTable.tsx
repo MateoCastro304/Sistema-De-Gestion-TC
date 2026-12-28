@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { Badge, EntityIcon, Table } from '@/shared/components/ui'
+import { EntityIcon, StatusBadge, Table } from '@/shared/components/ui'
 import type { Column } from '@/shared/components/ui'
 import { DOCUMENT_TYPES, type QuotationRequestSummary } from '../types/quotation-request'
 import { formatDay } from '../utils/dates'
@@ -67,8 +67,8 @@ export function QuotationRequestsTable({
       cellClassName: 'table__cell--tipos',
       render: (r) => (
         <>
-          <RequestStatusBadge status={r.status} />
-          {showExpiredOffers && r.expiredOffersWarning && <Badge variant="peligro">Ofertas vencidas</Badge>}
+          <RequestStatusBadge status={r.status} colored />
+          {showExpiredOffers && r.expiredOffersWarning && <StatusBadge tone="peligro">Ofertas vencidas</StatusBadge>}
         </>
       ),
     },

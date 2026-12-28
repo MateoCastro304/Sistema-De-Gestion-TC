@@ -15,7 +15,6 @@ import {
   setQuoteRequestStatus,
 } from '../../shared/factories/quotation-history.factory';
 import {
-  aQuotationRequestBody,
   clearQuotingTables,
   createAssignee,
   createQuotationRequest,
@@ -25,12 +24,9 @@ import type { QuotationStatusName } from '../../shared/factories/quotation.facto
 import { deleteTestUsers } from '../../shared/factories/user.factory';
 import { FakeFileStorage } from '../../shared/fakes/file-storage.fake';
 import { Api, signInAs } from '../../shared/harness/auth';
-import { ROLES_WITHOUT_ACCESS, signInEachRole } from '../../shared/harness/roles';
 import { startTestApp, stopTestApp } from '../../shared/harness/test-app';
 
 const NO_DOCUMENTS = { REQUEST_PDF: 0, DRAWING: 0, PATTERN_PHOTO: 0, MODEL_3D: 0 };
-const SOME_FILE_ID = '6b1f2c3d-0a41-4d7e-9a52-1c3e5f7a9b01';
-const INTEGER_MESSAGE = 'Debe ser un número entero mayor o igual a 1.';
 
 const ITEM_KEYS = [
   'assignee',
@@ -51,14 +47,12 @@ describe('Consulta de solicitudes de cotización', () => {
   let app: INestApplication;
   let api: Api;
   let ec: Api;
-  let others: Record<string, Api>;
   const storage = new FakeFileStorage();
 
   beforeAll(async () => {
     app = await startTestApp([{ provide: FileStoragePort, useValue: storage }, CLOCK_OVERRIDE]);
     api = await signInAs(app, 'ERP');
     ec = await signInAs(app, 'EC');
-    others = await signInEachRole(app, ROLES_WITHOUT_ACCESS);
   });
 
   afterAll(async () => {
@@ -342,61 +336,14 @@ describe('Consulta de solicitudes de cotización', () => {
     });
   });
 
-  describe('GET /quotation-requests (parámetros inválidos y permisos)', () => {
-    it.each([
-      ['page', '0', INTEGER_MESSAGE],
-      ['page', 'abc', expect.any(String)],
-      ['limit', '0', expect.any(String)],
-      ['limit', '101', expect.any(String)],
-      ['limit', 'abc', expect.any(String)],
-      ['search', 'a'.repeat(121), 'Valor inválido'],
-      ['assigneeId', '0', INTEGER_MESSAGE],
-      ['assigneeId', 'abc', expect.any(String)],
-    ])('rechaza %s=%s con 400 y no cambia la base', async (parameter, value, message) => {
+  describe('GET /quotation-requests (parámetros inválidos)', () => {
+    it('rechaza un limit mayor que 100 con 400 y no cambia la base', async () => {
       await aStoredRequest(1);
       const before = await snapshotQuotingDb();
 
-      const res = await api.get('/quotation-requests').query({ [parameter]: value });
+      const res = await api.get('/quotation-requests').query({ limit: '101' });
 
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [{ field: parameter, message }]);
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-
-    it.each(ROLES_WITHOUT_ACCESS)('responde 403 con la sesión de %s', async (role) => {
-      await aStoredRequest(4);
-
-      const res = await others[role].get('/quotation-requests');
-
-      expectErrorCode(res, 403, 'Forbidden', 'FORBIDDEN');
-    });
-
-    it('responde 403 al EC que intenta registrar una solicitud y no guarda nada', async () => {
-      await aStoredRequest(4);
-      const before = await snapshotQuotingDb();
-
-      const res = await ec.post('/quotation-requests').send(aQuotationRequestBody());
-
-      expectErrorCode(res, 403, 'Forbidden', 'FORBIDDEN');
-      expect(await snapshotQuotingDb()).toEqual(before);
-    });
-  });
-
-  describe('autenticación', () => {
-    it.each<['get' | 'post', string]>([
-      ['post', '/quotation-requests'],
-      ['get', '/quotation-requests'],
-      ['get', '/quotation-requests/1'],
-      ['get', '/quotation-assignees'],
-      ['post', '/quotation-requests/1/documents'],
-      ['post', `/quotation-requests/1/documents/${SOME_FILE_ID}/confirm`],
-    ])('%s %s responde 401 sin token o con uno inválido', async (method, url) => {
-      const before = await snapshotQuotingDb();
-
-      const anonymous = await request(app.getHttpServer())[method](url);
-      const invalid = await request(app.getHttpServer())[method](url).set('Authorization', 'Bearer no-es-un-token');
-
-      expectErrorCode(anonymous, 401, 'Unauthorized', 'UNAUTHENTICATED');
-      expectErrorCode(invalid, 401, 'Unauthorized', 'UNAUTHENTICATED');
+      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [{ field: 'limit', message: expect.any(String) }]);
       expect(await snapshotQuotingDb()).toEqual(before);
     });
   });

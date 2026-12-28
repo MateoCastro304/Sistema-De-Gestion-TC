@@ -19,8 +19,8 @@ El backend tiene **solo dos niveles de prueba**.
 
 No hay más niveles:
 
-- **No hay un nivel de API separado.** El contrato HTTP se verifica dentro del test de integración, junto con la base. Los tests `suppliers/api/` y la configuración `test:api` son una excepción heredada, pendiente de unificar ([A-06](../seguimiento/pendientes-actuales.md#a-06--p2--unificar-los-tests-de-proveedores-y-quitar-el-nivel-de-api)).
-- **Excepción: integración directa al repositorio de `work-orders`.** `test/modules/work-orders/work-order.repository.int.spec.ts` llama a `PrismaWorkOrderRepository` sin pasar por HTTP, y solo para lo que por HTTP no se puede verificar de forma razonable: las listas de ids de ítem de 32.767 y 70.000 elementos, los ids fuera del rango de 32 bits, y los estados desconocidos o de otro alcance. El orden, la paginación, el total y el filtro de demora se prueban por HTTP y en los unitarios, no ahí.
+- **No hay un nivel de API separado.** El contrato HTTP se verifica dentro del test de integración, junto con la base.
+- **Excepción: integración directa al repositorio de `work-orders`.** `test/modules/work-orders/work-order.repository.int.spec.ts` llama a `PrismaWorkOrderRepository` sin pasar por HTTP, y solo para lo que por HTTP no se puede verificar de forma razonable: las listas de 70.000 ids de ítem, que superan el límite de parámetros de la base, los ids fuera del rango de 32 bits, y los estados desconocidos o de otro alcance. El orden, la paginación, el total y el filtro de demora se prueban por HTTP y en los unitarios, no ahí.
 - **No hay pruebas E2E del backend.**
 - **No hay catálogo de casos de prueba con identificadores propios.** Lo que se prueba sale de los criterios de aceptación de la historia, del caso de uso y del contrato.
 
@@ -84,12 +84,12 @@ Cada test hace una **petición HTTP real** a la aplicación completa y verifica,
 
 | Pieza | Ubicación | Qué hace |
 | --- | --- | --- |
-| Base de datos | `test/shared/harness/global-setup.ts`, `global-teardown.ts` | Levanta un PostgreSQL 16 efímero con Testcontainers, **uno por corrida**, aplica las migraciones con `prisma migrate deploy` y corre el seed mínimo con `prisma db seed` (los estados de la tabla `status`) |
+| Base de datos | `test/shared/harness/global-setup.ts`, `global-teardown.ts` | Levanta un PostgreSQL 16 efímero con Testcontainers, **uno por corrida**, aplica las migraciones con `prisma migrate deploy` y corre el seed mínimo con `prisma db seed` (los estados de la tabla `status`). Con varios workers clona esa base, una por worker, y `worker-database.ts` apunta cada uno a la suya |
 | Aplicación | `test/shared/harness/test-app.ts` | `startTestApp([overrides])`, `stopTestApp()` y `getPrisma()`. Usa `AppModule` con `configureApp()`, la misma configuración HTTP que `main.ts`. Los `overrides` reemplazan el proveedor de un puerto que sale del proceso (por ejemplo, el almacenamiento S3 con `FILE_STORAGE_OVERRIDE`; ver la [guía de almacenamiento](../arquitectura/almacenamiento.md#6-pruebas)) |
 | Contrato | `test/shared/contract/envelopes.ts`, `<recurso>.ts` | `expectData`, `expectError` y `expectNoContent` con las reglas de `docs/api-contract/openapi/`; `<recurso>.ts` (por ejemplo `work-order.ts`) fija las claves exactas de un recurso |
 | Datos | `test/shared/factories/<entidad>.factory.ts`, `<subsistema>-db.ts` | `a<Entidad>Body()` arma el cuerpo de la petición con los nombres del contrato; `create<Entidad>()` guarda el estado previo con Prisma; `<subsistema>-db.ts` (por ejemplo `work-order-db.ts`) limpia las tablas del subsistema y arma el contexto previo compuesto |
 
-La configuración está en `backend/test/jest-integration.config.ts`. La suite corre en serie (`maxWorkers: 1`).
+La configuración está en `backend/test/jest-integration.config.ts` (por archivo, en serie) y en `jest-integration-all.config.ts` (la corrida completa, con varios workers; `INT_WORKERS` los fija, de 1 a 4).
 
 ### Convenciones
 
@@ -99,10 +99,11 @@ La configuración está en `backend/test/jest-integration.config.ts`. La suite c
 
   Hay archivos de las dos formas, por ejemplo `categories.int.spec.ts` y `register-quotation-request.int.spec.ts`; las dos son válidas.
 - **Como mucho 5 `describe` por archivo, cada uno con hasta 5 `it`.** Si no alcanza, el archivo se divide por caso de uso. Las variantes del mismo caso van con `it.each`.
+- **Cada archivo tiene un cupo de pruebas ejecutadas** (cada fila de `it.each` cuenta), el que aprobó su plan de tests, en `scripts/presupuesto-integracion.json`. `verificar.mjs` completo lo controla contra el reporte de Jest, informa los cupos que suben respecto de `develop` y las cinco suites más lentas. Cada prueba tiene además un motivo de una lista cerrada ([`rules/backend-tests.md`](../../.claude/rules/backend-tests.md), «Qué va a integración»).
 - **Un `describe` por recurso y uno anidado por endpoint**, por ejemplo `describe('POST /categories')`. En un archivo por caso de uso, un `describe` por situación. El `it` describe el comportamiento esperado.
 - **Cada test sigue cuatro pasos:** Preparar → Ejecutar → Contrato → Base.
   - Un `2xx` no alcanza: hay que confirmar qué se guardó.
-  - Un `4xx` tampoco: hay que confirmar que **no** se guardó nada.
+  - Un `4xx` tampoco: en el rechazo representativo de cada escritura hay que confirmar que **no** se guardó nada.
 - **Limpieza en `beforeEach`:** `deleteMany()` de las tablas del spec, empezando por las hijas (`customer` → `factory` → `category`). Se borran datos, no el contenedor.
 - **Rutas sin prefijo.** Nginx quita `/api` antes de llegar al backend.
 - **La base es real.** No se mockean repositorios ni `PrismaService`.
@@ -158,14 +159,14 @@ O entrando al contenedor con `make backend-shell` y corriendo los comandos desde
 | `make backend-test-int SUITE=categories` | Integración de los archivos cuya ruta coincide (desde el host, sin entrar al contenedor) |
 | `npm run test:cov` | Cobertura de las unitarias |
 
-Las pruebas de integración necesitan Docker: el contenedor `backend` usa el `docker.sock` del host para que Testcontainers levante la base. `test:int:all` carga todas las `*.int.spec.ts` de `test/modules/` desde `test/int-all.entry.spec.ts`, dentro de un `describe('[<ruta>]')` por suite: el reporte muestra el archivo de cada una. Para correr una sola suite o filtrar por ruta se usa `test:int`. Los scripts usan `node --experimental-vm-modules`, porque el runtime de Prisma carga su compilador WASM con `import()` dinámico dentro de la VM de Jest.
+Las pruebas de integración necesitan Docker: el contenedor `backend` usa el `docker.sock` del host para que Testcontainers levante la base. `test:int:all` reparte las `*.int.spec.ts` de `test/modules/` entre los workers y cada uno carga las suyas desde `test/int-all/`, dentro de un `describe('[<ruta>]')` por suite: el reporte muestra el archivo de cada una. Para correr una sola suite o filtrar por ruta se usa `test:int`. Los scripts usan `node --experimental-vm-modules`, porque el runtime de Prisma carga su compilador WASM con `import()` dinámico dentro de la VM de Jest.
 
 ### En la CI
 
 Según [ADR-010](../decisiones/010-continuous-integration.md):
 
-- **En cada push:** `npm test`, junto con el lint, el formato y la compilación.
-- **En los pull requests a `main`:** `npm run test:int`.
+- **En cada push a `develop` y en cada pull request:** `npm test`, junto con el lint, el formato y la compilación.
+- **En cada pull request, a `main` o a `develop`:** `npm run test:int:all`. La CI no controla los cupos por archivo: eso lo hace `scripts/verificar.mjs`.
 
 ---
 
@@ -176,18 +177,18 @@ Según [ADR-010](../decisiones/010-continuous-integration.md):
 | `customers`, rubros | Entidad y los 6 casos de uso | `categories.int.spec.ts` | — |
 | `customers`, fábricas | Entidad, objetos de valor y los 5 casos de uso | `create-factory`, `reactivate-factory`, `factories`, `update-factory` y `delete-factory` (`*.int.spec.ts`) | — |
 | `customers`, encargados | Entidad y los 5 casos de uso | `managers.int.spec.ts` y `list-managers.int.spec.ts` | — |
-| `supplier` | Entidad y los 5 casos de uso | `suppliers/int/` y `suppliers/api/` | Integración repartida en dos carpetas y dos configuraciones, con escenarios duplicados ([A-06](../seguimiento/pendientes-actuales.md#a-06--p2--unificar-los-tests-de-proveedores-y-quitar-el-nivel-de-api)) |
+| `supplier` | Entidad, los 5 casos de uso y DTO | `suppliers.int.spec.ts` | — |
 | `quoting` | Entidades, objetos de valor, políticas, casos de uso, DTO, mappers y módulo | Las suites de `test/modules/quoting/` | — |
 | `files` | Entidad, objetos de valor, casos de uso, adaptadores y módulo | `get-file`, `get-file-preview`, `download-file`, `process-previews` y `purge-unconfirmed-files` (`*.int.spec.ts`) | El almacenamiento se reemplaza por un fake: contra S3 se prueba a mano |
-| `work-orders` | Entidad, objetos de valor, casos de uso de alta, consulta por ítem, listado y detalle, DTO, mapper de respuesta y módulo | `list-work-orders`, `get-work-order-detail` y `work-orders-access` (`*.int.spec.ts`), más `work-order.repository` (excepción, sin HTTP: ver los niveles de prueba) | El alta se prueba desde la orden de compra (`quoting`); la ejecución, los remitos y las facturas no tienen pruebas porque no existen |
+| `work-orders` | Entidad, objetos de valor, casos de uso de alta, consulta por ítem, listado, detalle y control de plazos, scheduler, DTO, mapper de respuesta y módulo | `list-work-orders`, `get-work-order-detail` y `mark-delayed-work-orders` (`*.int.spec.ts`), más `work-order.repository` (excepción, sin HTTP: ver los niveles de prueba) | El alta se prueba desde la orden de compra (`quoting`); la ejecución, los remitos y las facturas no tienen pruebas porque no existen |
 | `shared` | `cuit.spec.ts` | — | `Mail` y `Phone` sin spec |
 
-Al 26/12/2026 hay 2128 pruebas unitarias y 998 de integración, sin contar las de `suppliers/api/`. Es decir, alrededor de 70/30.
+Al 27/12/2026 hay 2240 pruebas unitarias y 735 de integración. Es decir, alrededor de 75/25.
 
 Otros puntos pendientes de la suite:
 
 - **`expectList` desactualizado.** En `envelopes.ts` espera un array plano, pero los listados devuelven `{ items, total, page, limit }`. No lo usa ningún test.
-- **Autenticación.** Los tests de integración inician sesión de verdad con `signInAs` (`test/shared/harness/auth.ts`). Cada endpoint suma un 401 y, si exige un permiso, un 403 representativos, y `authorization.int.spec.ts` comprueba además que ninguna ruta registrada quede abierta. `test/shared/auth/login-as.ts` sigue comentado y sin uso: es de antes del módulo de sesión y se puede borrar.
+- **Autenticación.** Los tests de integración inician sesión de verdad con `signInAs` (`test/shared/harness/auth.ts`). El 401 y el 403 por rol los cubre `authorization.int.spec.ts`: comprueba que ninguna ruta registrada quede abierta y compara, para cada ruta, los roles que reciben 403 contra su tabla. Las suites no los repiten; una ruta nueva sin fila hace fallar la suite. `test/shared/auth/login-as.ts` sigue comentado y sin uso: es de antes del módulo de sesión y se puede borrar.
 
 ---
 

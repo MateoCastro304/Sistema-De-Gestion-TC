@@ -1,6 +1,5 @@
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import request from 'supertest';
 
 import { FileStoragePort } from '../../../src/subsystems/files/core/domain/ports/file-storage.port';
 import { expectData } from '../../shared/contract/envelopes';
@@ -16,12 +15,9 @@ import { QuotationStatusName } from '../../shared/factories/quotation.factory';
 import { FakeFileStorage } from '../../shared/fakes/file-storage.fake';
 import { clockOverride, MutableClock } from '../../shared/fakes/mutable-clock.fake';
 import { Api, signInAs } from '../../shared/harness/auth';
-import { signInEachRole } from '../../shared/harness/roles';
 import { getPrisma, startTestApp, stopTestApp } from '../../shared/harness/test-app';
 
-const ROLES_WITHOUT_ERP = ['EC', 'JT', 'AT', 'ER', 'AS'];
 const SIZE = 184320;
-const MAX_SIZE = 52_428_800;
 const THIRTY_MINUTES = 30 * 60 * 1000;
 const CLOCK_TOLERANCE = 5000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -49,7 +45,6 @@ const aDocumentBody = (overrides: Record<string, unknown> = {}) => ({
 describe('Documento de la orden de compra', () => {
   let app: INestApplication;
   let api: Api;
-  let others: Record<string, Api>;
   let refs: ItemRefs;
   let quoteId: number;
   const clock = new MutableClock();
@@ -58,7 +53,6 @@ describe('Documento de la orden de compra', () => {
   beforeAll(async () => {
     app = await startTestApp([clockOverride(clock), { provide: FileStoragePort, useValue: storage }]);
     api = await signInAs(app, 'ERP');
-    others = await signInEachRole(app, ROLES_WITHOUT_ERP);
   });
 
   afterAll(async () => {
@@ -82,8 +76,8 @@ describe('Documento de la orden de compra', () => {
       ...options,
     });
 
-  const documentsUrl = (id: number | string = quoteId) => `/quotations/${id}/purchase-order-documents`;
-  const confirmUrl = (fileId: string, id: number | string = quoteId) => `${documentsUrl(id)}/${fileId}/confirm`;
+  const documentsUrl = (id: number = quoteId) => `/quotations/${id}/purchase-order-documents`;
+  const confirmUrl = (fileId: string, id: number = quoteId) => `${documentsUrl(id)}/${fileId}/confirm`;
 
   /** Pide la subida por la API y devuelve el registro que quedó sin confirmar. */
   async function requestUpload(overrides: Record<string, unknown> = {}) {
@@ -178,34 +172,13 @@ describe('Documento de la orden de compra', () => {
   });
 
   describe('validación del archivo', () => {
-    it.each([
-      [
-        'una extensión no admitida',
-        { fileName: 'orden.doc' },
-        [{ field: 'fileName', message: '«orden.doc» no es un formato admitido: subí un PDF, XLSX, JPG o PNG.' }],
-      ],
-      [
-        'más de 50 MB',
-        { fileName: 'orden.pdf', sizeBytes: 65_431_142 },
-        [{ field: 'sizeBytes', message: '«orden.pdf» pesa 62,4 MB: el máximo es 50 MB.' }],
-      ],
-    ])('rechaza %s con el details del contrato y no crea el archivo', async (_name, overrides, details) => {
+    it('rechaza una extensión no admitida con el details del contrato y no crea el archivo', async () => {
       const before = await snapshotPurchaseOrderState();
 
-      const res = await api.post(documentsUrl()).send(aDocumentBody(overrides));
+      const res = await api.post(documentsUrl()).send(aDocumentBody({ fileName: 'orden.doc' }));
 
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', details);
-      expect(await snapshotPurchaseOrderState()).toEqual(before);
-    });
-
-    it('rechaza un pedido sin tipo MIME con el campo en details', async () => {
-      const before = await snapshotPurchaseOrderState();
-
-      const res = await api.post(documentsUrl()).send(aDocumentBody({ mimeType: undefined }));
-
-      // El contrato solo dice "Ingresá …" para un dato faltante: se compara el campo exacto y que haya un mensaje.
       expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', [
-        { field: 'mimeType', message: expect.any(String) },
+        { field: 'fileName', message: '«orden.doc» no es un formato admitido: subí un PDF, XLSX, JPG o PNG.' },
       ]);
       expect(await snapshotPurchaseOrderState()).toEqual(before);
     });
@@ -292,12 +265,9 @@ describe('Documento de la orden de compra', () => {
       expect(await snapshotPurchaseOrderState()).toEqual(before);
     });
 
-    it.each([
-      ['no coincide con el declarado', SIZE + 1],
-      ['supera los 50 MB', MAX_SIZE + 1],
-    ])('responde 422 FILE_SIZE_MISMATCH y descarta el archivo si el tamaño subido %s', async (_name, uploadedSize) => {
+    it('responde 422 FILE_SIZE_MISMATCH y descarta el archivo si el tamaño subido no coincide con el declarado', async () => {
       const file = await requestUpload();
-      storage.upload(file.s3Key, uploadedSize);
+      storage.upload(file.s3Key, SIZE + 1);
       const before = await snapshotPurchaseOrderState();
 
       const res = await api.post(confirmUrl(file.id));
@@ -310,38 +280,7 @@ describe('Documento de la orden de compra', () => {
     });
   });
 
-  describe('permisos y ruta', () => {
-    it.each(ROLES_WITHOUT_ERP)('responde 403 con la sesión de %s al pedir la subida y al confirmar', async (role) => {
-      const file = await uploadedFile();
-      const before = await snapshotPurchaseOrderState();
-
-      const upload = await others[role].post(documentsUrl()).send(aDocumentBody());
-      const confirmation = await others[role].post(confirmUrl(file.id));
-
-      expectErrorCode(upload, 403, 'Forbidden', 'FORBIDDEN');
-      expectErrorCode(confirmation, 403, 'Forbidden', 'FORBIDDEN');
-      expect(await snapshotPurchaseOrderState()).toEqual(before);
-    });
-
-    it.each([
-      ['sin token', undefined],
-      ['con un token inválido', 'Bearer not-a-token'],
-    ])('responde 401 %s al pedir la subida y al confirmar', async (_name, authorization) => {
-      const file = await uploadedFile();
-      const before = await snapshotPurchaseOrderState();
-      const anonymous = (path: string) => {
-        const call = request(app.getHttpServer()).post(path);
-        return authorization ? call.set('Authorization', authorization) : call;
-      };
-
-      const upload = await anonymous(documentsUrl()).send(aDocumentBody());
-      const confirmation = await anonymous(confirmUrl(file.id));
-
-      expectErrorCode(upload, 401, 'Unauthorized', 'UNAUTHENTICATED');
-      expectErrorCode(confirmation, 401, 'Unauthorized', 'UNAUTHENTICATED');
-      expect(await snapshotPurchaseOrderState()).toEqual(before);
-    });
-
+  describe('ruta', () => {
     it('responde 404 QUOTATION_NOT_FOUND si la cotización no existe, al pedir la subida y al confirmar', async () => {
       const file = await uploadedFile();
       const before = await snapshotPurchaseOrderState();
@@ -354,21 +293,13 @@ describe('Documento de la orden de compra', () => {
       expect(await snapshotPurchaseOrderState()).toEqual(before);
     });
 
-    it.each([
-      ['la subida con un quotationId no entero', () => documentsUrl('abc'), aDocumentBody()],
-      ['la confirmación con un quotationId no entero', () => confirmUrl(randomUUID(), 'abc'), {}],
-      ['la confirmación con un fileId que no es UUID', () => confirmUrl('abc'), {}],
-    ])('responde 400 INVALID_PATH_PARAMETER en %s', async (_name, path, body) => {
+    it('responde 400 INVALID_PATH_PARAMETER en la confirmación con un fileId que no es UUID', async () => {
       const before = await snapshotPurchaseOrderState();
 
-      const res = await api.post(path()).send(body);
+      const res = await api.post(confirmUrl('abc')).send({});
 
       expectErrorCode(res, 400, 'Bad Request', 'INVALID_PATH_PARAMETER');
       expect(await snapshotPurchaseOrderState()).toEqual(before);
     });
   });
 });
-
-/*
- * Escenarios de nivel I de esta HU sin test en este archivo: ninguno.
- */

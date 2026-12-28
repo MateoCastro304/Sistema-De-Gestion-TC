@@ -15,6 +15,8 @@ import { ConfirmFileUpload } from '../core/application/use-cases/confirm-file-up
 import { ListConfirmedFiles } from '../core/application/use-cases/list-confirmed-files.use-case';
 import { ProcessPendingPreviews } from '../core/application/use-cases/process-pending-previews.use-case';
 import { PurgeUnconfirmedFiles } from '../core/application/use-cases/purge-unconfirmed-files.use-case';
+import { HoldFile } from '../core/application/use-cases/hold-file.use-case';
+import { PurgeUnusedFiles } from '../core/application/use-cases/purge-unused-files.use-case';
 import { RegisterFileUpload } from '../core/application/use-cases/register-file-upload.use-case';
 import { DiscardGeneratedFile } from '../core/application/use-cases/discard-generated-file.use-case';
 import { RegisterGeneratedFile } from '../core/application/use-cases/register-generated-file.use-case';
@@ -50,6 +52,8 @@ import { PurgeUnconfirmedFilesScheduler } from './scheduler/purge-unconfirmed-fi
     ListConfirmedFiles,
     PurgeUnconfirmedFiles,
     PurgeUnconfirmedFilesScheduler,
+    PurgeUnusedFiles,
+    HoldFile,
     ProcessPendingPreviews,
     ProcessPendingPreviewsScheduler,
     VisibleFileFinder,
@@ -101,6 +105,8 @@ import { PurgeUnconfirmedFilesScheduler } from './scheduler/purge-unconfirmed-fi
     RegisterGeneratedFile,
     SignGeneratedFileUrl,
     DiscardGeneratedFile,
+    PurgeUnusedFiles,
+    HoldFile,
   ],
 })
 export class FilesModule {}

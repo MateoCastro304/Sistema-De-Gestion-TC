@@ -12,6 +12,7 @@ import type {
   QuotationComponent,
   QuotationItem,
 } from '../types/quotation'
+import type { ItemBase } from '../utils/itemBase'
 
 /**
  * La carga guiada de un ítem (CU-14.1) y de cada componente de un conjunto o
@@ -153,6 +154,13 @@ export interface ItemFormValues {
   spareParts: SparePartFormValues[]
   /** Los componentes de un conjunto o una reparación, con esta misma forma. */
   components: ItemFormValues[]
+  /**
+   * Solo para mostrar: la cotización anterior que se usó como base (CU-17), o
+   * `null`. Va con los valores, como `f.base` del prototipo, para que siga al
+   * volver de un componente y para que cancelar pregunte. No viaja en los
+   * cuerpos de la API (D-105: el ítem nuevo no queda vinculado a la base).
+   */
+  base: ItemBase | null
 }
 
 export const emptyOwnProcess = (): OwnProcessFormValues => ({
@@ -214,6 +222,7 @@ export function emptyItem(): ItemFormValues {
     painting: null,
     spareParts: [],
     components: [],
+    base: null,
   }
 }
 
@@ -290,6 +299,70 @@ function componentToValues(component: QuotationComponent): ItemFormValues {
 /** Un ítem guardado, para editarlo, con sus componentes en todos los niveles. */
 export function itemToValues(item: QuotationItem): ItemFormValues {
   return { ...nodeToValues(item), quantity: String(item.quantity), deliveryDays: String(item.deliveryDays) }
+}
+
+/**
+ * Un componente de la base (CU-17, escenario 3), como componente nuevo: con su
+ * pieza, su descripción, su cantidad por conjunto y sus partidas tal como se
+ * cotizaron, sin los números de lo guardado. Los archivos de la base son de
+ * otra solicitud: arranca con los del ítem que se carga, como un componente
+ * nuevo (RN47).
+ */
+function baseComponentToValues(component: QuotationComponent, documentIds: string[]): ItemFormValues {
+  const values = nodeToValues(component)
+  return {
+    ...values,
+    documentIds: [...documentIds],
+    quantityPerAssembly: String(component.quantityPerAssembly),
+    ownProcesses: values.ownProcesses.map(({ id: _id, ...process }) => process),
+    outsourcedProcesses: values.outsourcedProcesses.map(({ id: _id, ...process }) => process),
+    spareParts: values.spareParts.map(({ id: _id, ...sparePart }) => sparePart),
+    components: component.components.map((child) => baseComponentToValues(child, documentIds)),
+  }
+}
+
+/**
+ * Lo que se precarga de un ítem de una cotización anterior (CU-17): el tipo, el
+ * material, los procesos propios, los tercerizados, la pintura, los repuestos y
+ * los componentes en todos los niveles, con los importes tal como se cotizaron
+ * (escenario 4). Lo demás queda como estaba en `current`: la pieza que se cotiza
+ * (escenario 2), la descripción, los archivos, la cantidad y el plazo, que no se
+ * copian (escenario 5). Sin números de partida: todo se registra como nuevo.
+ */
+export function valuesFromBase(current: ItemFormValues, base: QuotationItem, described: ItemBase): ItemFormValues {
+  const copied = baseComponentToValues({ ...base, quantityPerAssembly: 0, effectiveQuantity: 0 }, current.documentIds)
+  return {
+    ...current,
+    base: described,
+    type: base.type,
+    material: copied.material,
+    ownProcesses: copied.ownProcesses,
+    outsourcedProcesses: copied.outsourcedProcesses,
+    painting: copied.painting,
+    spareParts: copied.spareParts,
+    components: copied.components,
+  }
+}
+
+/**
+ * "Quitar la base" (CU-17, escenario 10): el ítem sigue sin datos precargados.
+ * Vuelve a "Pieza individual", sin componentes ni partidas; la pieza, la
+ * descripción, los archivos, la cantidad y el plazo quedan como estaban
+ * (prototipo).
+ */
+export function valuesWithoutBase(current: ItemFormValues): ItemFormValues {
+  const empty = emptyItem()
+  return {
+    ...current,
+    base: null,
+    type: empty.type,
+    material: empty.material,
+    ownProcesses: [],
+    outsourcedProcesses: [],
+    painting: null,
+    spareParts: [],
+    components: [],
+  }
 }
 
 // ── Árbol de componentes ───────────────────────────────────────────────

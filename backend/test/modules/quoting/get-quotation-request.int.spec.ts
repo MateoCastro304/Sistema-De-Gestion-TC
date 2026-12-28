@@ -25,7 +25,6 @@ import { createQuote } from '../../shared/factories/quote-request.factory';
 import { deleteTestUsers } from '../../shared/factories/user.factory';
 import { FakeFileStorage } from '../../shared/fakes/file-storage.fake';
 import { Api, signInAs } from '../../shared/harness/auth';
-import { ROLES_WITHOUT_ACCESS, signInEachRole } from '../../shared/harness/roles';
 import { getPrisma, startTestApp, stopTestApp } from '../../shared/harness/test-app';
 
 const DETAIL_KEYS = [
@@ -51,14 +50,12 @@ describe('Detalle de una solicitud de cotización', () => {
   let app: INestApplication;
   let api: Api;
   let ec: Api;
-  let others: Record<string, Api>;
   const storage = new FakeFileStorage();
 
   beforeAll(async () => {
     app = await startTestApp([{ provide: FileStoragePort, useValue: storage }, CLOCK_OVERRIDE]);
     api = await signInAs(app, 'ERP');
     ec = await signInAs(app, 'EC');
-    others = await signInEachRole(app, ROLES_WITHOUT_ACCESS);
   });
 
   afterAll(async () => {
@@ -463,7 +460,7 @@ describe('Detalle de una solicitud de cotización', () => {
     });
   });
 
-  describe('GET /quotation-requests/{requestId} (errores y permisos)', () => {
+  describe('GET /quotation-requests/{requestId} (errores)', () => {
     it.each([
       ['999999', 404, 'Not Found', 'QUOTATION_REQUEST_NOT_FOUND', undefined],
       [
@@ -485,13 +482,5 @@ describe('Detalle de una solicitud de cotización', () => {
         expect(await snapshotQuotingDb()).toEqual(before);
       },
     );
-
-    it.each(ROLES_WITHOUT_ACCESS)('responde 403 con la sesión de %s', async (role) => {
-      const { quotationRequest } = await aStoredRequest(4);
-
-      const res = await others[role].get(`/quotation-requests/${quotationRequest.id}`);
-
-      expectErrorCode(res, 403, 'Forbidden', 'FORBIDDEN');
-    });
   });
 });

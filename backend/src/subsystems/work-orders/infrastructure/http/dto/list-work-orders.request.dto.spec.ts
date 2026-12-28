@@ -64,6 +64,8 @@ describe('ListWorkOrdersRequestDto', () => {
     ['limit', { limit: '101' }],
     ['status', { status: 'DONE' }],
     ['delayed', { delayed: 'si' }],
+    ['delayed', { delayed: 'yes' }],
+    ['delayed', { delayed: '1' }],
     ['search', { search: 'a'.repeat(121) }],
     ['order', { order: 'up' }],
   ])('rechaza %s con un valor inválido', async (field, query) => {

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { Badge, EntityIcon, Table, ValueOrDash } from '@/shared/components/ui'
+import { EntityIcon, StatusBadge, Table, ValueOrDash } from '@/shared/components/ui'
 import type { Column } from '@/shared/components/ui'
 import type { QuotationListItem } from '../types/quotation'
 import { formatAmount, formatDate, fullName, QUOTATION_STATUS } from '../utils/format'
@@ -49,7 +49,7 @@ export function QuotationsTable({ quotations, emptyState, footer }: QuotationsTa
     },
     {
       header: 'Estado',
-      render: (q) => <Badge variant={QUOTATION_STATUS[q.status].variant}>{QUOTATION_STATUS[q.status].label}</Badge>,
+      render: (q) => <StatusBadge tone={QUOTATION_STATUS[q.status].variant}>{QUOTATION_STATUS[q.status].label}</StatusBadge>,
     },
     { header: 'Responsable', render: (q) => <span>{fullName(q.responsible)}</span> },
     {

@@ -376,6 +376,47 @@ describe('StoredFile (vistas previas)', () => {
     });
   });
 
+  describe('claves a borrar', () => {
+    const confirmed = (extension: string): StoredFile => {
+      const file = newFile({ extension });
+      file.confirmUpload(CREATED_AT, 'files', file.keptKeyFor('uno'));
+      return file;
+    };
+
+    it('de un confirmado son el original y los derivados del conversor, aunque todavía no figuren guardados', () => {
+      const file = confirmed('pdf');
+
+      expect(file.keptObjectKeys()).toEqual([
+        'files/abc/uno/original',
+        'derivatives/abc/thumbnail.png',
+        'derivatives/abc/preview.pdf',
+      ]);
+      expect(file.uploadKey()).toBe('files/abc/original');
+    });
+
+    it.each(['xlsx', 'sldprt'])('un .%s, sin conversor, solo tiene el original', (extension) => {
+      expect(confirmed(extension).keptObjectKeys()).toEqual(['files/abc/uno/original']);
+    });
+
+    it('suma el imprimible que dejó el conversor, sin repetir claves', () => {
+      const file = confirmed('dwg');
+      file.beginPreviewAttempt(CREATED_AT);
+      file.completePreview(CREATED_AT, {
+        previewFormat: 'PDF',
+        thumbnailKey: 'derivatives/abc/thumbnail.png',
+        previewKey: 'derivatives/abc/preview.pdf',
+        printableKey: 'derivatives/abc/printable.pdf',
+      });
+
+      expect(file.keptObjectKeys()).toEqual([
+        'files/abc/uno/original',
+        'derivatives/abc/thumbnail.png',
+        'derivatives/abc/preview.pdf',
+        'derivatives/abc/printable.pdf',
+      ]);
+    });
+  });
+
   describe('vista web e imprimible', () => {
     it('la vista lista devuelve su clave, su formato y su familia', () => {
       const file = pending();

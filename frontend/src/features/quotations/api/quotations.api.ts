@@ -17,6 +17,8 @@ import type {
   QuotationListParams,
   QuotationResponsible,
   QuotationUpdate,
+  Report,
+  ReportRequest,
 } from '../types/quotation'
 
 const QUOTATIONS = '/quotations'
@@ -110,6 +112,15 @@ export async function deleteItem(id: number, itemId: number): Promise<void> {
 /** Emite un borrador: pasa a Cotizado (CU-14, pasos 13 a 15). */
 export async function issueQuotation(id: number): Promise<Quotation> {
   const { data } = await http.post<Quotation>(`${QUOTATIONS}/${id}/issue`)
+  return data
+}
+
+/**
+ * Genera el informe en PDF de una cotización emitida (CU-20, §3.12). La elección
+ * del nivel de detalle no se guarda: cada pedido trae la suya. No cambia la cotización.
+ */
+export async function generateReport(id: number, input: ReportRequest): Promise<Report> {
+  const { data } = await http.post<Report>(`${QUOTATIONS}/${id}/report`, input)
   return data
 }
 

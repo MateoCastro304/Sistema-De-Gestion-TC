@@ -152,6 +152,7 @@ export class PrismaQuoteRequestRepository extends QuoteRequestRepository {
         toStatusId: to,
         changedByUserId: change.getChangedByUserId(),
         changedAt: change.getAt(),
+        reason: change.getReason(),
       },
     });
     return true;

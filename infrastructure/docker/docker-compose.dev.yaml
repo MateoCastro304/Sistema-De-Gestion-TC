@@ -17,7 +17,11 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
     command: npm run start:dev
     environment:
-      - TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal
+      # Sin TESTCONTAINERS_HOST_OVERRIDE a proposito: Testcontainers detecta que
+      # corre dentro de un contenedor y usa la puerta de enlace de la red bridge.
+      # Con host.docker.internal el trafico pasaba por el reenviador de puertos de
+      # Docker Desktop, que a veces no contestaba el SYN de una conexion nueva y
+      # las pruebas de integracion vencian a los 30 s.
       - FILE_CONVERTER_URL=${FILE_CONVERTER_URL:-http://file-converter:8090}
       - FILE_CONVERTER_TIMEOUT_MS=${FILE_CONVERTER_TIMEOUT_MS:-120000}
     # El contenedor esta "up" desde que arranca el shell, pero Nest tarda mucho

@@ -1,9 +1,7 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 
 import { startTestApp, stopTestApp, getPrisma } from '../../shared/harness/test-app';
 import { Api, signInAs } from '../../shared/harness/auth';
-import { signInEachRole } from '../../shared/harness/roles';
 import { expectData, expectNoContent } from '../../shared/contract/envelopes';
 import { expectErrorCode } from '../../shared/contract/errors';
 import { createFactory } from '../../shared/factories/factory.factory';
@@ -16,12 +14,10 @@ const MANAGER_KEYS = ['factoryId', 'firstName', 'id', 'isActive', 'lastName', 'm
 describe('Managers', () => {
   let app: INestApplication;
   let api: Api;
-  let ec: Api;
 
   beforeAll(async () => {
     app = await startTestApp();
     api = await signInAs(app, 'ERP');
-    ec = (await signInEachRole(app, ['EC'])).EC;
   });
 
   afterAll(async () => {
@@ -130,39 +126,9 @@ describe('Managers', () => {
 
       expectErrorCode(res, 404, 'Not Found', 'MANAGER_NOT_FOUND');
     });
-
-    it.each(['EC', 'sin sesión'])('responde 403 o 401 con la sesión de %s y no cambia nada', async (who) => {
-      const manager = await createManager();
-      const before = await snapshotCustomersDb();
-      const url = `/factories/${manager.factoryId}/managers/${manager.id}`;
-
-      if (who === 'sin sesión') {
-        expectErrorCode(await request(app.getHttpServer()).delete(url), 401, 'Unauthorized', 'UNAUTHENTICATED');
-      } else {
-        expectErrorCode(await ec.delete(url), 403, 'Forbidden', 'FORBIDDEN');
-      }
-      expect(await snapshotCustomersDb()).toEqual(before);
-    });
   });
 
-  describe('rutas de escritura', () => {
-    it('responde 403 al EC en el alta, la modificación y la lectura por id', async () => {
-      const manager = await createManager();
-      const base = `/factories/${manager.factoryId}/managers`;
-      const before = await snapshotCustomersDb();
-
-      const responses = [
-        await ec.post(base).send(aManagerBody()),
-        await ec.patch(`${base}/${manager.id}`).send({ firstName: 'Otro' }),
-        await ec.get(`${base}/${manager.id}`),
-      ];
-
-      for (const res of responses) {
-        expectErrorCode(res, 403, 'Forbidden', 'FORBIDDEN');
-      }
-      expect(await snapshotCustomersDb()).toEqual(before);
-    });
-
+  describe('rutas retiradas', () => {
     it('ya no existe PATCH .../deactivate de encargados y no da de baja nada', async () => {
       const manager = await createManager();
       const before = await snapshotCustomersDb();

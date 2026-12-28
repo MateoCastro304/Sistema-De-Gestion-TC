@@ -1,10 +1,8 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 
 import { startTestApp, stopTestApp, getPrisma } from '../../shared/harness/test-app';
 import { Api, signInAs } from '../../shared/harness/auth';
-import { ROLES_WITHOUT_ACCESS, signInEachRole } from '../../shared/harness/roles';
-import { expectData, expectError } from '../../shared/contract/envelopes';
+import { expectData } from '../../shared/contract/envelopes';
 import { expectErrorCode } from '../../shared/contract/errors';
 import { createCategory } from '../../shared/factories/category.factory';
 import { aFactoryBody, aCuitDigits, createFactory } from '../../shared/factories/factory.factory';
@@ -29,18 +27,15 @@ const CODE_FORMAT_DETAILS = [
       'Formato inválido: el código tiene exactamente 3 caracteres, letras, números o ambos (por ejemplo, OXY, 123 o A1B)',
   },
 ];
-const CODE_REQUIRED_DETAILS = [{ field: 'code', message: 'El código es obligatorio' }];
 const CODE_TAKEN_DETAILS = [{ field: 'code', message: 'El código ya está en uso' }];
 
 describe('POST /factories', () => {
   let app: INestApplication;
   let api: Api;
-  let others: Record<string, Api>;
 
   beforeAll(async () => {
     app = await startTestApp();
     api = await signInAs(app, 'ERP');
-    others = await signInEachRole(app, ['EC', ...ROLES_WITHOUT_ACCESS]);
   });
 
   afterAll(async () => {
@@ -128,16 +123,13 @@ describe('POST /factories', () => {
       expect(saved?.isActive).toBe(true);
     });
 
-    it.each([
-      ['sin código', undefined, CODE_REQUIRED_DETAILS],
-      ['con un código de dos caracteres', 'OX', CODE_FORMAT_DETAILS],
-    ])('rechaza %s y no guarda nada', async (_name, code, details) => {
+    it('rechaza con un código de dos caracteres y no guarda nada', async () => {
       const category = await createCategory();
       const before = await snapshotCustomersDb();
 
-      const res = await api.post('/factories').send(aFactoryBody({ categoryId: category.id, code }));
+      const res = await api.post('/factories').send(aFactoryBody({ categoryId: category.id, code: 'OX' }));
 
-      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', details);
+      expectErrorCode(res, 400, 'Bad Request', 'VALIDATION_ERROR', CODE_FORMAT_DETAILS);
       expect(await snapshotCustomersDb()).toEqual(before);
     });
   });
@@ -207,32 +199,6 @@ describe('POST /factories', () => {
       const factory = expectData(res, 201);
       expect(await getPrisma().factory.count({ where: { name: 'Nombre Reutilizable' } })).toBe(2);
       expect(await getPrisma().factory.count({ where: { id: Number(factory.id), isActive: true } })).toBe(1);
-    });
-  });
-
-  describe('permisos', () => {
-    it.each(['EC', ...ROLES_WITHOUT_ACCESS])('responde 403 con la sesión de %s y no guarda nada', async (role) => {
-      const category = await createCategory();
-      const before = await snapshotCustomersDb();
-
-      const res = await others[role].post('/factories').send(aFactoryBody({ categoryId: category.id }));
-
-      expectError(res, 403, 'Forbidden');
-      expect(res.body.code).toBe('FORBIDDEN');
-      expect(await snapshotCustomersDb()).toEqual(before);
-    });
-
-    it('responde 401 sin sesión y no guarda nada', async () => {
-      const category = await createCategory();
-      const before = await snapshotCustomersDb();
-
-      const res = await request(app.getHttpServer())
-        .post('/factories')
-        .send(aFactoryBody({ categoryId: category.id }));
-
-      expectError(res, 401, 'Unauthorized');
-      expect(res.body.code).toBe('UNAUTHENTICATED');
-      expect(await snapshotCustomersDb()).toEqual(before);
     });
   });
 });

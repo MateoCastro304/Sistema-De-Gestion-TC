@@ -131,6 +131,8 @@ describe('ListQuoteRequestsRequestDto', () => {
   it.each([
     ['page', '0'],
     ['page', '1e20'],
+    ['page', 'abc'],
+    ['limit', '0'],
     ['limit', '101'],
     ['limit', 'diez'],
     ['search', 'a'.repeat(121)],
