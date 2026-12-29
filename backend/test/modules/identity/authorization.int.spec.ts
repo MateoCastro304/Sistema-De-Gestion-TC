@@ -86,6 +86,7 @@ const ROUTE_ROLES: [route: string, allowed: readonly Role[]][] = [
   ['PATCH /quotations/:quotationId', ['EC']],
   ['DELETE /quotations/:quotationId', ['EC']],
   ['POST /quotations/:quotationId/issue', ['EC']],
+  ['POST /quotations/:quotationId/report', ['EC']],
   ['PUT /quotations/:quotationId/commercial-conditions', ['EC']],
   ['POST /quotations/:quotationId/items', ['EC']],
   ['PATCH /quotations/:quotationId/items/:itemId', ['EC']],
