@@ -45,19 +45,19 @@ export function QuotationRequestsTable({
     {
       header: 'Descripción',
       render: (r) => (
-        <span className="cell-stack">
-          <span className="table__cell--clamp" title={r.description}>
+        <>
+          <span className="table__cell--clamp table__cell--desc" title={r.description}>
             {r.description}
           </span>
           {/* Solo en celular (contrato §3.11): el listado de escritorio no tiene columna de adjuntos. */}
           <span className="cell-stack__sub request-attachments">{attachmentsLabel(r)}</span>
-        </span>
+        </>
       ),
     },
     {
       header: 'Asignada a',
       render: (r) => (
-        <span>
+        <span className="table__cell--persona">
           {r.assignee.firstName} {r.assignee.lastName}
         </span>
       ),
@@ -72,13 +72,13 @@ export function QuotationRequestsTable({
         </>
       ),
     },
-    { header: 'Fecha', render: (r) => <span className="table__cell--mono">{formatDay(r.requestDate)}</span> },
+    { header: 'Fecha', render: (r) => <span className="table__cell--fecha">{formatDay(r.requestDate)}</span> },
     {
       header: '',
       align: 'center',
       cellClassName: 'table__cell--acciones',
       render: (r) => (
-        <Link className="link-btn" to={requestPath(r.id)}>
+        <Link className="link-btn table__ver" to={requestPath(r.id)}>
           Ver
         </Link>
       ),
@@ -88,7 +88,7 @@ export function QuotationRequestsTable({
   return (
     <Table
       variant="cards"
-      gridTemplate="90px minmax(0,1.2fr) minmax(0,1.8fr) minmax(0,1fr) 150px 110px 80px"
+      gridTemplate="90px minmax(130px,1fr) minmax(0,2.4fr) 130px 156px 90px 80px"
       rowHref={(r) => requestPath(r.id)}
       columns={columns}
       data={requests}

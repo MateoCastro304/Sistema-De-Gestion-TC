@@ -443,6 +443,38 @@ test.describe('[DTC-252][CU-67] Consultar solicitudes', { tag: '@sprint4' }, () 
       await expect(row(page, 'COT-115').getByText('Desestimada', { exact: true })).toHaveCSS('color', 'rgb(85, 91, 102)')
     })
 
+    test('el listado destaca el número, el cliente, la descripción y "Ver" como en el prototipo', async ({ page }) => {
+      await page.goto(ROUTES.requests)
+      const cot123 = row(page, 'COT-123')
+      // Los del prototipo (`main--lista`): azul para el número y "Ver", texto oscuro para el resto.
+      const number = cot123.getByText('COT-123', { exact: true })
+      await expect(number).toHaveCSS('color', 'rgb(15, 52, 131)')
+      await expect(number).toHaveCSS('font-size', '15px')
+      await expect(number).toHaveCSS('font-weight', '800')
+
+      const manager = cot123.getByText('Laura Gómez', { exact: true })
+      await expect(manager).toHaveCSS('color', 'rgb(23, 38, 69)')
+      await expect(manager).toHaveCSS('font-size', '15px')
+      await expect(manager).toHaveCSS('font-weight', '700')
+
+      const description = cot123.getByText('Eje de transmisión para la línea de envasado, según plano EDA-PL-1043.', {
+        exact: true,
+      })
+      await expect(description).toHaveCSS('color', 'rgb(23, 38, 69)')
+      await expect(description).toHaveCSS('font-size', '15.5px')
+      await expect(description).toHaveCSS('font-weight', '600')
+
+      const assignee = cot123.getByText('Federico Paz', { exact: true })
+      await expect(assignee).toHaveCSS('color', 'rgb(23, 38, 69)')
+      await expect(assignee).toHaveCSS('font-size', '14px')
+      await expect(assignee).toHaveCSS('font-weight', '600')
+
+      const view = cot123.getByRole('link', { name: 'Ver', exact: true })
+      await expect(view).toHaveCSS('color', 'rgb(15, 52, 131)')
+      await expect(view).toHaveCSS('background-color', 'rgb(238, 241, 247)')
+      await expect(view).toHaveCSS('font-size', '13px')
+    })
+
     test('el listado ordena por fecha de solicitud, de la más reciente a la más antigua', async ({ page }) => {
       await page.goto(ROUTES.requests)
       await expect(row(page, 'COT-123')).toBeVisible()

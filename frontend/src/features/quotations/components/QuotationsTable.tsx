@@ -38,20 +38,25 @@ export function QuotationsTable({ quotations, emptyState, footer }: QuotationsTa
     {
       header: 'Descripción',
       render: (q) => (
-        <span className="table__cell--clamp" title={q.request.description}>
+        <span className="table__cell--clamp table__cell--desc" title={q.request.description}>
           {q.request.description}
         </span>
       ),
     },
     {
       header: 'Fecha de solicitud',
-      render: (q) => <span className="table__cell--mono">{formatDate(q.request.requestDate)}</span>,
+      render: (q) => <span className="table__cell--fecha">{formatDate(q.request.requestDate)}</span>,
     },
     {
       header: 'Estado',
-      render: (q) => <StatusBadge tone={QUOTATION_STATUS[q.status].variant}>{QUOTATION_STATUS[q.status].label}</StatusBadge>,
+      render: (q) => (
+        // Un rótulo largo ("Adjudicado parcial") baja de renglón si la columna es angosta.
+        <span className="cell-badges">
+          <StatusBadge tone={QUOTATION_STATUS[q.status].variant}>{QUOTATION_STATUS[q.status].label}</StatusBadge>
+        </span>
+      ),
     },
-    { header: 'Responsable', render: (q) => <span>{fullName(q.responsible)}</span> },
+    { header: 'Responsable', render: (q) => <span className="table__cell--persona">{fullName(q.responsible)}</span> },
     {
       header: 'Precio final',
       render: (q) => (
@@ -64,7 +69,7 @@ export function QuotationsTable({ quotations, emptyState, footer }: QuotationsTa
       align: 'center',
       cellClassName: 'table__cell--fin',
       render: (q) => (
-        <Link className="link-btn" to={quotationPath(q.id)} aria-label={`Ver la cotización ${q.code}`}>
+        <Link className="link-btn table__ver" to={quotationPath(q.id)} aria-label={`Ver la cotización ${q.code}`}>
           Ver
         </Link>
       ),
@@ -74,7 +79,7 @@ export function QuotationsTable({ quotations, emptyState, footer }: QuotationsTa
   return (
     <Table
       variant="cards"
-      gridTemplate="120px minmax(0,1.1fr) minmax(0,2fr) 120px 190px 140px 130px 72px"
+      gridTemplate="96px minmax(110px,1fr) minmax(0,2.2fr) 90px minmax(125px,0.8fr) 108px 125px 74px"
       // Tocar la fila abre el detalle, igual que "Ver".
       rowHref={(q) => quotationPath(q.id)}
       columns={columns}

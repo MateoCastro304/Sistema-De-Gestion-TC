@@ -71,16 +71,20 @@ function linkItemOf(pathname: string): NavItem | undefined {
   return NAV_GROUPS.flatMap((group) => group.items).find((item) => !item.panel && isUnder(pathname, item.to))
 }
 
+/** Los listados con el formato del Sprint 4 del prototipo. */
+const STYLED_LISTS = ['/ordenes-de-trabajo', '/solicitudes', '/cotizaciones']
+
 /**
  * Los modificadores del `main` del prototipo (Sprint 4): `main--lista` da el
  * formato de los listados (N.º en azul, estado en color, fila que se marca al
- * pasar el mouse) y `main--legible`, texto más grande y oscuro. Por ahora solo
- * las órdenes de trabajo (CU-19); el prototipo también los usa en Solicitudes y
- * Cotizaciones, que son de sus propias historias.
+ * pasar el mouse) y `main--legible`, texto más grande y oscuro. Los llevan las
+ * órdenes de trabajo (CU-19), las solicitudes (CU-67; el alta no) y el listado
+ * de cotizaciones (CU-15).
  */
 function mainModifiers(pathname: string): string | undefined {
-  if (pathname === '/ordenes-de-trabajo') return 'main--lista main--legible'
+  if (STYLED_LISTS.includes(pathname)) return 'main--lista main--legible'
   if (pathname.startsWith('/ordenes-de-trabajo/')) return 'main--legible'
+  if (/^\/solicitudes\/\d+$/.test(pathname)) return 'main--legible'
   return undefined
 }
 
