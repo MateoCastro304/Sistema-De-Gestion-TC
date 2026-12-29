@@ -1,0 +1,26 @@
+parameters:
+  - $ref: '../components/parameters/WorkOrderId.yaml'
+get:
+  summary: Consultar orden de trabajo
+  description: 'Rol: `JT` o `ERP`.'
+  operationId: getWorkOrder
+  tags: [Órdenes de trabajo]
+  responses:
+    '200':
+      description: La orden, con su plan cotizado, archivos e historial.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/WorkOrderDetail.yaml'
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`WORK_ORDER_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

@@ -355,7 +355,7 @@ export function SuppliersPage() {
         accent="proveedores"
         title="Proveedores"
         photo={fotoTaller}
-        back={{ to: PANELS.gestion.to, label: PANELS.gestion.label }}
+        back={PANELS.gestion.to}
       >
         {isPending ? (
           'Cargando…'

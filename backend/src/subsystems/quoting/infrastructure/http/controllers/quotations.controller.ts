@@ -2,12 +2,14 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Use
 import type { AuthenticatedUser } from '../../../../../shared/domain/authenticated-user';
 import { CurrentUser, RequirePermissions } from '../../../../../shared/http/auth/auth.decorators';
 import { ParseIntegerPathPipe } from '../../../../../shared/http/parse-integer-path.pipe';
-import { CreateQuotation } from '../../../core/application/use-cases/create-quotation.use-case';
-import { DeleteQuotation } from '../../../core/application/use-cases/delete-quotation.use-case';
-import { ListQuotations } from '../../../core/application/use-cases/list-quotations.use-case';
-import { GetQuotationDetail } from '../../../core/application/use-cases/get-quotation-detail.use-case';
-import { IssueQuotation } from '../../../core/application/use-cases/issue-quotation.use-case';
-import { ModifyQuotationGeneralData } from '../../../core/application/use-cases/modify-quotation-general-data.use-case';
+import { CreateQuotation } from '../../../core/application/use-cases/quote/create-quotation.use-case';
+import { DeleteQuotation } from '../../../core/application/use-cases/quote/delete-quotation.use-case';
+import { ListQuotations } from '../../../core/application/use-cases/quote/list-quotations.use-case';
+import { GetQuotationDetail } from '../../../core/application/use-cases/quote/get-quotation-detail.use-case';
+import { IssueQuotation } from '../../../core/application/use-cases/quote/issue-quotation.use-case';
+import { ModifyQuotationGeneralData } from '../../../core/application/use-cases/quote/modify-quotation-general-data.use-case';
+import { GenerateQuotationReport } from '../../../core/application/use-cases/quote/generate-quotation-report.use-case';
+import { GenerateQuotationReportRequestDto } from '../dto/generate-quotation-report.request.dto';
 import { CreateQuotationRequestDto } from '../dto/create-quotation.request.dto';
 import { ModifyQuotationRequestDto } from '../dto/modify-quotation.request.dto';
 import { QuotingDomainErrorFilter } from '../filters/quoting-domain-error.filter';
@@ -19,7 +21,7 @@ const QUOTATION_ID = () => new ParseIntegerPathPipe('quotationId', 'El identific
 
 /**
  * Cotizaciones (contrato §3.12). La lectura es de EC y ERP, y solo el EC ve los costos (D-65). Crear, modificar,
- * eliminar y emitir son del EC, y cualquier EC opera cualquier borrador (D-73).
+ * eliminar, emitir y generar el informe son del EC, y cualquier EC opera cualquier borrador (D-73).
  */
 @Controller('quotations')
 @UseFilters(QuotingDomainErrorFilter)
@@ -31,6 +33,7 @@ export class QuotationsController {
     private readonly issueQuotation: IssueQuotation,
     private readonly listQuotations: ListQuotations,
     private readonly getQuotationDetail: GetQuotationDetail,
+    private readonly generateQuotationReport: GenerateQuotationReport,
   ) {}
 
   @Get()
@@ -76,15 +79,34 @@ export class QuotationsController {
   @Delete(':quotationId')
   @RequirePermissions('quote:manage')
   @HttpCode(204)
-  async remove(@Param('quotationId', QUOTATION_ID()) quotationId: number): Promise<void> {
-    await this.deleteQuotation.execute({ quotationId });
+  async remove(
+    @Param('quotationId', QUOTATION_ID()) quotationId: number,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<void> {
+    await this.deleteQuotation.execute({ quotationId, userId: user.userId });
   }
 
   @Post(':quotationId/issue')
   @RequirePermissions('quote:manage')
   @HttpCode(200)
-  async issue(@Param('quotationId', QUOTATION_ID()) quotationId: number) {
-    await this.issueQuotation.execute({ quotationId });
+  async issue(@Param('quotationId', QUOTATION_ID()) quotationId: number, @CurrentUser() user: AuthenticatedUser) {
+    await this.issueQuotation.execute({ quotationId, userId: user.userId });
     return QuotationResponse.from(await this.getQuotationDetail.execute(quotationId), true);
+  }
+
+  @Post(':quotationId/report')
+  @RequirePermissions('quote:manage')
+  @HttpCode(200)
+  report(
+    @Param('quotationId', QUOTATION_ID()) quotationId: number,
+    @Body() body: GenerateQuotationReportRequestDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.generateQuotationReport.execute({
+      quotationId,
+      userId: user.userId,
+      components: body.components,
+      discounts: body.discounts,
+    });
   }
 }

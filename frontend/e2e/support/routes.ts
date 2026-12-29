@@ -33,6 +33,10 @@ export const ROUTES = {
   // Sprint 3 (propuestas)
   requests: '/solicitudes',
   newRequest: '/solicitudes/nueva',
+
+  // Sprint 4 (propuestas)
+  quotations: '/cotizaciones', // listado de cotizaciones (HU-15)
+  workOrders: '/ordenes-de-trabajo',
 } as const
 
 export const detail = {
@@ -53,4 +57,11 @@ export const detail = {
   // Carga de un ítem del borrador: alta y edición (HU-14.1).
   newItem: (quotationId: number) => `/cotizar/borrador/${quotationId}/items/nuevo`,
   item: (quotationId: number, itemId: number) => `/cotizar/borrador/${quotationId}/items/${itemId}`,
+
+  // Sprint 4 (propuestas): detalle de una cotización (HU-15, todavía sin pantalla) y
+  // registro de su orden de compra (HU-23).
+  quotation: (quotationId: number) => `/cotizaciones/${quotationId}`,
+  purchaseOrder: (quotationId: number) => `/cotizaciones/${quotationId}/orden-de-compra`,
+  // Detalle de una orden de trabajo (HU-19).
+  workOrder: (workOrderId: number | string) => `${ROUTES.workOrders}/${workOrderId}`,
 }

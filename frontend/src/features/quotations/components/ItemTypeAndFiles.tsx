@@ -1,8 +1,18 @@
 import type { RequestDocument } from '@/features/requests'
+import { cn } from '@/shared/lib/cn'
+import type { ItemType } from '../types/quotation'
 import { DOCUMENT_GROUP, documentIcon, formatSize } from '../utils/documents'
+import { ITEM_TYPE_LABELS } from '../utils/itemText'
 import { OptionCard } from './OptionCard'
 
 interface ItemTypeAndFilesProps {
+  /** Por omisión, pieza individual. */
+  type?: ItemType
+  /**
+   * Elegir otro tipo; quien lo usa decide si se puede (por ejemplo, sin
+   * componentes para «Pieza individual»). Sin él, el tipo no se cambia.
+   */
+  onTypeChange?: (type: ItemType) => void
   documents: RequestDocument[]
   selectedIds: string[]
   onToggle: (documentId: string) => void
@@ -17,19 +27,39 @@ function linkedText(count: number): string {
   return `${files}. El ítem no tiene archivo principal.`
 }
 
+const TYPES: ItemType[] = ['SINGLE_PART', 'ASSEMBLY', 'REPAIR']
+
+/** La ayuda debajo del tipo elegido (prototipo, `tipoAyuda`). */
+const TYPE_HELP: Partial<Record<ItemType, string>> = {
+  ASSEMBLY: 'Un conjunto se cotiza con sus componentes, en cualquier nivel. Después de esta pantalla cargás los componentes.',
+  REPAIR: 'Una reparación se cotiza como un conjunto: con sus componentes, y el material es opcional.',
+}
+
 /**
- * "Tipo de ítem" y "Archivos de la solicitud" (CU-14.1, pasos 2 y 3). En este
- * sprint solo se cotiza la pieza individual: los otros tipos no se muestran.
+ * "Tipo de ítem" y "Archivos de la solicitud" (CU-14.1, pasos 2 y 3): pieza
+ * individual, conjunto o reparación (CU-14.2). En la edición el tipo no cambia.
  */
-export function ItemTypeAndFiles({ documents, selectedIds, onToggle, editing }: ItemTypeAndFilesProps) {
+export function ItemTypeAndFiles({ type = 'SINGLE_PART', onTypeChange, documents, selectedIds, onToggle, editing }: ItemTypeAndFilesProps) {
+  const help = TYPE_HELP[type]
   return (
     <>
       <div className="item-section-title">
         <h3>Tipo de ítem</h3>
       </div>
       <div className="item-types">
-        <span className="item-types__type item-types__type--selected">Pieza individual</span>
+        {TYPES.map((option) => (
+          <button
+            key={option}
+            type="button"
+            className={cn('item-types__type', option === type && 'item-types__type--selected')}
+            aria-pressed={option === type}
+            onClick={() => !editing && option !== type && onTypeChange?.(option)}
+          >
+            {ITEM_TYPE_LABELS[option]}
+          </button>
+        ))}
       </div>
+      {help && <p className="item-muted">{help}</p>}
       {editing && <span className="item-locked">El tipo de ítem no se puede modificar.</span>}
 
       <div className="item-section-title">

@@ -1,0 +1,57 @@
+type: object
+description: Orden de trabajo. No trae importes.
+required: [id, code, status, delayed, delayedAt, delayDays, description, quantity, agreedDeliveryDate, createdAt, quotation, factory, manager, part]
+properties:
+  id:
+    type: integer
+  code:
+    type: string
+    example: OT-0052
+  status:
+    $ref: './WorkOrderStatus.yaml'
+  delayed:
+    type: boolean
+  delayedAt:
+    type: string
+    format: date-time
+    nullable: true
+  delayDays:
+    type: integer
+  description:
+    type: string
+  quantity:
+    type: integer
+  agreedDeliveryDate:
+    type: string
+    format: date
+  createdAt:
+    type: string
+    format: date-time
+  quotation:
+    type: object
+    required: [id, code, itemId, itemPosition]
+    properties:
+      id:
+        type: integer
+      code:
+        type: string
+      itemId:
+        type: integer
+      itemPosition:
+        type: integer
+  factory:
+    $ref: './FactoryRef.yaml'
+  manager:
+    type: object
+    required: [factoryId, id, firstName, lastName]
+    properties:
+      factoryId:
+        type: string
+      id:
+        type: string
+      firstName:
+        type: string
+      lastName:
+        type: string
+  part:
+    $ref: './Part.yaml'

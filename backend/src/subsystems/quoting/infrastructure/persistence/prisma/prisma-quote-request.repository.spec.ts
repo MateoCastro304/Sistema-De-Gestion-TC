@@ -13,4 +13,15 @@ describe('PrismaQuoteRequestRepository', () => {
       await expect(new PrismaQuoteRequestRepository(clients).findById(id)).resolves.toBeNull();
     });
   });
+
+  describe('list', () => {
+    it.each([2_147_483_648, 1e20])(
+      'responde vacío para un asignado %p que no entra en la columna, sin consultar la base',
+      async (assigneeId) => {
+        const repository = new PrismaQuoteRequestRepository(clients);
+
+        await expect(repository.list({ page: 1, limit: 20, assigneeId })).resolves.toEqual({ items: [], total: 0 });
+      },
+    );
+  });
 });

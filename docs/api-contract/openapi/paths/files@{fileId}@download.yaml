@@ -2,7 +2,7 @@ parameters:
   - $ref: '../components/parameters/FileId.yaml'
 get:
   summary: Descargar el original
-  description: 'Rol: `ERP` o `EC`. Cada pedido queda auditado.'
+  description: 'Rol: `ERP`, `EC` o `JT` (este último, solo archivos de una orden de trabajo). Cada pedido queda auditado.'
   operationId: downloadFile
   tags: [Archivos]
   responses:

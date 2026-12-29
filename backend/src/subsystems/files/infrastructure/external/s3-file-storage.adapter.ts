@@ -33,6 +33,10 @@ export class S3FileStorageAdapter extends FileStoragePort {
     return this.buckets.uploads;
   }
 
+  keptBucketName(): string {
+    return this.buckets.files;
+  }
+
   async createUploadUrl(key: string, contentType: string, expiresInSeconds: number): Promise<UploadTicket> {
     const now = this.clock.now();
     const command = new PutObjectCommand({ Bucket: this.buckets.uploads, Key: key, ContentType: contentType });
@@ -85,6 +89,38 @@ export class S3FileStorageAdapter extends FileStoragePort {
       expiresIn: ttlSeconds,
       signingDate: this.clock.now(),
     });
+  }
+
+  /** El navegador descarga con el nombre original: `Content-Disposition` queda firmado en la URL. */
+  async signedDownloadUrl(key: string, ttlSeconds: number, fileName: string): Promise<string> {
+    const command = new GetObjectCommand({
+      Bucket: this.buckets.files,
+      Key: key,
+      ResponseContentDisposition: S3FileStorageAdapter.attachment(fileName),
+    });
+    return await getSignedUrl(this.signer, command, { expiresIn: ttlSeconds, signingDate: this.clock.now() });
+  }
+
+  /** Firmada con la dirección interna (`client`): el conversor lee sin salir de la red de servicios. */
+  async signedInternalReadUrl(key: string, ttlSeconds: number): Promise<string> {
+    return await getSignedUrl(this.client, new GetObjectCommand({ Bucket: this.buckets.files, Key: key }), {
+      expiresIn: ttlSeconds,
+      signingDate: this.clock.now(),
+    });
+  }
+
+  /** Firmada con la dirección interna: el conversor escribe el derivado en el lugar definitivo. */
+  async signedInternalWriteUrl(key: string, ttlSeconds: number): Promise<string> {
+    return await getSignedUrl(this.client, new PutObjectCommand({ Bucket: this.buckets.files, Key: key }), {
+      expiresIn: ttlSeconds,
+      signingDate: this.clock.now(),
+    });
+  }
+
+  /** `attachment` con el nombre en ASCII de respaldo y el original codificado (RFC 6266 / 5987). */
+  private static attachment(fileName: string): string {
+    const ascii = fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
+    return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
   }
 
   /** `null` solo si el objeto no está: cualquier otra falla se propaga. */

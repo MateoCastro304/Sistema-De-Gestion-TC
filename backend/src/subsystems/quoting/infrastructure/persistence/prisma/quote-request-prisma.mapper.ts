@@ -25,7 +25,10 @@ export class QuoteRequestPrismaMapper {
     });
   }
 
-  /** El estado se enlaza por `(scope, name)`, nunca por id (ADR-016). */
+  /**
+   * El estado se enlaza por `(scope, name)`, nunca por id (ADR-016). El alta queda en el historial (RN49), sin estado
+   * anterior y con quien la registró: va en la misma escritura, así no se guarda una sin la otra.
+   */
   static toCreateData(request: QuoteRequest, number: number): Prisma.QuoteRequestCreateInput {
     const details = request.getDetails();
     return {
@@ -41,6 +44,13 @@ export class QuoteRequestPrismaMapper {
       },
       assignedTo: { connect: { id: request.getAssigneeId() } },
       createdBy: { connect: { id: request.getCreatedByUserId() } },
+      statusChanges: {
+        create: {
+          toStatus: QuoteRequestPrismaMapper.statusConnect(request.getStatus()),
+          changedBy: { connect: { id: request.getCreatedByUserId() } },
+          changedAt: request.getCreatedAt(),
+        },
+      },
     };
   }
 

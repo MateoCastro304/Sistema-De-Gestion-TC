@@ -33,7 +33,7 @@ import logoMarino from '@/assets/logo-castro-navy.png'
  * El menú va agrupado y cada ítem es un panel de tarjetas, no un
  * listado: "Clientes" lleva a Encargados, Fábricas y Rubros; "Gestión",
  * a Proveedores. Un listado marca en el menú el panel del que cuelga.
- * Un ítem que no es un panel (Cotizaciones › Solicitudes) lleva directo a
+ * Un ítem que no es un panel (Cotizaciones › Solicitudes y Cotizaciones) lleva directo a
  * su listado: se ve si los roles lo pueden abrir y queda marcado en sus
  * pantallas de abajo.
  */
@@ -44,7 +44,15 @@ const panelItem = (panel: Panel, icon: ComponentType): NavItem => ({ to: panel.t
 const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'Cotizaciones',
-    items: [{ to: '/solicitudes', label: 'Solicitudes', icon: IconSolicitud }],
+    items: [
+      { to: '/solicitudes', label: 'Solicitudes', icon: IconSolicitud },
+      { to: '/cotizaciones', label: 'Cotizaciones', icon: IconCotizacion },
+    ],
+  },
+  {
+    // Órdenes de trabajo (CU-19): el Jefe de Taller y el ERP.
+    label: 'Taller',
+    items: [{ to: '/ordenes-de-trabajo', label: 'Órdenes de trabajo', icon: IconOrdenTrabajo }],
   },
   {
     label: 'Catálogos',
@@ -61,6 +69,23 @@ const isUnder = (pathname: string, base: string) => pathname === base || pathnam
 /** El ítem del menú que no es un panel y del que cuelga la URL. */
 function linkItemOf(pathname: string): NavItem | undefined {
   return NAV_GROUPS.flatMap((group) => group.items).find((item) => !item.panel && isUnder(pathname, item.to))
+}
+
+/** Los listados con el formato del Sprint 4 del prototipo. */
+const STYLED_LISTS = ['/ordenes-de-trabajo', '/solicitudes', '/cotizaciones']
+
+/**
+ * Los modificadores del `main` del prototipo (Sprint 4): `main--lista` da el
+ * formato de los listados (N.º en azul, estado en color, fila que se marca al
+ * pasar el mouse) y `main--legible`, texto más grande y oscuro. Los llevan las
+ * órdenes de trabajo (CU-19), las solicitudes (CU-67; el alta no) y el listado
+ * de cotizaciones (CU-15).
+ */
+function mainModifiers(pathname: string): string | undefined {
+  if (STYLED_LISTS.includes(pathname)) return 'main--lista main--legible'
+  if (pathname.startsWith('/ordenes-de-trabajo/')) return 'main--legible'
+  if (/^\/solicitudes\/\d+$/.test(pathname)) return 'main--legible'
+  return undefined
 }
 
 /** Un tramo de la miga de pan. Con `to` es un enlace. */
@@ -85,6 +110,12 @@ function breadcrumb(pathname: string, title: string | null, allowed: boolean): C
       ? { label: 'Cotizaciones', to: '/cotizaciones' }
       : { label: 'Solicitudes', to: '/solicitudes' }
     return [{ label: 'Cotizaciones' }, section, ...(title ? [{ label: title }] : [])]
+  }
+  // La orden de compra de una cotización (CU-23) va bajo Cotizaciones, como
+  // la carga del borrador. El último tramo ("COT-x · Orden de compra") lo
+  // publica la pantalla.
+  if (/^\/cotizaciones\/[^/]+\/orden-de-compra$/.test(pathname)) {
+    return [{ label: 'Cotizaciones' }, { label: 'Cotizaciones', to: '/cotizaciones' }, ...(title ? [{ label: title }] : [])]
   }
 
   // Un listado que cuelga del menú directo: COTIZACIONES / SOLICITUDES, y
@@ -251,7 +282,7 @@ export function AppLayout() {
         />
       )}
 
-      <div className="main">
+      <div className={cn('main', mainModifiers(pathname))}>
         <header className="topbar">
           {/* Escritorio: dónde estás. Celular: el CSS lo esconde y muestra
               el logo, porque ahí el menú (y su logo) está guardado. */}
@@ -324,6 +355,14 @@ function IconSolicitud() {
   )
 }
 
+function IconOrdenTrabajo() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 3.5h12v13H4zM7 7h6M7 10h6M7 13h3.5M13.5 12.5l1 1 2-2.5" />
+    </svg>
+  )
+}
+
 function IconEscudo() {
   return (
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -336,6 +375,14 @@ function IconEngranaje() {
   return (
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M10 7a3 3 0 1 1 0 6a3 3 0 1 1 0-6M10 2.5V5M10 15v2.5M2.5 10H5M15 10h2.5M4.7 4.7l1.8 1.8M13.5 13.5l1.8 1.8M4.7 15.3l1.8-1.8M13.5 6.5l1.8-1.8" />
+    </svg>
+  )
+}
+
+function IconCotizacion() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 2.5h7l3.5 3.5v11.5H5zM12 2.5V6h3.5M8 11.5l1.8 1.8L13 10" />
     </svg>
   )
 }

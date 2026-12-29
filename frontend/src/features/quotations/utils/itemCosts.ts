@@ -1,5 +1,5 @@
 import { parseMoney, roundMoney } from '@/shared/lib/money'
-import { parsePositiveInteger, type ItemFormValues } from '../schemas/item.schema'
+import { isAssemblyType, parsePositiveInteger, type ItemFormValues } from '../schemas/item.schema'
 
 /**
  * El costo del ítem mientras se carga (contrato §3.13, "Cálculo de costos y
@@ -7,7 +7,11 @@ import { parsePositiveInteger, type ItemFormValues } from '../schemas/item.schem
  * calcula el backend al guardar; acá se usa la misma fórmula:
  *   - lote = material + tercerizados + insumo de pintura;
  *   - por unidad = procesos propios + pintado + repuestos;
- *   - costo total = lote + cantidad × por unidad;
+ *   - costo propio = lote + cantidad × por unidad;
+ *   - componentes = Σ costo total de cada componente, calculado como un ítem
+ *     con su cantidad efectiva (cantidad por conjunto × la cantidad del que lo
+ *     contiene), en todos los niveles (CU-14.2);
+ *   - costo total = costo propio + componentes;
  *   - precio unitario = costo total ÷ cantidad.
  * Un importe vacío o mal escrito cuenta como 0.
  */
@@ -18,6 +22,13 @@ const value = (text: string) => {
 }
 const times = (a: string, b: string) => roundMoney(value(a) * value(b))
 const sum = (amounts: number[]) => roundMoney(amounts.reduce((total, amount) => total + amount, 0))
+
+/** Un componente con su cantidad efectiva y su costo. */
+export interface ComponentCosts {
+  values: ItemFormValues
+  effectiveQuantity: number
+  costs: ItemCosts
+}
 
 export interface ItemCosts {
   quantity: number
@@ -33,12 +44,21 @@ export interface ItemCosts {
   sparePartsTotal: number
   batchCost: number
   unitCost: number
+  /** Lote + cantidad × por unidad. */
+  ownCost: number
+  components: ComponentCosts[]
+  /** Σ costo total de los componentes. */
+  componentsCost: number
+  /** Costo propio + componentes. */
   totalCost: number
   unitPrice: number
 }
 
-export function itemCosts(values: ItemFormValues): ItemCosts {
-  const quantity = parsePositiveInteger(values.quantity) ?? 0
+/**
+ * El costo de un ítem o, con `quantity`, de un componente con esa cantidad
+ * efectiva.
+ */
+export function itemCosts(values: ItemFormValues, quantity = parsePositiveInteger(values.quantity) ?? 0): ItemCosts {
   const material = times(values.material.quantity, values.material.unitPrice)
   const ownProcesses = values.ownProcesses.map((process) => times(process.hoursPerUnit, process.hourlyRate))
   const outsourcedTotal = sum(values.outsourcedProcesses.map((process) => value(process.totalCost)))
@@ -49,7 +69,15 @@ export function itemCosts(values: ItemFormValues): ItemCosts {
   const sparePartsTotal = sum(spareParts)
   const batchCost = sum([material, outsourcedTotal, paintingSupply])
   const unitCost = sum([ownProcessesTotal, paintingLabor, sparePartsTotal])
-  const totalCost = roundMoney(batchCost + quantity * unitCost)
+  const ownCost = roundMoney(batchCost + quantity * unitCost)
+  const components = isAssemblyType(values.type)
+    ? values.components.map((component) => {
+        const effectiveQuantity = (parsePositiveInteger(component.quantityPerAssembly) ?? 0) * quantity
+        return { values: component, effectiveQuantity, costs: itemCosts(component, effectiveQuantity) }
+      })
+    : []
+  const componentsCost = sum(components.map((component) => component.costs.totalCost))
+  const totalCost = roundMoney(ownCost + componentsCost)
   return {
     quantity,
     material,
@@ -62,7 +90,24 @@ export function itemCosts(values: ItemFormValues): ItemCosts {
     sparePartsTotal,
     batchCost,
     unitCost,
+    ownCost,
+    components,
+    componentsCost,
     totalCost,
     unitPrice: quantity > 0 ? roundMoney(totalCost / quantity) : 0,
   }
+}
+
+/**
+ * Si tiene costos de lote (material, tercerizados o pintura), él o algún
+ * componente (`tieneLote` del prototipo): al cambiar la cantidad no se
+ * recalculan y hay que revisarlos.
+ */
+export function hasBatchCost(values: ItemFormValues): boolean {
+  return (
+    values.material.materialId !== null ||
+    values.outsourcedProcesses.length > 0 ||
+    values.painting !== null ||
+    values.components.some(hasBatchCost)
+  )
 }

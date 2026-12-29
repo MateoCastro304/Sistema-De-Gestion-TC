@@ -1,0 +1,15 @@
+type: object
+required: [id, code, status, delayed, agreedDeliveryDate]
+properties:
+  id:
+    type: integer
+  code:
+    type: string
+    example: OT-0051
+  status:
+    $ref: './WorkOrderStatus.yaml'
+  delayed:
+    type: boolean
+  agreedDeliveryDate:
+    type: string
+    format: date

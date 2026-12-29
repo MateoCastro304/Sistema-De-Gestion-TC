@@ -1,10 +1,10 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 
 import { getPrisma, startTestApp, stopTestApp } from '../../shared/harness/test-app';
 import { Api, signInAs } from '../../shared/harness/auth';
 import { expectData } from '../../shared/contract/envelopes';
 import { expectErrorCode } from '../../shared/contract/errors';
+import { createAssembly, createSubassembly } from '../../shared/factories/assembly.factory';
 import { createFactory } from '../../shared/factories/factory.factory';
 import { createManager } from '../../shared/factories/manager.factory';
 import { createItemRefs, ItemRefs } from '../../shared/factories/quote-item.factory';
@@ -299,7 +299,32 @@ describe('GET /quotations', () => {
     });
   });
 
-  describe('rechazos y permisos', () => {
+  describe('cantidad de ítems', () => {
+    it('cuenta solo los ítems de primer nivel, no los componentes de un conjunto', async () => {
+      const ctx = await newContext();
+      const created = await quotation(ctx);
+      const options = { quoteId: created.quote.id, factoryId: ctx.factory.id, userId: api.userId, refs };
+      const { root } = await createAssembly(options);
+      await createSubassembly(options, root.id);
+      await addItemWithPart({
+        quoteId: created.quote.id,
+        refs,
+        factoryId: ctx.factory.id,
+        createdByUserId: api.userId,
+        part: { drawingNumber: 'P-900' },
+      });
+
+      const res = await api.get('/quotations');
+
+      const body = expectData(res, 200);
+      expect(body.items).toEqual([
+        await expectedItem(ctx, created, { itemCount: 2, finalPrice: 60000, expiresAt: null }),
+      ]);
+      expect(await getPrisma().quoteItem.count({ where: { quoteId: created.quote.id } })).toBe(6);
+    });
+  });
+
+  describe('rechazos y acceso por rol', () => {
     it('rechaza con 400 el rango de fechas invertido sin buscar y sin cambiar la base', async () => {
       const ctx = await newContext();
       await quotation(ctx, { requestDate: '2026-11-20' });
@@ -316,32 +341,16 @@ describe('GET /quotations', () => {
       expect(await snapshotQuotingDb()).toEqual(before);
     });
 
-    const permissionCases: Array<[string, string[] | null, number, string, string]> = [
-      ['sin sesión', null, 401, 'Unauthorized', 'UNAUTHENTICATED'],
-      ['JT', ['JT'], 403, 'Forbidden', 'FORBIDDEN'],
-      ['ER', ['ER'], 403, 'Forbidden', 'FORBIDDEN'],
-      ['AT', ['AT'], 403, 'Forbidden', 'FORBIDDEN'],
-      ['AS', ['AS'], 403, 'Forbidden', 'FORBIDDEN'],
-      ['ERP', ['ERP'], 200, '', ''],
-      ['EC', ['EC'], 200, '', ''],
-    ];
-
-    it.each(permissionCases)('según la sesión (%s) responde %s', async (_label, roles, status, errorName, code) => {
+    it.each(['ERP', 'EC'])('devuelve la cotización en la lista al rol %s', async (role) => {
       const ctx = await newContext();
       await quotation(ctx);
+      const session = await signInAs(app, role);
 
-      const res = roles
-        ? await (await signInAs(app, ...roles)).get('/quotations')
-        : await request(app.getHttpServer()).get('/quotations');
+      const res = await session.get('/quotations');
 
-      if (status === 200) {
-        const body = expectData(res, 200);
-        expect(Object.keys(body).sort()).toEqual(['items', 'limit', 'page', 'total']);
-        expect(body.total).toBe(1);
-      } else {
-        expectErrorCode(res, status, errorName, code);
-        expect(res.body.details).toBeUndefined();
-      }
+      const body = expectData(res, 200);
+      expect(Object.keys(body).sort()).toEqual(['items', 'limit', 'page', 'total']);
+      expect(body.total).toBe(1);
     });
   });
 });

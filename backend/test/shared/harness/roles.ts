@@ -2,9 +2,6 @@ import { INestApplication } from '@nestjs/common';
 
 import { Api, signInAs } from './auth';
 
-/** Roles sin ningún permiso sobre fábricas ni encargados. */
-export const ROLES_WITHOUT_ACCESS = ['JT', 'ER', 'AT', 'AS'] as const;
-
 /** Una sesión por rol: `{ EC: Api, JT: Api, … }`. */
 export async function signInEachRole(
   app: INestApplication,

@@ -17,7 +17,7 @@ interface ManagerPickerProps {
 }
 
 function fullName(manager: RequesterOption): string {
-  return `${manager.firstName} ${manager.lastName}`
+  return `${manager.firstName} ${manager.lastName ?? ''}`.trim()
 }
 
 /**

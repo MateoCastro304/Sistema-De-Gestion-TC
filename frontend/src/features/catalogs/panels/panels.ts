@@ -171,12 +171,23 @@ const MODULE_PATHS: Record<AppModule, string> = {
   // El alta va antes que el listado: `canOpen` toma la primera URL que coincide.
   requestsCreate: '/solicitudes/nueva',
   quotationRequests: '/solicitudes',
+  // La orden de compra va antes que las cotizaciones por lo mismo (solo ERP).
+  purchaseOrders: '/cotizaciones/:id/orden-de-compra',
   quotations: '/cotizaciones',
   quoting: '/cotizar',
+  // Consulta de órdenes de trabajo (CU-19): JT y ERP.
+  workOrders: '/ordenes-de-trabajo',
 }
 
+/**
+ * La URL está en `base` o debajo. Un segmento `:nombre` de `base` coincide con
+ * cualquier segmento (por ejemplo, el id de `/cotizaciones/:id/orden-de-compra`).
+ */
 function isUnder(pathname: string, base: string): boolean {
-  return pathname === base || pathname.startsWith(base + '/')
+  const path = pathname.split('/')
+  const pattern = base.split('/')
+  if (path.length < pattern.length) return false
+  return pattern.every((segment, i) => (segment.startsWith(':') ? path[i] !== '' : segment === path[i]))
 }
 
 /** Las tarjetas del panel que permiten esos roles. */
@@ -201,10 +212,12 @@ export function canOpen(pathname: string, roles: readonly Rol[]): boolean {
 
 /**
  * La primera pantalla que permiten esos roles (CU-53, escenario 1): el
- * primer panel con alguna tarjeta, en el orden del menú. `null` si no tienen
- * ningún módulo (Jefe de Taller, Encargado de Reportes).
+ * primer panel con alguna tarjeta, en el orden del menú; sin panel, las
+ * órdenes de trabajo (el Jefe de Taller, CU-19). `null` si no tienen ningún
+ * módulo (Encargado de Reportes).
  */
 export function homePathFor(roles: readonly Rol[]): string | null {
   const panel = Object.values(PANELS).find((p) => visibleItems(p, roles).length > 0)
-  return panel?.to ?? null
+  if (panel) return panel.to
+  return canAccess(roles, 'workOrders') ? MODULE_PATHS.workOrders : null
 }

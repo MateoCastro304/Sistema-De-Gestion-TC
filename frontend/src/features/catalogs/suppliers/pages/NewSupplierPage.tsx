@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import type { ChangeEvent, SubmitEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useGoBack } from '@/shared/hooks/useGoBack'
 import { heroPhoto } from '@/shared/lib/heroPhoto'
 import fotoTaller from '@/assets/foto-brida.webp'
-import { Button, CheckBox, EntityIcon, Input, FieldLabel } from '@/shared/components/ui'
+import { BackLink, Button, CheckBox, EntityIcon, FieldLabel, Input } from '@/shared/components/ui'
 import { TYPE_ICONS } from '../utils/supplierTone'
 import { cn } from '@/shared/lib/cn'
 import { useToast } from '@/app/providers/ToastContext'
@@ -37,7 +37,7 @@ export function NewSupplierPage() {
   const [errors, setErrors] = useState<SupplierFormErrors>({})
   const { mutate, isPending: isSaving } = useCreateSupplier()
   const showToast = useToast()
-  const navigate = useNavigate()
+  const { goBack, leaveTo } = useGoBack('/catalogos/proveedores')
 
   function handleChange(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
     const { name, value } = event.target
@@ -59,7 +59,7 @@ export function NewSupplierPage() {
     mutate(toSupplierCreate(form), {
       onSuccess: (created) => {
         showToast('success', 'Proveedor creado exitosamente.')
-        void navigate(`/catalogos/proveedores/${created.id}`)
+        leaveTo(`/catalogos/proveedores/${created.id}`)
       },
       onError: (error) => {
         // CUIT o razón social repetidos: el mensaje pertenece al campo,
@@ -85,12 +85,7 @@ export function NewSupplierPage() {
           {/* La flecha redonda de volver, igual que en "Nuevo encargado" y
               "Nueva fábrica": era la única pantalla de alta sin ella. */}
           <div className="detail-header__left">
-            <Link to="/catalogos/proveedores" className="back-link">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M10 3 5 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              Proveedores
-            </Link>
+            <BackLink fallback="/catalogos/proveedores" />
             <div>
               <h1 className="page-header__title">Nuevo proveedor</h1>
               <p className="page-header__subtitle">Datos del proveedor a registrar.</p>
@@ -239,7 +234,7 @@ export function NewSupplierPage() {
         <div className="form-actions">
           <Button
             variant="outline"
-            onClick={() => navigate('/catalogos/proveedores')}
+            onClick={goBack}
             disabled={isSaving}
           >
             Cancelar

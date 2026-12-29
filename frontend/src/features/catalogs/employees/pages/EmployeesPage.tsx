@@ -120,7 +120,7 @@ export function EmployeesPage() {
         title="Empleados"
         photo={photo}
         photoPosition={photoPosition}
-        back={{ to: PANELS.administracion.to, label: PANELS.administracion.label }}
+        back={PANELS.administracion.to}
       >
         {count.isPending ? (
           'Cargando…'

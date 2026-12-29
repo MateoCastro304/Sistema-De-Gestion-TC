@@ -11,6 +11,10 @@ export class UnconfiguredFileStorageAdapter extends FileStoragePort {
     throw new Error(UnconfiguredFileStorageAdapter.MESSAGE);
   }
 
+  keptBucketName(): string {
+    throw new Error(UnconfiguredFileStorageAdapter.MESSAGE);
+  }
+
   createUploadUrl(): Promise<UploadTicket> {
     return this.fail();
   }
@@ -34,6 +38,18 @@ export class UnconfiguredFileStorageAdapter extends FileStoragePort {
   /** Sin almacenamiento no hay URL: se responde sin miniatura en lugar de fallar la consulta. */
   signedReadUrl(): Promise<string | null> {
     return Promise.resolve(null);
+  }
+
+  signedDownloadUrl(): Promise<string> {
+    return this.fail();
+  }
+
+  signedInternalReadUrl(): Promise<string> {
+    return this.fail();
+  }
+
+  signedInternalWriteUrl(): Promise<string> {
+    return this.fail();
   }
 
   private fail(): Promise<never> {

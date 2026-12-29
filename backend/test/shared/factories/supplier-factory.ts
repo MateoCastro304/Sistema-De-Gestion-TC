@@ -116,6 +116,11 @@ type SupplierOverrides = {
   isActive?: boolean;
 };
 
+/** Da de baja un proveedor (`isActive: false`) por Prisma, como estado previo de la prueba. */
+export async function deactivateSupplier(id: number) {
+  return getPrisma().supplier.update({ where: { id }, data: { isActive: false } });
+}
+
 /**
  * Inserta un proveedor directo por Prisma, saltando la API. Para armar el
  * estado previo de un caso sin depender de que el POST funcione.

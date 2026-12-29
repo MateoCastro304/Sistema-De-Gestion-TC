@@ -27,6 +27,7 @@ shared/
 | Saber qué tipo de error devolvió la API                      | `isApiError()` + `error.isConflict`, `isNotFound`, etc. | `@/shared/api/ApiError` |
 | Tipar una respuesta paginada `{ items, total, page, limit }` | `Page<T>`                             | `@/shared/api/pagination`               |
 | El tamaño de página por defecto (20)                         | `DEFAULT_PAGE_SIZE`                   | `@/shared/api/pagination`               |
+| Subir el contenido de un archivo a la URL firmada que dio la API | `uploadToSignedUrl()`, `SignedUpload` | `@/shared/api/signedUpload`             |
 | Paginar en el navegador una lista que ya tenés entera        | `usePagedList()`                      | `@/shared/hooks/usePagedList`           |
 | Los controles de página debajo de una tabla                  | `<Pagination />`                      | `@/shared/components/ui`                |
 | Un listado                                                   | `<Table />` (`variant="cards"` en el rediseño) | `@/shared/components/ui`       |
@@ -47,9 +48,12 @@ shared/
 | Buscar sin importar mayúsculas ni acentos                    | `normalizeText()`                     | `@/shared/lib/normalizeText`            |
 | Un diálogo o una confirmación de borrado                     | `<Modal />` (`tone="danger"` para borrar) | `@/shared/components/ui`            |
 | La cabecera con foto de un listado o de un panel             | `<PageHero />`                        | `@/shared/components/ui`                |
-| El enlace "← Clientes" de vuelta al panel                    | `<PageHero back={…} />`               | `@/shared/components/ui`                |
+| La flecha "← Volver" de un alta, un detalle o un formulario  | `<BackLink fallback={…} />`           | `@/shared/components/ui`                |
+| Volver o salir desde el código ("Cancelar", después de guardar) | `useGoBack(fallback)`              | `@/shared/hooks/useGoBack`              |
+| La flecha "← Volver" de un listado que cuelga de un panel    | `<PageHero back={…} />`               | `@/shared/components/ui`                |
 | Poner una foto de fondo en una cabecera armada a mano (alta o detalle) | `heroPhoto()`               | `@/shared/lib/heroPhoto`                |
-| Una etiqueta de categoría o estado                           | `<Badge />`                           | `@/shared/components/ui`                |
+| Una etiqueta de categoría                                    | `<Badge />`                           | `@/shared/components/ui`                |
+| El estado de un registro en un listado, con su color         | `<StatusBadge />`                     | `@/shared/components/ui`                |
 | El cuadrado (o círculo) con iniciales o ícono de un registro | `<Avatar />`                          | `@/shared/components/ui`                |
 | El ícono de una entidad (encargado, fábrica, proveedor...)   | `<EntityIcon />`                      | `@/shared/components/ui`                |
 | El color de una fila según si está activa o dada de baja     | `toneByStatus()`                      | `@/shared/lib/rowTone`                  |
@@ -145,6 +149,15 @@ Es el cliente de React Query de toda la app (lo monta `app/providers/QueryProvid
     100,
   )
   ```
+
+### Subida a una URL firmada (`shared/api/signedUpload.ts`)
+
+Los archivos se suben en tres pasos (contrato vigente, §3.15 y §3.16): la feature pide la subida a la API, sube el contenido a la URL firmada que le devolvió y lo confirma. El segundo paso es igual para todos:
+
+- `SignedUpload`: el `upload` de la respuesta (`method`, `url`, `headers`, `expiresAt`).
+- `uploadToSignedUrl(upload, file)`: hace el `PUT` con los headers que dio la API, sin cookies ni `Authorization` (es una URL absoluta) y sin el límite de 15 s de `http`, porque un archivo de 50 MB tarda más.
+
+Lo usan la documentación de la solicitud y el documento de la orden de compra.
 
 ---
 
@@ -316,8 +329,8 @@ Tabla genérica: cada columna (`Column<T>`) dice su `header` y cómo pintar su c
 | `variant`      | `table` (por defecto, `<table>` clásico) o `cards` (filas en tarjeta, la del rediseño) |
 | `gridTemplate` | Anchos de columna en `cards`. Las flexibles van con `minmax(0, Nfr)`, no con `1fr` a secas, para que los textos largos no desborden |
 | `rowClassName` | Clase extra por fila, por ejemplo la franja de color (`table__row--azul`) |
-| `onRowClick`   | Hace clickeable la fila entera, también con Enter y Espacio (la selección del modo eliminación) |
-| `rowHref`      | Tocar la fila abre esa URL, como su "Ver". Sólo mouse: la fila no se vuelve botón y el teclado entra por el "Ver" |
+| `onRowClick`   | Hace clickeable la fila entera, también con Enter y Espacio (la selección del modo eliminación). Solo en `cards` |
+| `rowHref`      | Tocar la fila abre esa URL, como su "Ver". Sólo mouse: la fila no se vuelve botón y el teclado entra por el "Ver". En las dos variantes |
 | `emptyState`   | Lo que se muestra sin filas (un `<EmptyState />`)                         |
 | `emptyMessage` | Texto simple sin filas, si no hay `emptyState`                            |
 | `footer`       | Pie de la tarjeta (un `<Pagination />`)                                   |
@@ -362,7 +375,7 @@ Cabecera de un listado o de un panel: fondo azul marino con una foto del taller 
 | `title`         | Título                                                              |
 | `photo`         | Foto importada de `@/assets/`                                       |
 | `photoPosition` | Encuadre de la foto (`background-position`). Sin ella, el CSS la pone en `65% center` |
-| `back`          | `{ to, label }`: enlace de vuelta al panel, arriba del rótulo       |
+| `back`          | La URL del panel del que cuelga: muestra "← Volver" (`BackLink`) arriba del rótulo |
 | `variant`       | `list` (por defecto) deja lugar para la barra de herramientas de abajo; `panel` es para los paneles de tarjetas |
 | `children`      | Bajada debajo del título (en los listados, el total: "**5** rubros registrados") |
 
@@ -377,15 +390,28 @@ import { PANELS } from '@/features/catalogs/panels'
   title="Rubros"
   photo={fotoDisco}
   photoPosition="center 45%"
-  back={{ to: PANELS.clientes.to, label: PANELS.clientes.label }}
+  back={PANELS.clientes.to}
 />
 ```
 
 Las altas y los detalles no usan `PageHero`: arman su propia cabecera `.page-header--foto` y le pasan la foto con `heroPhoto()`.
 
+### `BackLink`
+
+"← Volver", arriba del título: va a la pantalla desde la que se llegó, como el botón del navegador, y no a una fija. `fallback` es a dónde va si se abrió la URL directo (el listado, el panel o la pantalla de la que cuelga). En un formulario, `onBack` reemplaza la vuelta para pedir confirmación si hay cambios.
+
+```tsx
+<BackLink fallback="/catalogos/fabricas" />
+<BackLink fallback={draftPath(quotation.id)} onBack={cancel} />
+```
+
 ### `Badge`
 
 Etiqueta corta. `variant`: `azul`, `ambar`, `verde`, `neutral` (registro dado de baja), `peligro` (estado que impide usar el registro, como un usuario bloqueado) o `suave` (categoría de texto libre, como el rubro de una fábrica). `azul`, `ambar`, `verde` y `suave` se ven iguales (el tipo se distingue por el ícono); sólo `neutral` y `peligro` tienen color propio, con los tonos de la paleta (`--rp-peligro`, `--rp-peligro-fondo`). `icon` agrega un `EntityIcon` a la izquierda.
+
+### `StatusBadge`
+
+El estado de un registro en un listado, con un color por `tone`: `ambar` (pendiente), `azul` (en curso), `verde` (cumplido), `neutral` (cerrado) o `peligro` (alerta, como "Ofertas vencidas"). Como en el prototipo, el estado en el encabezado de un detalle va con `Badge`.
 
 ### `Avatar`
 
@@ -439,6 +465,15 @@ const { pageItems, page, setPage, pageSize, total } = usePagedList(visible)
 ```
 
 No lo uses en un listado que pagina el backend (Encargados, Proveedores): ahí la página la decide la API.
+
+### `useGoBack(fallback)` — `shared/hooks/`
+
+Lo que usa `BackLink`, para volver desde el código:
+
+- `goBack()`: a la pantalla desde la que se llegó o, con la URL directa, a `fallback`. Para "Cancelar" y para cerrar un formulario que se abrió desde la pantalla a la que se vuelve.
+- `leaveTo(path)`: a una pantalla en particular, sin que su "Volver" regrese a esta. Para pasar del alta al detalle de lo creado o salir de algo que se eliminó.
+
+Después de crear o guardar no se usa `navigate(path)`: dejaría el formulario en el historial y "Volver" regresaría a él.
 
 ### `shared/lib/`
 

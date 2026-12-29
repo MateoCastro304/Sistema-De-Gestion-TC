@@ -2,10 +2,10 @@ import { Body, Controller, Delete, HttpCode, Param, Patch, Post, UseFilters } fr
 import type { AuthenticatedUser } from '../../../../../shared/domain/authenticated-user';
 import { CurrentUser, RequirePermissions } from '../../../../../shared/http/auth/auth.decorators';
 import { ParseIntegerPathPipe } from '../../../../../shared/http/parse-integer-path.pipe';
-import { GetQuotationDetail } from '../../../core/application/use-cases/get-quotation-detail.use-case';
-import { ModifyQuoteItem } from '../../../core/application/use-cases/modify-quote-item.use-case';
-import { RegisterQuoteItem } from '../../../core/application/use-cases/register-quote-item.use-case';
-import { RemoveQuoteItem } from '../../../core/application/use-cases/remove-quote-item.use-case';
+import { GetQuotationDetail } from '../../../core/application/use-cases/quote/get-quotation-detail.use-case';
+import { ModifyQuoteItem } from '../../../core/application/use-cases/quote-item/modify-quote-item.use-case';
+import { RegisterQuoteItem } from '../../../core/application/use-cases/quote-item/register-quote-item.use-case';
+import { RemoveQuoteItem } from '../../../core/application/use-cases/quote-item/remove-quote-item.use-case';
 import { ModifyQuoteItemRequestDto } from '../dto/modify-quote-item.request.dto';
 import { RegisterQuoteItemRequestDto } from '../dto/register-quote-item.request.dto';
 import { QuotingDomainErrorFilter } from '../filters/quoting-domain-error.filter';
@@ -43,8 +43,12 @@ export class QuotationItemsController {
     @Param('quotationId', QUOTATION_ID()) quotationId: number,
     @Param('itemId', ITEM_ID()) itemId: number,
     @Body() body: ModifyQuoteItemRequestDto,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
-    await this.modifyQuoteItem.execute(QuoteItemRequestMapper.toModifyInput(body, quotationId, itemId));
+    await this.modifyQuoteItem.execute({
+      ...QuoteItemRequestMapper.toModifyInput(body, quotationId, itemId),
+      userId: user.userId,
+    });
     return QuotationResponse.from(await this.getQuotationDetail.execute(quotationId), true);
   }
 

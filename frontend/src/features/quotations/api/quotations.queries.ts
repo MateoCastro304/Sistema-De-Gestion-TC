@@ -1,19 +1,71 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { partKeys } from '@/features/parts'
 import { requestKeys } from '@/features/requests'
-import type { CommercialConditionsInput, ItemCreate, ItemUpdate, Quotation, QuotationUpdate } from '../types/quotation'
+import type {
+  CommercialConditionsInput,
+  ItemCreate,
+  ItemUpdate,
+  PurchaseOrderCreate,
+  PurchaseOrderDocument,
+  Quotation,
+  QuotationListParams,
+  QuotationUpdate,
+  ReportRequest,
+} from '../types/quotation'
 import {
+  confirmPurchaseOrderDocument,
   createItem,
   createQuotation,
   deleteItem,
   deleteQuotation,
+  generateReport,
   getQuotation,
   issueQuotation,
+  listFactoryOptions,
+  listQuotations,
+  listResponsibles,
+  registerPurchaseOrder,
+  requestPurchaseOrderDocumentUpload,
   saveCommercialConditions,
+  searchManagerOptions,
   updateItem,
   updateQuotation,
+  uploadPurchaseOrderDocumentContent,
 } from './quotations.api'
 import { quotationKeys } from './quotations.keys'
+
+/**
+ * Consulta de cotizaciones (CU-15), filtrada y paginada por el backend.
+ * `keepPreviousData` deja la página anterior a la vista mientras llega la nueva.
+ */
+export function useQuotations(params: QuotationListParams, enabled = true) {
+  return useQuery({
+    queryKey: quotationKeys.list(params),
+    queryFn: () => listQuotations(params),
+    placeholderData: keepPreviousData,
+    enabled,
+  })
+}
+
+/** Opciones del filtro "Responsable". */
+export function useQuotationResponsibles() {
+  return useQuery({ queryKey: quotationKeys.responsibles(), queryFn: listResponsibles })
+}
+
+/** Opciones del filtro "Fábrica" (con las inactivas). */
+export function useFactoryFilterOptions() {
+  return useQuery({ queryKey: quotationKeys.factoryOptions(), queryFn: listFactoryOptions })
+}
+
+/** Opciones del filtro "Cliente": los encargados que coinciden con lo escrito; se piden solo con la lista abierta. */
+export function useManagerFilterOptions(search: string, enabled: boolean) {
+  return useQuery({
+    queryKey: quotationKeys.managerOptions(search),
+    queryFn: () => searchManagerOptions(search),
+    enabled,
+    placeholderData: keepPreviousData,
+  })
+}
 
 export function useQuotation(id: number) {
   return useQuery({
@@ -69,14 +121,16 @@ export function useSaveCommercialConditions(id: number) {
 
 /**
  * Eliminación de un borrador. La solicitud puede volver a Pendiente, así que
- * se vuelve a pedir; el detalle del borrador eliminado se descarta.
+ * se vuelve a pedir. El detalle del borrador eliminado solo se marca como
+ * viejo: la pantalla todavía lo está mostrando, y sacarlo de la caché haría que
+ * lo pida de nuevo (404).
  */
 export function useDeleteQuotation(id: number, requestId: number) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => deleteQuotation(id),
     onSuccess: () => {
-      queryClient.removeQueries({ queryKey: quotationKeys.detail(id) })
+      void queryClient.invalidateQueries({ queryKey: quotationKeys.detail(id), refetchType: 'none' })
       void queryClient.invalidateQueries({ queryKey: requestKeys.detail(requestId) })
     },
   })
@@ -132,6 +186,52 @@ export function useIssueQuotation(id: number) {
     onSuccess: (quotation) => {
       queryClient.setQueryData(quotationKeys.detail(id), quotation)
       void queryClient.invalidateQueries({ queryKey: requestKeys.detail(quotation.request.id) })
+    },
+  })
+}
+
+/**
+ * Genera el informe de una cotización (CU-20). No toca la cotización ni se guarda
+ * nada en la caché: la URL firmada del PDF vence y cada pedido genera uno nuevo.
+ */
+export function useGenerateReport(id: number) {
+  return useMutation({ mutationFn: (input: ReportRequest) => generateReport(id, input) })
+}
+
+/**
+ * Sube el documento de la orden de compra en los tres pasos del contrato
+ * (§3.16): lo registra, sube el contenido a la URL firmada y lo confirma.
+ * Devuelve el archivo, cuyo `id` viaja como `documentId` al registrar.
+ */
+async function uploadPurchaseOrderDocument(id: number, file: File): Promise<PurchaseOrderDocument> {
+  const ticket = await requestPurchaseOrderDocumentUpload(id, {
+    fileName: file.name,
+    mimeType: file.type || 'application/octet-stream',
+    sizeBytes: file.size,
+  })
+  await uploadPurchaseOrderDocumentContent(ticket, file)
+  return confirmPurchaseOrderDocument(id, ticket.file.id)
+}
+
+/** Adjuntar el documento de la orden de compra (CU-23). No cambia la cotización. */
+export function useUploadPurchaseOrderDocument(id: number) {
+  return useMutation({
+    mutationFn: (file: File) => uploadPurchaseOrderDocument(id, file),
+  })
+}
+
+/**
+ * Registrar la orden de compra (CU-23). La respuesta es la cotización
+ * completa; la solicitud se vuelve a pedir, porque puede pasar a Concluida y
+ * su listado muestra el estado.
+ */
+export function useRegisterPurchaseOrder(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: PurchaseOrderCreate) => registerPurchaseOrder(id, input),
+    onSuccess: (quotation) => {
+      queryClient.setQueryData(quotationKeys.detail(id), quotation)
+      void queryClient.invalidateQueries({ queryKey: requestKeys.all })
     },
   })
 }

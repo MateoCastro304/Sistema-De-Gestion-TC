@@ -48,7 +48,7 @@
 
 - Dado que el usuario solo tiene el rol "Jefe de Taller", "Encargado de Recepción" o "Administrador del Sistema",
 - Cuando intenta acceder al catálogo o a su servicio,
-- Entonces el sistema deniega el acceso, porque el precio hora es información interna (RN42, RN43).
+- Entonces el sistema deniega el acceso, porque el precio hora es información interna (RN42).
 
 ### Escenario 7: Tipo de proceso inexistente
 

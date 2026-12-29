@@ -1,8 +1,10 @@
 type: object
 description: |
-  Ítem de la cotización. Para el `ERP` no viajan `material`, `ownProcesses`,
-  `outsourcedProcesses`, `painting`, `spareParts` ni `costs`.
-required: [id, position, type, part, description, quantity, deliveryDays, documents, discount, generalDiscountAmount, itemDiscountAmount, grossUnitPrice, grossTotalPrice, unitPrice, totalPrice]
+  Ítem de primer nivel de la cotización. Para el `ERP` no viajan `material`,
+  `ownProcesses`, `outsourcedProcesses`, `painting`, `spareParts`, `components`
+  ni `costs`. `awarded`, `agreedUnitPrice`, `agreedTotalPrice` y `workOrder`
+  son `null` antes de la orden de compra.
+required: [id, position, type, part, description, quantity, deliveryDays, documents, discount, generalDiscountAmount, itemDiscountAmount, grossUnitPrice, grossTotalPrice, unitPrice, totalPrice, awarded, agreedUnitPrice, agreedTotalPrice, workOrder]
 properties:
   id:
     type: integer
@@ -24,7 +26,10 @@ properties:
       $ref: './File.yaml'
   material:
     type: object
+    nullable: true
     properties:
+      active:
+        type: boolean
       materialId:
         type: integer
       name:
@@ -117,15 +122,12 @@ properties:
           type: number
         costPerUnit:
           type: number
+  components:
+    type: array
+    items:
+      $ref: './QuotationComponent.yaml'
   costs:
-    type: object
-    properties:
-      batchCost:
-        type: number
-      unitCost:
-        type: number
-      totalCost:
-        type: number
+    $ref: './ItemCosts.yaml'
   discount:
     type: object
     allOf:
@@ -143,3 +145,17 @@ properties:
     type: number
   totalPrice:
     type: number
+  awarded:
+    type: boolean
+    nullable: true
+  agreedUnitPrice:
+    type: number
+    nullable: true
+  agreedTotalPrice:
+    type: number
+    nullable: true
+  workOrder:
+    type: object
+    nullable: true
+    allOf:
+      - $ref: './WorkOrderRef.yaml'

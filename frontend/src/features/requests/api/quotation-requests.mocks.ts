@@ -26,7 +26,7 @@ import { findRequestRow, personName, requestsDb, type RequestRow } from './reque
 import { toQuotationRequest } from './requests.mocks'
 
 /**
- * MSW handlers de las solicitudes de cotización (CU-13), según el contrato
+ * MSW handlers de las solicitudes de cotización (alta CU-13, listado CU-67), según el contrato
  * vigente: §3.11 (`/quotation-requests`, `/quotation-assignees`) y §3.15
  * (subida de la documentación).
  *
@@ -56,6 +56,13 @@ const MOCK_STORAGE = 'https://mock-storage.local'
  * no hubiera ningún Encargado de Cotización activo.
  */
 export const MOCK_NO_ACTIVE_ASSIGNEES_KEY = 'castro-mock-no-active-assignees'
+
+/**
+ * Sólo para los tests E2E (HU-67, escenario 6): con esta clave en
+ * `localStorage`, `GET /quotation-requests` responde como si no hubiera
+ * ninguna solicitud registrada.
+ */
+export const MOCK_NO_QUOTATION_REQUESTS_KEY = 'castro-mock-no-quotation-requests'
 
 const GENERIC_INVALID = 'Los datos enviados no son válidos.'
 
@@ -118,7 +125,27 @@ function toSummary(row: RequestRow): QuotationRequestSummary {
     factory: { id: full.factory.id, legalName: full.factory.legalName, code: full.factory.code },
     assignee: full.assignee,
     documentCounts,
+    expiredOffersWarning: full.expiredOffersWarning,
   }
+}
+
+/**
+ * De la más reciente a la más antigua: por fecha de solicitud y, a igual
+ * fecha, por número, descendentes (§3.11, `GET /quotation-requests`).
+ */
+function newestFirst(a: QuotationRequestSummary, b: QuotationRequestSummary): number {
+  return b.requestDate.localeCompare(a.requestDate) || b.number - a.number
+}
+
+/** `assigneeId`: entero mayor o igual a 1; sin el parámetro, `undefined`. */
+function readAssigneeId(request: Request): number | undefined | Response {
+  const raw = new URL(request.url).searchParams.get('assigneeId')
+  if (raw === null) return undefined
+  const value = Number(raw)
+  if (!/^\d+$/.test(raw) || !Number.isInteger(value) || value < 1) {
+    return validationError(request, [{ field: 'assigneeId', message: GENERIC_INVALID }])
+  }
+  return value
 }
 
 // Validación del alta --------------------------------------------------------
@@ -232,8 +259,14 @@ export const quotationRequestHandlers = [
     if (pageParams instanceof Response) return pageParams
     const search = new URL(request.url).searchParams.get('search')?.trim() ?? ''
     if (search.length > 120) return validationError(request, [{ field: 'search', message: GENERIC_INVALID }])
+    const assigneeId = readAssigneeId(request)
+    if (assigneeId instanceof Response) return assigneeId
 
-    const matching = requestsDb.requests
+    // Los filtros se combinan (escenario 15). Un `assigneeId` que no es de un
+    // usuario no coincide con ninguna: lista vacía.
+    const rows = localStorage.getItem(MOCK_NO_QUOTATION_REQUESTS_KEY) !== null ? [] : requestsDb.requests
+    const matching = rows
+      .filter((row) => assigneeId === undefined || row.assigneeUserId === assigneeId)
       .map(toSummary)
       .filter(
         (r) =>
@@ -241,13 +274,13 @@ export const quotationRequestHandlers = [
           [
             r.code,
             r.manager.firstName,
-            r.manager.lastName,
+            r.manager.lastName ?? '',
             r.factory.legalName,
             r.customerReference ?? '',
             r.description,
           ].some((text) => containsText(text, search)),
       )
-      .sort((a, b) => b.number - a.number)
+      .sort(newestFirst)
     return HttpResponse.json(paginate(matching, pageParams))
   }),
 
@@ -318,6 +351,7 @@ export const quotationRequestHandlers = [
       lastSequence: 0,
       dismissal: null,
       createdAt: new Date().toISOString(),
+      createdByUserId: caller.userId,
     }
     requestsDb.requests.push(row)
     return HttpResponse.json(toQuotationRequest(row), { status: 201 })

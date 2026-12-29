@@ -9,7 +9,7 @@ import { defineConfig, devices } from '@playwright/test'
  * cada test arranca con los mismos datos.
  *
  * Los tests se separan por sprint con etiquetas en el `describe`
- * (`@sprint1`, `@sprint2`, `@sprint3`) y cada sprint es un proyecto: se puede correr
+ * (`@sprint1` a `@sprint4`) y cada sprint es un proyecto: se puede correr
  * uno solo con `--project=sprint-1`.
  */
 
@@ -65,9 +65,9 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], channel: 'chromium' },
     },
     {
-      name: 'sprint-3',
-      grep: /@sprint3/,
-      use: { ...devices['Desktop Chrome'] },
+      name: 'sprint-4',
+      grep: /@sprint4/,
+      use: { ...devices['Desktop Chrome'], channel: 'chromium' },
     },
   ],
 

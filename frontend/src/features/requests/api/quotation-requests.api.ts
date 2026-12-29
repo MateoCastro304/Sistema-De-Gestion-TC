@@ -1,5 +1,6 @@
 import { http } from '@/shared/api/http'
 import type { Page } from '@/shared/api/pagination'
+import { uploadToSignedUrl } from '@/shared/api/signedUpload'
 import type {
   Assignee,
   DocumentUploadInput,
@@ -25,7 +26,7 @@ const MANAGERS = '/managers'
 /** Cuántos encargados muestra el buscador "Encargado cliente". */
 export const REQUESTER_SEARCH_LIMIT = 8
 
-/** Listado de solicitudes: búsqueda y página, del número más alto al más bajo. */
+/** Listado de solicitudes: búsqueda, asignado y página, de la más reciente a la más antigua (CU-67). */
 export async function listQuotationRequests(
   params?: QuotationRequestListParams,
 ): Promise<Page<QuotationRequestSummary>> {
@@ -69,21 +70,9 @@ export async function requestDocumentUpload(
   return data
 }
 
-/**
- * Segundo paso de la subida (§3.15): el contenido va directo a la URL
- * firmada, con los headers que dio la API. `http` no le agrega Authorization
- * a una URL absoluta, y acá tampoco se mandan cookies.
- */
+/** Segundo paso de la subida (§3.15): el contenido va directo a la URL firmada. */
 export async function uploadDocumentContent(ticket: DocumentUploadTicket, file: Blob): Promise<void> {
-  await http.request({
-    method: ticket.upload.method,
-    url: ticket.upload.url,
-    data: file,
-    headers: ticket.upload.headers,
-    withCredentials: false,
-    // Un archivo de 50 MB tarda más que los 15 s de una llamada a la API.
-    timeout: 0,
-  })
+  await uploadToSignedUrl(ticket.upload, file)
 }
 
 /** Último paso de la subida (§3.15): confirma que el contenido ya está subido. */

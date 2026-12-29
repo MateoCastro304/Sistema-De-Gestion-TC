@@ -1,7 +1,7 @@
 import { Material } from '../entities/material.entity';
 
-/** Parámetros del listado. `name` y `quality` son los textos tal como los escribió el usuario. */
-export type MaterialListParams = { page: number; limit: number; name?: string; quality?: string };
+/** Parámetros del listado. `name`, `quality` y `search` son los textos tal como los escribió el usuario. */
+export type MaterialListParams = { page: number; limit: number; name?: string; quality?: string; search?: string };
 
 /** Una página de materiales con el total que cumple los filtros. */
 export type MaterialListResult = { items: Material[]; total: number };
@@ -17,9 +17,10 @@ export abstract class MaterialRepository {
 
   /**
    * Listado ordenado por nombre y, dentro de cada nombre, por calidad con orden
-   * natural. `name` filtra por coincidencia exacta y `quality` por texto
-   * contenido, los dos sin distinguir mayúsculas ni acentos. El total es el del
-   * conjunto filtrado.
+   * natural. `name` filtra por coincidencia exacta, `quality` por texto
+   * contenido y `search` por texto contenido en el nombre y la calidad unidos
+   * por un espacio; los tres sin distinguir mayúsculas ni acentos. El total es
+   * el del conjunto filtrado.
    */
   abstract list(params: MaterialListParams): Promise<MaterialListResult>;
 

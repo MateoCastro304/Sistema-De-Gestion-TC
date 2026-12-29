@@ -1,0 +1,38 @@
+parameters:
+  - $ref: '../components/parameters/QuotationId.yaml'
+post:
+  summary: Registrar orden de compra
+  description: 'Rol: `ERP`. Adjudica la cotización y crea una orden de trabajo por ítem adjudicado.'
+  operationId: createPurchaseOrder
+  tags: [Órdenes de compra]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/PurchaseOrderCreate.yaml'
+  responses:
+    '201':
+      description: La cotización adjudicada (el `ERP` la recibe sin desglose de costos).
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Quotation.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`QUOTATION_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`QUOTATION_NOT_QUOTED` o `QUOTATION_EXPIRED`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

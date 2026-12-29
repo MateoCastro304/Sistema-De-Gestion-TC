@@ -1,4 +1,5 @@
 import { ClockPort } from '../../../../../shared/clock/clock.port';
+import { SystemClock } from '../../../../../shared/clock/system-clock';
 import { InMemoryTransactionManager } from '../../../../../shared/infrastructure/in-memory/in-memory-transaction-manager';
 import { InMemoryProcessTypeRepository } from '../../../infrastructure/persistence/in-memory/in-memory-process-type.repository';
 import { ProcessType } from '../../domain/entities/process-type.entity';
@@ -13,6 +14,10 @@ class FixedClock extends ClockPort {
   now(): Date {
     return NOW;
   }
+  dateOf(instant: Date): string {
+    return new SystemClock().dateOf(instant);
+  }
+
   today(): string {
     return '2026-10-15';
   }

@@ -2,7 +2,7 @@ parameters:
   - $ref: '../components/parameters/FileId.yaml'
 get:
   summary: PDF imprimible de un modelo 3D
-  description: 'Rol: `ERP` o `EC`.'
+  description: 'Rol: `ERP`, `EC` o `JT` (este último, solo archivos de una orden de trabajo).'
   operationId: getFilePrintable
   tags: [Archivos]
   responses:

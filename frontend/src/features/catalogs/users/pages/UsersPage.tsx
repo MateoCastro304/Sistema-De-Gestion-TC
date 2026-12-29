@@ -146,7 +146,7 @@ export function UsersPage() {
         title="Usuarios"
         photo={fotoDispositivo}
         photoPosition="center 45%"
-        back={{ to: PANELS.administracion.to, label: PANELS.administracion.label }}
+        back={PANELS.administracion.to}
       >
         {count.isPending ? (
           'Cargando…'

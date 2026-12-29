@@ -100,7 +100,7 @@ export function CustomersPage() {
         title="Encargados"
         photo={fotoTaller}
         photoPosition="center 55%"
-        back={{ to: PANELS.clientes.to, label: PANELS.clientes.label }}
+        back={PANELS.clientes.to}
       >
         {customersQuery.isLoading ? (
           'Cargando…'

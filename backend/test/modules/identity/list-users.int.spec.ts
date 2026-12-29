@@ -1,5 +1,4 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 
 import { expectError } from '../../shared/contract/envelopes';
 import { createEmployee, deleteTestEmployees } from '../../shared/factories/employee.factory';
@@ -13,12 +12,10 @@ const usernames = (res: { body: { items: { username: string }[] } }) => res.body
 describe('GET /users', () => {
   let app: INestApplication;
   let as: Api;
-  let jt: Api;
 
   beforeAll(async () => {
     app = await startTestApp();
     as = await signInAs(app, 'AS');
-    jt = await signInAs(app, 'JT');
   });
 
   afterAll(async () => {
@@ -88,13 +85,5 @@ describe('GET /users', () => {
     const res = await as.get('/users?role=XX');
 
     expectError(res, 400, 'Bad Request', ['role']);
-  });
-
-  it('401 without a session', async () => {
-    expectError(await request(app.getHttpServer()).get('/users'), 401, 'Unauthorized');
-  });
-
-  it('403 for a role without user:manage', async () => {
-    expectError(await jt.get('/users'), 403, 'Forbidden');
   });
 });

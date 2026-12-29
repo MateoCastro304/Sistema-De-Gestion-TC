@@ -1,6 +1,6 @@
 import { formatMoney } from '@/shared/lib/money'
-import type { BadgeVariant } from '@/shared/components/ui'
-import type { PersonName, QuotationRequestStatus } from '@/features/requests'
+import type { StatusTone } from '@/shared/components/ui'
+import type { QuotationRequestStatus } from '@/features/requests'
 import type { Currency, Part, QuotationItem, QuotationStatus } from '../types/quotation'
 
 /**
@@ -16,7 +16,7 @@ export const CURRENCY_LABEL: Record<Currency, string> = {
 export const CURRENCY_OPTIONS = (['ARS', 'USD'] as const).map((value) => ({ value, label: CURRENCY_LABEL[value] }))
 
 /** Rótulo y color del chip de estado (prototipo, `EST_COT`). */
-export const QUOTATION_STATUS: Record<QuotationStatus, { label: string; variant: BadgeVariant }> = {
+export const QUOTATION_STATUS: Record<QuotationStatus, { label: string; variant: StatusTone }> = {
   DRAFT: { label: 'Borrador', variant: 'ambar' },
   QUOTED: { label: 'Cotizado', variant: 'azul' },
   EXPIRED: { label: 'Vencido', variant: 'neutral' },
@@ -36,8 +36,9 @@ export function formatAmount(currency: Currency, value: number): string {
   return `${currency === 'USD' ? 'US$' : '$'} ${formatMoney(value)}`
 }
 
-export function fullName(person: Pick<PersonName, 'firstName' | 'lastName'>): string {
-  return `${person.firstName} ${person.lastName}`.trim()
+/** "Nombre Apellido"; sin apellido (`null`, el encargado del cliente), solo el nombre. */
+export function fullName(person: { firstName: string; lastName: string | null }): string {
+  return `${person.firstName} ${person.lastName ?? ''}`.trim()
 }
 
 /** "2026-11-19" → "19/11/2026". */

@@ -412,7 +412,7 @@ table { border-collapse: collapse; width: 100%; }
    lo mandamos a la derecha para que no salte de lugar al aparecer. */
 .toolbar__cta { margin-left: auto; }
 .toolbar .btn, .toolbar .btn-trash { flex-shrink: 0; }
-.toolbar .select__trigger { flex: 0 0 230px; width: auto; }
+.toolbar .select__trigger { flex: 0 0 260px; width: auto; }
 /* Casilla con su rótulo al lado ("Incluir dadas de baja"): tocar el texto también la marca. */
 .check-label { display: flex; align-items: center; gap: 10px; flex-shrink: 0; cursor: pointer; }
 
@@ -1080,6 +1080,22 @@ table { border-collapse: collapse; width: 100%; }
 .form-notice p { margin: 0; }
 .form-notice svg { width: 20px; height: 20px; flex-shrink: 0; margin-top: 1px; color: var(--rp-acento); }
 
+/* Filtros de un listado (cotizaciones): una tarjeta con su título, el enlace
+   "Limpiar filtros" y una grilla de campos que se acomoda al ancho. */
+.filters { gap: 14px; padding: 18px 22px; }
+.filters__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.filters__title {
+  margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--rp-acento);
+}
+.filters__grid {
+  display: grid; align-items: start; gap: 14px 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+}
+/* La lista de encargados flota sobre los filtros de abajo, no los empuja. */
+.manager-filter { position: relative; }
+.manager-filter .inline-list { position: absolute; top: 100%; left: 0; z-index: 20; min-width: 100%; width: max-content; max-width: min(380px, 90vw); }
+
 /* Botones al pie de un formulario. */
 .form-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
 /* Al pie de la tarjeta del alta van separados por una línea (prototipo). */
@@ -1097,7 +1113,8 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 /* Detalle en dos columnas: los datos a la izquierda y la tarjeta de
    registro a la derecha. Abajo de 768px se apilan. */
 .detail-layout { display: grid; grid-template-columns: 2fr 1fr; gap: var(--rp-gap); align-items: start; }
-.detail-main, .detail-aside { display: flex; flex-direction: column; gap: var(--rp-gap); }
+/* min-width: una tabla ancha se desplaza dentro de su tarjeta y no ensancha el detalle en celular. */
+.detail-main, .detail-aside { display: flex; flex-direction: column; gap: var(--rp-gap); min-width: 0; }
 /* Las tarjetas del detalle son un poco más compactas que las del alta:
    28px de aire y título de 19px, como en el prototipo. */
 .detail-main .card, .detail-aside .card { padding: 28px; gap: 22px; }
@@ -1688,6 +1705,9 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
   .page-header .detail-header__actions {
     flex-direction: column; align-items: stretch; width: 100%;
   }
+  /* Un rótulo largo ("Registrar compra de material · A futuro") ocupa dos
+     renglones en vez de cortarse a los costados. */
+  .page-header .detail-header__actions .btn { flex-wrap: wrap; white-space: normal; }
   /* El encabezado del detalle: la flecha, el avatar y el título dejan de
      competir por el ancho. */
   .page-header .detail-header__left { flex-wrap: wrap; }
@@ -1973,6 +1993,10 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .request-summary__rows { display: flex; flex-direction: column; gap: 14px; }
 .request-summary__row { display: flex; justify-content: space-between; gap: 12px; font-size: 14.5px; color: #d4d9e4; }
 .request-summary__row strong { color: #fff; font-variant-numeric: tabular-nums; text-align: right; }
+/* En los resúmenes con importes, uno que no entra baja entero a otro renglón
+   en vez de dejar el "$" solo. */
+.card--dark:has(.quotation-summary__final) .request-summary__row { flex-wrap: wrap; gap: 2px 12px; }
+.card--dark:has(.quotation-summary__final) .request-summary__row strong { margin-left: auto; }
 .request-summary__divider { height: 1px; background: rgba(255,255,255,.16); }
 .request-summary__block { display: flex; flex-direction: column; gap: 8px; }
 .request-summary__label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #9aa7c2; }
@@ -2010,6 +2034,26 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .request-docs--dark .request-docs__processing { color: #d4d9e4; }
 .card--dark .request-docs__empty { font-size: 14px; color: #d4d9e4; }
 
+/* Detalle de la solicitud (CU-67): la documentación en grupos y el historial. */
+.request-docs-groups { display: flex; flex-direction: column; gap: 18px; }
+.request-docs-group { display: flex; flex-direction: column; gap: 8px; }
+.history-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.history-list__item { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 16px; padding: 12px 0; border-top: 1px solid var(--rp-linea); font-size: 14px; color: var(--rp-texto); }
+.history-list__item:first-child { border-top: 0; padding-top: 0; }
+.history-list__when { font-weight: 600; color: var(--rp-texto-sec); }
+.history-list__what strong { color: var(--rp-navy); }
+.history-list__note { grid-column: 2; font-size: 13.5px; color: var(--rp-texto-sec); }
+@media (max-width: 760px) {
+  .history-list__item { grid-template-columns: minmax(0, 1fr); }
+  .history-list__note { grid-column: 1; }
+}
+
+/* Listado de solicitudes: los adjuntos de cada grupo, solo en la ficha de celular. */
+.request-attachments { display: none; }
+@media (max-width: 1080px) {
+  .request-attachments:not(:empty) { display: block; margin-top: 4px; }
+}
+
 /* Fila de un ítem. */
 .quotation-item { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .quotation-item__number { font-size: 15px; font-weight: 800; color: var(--rp-azul); }
@@ -2022,8 +2066,10 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .quotation-item__accumulated { font-weight: 600; color: var(--rp-acento); font-variant-numeric: tabular-nums; }
 
 /* Resumen (costado oscuro del borrador). */
-.quotation-summary__final-block { display: flex; flex-direction: column; gap: 4px; }
-.quotation-summary__final { font-size: 30px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* El precio final se achica con el ancho del cuadro (cqi), hasta los 30px del
+   prototipo: en tablet un importe de millones se salía. */
+.quotation-summary__final-block { display: flex; flex-direction: column; gap: 4px; container-type: inline-size; }
+.quotation-summary__final { font-size: clamp(16px, 10cqi, 30px); font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .quotation-summary__expiry { font-size: 13px; line-height: 1.55; color: #9aa7c2; }
 
 .quotation-notice { margin: 8px 0 0; }
@@ -2052,7 +2098,7 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .conditions-item__meta { font-size: 13.5px; font-weight: 600; color: #8a909c; }
 .conditions-item__line { font-size: 13.5px; font-weight: 600; color: #3b5998; font-variant-numeric: tabular-nums; }
 /* Resumen de las condiciones comerciales (prototipo 3.2, `cc.res`). */
-.conditions-summary__items { display: flex; flex-direction: column; }
+.conditions-summary__items { display: flex; flex-direction: column; container-type: inline-size; }
 .conditions-summary__items > .request-summary__label { padding-bottom: 6px; }
 .conditions-summary__item { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 12px 0; border-top: 1px solid rgba(255,255,255,.14); }
 .conditions-summary__position { width: 30px; height: 30px; border-radius: 999px; background: #fff; color: var(--rp-navy); display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; }
@@ -2061,10 +2107,15 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .conditions-summary__item-qty { font-size: 13px; color: #b9c3d8; font-variant-numeric: tabular-nums; }
 .conditions-summary__item-total { padding-top: 4px; font-size: 17px; color: #fff; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .conditions-summary__item-discount { grid-column: 2 / 4; justify-self: start; padding: 2px 9px; border-radius: 999px; border: 1px solid #8f9bb5; font-size: 12px; font-weight: 700; white-space: nowrap; color: #8f9bb5; }
+/* Cuadro angosto (tablet): el total va debajo del nombre; al lado se le montaba encima. */
+@container (max-width: 240px) {
+  .conditions-summary__item-text, .conditions-summary__item-total { grid-column: 2 / 4; }
+  .conditions-summary__item-total { text-align: left; }
+}
 .conditions-summary__item-discount--on { color: #f6c76b; border-color: #f6c76b; }
 .conditions-summary__total-discount { padding-top: 10px; border-top: 1px solid rgba(255,255,255,.16); font-weight: 700; color: #fff; }
 .conditions-summary__total-discount strong { color: #f6c76b; }
-.conditions-summary__down-payment { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 8px; background: #fff; color: var(--rp-navy); box-shadow: 0 8px 20px rgba(0,0,0,.18); }
+.conditions-summary__down-payment { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; padding: 14px 16px; border-radius: 8px; background: #fff; color: var(--rp-navy); box-shadow: 0 8px 20px rgba(0,0,0,.18); }
 .conditions-summary__down-payment-text { display: flex; flex-direction: column; gap: 2px; }
 .conditions-summary__down-payment-label { font-size: 16px; font-weight: 800; }
 .conditions-summary__down-payment-note { font-size: 12.5px; font-weight: 600; color: #555b66; }
@@ -2105,6 +2156,21 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .item-steps__step--current .item-steps__number { background: #fff; color: var(--rp-azul); }
 
 .item-step-caption { font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--rp-acento); }
+.item-step-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+/* Ítem basado en una cotización anterior (CU-17): aviso destacado y marca en el encabezado de cada paso (prototipo). */
+.item-base-banner { display: flex; align-items: flex-start; gap: 16px; padding: 18px 20px; border-radius: 10px; background: #eaf6ef; border: 2px solid #1f7a45; border-left-width: 8px; }
+.item-base-banner__icon { flex-shrink: 0; width: 44px; height: 44px; border-radius: 8px; display: grid; place-items: center; background: #1f7a45; color: #fff; }
+.item-base-banner__icon svg { width: 24px; height: 24px; }
+.item-base-banner__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.item-base-banner__kicker { font-size: 11.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #1f7a45; }
+.item-base-banner__title { font-size: 19px; font-weight: 800; color: #12462a; line-height: 1.3; }
+.item-base-banner__text p { margin: 2px 0 0; font-size: 15px; line-height: 1.5; color: #1d2330; }
+.item-base-banner__text p.item-base-banner__lote { font-weight: 700; color: #7a5a12; }
+.item-base-banner__quitar { flex-shrink: 0; align-self: center; }
+.item-base-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: #1f7a45; color: #fff; font-size: 12.5px; font-weight: 700; letter-spacing: .04em; }
+.item-base-chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #bfe8cf; }
+@media (max-width: 900px) { .item-base-banner { flex-wrap: wrap; padding: 14px 16px; } .item-base-banner__icon { display: none; } .item-base-banner__quitar { width: 100%; } }
 
 .item-section-title { display: flex; flex-direction: column; gap: 10px; }
 .item-section-title h3 { margin: 0; font-size: 19px; font-weight: 800; text-transform: uppercase; color: var(--rp-navy); }
@@ -2118,6 +2184,42 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
   background: #fff; color: #8a909c; font-size: 14px; font-weight: 700;
 }
 .item-types__type--selected { background: var(--rp-azul); border-color: var(--rp-azul); color: #fff; }
+
+/* Tipo de ítem (CU-14.2): son botones, con el aspecto del prototipo. */
+button.item-types__type { font-family: inherit; cursor: pointer; }
+/* Lista de componentes (CU-14.2): subcomponentes y suma. */
+.table__row--sub td { background: #fafbfd; }
+.table__row--sub .quotation-item__part { font-size: 13.5px; }
+.table__row--total td { background: #f5f6f9; }
+
+/* Componente de un conjunto: se carga adentro del paso «Componentes», en un recuadro propio. */
+.item-comp { border: 2px solid #3b5998; border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 6px 20px rgba(15,52,131,.08); }
+.item-comp__head { display: flex; gap: 16px; align-items: flex-start; padding: 20px 22px; background: #eef2fa; border-bottom: 1px solid #d3dcee; }
+.item-comp__icon { flex-shrink: 0; width: 44px; height: 44px; border-radius: 8px; display: grid; place-items: center; background: #0f3483; color: #fff; }
+.item-comp__icon svg { width: 24px; height: 24px; }
+.item-comp__text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.item-comp__kicker { font-size: 11.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #3b5998; }
+.item-comp__title { margin: 0; font-size: 19px; font-weight: 800; color: #0f3483; line-height: 1.3; }
+.item-comp__ruta { font-size: 13.5px; font-weight: 600; color: #3a404b; }
+.item-comp__help { margin: 4px 0 0; font-size: 14.5px; color: #262b35; line-height: 1.5; }
+.item-comp__ya { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.item-comp__ya-tit { font-size: 13px; font-weight: 700; color: #3a404b; margin-right: 2px; }
+.item-comp__chip { font-size: 12.5px; font-weight: 600; color: #172645; background: #fff; border: 1px solid #c9d1e0; border-radius: 999px; padding: 3px 10px; }
+.item-steps--comp { margin: 0; padding: 0 22px; background: #fff; border-bottom: 1px solid #dfe3ea; overflow-y: hidden; scrollbar-width: none; }
+.item-steps--comp::-webkit-scrollbar { display: none; }
+.item-steps--comp .item-steps__list { gap: 0 4px; flex-wrap: wrap; min-width: 0; }
+/* Pasos del componente como pestañas (subrayado azul), distintos de los pasos del ítem de arriba */
+.item-steps--comp .item-steps__step, .item-steps--comp .item-steps__step--reached, .item-steps--comp .item-steps__step--current {
+  background: transparent; border: none; border-radius: 0; box-shadow: none; padding: 15px 13px 12px; margin-bottom: 0;
+  border-bottom: 3px solid transparent; font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #6b7280; }
+.item-steps--comp .item-steps__step--reached { color: #262b35; }
+.item-steps--comp .item-steps__step:hover { color: #0f3483; border-bottom-color: #c9d1e0; }
+.item-steps--comp .item-steps__step--current, .item-steps--comp .item-steps__step--current:hover { color: #0f3483; font-weight: 800; border-bottom-color: #0f3483; }
+.item-steps--comp .item-steps__number { background: transparent; border: 1.5px solid currentColor; color: inherit; width: 22px; height: 22px; min-width: 22px; font-size: 12px; }
+.item-steps--comp .item-steps__step--current .item-steps__number { background: #0f3483; border-color: #0f3483; color: #fff; }
+.item-comp > .item-comp__body { padding: 20px 22px 22px; display: flex; flex-direction: column; gap: 22px; }
+.item-card > .item-comp { margin-top: 4px; }
+@media (max-width: 900px) { .item-comp__head { padding: 16px; } .item-comp__icon { display: none; } .item-steps--comp { padding: 12px 16px 8px; } .item-comp > .item-comp__body { padding: 16px; } }
 
 .item-locked { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--rp-texto-sec); }
 .item-locked svg { width: 16px; height: 16px; }
@@ -2198,7 +2300,7 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 }
 .item-new-part:hover { border-color: var(--rp-azul); }
 .item-new-part--on { border-style: solid; border-color: var(--rp-azul); background: var(--rp-azul); color: #fff; }
-.item-suggestions { list-style: none; margin: 0; padding: 4px; border: 1.5px solid var(--rp-linea); border-radius: var(--rp-r-control); background: #fff; }
+.item-suggestions { max-height: 280px; overflow-y: auto; list-style: none; margin: 0; padding: 4px; border: 1.5px solid var(--rp-linea); border-radius: var(--rp-r-control); background: #fff; }
 .item-suggestions__option {
   width: 100%; border: none; background: transparent; text-align: left; cursor: pointer;
   padding: 10px 12px; border-radius: 0 var(--rp-r-control) var(--rp-r-control) 0;
@@ -2235,17 +2337,20 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .item-drawing__title { font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--rp-acento); }
 .item-drawing__part { font-size: 15px; font-weight: 800; color: var(--rp-navy); }
 .item-drawing__files { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 10px; }
+/* Si el nombre no entra al lado de la miniatura (columna del costado,
+   celular), baja a otro renglón con todo el ancho; el botón hace lo mismo.
+   Sin esto un nombre largo queda con una letra por línea. */
 .item-drawing__file {
-  width: 100%; display: flex; align-items: stretch; gap: 12px; padding: 8px; box-sizing: border-box;
+  width: 100%; display: flex; flex-wrap: wrap; align-items: stretch; gap: 12px; padding: 8px; box-sizing: border-box;
   border: 1.5px solid var(--rp-linea); border-radius: var(--rp-r-tarjeta); background: #fff; text-align: left; font: inherit;
 }
 /* Lista para ver: toda la tarjeta abre la ventana (prototipo). */
 .item-drawing__file--open { cursor: pointer; transition: border-color .2s ease, box-shadow .2s ease; }
 .item-drawing__file--open:hover, .item-drawing__file--open:focus-visible { border-color: var(--rp-acento); box-shadow: 0 6px 18px rgba(23,38,69,.12); }
-.item-drawing__file .btn { align-self: center; margin-left: auto; }
+.item-drawing__file .btn { align-self: center; margin-left: auto; max-width: 100%; white-space: normal; }
 .item-drawing__open { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--rp-azul); }
 .item-drawing__open svg { width: 14px; height: 14px; flex-shrink: 0; }
-.item-drawing__text { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; }
+.item-drawing__text { flex: 1 1 170px; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; }
 .item-drawing__name { font-size: 14px; font-weight: 700; line-height: 1.3; color: var(--rp-navy); overflow-wrap: anywhere; }
 .item-drawing__meta { font-size: 12.5px; color: var(--rp-texto-sec); }
 .item-drawing__empty { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 14px; line-height: 1.5; color: var(--rp-texto); }
@@ -2329,12 +2434,13 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 }
 .item-cost-card .item-section-title h3 { font-size: 15px; color: #fff; }
 .item-cost-card__list { position: relative; margin: 0; display: flex; flex-direction: column; gap: 14px; }
-.item-cost-card__row { display: flex; justify-content: space-between; gap: 12px; font-size: 14.5px; color: #d4d9e4; }
-.item-cost-card__row dd { margin: 0; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.item-cost-card__row--total { flex-direction: column; gap: 4px; }
+/* Un importe que no entra al lado de su rótulo baja a otro renglón. */
+.item-cost-card__row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 14.5px; color: #d4d9e4; }
+.item-cost-card__row dd { margin: 0 0 0 auto; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.item-cost-card__row--total { flex-flow: column nowrap; gap: 4px; }
 .item-cost-card__row--total:first-of-type, .item-cost-card__row--total { padding-top: 0; }
 .item-cost-card__row--total dt { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #9aa7c2; }
-.item-cost-card__row--total dd { font-size: 20px; font-weight: 800; }
+.item-cost-card__row--total dd { margin: 0; font-size: 20px; font-weight: 800; white-space: normal; overflow-wrap: anywhere; }
 .item-cost-card__row--total + .item-cost-card__row--total dd { font-size: 16px; }
 .item-cost-card__warning { position: relative; font-size: 13px; line-height: 1.55; font-weight: 700; color: #f6c76b; }
 .item-cost-card__note { position: relative; font-size: 12.5px; line-height: 1.5; color: #9aa7c2; }
@@ -2419,6 +2525,8 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .btn--outline.file-action--close { color: var(--rp-navy); }
 .btn.file-action--compact { min-height: 36px; padding: 0 12px; font-size: 11.5px; flex-shrink: 0; }
 .btn.file-action--compact svg { width: 14px; height: 14px; }
+/* En celular el botón va debajo del archivo: al lado no entra y ensancha la página. */
+@media (max-width: 900px) { .request-docs__item { flex-wrap: wrap; } }
 
 /* Acercar y alejar. */
 .btn.viewer-tool { min-height: 36px; width: 36px; padding: 0; }
@@ -2450,3 +2558,150 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 @media (max-width: 720px) {
   .file-viewer__footer .btn { flex: 1 1 auto; }
 }
+
+/* Orden de compra (CU-23), como el prototipo V4.0: los ítems sin tildar se
+   apagan menos el casillero (celda por celda: `Table` no pinta clases por fila), y el campo de archivo queda adentro del botón
+   "Adjuntar documento" (sigue en el orden de tabulación). */
+.oc-items__cell--off { opacity: .5; }
+.oc-items .quotation-item__total { white-space: nowrap; }
+.oc-price { min-width: 150px; }
+.oc-price .form-field { gap: 4px; }
+.oc-items .table__td, .oc-items .table__th { padding-left: 11px; padding-right: 11px; }
+/* Las cotizaciones de una solicitud: siete columnas que entran sin desplazarse. */
+.main .request-quotations .table__td, .main .request-quotations .table__th { padding-left: 8px; padding-right: 8px; }
+.request-quotations .table__td > b { white-space: nowrap; }
+.oc-items .quotation-item { min-width: 190px; }
+.oc-file { position: relative; align-self: flex-start; cursor: pointer; }
+.oc-file__input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.issue-summary + .form-notice { margin-top: 18px; }
+
+/* ── Órdenes de trabajo (CU-19) ── */
+/* Indicadores del taller: tarjetas que filtran el listado. */
+.stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px; }
+.stat-card { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; border: 1px solid var(--rp-linea); border-radius: var(--rp-r-tarjeta); background: #fff; text-align: left; cursor: pointer; transition: border-color .2s ease, box-shadow .2s ease; }
+.stat-card:hover { border-color: var(--rp-acento); box-shadow: 0 6px 18px rgba(23, 38, 69, .08); }
+.stat-card--on { border-color: var(--rp-azul); box-shadow: inset 0 0 0 1px var(--rp-azul); }
+.stat-card__value { font-size: 34px; font-weight: 800; line-height: 1; color: var(--rp-navy); }
+.stat-card__label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--rp-texto-sec); }
+.stat-card--alerta .stat-card__value { color: var(--rp-peligro); }
+@media (max-width: 900px) { .stat-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .stat-card { padding: 14px 16px; } .stat-card__value { font-size: 28px; } }
+/* Etiqueta de estado (prototipo, Sprint 4): cada tono con su color. */
+.status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: var(--rp-r-etiqueta); font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: var(--rp-navy); background: var(--rp-suave); }
+.status-badge--ambar { color: #7a5a12; background: #fbf1d9; }
+.status-badge--azul { color: #0f3483; background: #e8edf8; }
+.status-badge--verde { color: #1f7a45; background: #e6f4ec; }
+.status-badge--neutral { color: #555b66; background: #eceef2; }
+.status-badge--peligro { color: var(--rp-peligro); background: var(--rp-peligro-fondo); }
+.table__td .status-badge + .status-badge, .table__td .badge + .badge { margin-left: 6px; }
+/* Las etiquetas de una celda angosta: bajan de renglón, y también un rótulo largo. */
+.cell-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.cell-badges .status-badge { white-space: normal; }
+.table__td .cell-badges .status-badge + .status-badge { margin-left: 0; }
+/* El número de OT que lleva a su detalle (orden de compra de la cotización). */
+.work-order-link { font-weight: 800; color: #0f3483; text-decoration: none; }
+.work-order-link:hover { text-decoration: underline; }
+/* Historial en la columna del costado: una sola columna. */
+.detail-aside .history-list__item { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.detail-aside .history-list__note { grid-column: 1; }
+/* Sprint 4 · lectura (prototipo): en Órdenes de trabajo el texto secundario era muy claro y chico.
+   Más tamaño y gris más oscuro (contraste AA). Se activa con .main--legible (AppLayout). */
+.main--legible { --rp-texto: #1d2330; --rp-texto-sec: #3a404b; }
+.main--legible .table__td, .main--legible .table__cell { font-size: 15.5px; color: #14181f; }
+.main--legible .table__th { font-size: 12.5px; }
+.main--legible .table__cell--mono { font-size: 15px; color: #14181f; }
+.main--legible .table__cell--vacio { color: #6b7280; }
+.main--legible .cell-stack__sub, .main--legible .cell-stack__sub .cell-icon__text { font-size: 14px; color: #262b35; }
+.main--legible .filters__title { font-size: 13px; }
+.main--legible .field__label, .main--legible .request-summary__label { font-size: 12.5px; color: #3a404b; }
+.main--legible .card--dark .field__label, .main--legible .card--dark .request-summary__label { color: #b4bfd6; }
+.main--legible .field__value { font-size: 16.5px; }
+.main--legible .field__value--muted { color: #3a404b; }
+.main--legible .quotation-item__detail, .main--legible .quotation-item__part-name { font-size: 15px; color: #1d2330; }
+.main--legible .quotation-item__discount { font-size: 12.5px; }
+.main--legible .request-docs__name { font-size: 15px; }
+.main--legible .request-docs__meta { font-size: 13.5px; color: #3a404b; }
+.main--legible .request-docs--dark .request-docs__meta { color: #b4bfd6; }
+.main--legible .history-list__item { font-size: 15.5px; color: #14181f; }
+.main--legible .history-list__when { color: #262b35; }
+.main--legible .history-list__note { font-size: 14.5px; color: #262b35; }
+.main--legible .form-field__hint, .main--legible .card__subtitle, .main--legible .item-muted { font-size: 14.5px; color: #262b35; }
+.main--legible .status-badge, .main--legible .badge { font-size: 12.5px; }
+.main--legible .stat-card__label { font-size: 13px; color: #3a404b; }
+.main--legible .pagination__summary { font-size: 15px; color: #3a404b; }
+.main--legible .page-header__subtitle { font-size: 16.5px; color: #e6e9f0; }
+.main--legible .quotation-summary__expiry, .main--legible .card--dark .request-summary__row span { color: #dfe4ee; }
+.main--legible .link-btn { font-size: 14px; }
+.main--legible .form-field__label { font-size: 13.5px; }
+.main--legible .quotation-item__total, .main--legible .quotation-item__acum, .main--legible .table__td > b { white-space: nowrap; }
+.main--legible .table__th, .main--legible .table__td { padding-left: 16px; padding-right: 16px; }
+.main--legible .table__cell--desc { min-width: 220px; max-width: 360px; font-size: 16px; font-weight: 700; color: var(--rp-navy); line-height: 1.4; -webkit-line-clamp: 2; }
+/* Listados de Solicitudes, Cotizaciones y Órdenes de trabajo: formato de la versión anterior del
+   prototipo (N.º en azul fuerte, cliente en negrita, descripción destacada, estado en color, botón Ver). */
+.main.main--lista .table__th { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: #172645; background: #f5f6f9; padding: 15px 18px; }
+.main.main--lista .table__td { padding: 16px 18px; vertical-align: middle; font-size: 14.5px; color: #172645; }
+.main.main--lista .table__row { cursor: pointer; }
+.main.main--lista .table__row > td { transition: background .2s ease, box-shadow .2s ease; }
+.main.main--lista .table__row:hover > td { background: #f6f8fc; }
+.main.main--lista .table__row:hover > td:first-child { box-shadow: inset 4px 0 0 #3b5998; }
+.main.main--lista .table__td > b, .main.main--lista .table__td > b.table__cell--mono, .main.main--lista .table__cell > b.table__cell--mono { font-family: inherit; font-size: 15px; font-weight: 800; color: #0f3483; white-space: nowrap; }
+.main.main--lista .cell-stack > :first-child { font-size: 15px; font-weight: 700; color: #172645; }
+.main.main--lista .cell-stack__sub, .main.main--lista .cell-stack__sub .cell-icon__text { font-size: 13px; font-weight: 600; color: #6b7280; }
+.main.main--lista .cell-stack__sub svg { color: #3b5998; }
+.main.main--lista .table__cell--desc { min-width: 260px; max-width: 520px; font-size: 15.5px; font-weight: 600; line-height: 1.5; color: #172645; -webkit-line-clamp: 3; }
+.main.main--lista .table__cell--fecha { font-size: 14px; font-weight: 500; color: #3a404b; white-space: nowrap; }
+.main.main--lista .table__cell--persona { font-size: 14px; font-weight: 600; color: #172645; white-space: nowrap; }
+.main.main--lista .status-badge { font-size: 11.5px; padding: 5px 10px; border-radius: 4px; letter-spacing: .06em; }
+.main.main--lista .table__ver { border: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border-radius: 6px; background: #eef1f7; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; color: #0f3483; transition: background .2s ease, color .2s ease; }
+.main.main--lista .table__ver:hover { background: #0f3483; color: #fff; }
+/* Lo mismo cuando el listado son filas en grid (Solicitudes, Table variant="cards"). El ancho
+   lo pone la columna del grid: la descripción y la persona no fijan uno propio. */
+.main.main--lista .table__cell { font-size: 14.5px; color: #172645; }
+.main.main--lista .table-card--cards .table__head { padding-left: 18px; padding-right: 18px; }
+.main.main--lista .table-card--cards .table__row { padding: 16px 18px; }
+.main.main--lista .table__cell .table__cell--desc { min-width: 0; max-width: none; }
+.main.main--lista .table__cell .table__cell--persona { white-space: normal; }
+
+/* ============================================================
+   HISTORIAL DE COTIZACIONES DE UNA PIEZA (CU-16, features/quotations)
+   El botón "Consultar historial" del paso "Pieza" y las tarjetas del
+   historial, como en el prototipo V4.0.
+   ============================================================ */
+/* La carga del ítem queda montada y oculta mientras se ve el historial: no ocupa lugar ni cambia el diseño. */
+.keep-mounted { display: contents; }
+.keep-mounted[hidden] { display: none; }
+
+.item-history-row { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.item-history-btn { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; min-height: 48px; flex-shrink: 0; }
+.item-history-hint { display: block; font-size: 14px; font-weight: 600; color: var(--rp-azul); }
+
+.history-group { display: flex; flex-direction: column; gap: 14px; }
+.history-group__head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.history-group__title { margin: 0; font-size: 19px; font-weight: 800; color: var(--rp-navy); }
+.history-group__name { font-size: 14px; color: var(--rp-texto); }
+.history-group .quotation-item { min-width: 190px; }
+.history-group .quotation-item__detail { white-space: nowrap; }
+.quotation-item .badge, .quotation-item .status-badge { align-self: flex-start; }
+.history-actions { display: flex; flex-wrap: nowrap; gap: 8px; justify-content: flex-end; align-items: center; }
+.history-ver, .history-futuro { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 6px; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; text-decoration: none; }
+.history-ver { border: none; background: #eef1f7; color: #0f3483; cursor: pointer; transition: background .2s ease, color .2s ease; }
+.history-ver:hover { background: #0f3483; color: #fff; }
+.history-futuro { border: 1.5px dashed #c3c9d6; background: transparent; color: #8a909c; cursor: not-allowed; }
+
+/* Informe de cotización (CU-20): el formulario "Generar informe" y sus opciones. */
+.report-form { display: flex; flex-direction: column; gap: 18px; margin-top: 16px; }
+.report-options { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.report-option {
+  position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px;
+  border: 1.5px solid var(--rp-linea); border-radius: var(--rp-r-tarjeta); background: #fff;
+  cursor: pointer; transition: border-color .2s ease;
+}
+.report-option:hover { border-color: var(--rp-acento); }
+.report-option--selected { border-color: var(--rp-azul); background: #eef2fa; }
+.report-option--disabled { cursor: not-allowed; background: var(--rp-suave); }
+.report-option--disabled:hover { border-color: var(--rp-linea); }
+.report-option__input { margin: 3px 0 0; width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--rp-azul); cursor: inherit; }
+.report-option__text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.report-option__title { font-size: 15px; font-weight: 800; color: var(--rp-navy); }
+.report-option__help { font-size: 13.5px; color: var(--rp-texto); }
+.report-option--disabled .report-option__title { color: var(--rp-texto-sec); }
+.report-group { display: flex; flex-direction: column; }

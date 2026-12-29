@@ -13,6 +13,7 @@ import { createQuotation, QuotationStatusName } from './quotation.factory';
 export async function clearQuotingTables(): Promise<void> {
   const prisma = getPrisma();
   await prisma.quote.deleteMany();
+  await prisma.fileDownload.deleteMany();
   await prisma.file.deleteMany();
   await prisma.part.deleteMany();
   await deleteItemRefs();

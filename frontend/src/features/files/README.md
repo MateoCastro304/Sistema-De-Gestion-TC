@@ -25,6 +25,10 @@ La feature no tiene pantallas propias: la usan "Plano del ítem" (`quotations/co
 
 three.js y pdf.js se cargan con `import()` recién al abrir un visor: no están en el bundle inicial. El decodificador de Draco es el que trae three (`three/examples/jsm/libs/draco/`): Vite lo empaqueta solo y se pide recién al abrir un 3D con Draco.
 
+## PDF por URL firmada
+
+`PdfPreviewModal` muestra un PDF que no es un archivo de `/files`: el informe de una cotización (`POST /quotations/{id}/report`, CU-20, D-108). Recibe el título, el nombre y la URL; usa el mismo visor de PDF y la misma impresión, y "Descargar PDF" trae el PDF a un `blob:` y lo guarda con el nombre dado (`downloadPdf`, `utils/download.ts`): con la URL firmada de S3, de otro origen, el navegador ignoraría `download`. Si el almacenamiento no permite traerlo desde la app, cae a un enlace directo a la URL.
+
 ## Descargar e imprimir
 
 - **Descargar original:** `GET /files/{id}/download` en cada clic (cada pedido queda en la auditoría, D-89) y un enlace con `download`. En cualquier estado, también `NO_PREVIEW`. `components/DownloadOriginalButton.tsx`, `utils/download.ts`.
@@ -50,6 +54,7 @@ three.js y pdf.js se cargan con `import()` recién al abrir un visor: no están 
 | `api/files.db.ts`, `api/files.mocks.ts`, `api/mock-assets/` | Mocks y sus archivos de ejemplo (ver `docs/arquitectura/frontend-mocks.md`) |
 | `components/FileThumbnail.tsx` | La miniatura según el estado |
 | `components/FileViewerModal.tsx` | La ventana "Ver en grande" |
+| `components/PdfPreviewModal.tsx` | La ventana de un PDF que llega por URL firmada y no es un archivo de `/files` (el informe de una cotización, CU-20): el visor de PDF, el nombre al pie, "Descargar PDF", "Imprimir" y "Cerrar" |
 | `components/PdfViewer.tsx`, `ModelViewer.tsx`, `ImageViewer.tsx`, `ZoomControls.tsx` | Los visores |
 | `components/DownloadOriginalButton.tsx`, `FileIcon.tsx` | El botón de descarga y los íconos de la ventana |
 | `utils/fileText.ts` | Tamaño legible, el ícono del tipo de archivo y el pie de la vista |

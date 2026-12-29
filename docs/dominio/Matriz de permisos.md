@@ -1,6 +1,6 @@
 # Matriz de permisos — Castro Tornería
 
-Fuente: historias de usuario del Jira (proyecto **DTC**) y actores de *Casos de Uso V1.3*. Actualizado el 03/12/2026.
+Fuente: historias de usuario del Jira (proyecto **DTC**) y actores de *Casos de Uso V1.4*. Actualizado el 12/12/2026 (Casos de Uso V1.4).
 
 ## Cómo leerla
 
@@ -38,7 +38,7 @@ Roles: **ERP** Encargado de Recepción · **EC** Encargado de Cotización · **A
 | DTC-110 | 34 | Modificar proveedor | | | ✅¹ | ✅ | | | |
 | DTC-108 | 35 | Consultar proveedores | | | ✅¹ | ✅ | | | |
 | DTC-109 | 36 | Registrar baja de proveedores | | | ✅¹ | ✅ | | | |
-| DTC-116 | 37 | Registrar material | | | ✅¹ | ✅ | | | |
+| DTC-116 | 37 | Registrar material | | | ✅¹ | ✅ | ✅ | | |
 | DTC-117 | 38 | Modificar material | | | ✅¹ | ✅ | | | |
 | DTC-118 | 39 | Consultar materiales | | | ✅¹ | ✅ | | | |
 | DTC-119 | 40 | Registrar baja de material | | | ✅¹ | ✅ | | | |
@@ -54,8 +54,8 @@ Roles: **ERP** Encargado de Recepción · **EC** Encargado de Cotización · **A
 | DTC-229 | 14.3 | Aplicar condiciones comerciales | | | ✅ | | | | |
 | DTC-3 | 15 | Consultar cotizaciones | | ✅ | ✅ | | | | |
 | DTC-4 | 16 | Consultar historial de cotizaciones de una pieza | | | ✅ | | | | |
-| DTC-5 | 17 | Generar cotización a partir de una anterior | | | ✅ | | | | |
-| DTC-6 | 18 | Modificar cotización | | | ✅ | | | | |
+| DTC-5 | 17 | Registrar ítem a partir de cotización anterior | | | ✅ | | | | |
+| DTC-6 | 18 | Modificar cotización (y re-emitirla) | | | ✅ | | | | |
 | DTC-8 | 20 | Generar informe de cotización | | | ✅ | | | | |
 | DTC-9 | 21 | Enviar informe de cotización | | | ✅ | | | | |
 | DTC-215 | 55 | Consultar historial de compras a proveedores | | | ✅ | | ✅ | | |
@@ -90,9 +90,20 @@ Roles: **ERP** Encargado de Recepción · **EC** Encargado de Cotización · **A
 | DTC-131 | 07 | Consultar usuarios | | | | | | | ✅ |
 | DTC-132 | 08 | Registrar baja de usuario | | | | | | | ✅ |
 
+**Casos de uso nuevos de la V1.4 (todavía sin historia de usuario en Jira):**
+
+| Jira | CU | Historia | US | ERP | EC | AT | JT | ER | AS |
+|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| — | 64 | Recotizar cotización vencida | | | ✅ | | | | |
+| — | 66 | Modificar parámetros del sistema | | | | | | | ✅ |
+| — | 67 | Consultar solicitudes de cotización | | ✅ | ✅ | | | | |
+| — | 68 | Modificar solicitud de cotización | | ✅ | | | | | |
+
+El CU 65 (Obtener Valor del Dólar) es abstracto: lo invoca el sistema y su actor es el servicio externo DolarAPI (SCD); no se expone como endpoint propio.
+
 ## Notas para el API contract
 
-- CU-63 todavía no tiene historia de usuario en Jira.
+- CU-63 y los CU 64 a 68 todavía no tienen historia de usuario en Jira.
 - Lo que ve cada rol dentro de una operación (niveles de información de RN42) está en [`07-matriz-rbac.md`](07-matriz-rbac.md) §2.
 
 - Sin sesión válida → `401`. Con sesión pero sin ninguno de los roles de la fila → `403`.

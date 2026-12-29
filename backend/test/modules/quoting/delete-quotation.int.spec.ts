@@ -6,6 +6,7 @@ import { expectNoContent } from '../../shared/contract/envelopes';
 import { expectErrorCode } from '../../shared/contract/errors';
 import { createFile, FILE_STORAGE_OVERRIDE } from '../../shared/factories/file.factory';
 import { createPart } from '../../shared/factories/part.factory';
+import { storedRequestChanges } from '../../shared/factories/quotation-history.factory';
 import { createItemRefs, createQuoteItem, ItemRefs } from '../../shared/factories/quote-item.factory';
 import { createQuote, createQuoteRequest } from '../../shared/factories/quote-request.factory';
 import { clearQuotingTables } from '../../shared/factories/quoting-db';
@@ -112,6 +113,33 @@ describe('DELETE /quotations/:quotationId', () => {
 
       expectNoContent(res);
       expect(await getPrisma().quote.count({ where: { id: quote.id } })).toBe(0);
+      expect(await storedRequestChanges(quoteRequest.id)).toEqual([
+        { from: 'IN_QUOTATION', to: 'PENDING', changedByUserId: other.userId, reason: null },
+      ]);
+    });
+
+    it('concreta la solicitud, como cambio del sistema, si las que quedan están cerradas y alguna adjudicada', async () => {
+      const { quoteRequest } = await createQuoteRequest({
+        userId: api.userId,
+        status: 'IN_QUOTATION',
+        lastQuoteSequence: 3,
+      });
+      const base = { quoteRequestId: quoteRequest.id, userId: api.userId };
+      await createQuote({ ...base, sequence: 1, status: 'AWARDED' });
+      await createQuote({ ...base, sequence: 2, status: 'EXPIRED', expiresAt: '2026-12-05' });
+      const draft = await createQuote({ ...base, sequence: 3 });
+
+      const res = await api.delete(`/quotations/${draft.id}`);
+
+      expectNoContent(res);
+      const request = await getPrisma().quoteRequest.findUniqueOrThrow({
+        where: { id: quoteRequest.id },
+        include: { status: true },
+      });
+      expect(request.status.name).toBe('CONCLUDED');
+      expect(await storedRequestChanges(quoteRequest.id)).toEqual([
+        { from: 'IN_QUOTATION', to: 'CONCLUDED', changedByUserId: null, reason: null },
+      ]);
     });
   });
 });

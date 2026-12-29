@@ -29,8 +29,8 @@ export async function startTestApp(overrides: ProviderOverride[] = []): Promise<
 }
 
 export async function stopTestApp(): Promise<void> {
-  // Todas las suites comparten una base: las sesiones y usuarios que dejó una
-  // (`signInAs`) harían fallar la limpieza de otra que borra usuarios.
+  // Las suites de un mismo worker comparten su base: las sesiones y usuarios que
+  // dejó una (`signInAs`) harían fallar la limpieza de otra que borra usuarios.
   await clearIdentityTables(getPrisma());
   await getPrisma().$disconnect();
   await app.close();

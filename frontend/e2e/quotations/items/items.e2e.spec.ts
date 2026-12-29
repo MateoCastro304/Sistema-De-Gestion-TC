@@ -868,6 +868,57 @@ test.describe('[DTC-228][CU-14.1] Registrar ítem de cotización', { tag: '@spri
     await expect(row(page, 'Eje de rodillo tensor')).toBeVisible()
   })
 
+  // ── Que nada se salga de su cuadro (revisión general del front) ─────────
+
+  test('el nombre del plano se lee entero en la columna del costado y en celular', async ({ page }) => {
+    await openNewItem(page, 1)
+    await searchPlan(page, 'P-901', 'A')
+    await page.getByLabel('Nombre de la pieza').fill('Camisa de bomba larga')
+    await page.getByText('P-4501 Camisa bomba.dwg').first().click()
+    await fillGeneral(page, { desc: 'Camisa de bomba larga', quantity: '1' })
+    await next(page).click()
+    await expect(page.getByLabel(/^Material/)).toBeVisible()
+
+    const drawing = page.getByRole('region', { name: 'Plano del ítem' })
+    const name = drawing.getByText('P-4501 Camisa bomba.dwg')
+    for (const width of [1366, 820, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      const nameBox = (await name.boundingBox())!
+      const drawingBox = (await drawing.boundingBox())!
+      // Angosto, el nombre quedaba con una letra por renglón.
+      expect(nameBox.width, `ancho del nombre a ${width}px`).toBeGreaterThan(100)
+      expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(drawingBox.x + drawingBox.width)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    }
+  })
+
+  test('un importe de millones no se sale del cuadro "Costo del ítem"', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 900 })
+    await reachMaterial(page, 1, { plan: 'P-902', pieceName: 'Eje pesado', desc: 'Eje pesado', quantity: '125' })
+    await fillMaterial(page, { ...STEEL, quantity: '1500', price: '12500,50' })
+
+    const card = page.getByRole('complementary', { name: 'Costo del ítem' })
+    const amounts = card.getByText('$ 18.750.750,00')
+    await expect(amounts).toHaveCount(2) // "Costos de lote" y "Costo total"
+    const cardBox = (await card.boundingBox())!
+    for (const amount of await amounts.all()) {
+      const box = (await amount.boundingBox())!
+      expect(box.x + box.width).toBeLessThanOrEqual(cardBox.x + cardBox.width)
+    }
+  })
+
+  test('si la búsqueda de materiales falla, lo avisa debajo del campo', async ({ page }) => {
+    await reachMaterial(page, 1, { plan: 'P-903', pieceName: 'Eje corto', desc: 'Eje corto' })
+    const failed = page.getByText('No se pudieron buscar los materiales. Intentá de nuevo.')
+    await page.getByLabel(/^Material/).fill('Acero')
+    await expect(page.getByRole('button', { name: 'Acero 1045', exact: true })).toBeVisible()
+    await expect(failed).toHaveCount(0)
+
+    // La API rechaza una búsqueda de más de 120 caracteres (contrato §3.6).
+    await page.getByLabel(/^Material/).fill('A'.repeat(121))
+    await expect(failed).toBeVisible()
+  })
+
   // ── Estado y permisos ───────────────────────────────────────────────────
 
   test('una cotización emitida no ofrece agregar, editar ni eliminar ítems (esc. 71)', async ({ page }) => {

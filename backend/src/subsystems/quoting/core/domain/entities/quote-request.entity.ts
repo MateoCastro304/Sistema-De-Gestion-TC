@@ -1,10 +1,18 @@
 import { AssigneeNotAvailable } from '../errors/assignee-not-available.error';
 import { QuoteRequestClosed } from '../errors/quote-request-closed.error';
+import { QuoteRequestNotDismissable } from '../errors/quote-request-not-dismissable.error';
 import { RequesterInactive } from '../errors/requester-inactive.error';
 import type { QuoteRequestDetails } from '../value-objects/quote-request-details.vo';
+import { StatusChange } from '../value-objects/status-change.vo';
+import type { QuotationStatus } from './quotation.entity';
 
 /** Estados de la solicitud de cotización (RN45). */
 export type QuoteRequestStatus = 'PENDING' | 'IN_QUOTATION' | 'CONCLUDED' | 'DISMISSED';
+
+/** Estados de una cotización de los que no se sale (RN31). */
+const FINAL_QUOTATION_STATUSES: QuotationStatus[] = ['EXPIRED', 'AWARDED', 'PARTIALLY_AWARDED'];
+/** Estados de una cotización adjudicada, en todo o en parte. */
+const AWARDED_QUOTATION_STATUSES: QuotationStatus[] = ['AWARDED', 'PARTIALLY_AWARDED'];
 
 /** El encargado cliente que pide la cotización, con el estado suyo y el de su fábrica. */
 export type Requester = {
@@ -33,6 +41,15 @@ export type QuoteRequestSnapshot = {
   assigneeId: number;
   createdByUserId: number;
   createdAt: Date;
+};
+
+/** Lo que se pide para desestimar (CU-62). `today` es `YYYY-MM-DD` en la zona del negocio. */
+export type Dismissal = {
+  quotations: { id: number; sequence: number; status: QuotationStatus; expiresAt: string | null }[];
+  today: string;
+  reason: string;
+  at: Date;
+  userId: number;
 };
 
 type QuoteRequestFields = Omit<QuoteRequestSnapshot, 'id' | 'number'> & {
@@ -94,19 +111,85 @@ export class QuoteRequest {
     }
   }
 
-  /** Se crea una cotización: una solicitud pendiente pasa a estar en cotización (T2). */
-  openQuotation(): void {
+  /**
+   * Se crea una cotización: una solicitud pendiente pasa a estar en cotización (T2). Devuelve el cambio para el
+   * historial, hecho por `userId` en `at`, o `null` si ya lo estaba.
+   */
+  openQuotation(at: Date, userId: number): StatusChange<QuoteRequestStatus> | null {
     this.assertOpen();
-    if (this.fields.status === 'PENDING') {
-      this.fields = { ...this.fields, status: 'IN_QUOTATION' };
+    if (this.fields.status !== 'PENDING') {
+      return null;
     }
+    this.fields = { ...this.fields, status: 'IN_QUOTATION' };
+    return StatusChange.byUser<QuoteRequestStatus>('PENDING', 'IN_QUOTATION', at, userId);
   }
 
-  /** Se elimina una cotización: sin ninguna otra, la solicitud vuelve a estar pendiente (T4). */
-  releaseQuotation(remainingQuotations: number): void {
-    if (this.fields.status === 'IN_QUOTATION' && remainingQuotations === 0) {
-      this.fields = { ...this.fields, status: 'PENDING' };
+  /**
+   * Se elimina una cotización. Recibe los estados de las que quedan: sin ninguna, una solicitud en cotización vuelve a
+   * estar pendiente (T4), por `userId`; con alguna, evalúa su cierre (T5). Devuelve el cambio para el historial, o
+   * `null` si sigue como estaba.
+   */
+  releaseQuotation(remaining: QuotationStatus[], at: Date, userId: number): StatusChange<QuoteRequestStatus> | null {
+    if (remaining.length > 0) {
+      return this.evaluateClosure(remaining, at);
     }
+    if (this.fields.status !== 'IN_QUOTATION') {
+      return null;
+    }
+    this.fields = { ...this.fields, status: 'PENDING' };
+    return StatusChange.byUser<QuoteRequestStatus>('IN_QUOTATION', 'PENDING', at, userId);
+  }
+
+  /**
+   * La solicitud terminó sin trabajo (T6 y T7, CU-62). Una cerrada no se desestima, y tampoco una con cotizaciones
+   * adjudicadas o cotizadas vigentes (el día del vencimiento todavía lo están). Los borradores no lo impiden: los
+   * elimina el caso de uso. Devuelve el cambio para el historial.
+   */
+  dismiss(dismissal: Dismissal): StatusChange<QuoteRequestStatus> {
+    if (this.isClosed()) {
+      throw new QuoteRequestClosed('DISMISSAL');
+    }
+
+    const blocking = dismissal.quotations.filter(
+      ({ status, expiresAt }) =>
+        AWARDED_QUOTATION_STATUSES.includes(status) ||
+        (status === 'QUOTED' && (expiresAt === null || expiresAt >= dismissal.today)),
+    );
+    if (blocking.length > 0) {
+      const code = `COT-${this.fields.number}`;
+      throw new QuoteRequestNotDismissable(
+        code,
+        blocking.map(({ id, sequence, status, expiresAt }) => ({
+          id,
+          code: `${code}-${sequence}`,
+          status,
+          expiresAt,
+        })),
+      );
+    }
+
+    const from = this.fields.status;
+    this.fields = { ...this.fields, status: 'DISMISSED' };
+    return StatusChange.byUser<QuoteRequestStatus>(from, 'DISMISSED', dismissal.at, dismissal.userId, dismissal.reason);
+  }
+
+  /**
+   * Evalúa su cierre cuando una cotización llega a un estado final (T5, RN45): una solicitud en cotización pasa a
+   * concretada si todas sus cotizaciones están en un estado final y al menos una fue adjudicada. Recibe los estados de
+   * todas sus cotizaciones y el instante en que cambió la que lo provoca (`causedAt`). Devuelve el cambio para el
+   * historial, hecho por el sistema un milisegundo después, para que figure a continuación de su causa, o `null` si
+   * sigue como estaba: le quedan borradores o cotizadas, vencieron todas sin adjudicarse (el EC decide si cotiza de
+   * nuevo o la desestima), o no está en cotización (una desestimada no se reabre).
+   */
+  evaluateClosure(quotationStatuses: QuotationStatus[], causedAt: Date): StatusChange<QuoteRequestStatus> | null {
+    const allFinal = quotationStatuses.every((status) => FINAL_QUOTATION_STATUSES.includes(status));
+    const anyAwarded = quotationStatuses.some((status) => AWARDED_QUOTATION_STATUSES.includes(status));
+    if (this.fields.status !== 'IN_QUOTATION' || !allFinal || !anyAwarded) {
+      return null;
+    }
+    this.fields = { ...this.fields, status: 'CONCLUDED' };
+    const at = new Date(causedAt.getTime() + 1);
+    return StatusChange.bySystem<QuoteRequestStatus>('IN_QUOTATION', 'CONCLUDED', at);
   }
 
   /** El id lo da la base al guardarla: pedirlo antes es un error de programación. */

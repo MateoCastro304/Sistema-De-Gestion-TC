@@ -59,8 +59,18 @@ describe('consulta de materiales', () => {
       ]);
     });
 
+    it('busca en el nombre y la calidad unidos por un espacio, sin distinguir mayúsculas ni acentos', async () => {
+      const search = async (text: string) =>
+        describeAll((await list.execute({ page: 1, limit: 20, search: text })).items);
+
+      expect(await search('ACERO 10')).toEqual(['Acero 1010', 'Acero 1045']);
+      expect(await search('inoxidable')).toEqual(['Acero inoxidable AISI 304']);
+      expect(await search('sáe 62')).toEqual(['Bronce SAE 62']);
+      expect(await search('teflon virgen')).toEqual(['Teflón Virgen']);
+    });
+
     it('trata un filtro de solo espacios como si no hubiera filtro', async () => {
-      expect((await list.execute({ page: 1, limit: 20, name: '  ', quality: ' ' })).total).toBe(6);
+      expect((await list.execute({ page: 1, limit: 20, name: '  ', quality: ' ', search: ' ' })).total).toBe(6);
     });
 
     it('pagina y el total es el del conjunto filtrado', async () => {

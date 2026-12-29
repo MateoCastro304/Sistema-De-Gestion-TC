@@ -6,7 +6,7 @@ import fotoHero from '@/assets/hero-castro.webp'
 
 /**
  * El inicio ("/"). Lleva a la primera pantalla que permiten los roles; si no
- * tienen ningún módulo (Jefe de Taller, Encargado de Reportes), muestra el
+ * tienen ningún módulo (Encargado de Reportes), muestra el
  * saludo del prototipo (CU-53, escenario 1).
  */
 export function HomePage() {

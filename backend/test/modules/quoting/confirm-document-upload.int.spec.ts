@@ -237,6 +237,45 @@ describe('Confirmación de la documentación subida', () => {
     });
   });
 
+  describe('archivo descartado y solicitud cerrada', () => {
+    it('elimina el registro y el original si el tamaño no coincide, y el archivo deja de existir', async () => {
+      const file = await requestUpload();
+      storage.upload(file.s3Key, SIZE + 1);
+
+      const res = await api.post(confirmUrl(file.id));
+      const read = await api.get(`/files/${file.id}`);
+      const again = await api.post(confirmUrl(file.id));
+
+      expectErrorCode(res, 422, 'Unprocessable Content', 'FILE_SIZE_MISMATCH');
+      expect(storage.hasUpload(file.s3Key)).toBe(false);
+      expect(storage.keptKeys()).toEqual([]);
+      expectErrorCode(read, 404, 'Not Found', 'FILE_NOT_FOUND');
+      expectErrorCode(again, 404, 'Not Found', 'FILE_NOT_FOUND');
+      expect(await getPrisma().file.count({ where: { id: file.id } })).toBe(0);
+    });
+
+    it.each(['CONCLUDED', 'DISMISSED'])(
+      'responde 409 QUOTATION_REQUEST_CLOSED si la solicitud pasó a %s y no descarta nada',
+      async (requestStatus) => {
+        const file = await uploadedFile();
+        const closed = await getPrisma().status.findUniqueOrThrow({
+          where: { scope_name: { scope: 'QUOTE_REQUEST', name: requestStatus } },
+        });
+        await getPrisma().quoteRequest.update({ where: { id: requestId }, data: { statusId: closed.id } });
+        const before = await snapshotQuotingDb();
+
+        const res = await api.post(confirmUrl(file.id));
+
+        expectErrorCode(res, 409, 'Conflict', 'QUOTATION_REQUEST_CLOSED');
+        expect(res.body.details).toBeUndefined();
+        expect(await snapshotQuotingDb()).toEqual(before);
+        expect(storage.hasUpload(file.s3Key)).toBe(true);
+        expect(storage.deletedUploads).toEqual([]);
+        expect(storage.keptKeys()).toEqual([]);
+      },
+    );
+  });
+
   describe('confirmaciones simultáneas', () => {
     it('responden 200 las dos, con una sola confirmación y solo la copia que referencia el registro', async () => {
       const file = await uploadedFile();

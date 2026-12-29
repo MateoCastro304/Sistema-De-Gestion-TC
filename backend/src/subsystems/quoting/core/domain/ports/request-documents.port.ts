@@ -4,7 +4,7 @@ export type RequestDocument = {
   id: string;
   requestId: number;
   type: DocumentType;
-  category: 'TWO_D' | 'THREE_D' | 'IMAGE';
+  category: 'TWO_D' | 'THREE_D' | 'IMAGE' | 'OTHER';
   fileName: string;
   extension: string;
   sizeBytes: number;
@@ -40,6 +40,9 @@ export type DocumentRegistration =
 /** La documentación adjunta a las solicitudes. */
 export abstract class RequestDocuments {
   abstract register(document: NewRequestDocument): Promise<DocumentRegistration>;
+
+  /** Falla con el 404 del archivo si no existe o no es de la solicitud, haya confirmado o no su subida. */
+  abstract ensureBelongs(requestId: number, documentId: string): Promise<void>;
 
   abstract confirm(requestId: number, documentId: string): Promise<RequestDocument>;
 

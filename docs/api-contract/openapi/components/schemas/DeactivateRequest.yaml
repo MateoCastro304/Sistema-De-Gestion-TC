@@ -1,0 +1,6 @@
+type: object
+properties:
+  reason:
+    type: string
+    nullable: true
+    maxLength: 255

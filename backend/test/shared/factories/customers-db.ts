@@ -8,6 +8,8 @@ import { getPrisma } from '../harness/test-app';
 export async function clearCustomersTables(): Promise<void> {
   const prisma = getPrisma();
   await prisma.quote.deleteMany();
+  // El historial de la solicitud la referencia con Restrict (el de las cotizaciones se va en cascada con ellas).
+  await prisma.quoteRequestStatusChange.deleteMany();
   await prisma.quoteRequest.deleteMany();
   await prisma.customer.deleteMany();
   await prisma.factory.deleteMany();

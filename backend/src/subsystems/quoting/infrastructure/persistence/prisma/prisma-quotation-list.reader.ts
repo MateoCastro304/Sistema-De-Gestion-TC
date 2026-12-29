@@ -12,7 +12,8 @@ const date = (value: Date): string => value.toISOString().slice(0, 10);
 const INCLUDE = {
   status: true,
   quoteRequest: true,
-  _count: { select: { items: true } },
+  // Solo los de primer nivel: los componentes de un conjunto no son ítems de la cotización.
+  _count: { select: { items: { where: { parentItemId: null } } } },
 } satisfies Prisma.QuoteInclude;
 
 type QuoteRow = Prisma.QuoteGetPayload<{ include: typeof INCLUDE }>;

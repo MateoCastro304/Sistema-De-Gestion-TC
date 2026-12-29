@@ -52,9 +52,10 @@ los junta todos:
 | Usuarios           | `catalogs/users/api/users.{db,mocks}.ts`                       | `/users`                                      |
 | Tipos de proceso   | `catalogs/process-types/api/process-types.{db,mocks}.ts`       | `/process-types`, `/exchange-rate`            |
 | Materiales         | `catalogs/materials/api/materials.{db,mocks}.ts`               | `/materials`, `/materials/names`              |
-| Solicitudes        | `requests/api/requests.{db,mocks}.ts` y `requests/api/quotation-requests.mocks.ts` | `/quotation-requests` (listado, alta y detalle), `/quotation-requests/{id}/documents` (y `…/{fileId}/confirm`), `/quotation-assignees` |
-| Piezas             | `parts/api/parts.{db,mocks}.ts`                                | `/factories/{id}/parts`, `/factories/{id}/parts/without-drawing` |
+| Solicitudes        | `requests/api/requests.{db,mocks}.ts` y `requests/api/quotation-requests.mocks.ts` | `/quotation-requests` (listado, alta y detalle), `/quotation-requests/{id}/dismissal`, `/quotation-requests/{id}/documents` (y `…/{fileId}/confirm`), `/quotation-assignees` |
+| Piezas             | `parts/api/parts.{db,mocks}.ts`                                | `/factories/{id}/parts`, `/factories/{id}/parts/without-drawing`, `/factories/{id}/parts/history` |
 | Archivos           | `files/api/files.{db,mocks}.ts` y `files/api/mock-assets/`     | `/files/{id}`, `/files/{id}/preview`, `/files/{id}/printable`, `/files/{id}/download` |
+| Órdenes de trabajo | `work-orders/api/work-orders.{db,mocks}.ts` (las OT salen de los ítems de `quotations.db.ts`) | `/work-orders`, `/work-orders/{id}` |
 
 ## Reglas
 
@@ -187,7 +188,7 @@ En el backend la sesión vive en el servidor y el refresh token viaja en la cook
 | `mrios`    | ERP      |                           |
 | `fpaz`     | EC       |                           |
 | `lbenitez` | AT       |                           |
-| `rsanchez` | JT       | Sin módulos               |
+| `rsanchez` | JT       | Órdenes de trabajo (su inicio) |
 | `gtorres`  | ER       | Sin módulos               |
 | `dcastro`  | ERP + EC | Dos roles                 |
 | `hfunes`   | AT       | Bloqueado                 |
@@ -268,6 +269,20 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
 - **Sin Encargados de Cotización activos:** con la clave
   `castro-mock-no-active-assignees` en `localStorage`, `GET /quotation-assignees`
   responde la lista vacía (lo usan los tests E2E).
+- **Sin solicitudes (HU-67):** con la clave `castro-mock-no-quotation-requests`,
+  `GET /quotation-requests` responde la lista vacía (lo usan los tests E2E).
+- **Listado y detalle (HU-67):** el listado ordena por fecha de solicitud y después
+  por número, los dos de mayor a menor, filtra por `assigneeId` y calcula
+  `expiredOffersWarning` (todas vencidas, sin días de gracia: `EXPIRED`, o `QUOTED` con
+  el vencimiento anterior a la fecha de Córdoba, D-117). El detalle arma `history` con la solicitud y sus cotizaciones: la
+  registra `createdByUserId` (Mónica Ríos en la semilla), el vencimiento lo hace el
+  sistema y la adjudicación, quien registró la orden de compra.
+- **Semilla de HU-67:** COT-103 a COT-106, Pendientes, de Daniel Castro, sin
+  archivos ni cotizaciones y las más antiguas, para que el listado tenga una
+  segunda página. COT-98 y COT-99 (OxyCAM, también Pendientes y de Daniel
+  Castro) son todavía más antiguas y su código no contiene "COT-1": buscar
+  "COT-1" deja 21 de 23 y la segunda página cambia con la búsqueda. COT-117 es
+  la de ofertas vencidas y COT-119, Concretada.
 
 - **Semilla del prototipo:** solicitudes COT-123 a COT-114 (`requests.db.ts`) y
   siete cotizaciones (`quotations.db.ts`; el id sale del orden de la semilla:
@@ -282,8 +297,34 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   y 50.000 × 4), y 9 = COT-112-1, con un ítem de 100.000 × 3 (redondeo a 33.333,33).
 - **El estado de la solicitud no se guarda:** se calcula con sus cotizaciones (RN45):
   sin cotizaciones, Pendiente; todas en estado final y al menos una adjudicada,
-  Concretada; si no, En cotización. Desestimada solo por la marca de la semilla
-  (COT-115): desestimar es CU-62.
+  Concretada; si no, En cotización. Desestimada cuando la solicitud tiene
+  `dismissal` (COT-115 en la semilla, o al desestimarla, CU-62).
+- **Desestimar (HU-62):** `POST /quotation-requests/{id}/dismissal`
+  (`requests.mocks.ts`) valida el motivo (vacío o más de 500 caracteres), responde
+  `409 QUOTATION_REQUEST_CLOSED` si ya está Concretada o Desestimada y
+  `409 QUOTATION_REQUEST_NOT_DISMISSABLE` con `blockingQuotations` si tiene una
+  adjudicada o una Cotizada vigente (vence hoy o después en Córdoba). Si se
+  admite, elimina los borradores y las piezas que quedan sin ítems (sus archivos
+  quedan sin pieza) y guarda `dismissal`. Si el borrador eliminado era el que
+  pasó la solicitud a En cotización, la desestimación guarda ese cambio
+  (`dismissal.inQuotation`) para que el historial lo conserve (D-126).
+  Con la clave `castro-mock-dismissal-failure` en `localStorage` responde `500`
+  y no cambia nada (lo usan los tests E2E).
+- **Semilla de HU-62:** COT-118-2, Cotizada vigente (fechas relativas a hoy) junto
+  a COT-118-1 Adjudicado parcial: COT-118 queda En cotización y no se puede
+  desestimar. Va al final de `quotations.db.ts` para no correr los ids de
+  cotizaciones e ítems, y usa OXY-PL-210 para no cambiar las cotizaciones
+  emitidas de OXY-0001 que cuenta HU-14.1.
+- **Semilla de HU-17** (ítem a partir de una cotización anterior): COT-117-2 a
+  COT-117-5, vencidas, de `fpaz`, con piezas propias (P-710 rev. A, rev. B y su
+  variante "Con chavetero", P-711 y P-712) para no cambiar los conteos de P-450
+  ni de OXY-0001. COT-117-2 tiene todos los componentes de costo; COT-117-3 está
+  en dólares; COT-117-4 tiene un material que no está en el catálogo y un
+  tercerizado de Aluminios Pampa (proveedor dado de baja); COT-117-5 es un
+  conjunto con un componente y un subcomponente. Van después de COT-118-2.
+- **`active` del material y de los proveedores** (D-105): no se guarda en la
+  semilla; `breakdownOf` lo calcula con los catálogos de materiales y de
+  proveedores al responder (`StoredSupplier` es el proveedor sin `active`).
 - **El número de la cotización** sale del último número usado de la solicitud
   (`lastSequence`), que nunca baja: eliminar un borrador no libera su número.
 - **Precios:** los ítems se calculan como dice D-71, redondeando a dos decimales
@@ -306,11 +347,15 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   (D-95).
 - **Piezas** (`parts.db.ts`): la semilla del prototipo con la fábrica de cada
   pieza, más la variante de P-450 rev. B (HU-14.1, escenario 5) y las piezas de los
-  borradores de HU-14.3. La lee el mock de cotizaciones: un ítem con una pieza
+  borradores de HU-14.3, y P-710 a P-712 de HU-17. La lee el mock de cotizaciones: un ítem con una pieza
   nueva la registra, y al eliminar el último ítem de una pieza, la pieza también
   se elimina (RN47). Cada ítem trae `part.otherItemCount` (D-97), contado sobre
   todas las cotizaciones de la semilla. Las búsquedas van antes de la guardia de
   `/api/factories*` del Sprint 1, que es para el `ERP` (`app/mocks/handlers.ts`).
+  El historial de una pieza (HU-16) sale de las cotizaciones emitidas del mock de
+  cotizaciones (`issuedAppearancesOf`, en `quotations.db.ts`): ítems y componentes,
+  sin borradores; `costDeviation` siempre `null` (D-118) y `workOrderId` el de la
+  orden del ítem, si la tiene.
 - **Archivos de los ítems:** al registrar un ítem, sus archivos pasan a ser de su
   pieza (§3.15, "Archivo y pieza"). Los de los ítems de la semilla ya son de la
   pieza de su ítem: "P-450 rev B Brida ciega.pdf" de COT-120 no se puede vincular
@@ -346,6 +391,116 @@ Lo que no es obvio leyendo el contrato y conviene saber antes de tocar un mock.
   letras de las observaciones, la moneda inválida, los 200 caracteres de la
   condición de pago y del motivo, el `409` de las condiciones): son propios, en el
   estilo del contrato.
+
+### Consulta de cotizaciones (HU-15)
+
+- **Endpoints:** `GET /quotations` (ERP y EC, con borradores; orden por fecha de solicitud, número de solicitud y secuencia, de más nuevo a más viejo) y `GET /quotation-responsibles` (quienes crearon alguna cotización, ordenados por nombre, sin paginar). Los registra `quotations.mocks.ts`.
+- **Filtros:** `factoryId`, `managerId` (pide `factoryId`), `drawing` (contiene, sin distinguir mayúsculas, espacios ni guiones; sobre el número de plano o el código interno de las piezas de los ítems, de cualquier revisión o variante), `status`, `responsibleId` (el que creó la cotización, no el asignado a la solicitud), `search` (descripción, sin distinguir mayúsculas ni acentos) y `requestDateFrom` / `requestDateTo` inclusivos. El rango invertido responde `400 VALIDATION_ERROR` con el mensaje del contrato en `requestDateTo`.
+- **Mensajes propios:** los de los parámetros mal formados (entero, estado, fecha y largos máximos) no están en el contrato y llevan "(mock)" en el código; los del rango invertido sí son los del contrato, letra por letra.
+- **Encargados del filtro "Cliente":** lee `GET /managers?includeInactive=true&search=` (también de `customers.db.ts`) y al elegir uno se completa la fábrica con la del encargado. Por el desvío de abajo, los ids de esas fábricas pueden no coincidir con los de las cotizaciones; los E2E eligen primero la fábrica EDASA.
+- **Fábricas del filtro:** el filtro "Fábrica" lee `GET /factories`, que sirve `customers.db.ts`, y ese catálogo solo tiene EDASA, OxyCAM, Agro Pampa y Tornería Del Valle. Las cotizaciones se arman sobre las fábricas de `requests.db.ts`, con otros ids (Lácteos Sierras y Metalúrgica Tecnovial no están en `customers.db.ts`, y el id 4 es otra fábrica en cada uno). Los E2E filtran con EDASA y OxyCAM. Desvío conocido, sin corregir.
+
+### Orden de compra (Sprint 4)
+
+- **Endpoints (§3.16):** `POST /quotations/{id}/purchase-order-documents`, el
+  `PUT` al almacenamiento ficticio (`https://mock-storage.local/purchase-orders/…`,
+  aparte del de la solicitud), `…/confirm` y `POST /quotations/{id}/purchase-order`.
+  Solo el `ERP` (`MODULE_ROLES.purchaseOrders`). Un XLSX confirmado queda
+  `NO_PREVIEW`; un PDF o una imagen, `PROCESSING`.
+- **Orden de los errores del registro:** el contrato no lo fija; es el del backend. El mock valida el
+  cuerpo, después que la cotización exista, lo que depende de ella (fecha entre la
+  emisión y hoy, ítems de primer nivel sin repetir, documento confirmado de esa
+  cotización, observaciones si un precio difiere del cotizado) y al final que la
+  admita: `409 QUOTATION_NOT_QUOTED` si no está en Cotizado y
+  `409 QUOTATION_EXPIRED` si su vencimiento ya pasó (el día del vencimiento
+  todavía se admite).
+- **Lo que registra** (`registerPurchaseOrder` de `quotations.db.ts`, que usan la
+  semilla y el handler): marca cada ítem adjudicado o no, guarda el precio pactado,
+  crea una OT por ítem adjudicado con el número correlativo global (`OT-0001`…),
+  en `PENDING_MATERIAL_PURCHASE` si el ítem o un componente tiene material y si no
+  en `PENDING_CONSTRUCTION`, con la entrega pactada en días hábiles desde la fecha
+  de la orden; pasa la cotización a `AWARDED` o `PARTIALLY_AWARDED`.
+- **Historial de la cotización:** no se guarda; `quotationHistory` lo arma con la
+  creación, la emisión, el vencimiento (sistema) y la adjudicación, con la fecha y el
+  usuario del registro de la orden. El `history` de la solicitud usa el mismo.
+- **Documento de la orden:** al confirmarlo queda en `filesDb.purchaseOrderDocuments`,
+  así que `/files/{id}` y `/files/{id}/download` lo encuentran.
+- **OT demoradas:** `GET /quotations/{id}` corre `runDailyControl` antes de responder.
+- **Falla del registro:** con la clave `castro-mock-purchase-order-failure` en
+  `localStorage`, `POST …/purchase-order` responde `500` y no cambia nada (lo
+  usan los tests E2E).
+- **Informe de la cotización (HU-20, §3.12):** `POST /quotations/{id}/report` valida
+  el cuerpo (falta `discounts`, valor fuera del enumerado, `WITH_PRICE` con
+  `INCLUDED`), después que la cotización exista (`404`) y esté emitida (`409
+  QUOTATION_NOT_ISSUED`); el contrato no fija ese orden. Responde con
+  `Cotización COT-n-m - Tornería Castro.pdf` y una URL firmada de 1 hora de un PDF
+  de ejemplo (`reportSamplePdf` de `files.db.ts`): siempre el mismo, así que el
+  contenido del informe no se prueba. Con la clave `castro-mock-report-failure` en
+  `localStorage` responde `502 REPORT_GENERATION_FAILED` y no cambia nada (lo usan
+  los tests E2E).
+- **Semilla:** COT-119-1 y COT-118-1 ya tienen su orden informal (OT-0001 en
+  adelante; las fechas son relativas a hoy, ver [Órdenes de trabajo](#órdenes-de-trabajo-sprint-4)). Para HU-23 se agregaron las solicitudes COT-108 a COT-111, sus piezas
+  (Lácteos Sierras, Agro Pampa y dos de EDASA con plano) y cotizaciones Cotizadas
+  con fechas relativas a hoy, porque los E2E no fijan el reloj: 10 = COT-111-1
+  (dos ítems, total 135.800,00), 11 y 12 = COT-110-1 y COT-110-2 (tres ítems y otra
+  Cotizada de la misma solicitud), 13 = COT-109-1 (un conjunto con dos
+  componentes) y 14 = COT-108-1 (vence hoy). COT-120-1 es la Cotizada ya vencida.
+- **Conjuntos (HU-14.2, §3.13):** un componente tiene la misma forma que un
+  ítem (`NodeRow`: tipo, pieza, archivos, partidas y sus propios componentes) más
+  la cantidad por conjunto (`ComponentRow`); comparte la numeración de los ítems.
+  Su costo se calcula como el de un ítem con su cantidad efectiva y se suma al del
+  que lo contiene (`ownCost` + `componentsCost`), en todos los niveles; solo el
+  ítem de primer nivel tiene precio. El alta recibe el árbol entero (D-106) y el
+  `PATCH`, en `components`, la lista completa de cada nivel (D-124: con `id`
+  cambia solo lo que llega; sin `id` es nuevo; el que falta se elimina con sus
+  subcomponentes). Los errores de un componente llevan su ruta
+  (`components[1].components[0].material.unitPrice`). Lo que el contrato no
+  fija lo decidió el desarrollador (DOC-53 de
+  `docs/seguimiento/inconsistencias-documentales.md`): el orden 400 → 404 → 409
+  de pieza → 409 de archivos → 422 sin componentes → 422 sin costo; un conjunto o
+  una reparación sin componentes en cualquier nivel es `422
+  ASSEMBLY_WITHOUT_COMPONENTS`; la cantidad por conjunto, hasta 1.000.000. Las
+  piezas nuevas se registran recién cuando el alta pasa todas las validaciones;
+  dos componentes que declaran la misma pieza nueva usan una sola. Un componente
+  puede vincular los archivos de las piezas de su mismo árbol, y al quitar o
+  eliminar componentes se eliminan las piezas que quedaron sin uso (RN47).
+- **Semilla de HU-14.2:** la solicitud COT-107 (Agro Pampa, con los planos
+  "RED-100 rev A Reductor.pdf" y "P-210 Eje.pdf") y su borrador 15 = COT-107-1,
+  de fpaz, con dos conjuntos: "Reductor de velocidad" (3 u., componentes Eje
+  2 por conjunto y Carcasa 1 por conjunto; costo total 39.000,00) y "Transmisión
+  de tolva" (2 u., con la Caja de engranajes, que es un conjunto con la Tapa
+  adentro, y el Piñón; costo total 28.000,00). Sus piezas (RED-100, P-210,
+  P-211, TRA-300, CAJ-310, TAP-311 y PIN-312) están en `parts.db.ts`.
+
+### Órdenes de trabajo (Sprint 4)
+
+- **Endpoints (§3.17):** `GET /work-orders` y `GET /work-orders/{id}`, para el `JT` y
+  el `ERP` (`MODULE_ROLES.workOrders`). Sin `status` excluye Facturado y
+  Cancelado; `delayed=true` cuenta solo los cuatro estados abiertos (D-125);
+  `search` (hasta 120 caracteres) busca en la descripción sin distinguir mayúsculas
+  ni acentos; `order` va por alta de la orden y, a igual alta, por número.
+  `summary` se calcula sobre todas las OT, sin los filtros. No hay importes en
+  ningún campo (D-115).
+- **De dónde salen:** no hay tabla propia. Una OT es un ítem adjudicado de
+  `quotations.db.ts` con su `workOrder` (número y estado inicial de
+  `registerPurchaseOrder`); `work-orders.db.ts` guarda aparte los cambios de
+  estado sembrados y la marca de demorada. El alta es la fecha de registro de la
+  orden de compra y el historial empieza con quien la registró.
+- **Control diario simulado:** cada lectura corre `runDailyControl()`, que marca
+  demoradas las OT abiertas cuya entrega pactada ya pasó, con fecha del día
+  siguiente a las 00:05 de Córdoba (03:05Z). Los días de atraso son corridos desde
+  la entrega pactada.
+- **Semilla** (fechas relativas a hoy, porque los E2E no fijan el reloj): COT-119-1
+  tiene nueve ítems (OT-0001 a OT-0009) y COT-118-1 genera OT-0010. Los
+  estados quedan: OT-0001 Pendiente de compra de material; OT-0002 Pendiente de
+  construcción (sin material); OT-0003 a
+  OT-0005 En construcción (OT-0003 demorada); OT-0006 Finalizado (demorada antes
+  de finalizar: no se muestra como demorada); OT-0007 Entregado; OT-0008
+  Facturado; OT-0009 Cancelado; OT-0010 Material pedido.
+- **Archivos de una OT:** el `JT` no lee la documentación de las solicitudes. El
+  mock de archivos le deja leer solo los archivos del ítem de una OT y de sus
+  componentes (`isWorkOrderFile`, D-110/D-123); el resto responde `404`, como un
+  archivo que no puede ver.
 
 ### Lo que no está mockeado
 

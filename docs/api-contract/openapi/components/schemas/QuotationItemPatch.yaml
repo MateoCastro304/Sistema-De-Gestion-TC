@@ -22,7 +22,8 @@ properties:
     $ref: './ItemDocumentIds.yaml'
   material:
     type: object
-    description: Solo los campos que cambian. No admite `null`.
+    nullable: true
+    description: Solo los campos que cambian. `null` quita el material solo en un conjunto o una reparación.
     minProperties: 1
     properties:
       materialId:
@@ -68,3 +69,8 @@ properties:
     type: array
     items:
       $ref: './ItemSparePartInput.yaml'
+  components:
+    type: array
+    description: Lista completa de componentes. Con `id` modifica ese componente; sin `id` es nuevo.
+    items:
+      $ref: './QuotationComponentInput.yaml'

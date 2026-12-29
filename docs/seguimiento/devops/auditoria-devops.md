@@ -2014,7 +2014,13 @@ editar en menos de 5 s.
 - **Severidad:** MEDIUM
 - **Confianza:** alta
 - **Archivos:** `docs/decisiones/009-…`, `014-subsistemas.md:62-66`, `015-archivos-de-cotizacion.md`, `docs/arquitectura/backend.md` ("Archivos"), `docs/dominio/historias-de-usuario/sprint3/task-archivos-y-previsualizaciones.md`, `infrastructure/docker/README.md` (tabla de variables), `docs/SETUP.md`
-- **Estado:** verificado (búsqueda en toda la documentación y los ADRs)
+- **Estado:** **en curso desde el 2026-12-18**.
+  - **Guía:** resuelta, en [almacenamiento.md](../../arquitectura/almacenamiento.md), enlazada desde `backend.md`,
+    `SETUP.md` y `pruebas-backend.md`. El paso 2 de "Archivos" en `backend.md` ya coincidía con ADR-015.
+  - **ADR:** escrito como ADR-024 (rama `docs/storage-adr`), en estado Propuesta; falta que lo apruebe el equipo.
+  - **Sin documentar:** cómo simular la expiración en local, porque hoy solo se puede en los tests (`ageFile`).
+- **Verificación original:** búsqueda en toda la documentación y los ADRs. Lo que sigue describe el estado al
+  momento de la auditoría.
 
 **Son dos preguntas distintas y tienen respuestas distintas.**
 
@@ -2646,8 +2652,8 @@ propone, no se edita sola; las migraciones las corrés vos.
 | AUD-07 | | | | | | |
 | AUD-08 | | | | | | |
 | AUD-09 | Aceptado | Mateo Montovani | `docs/fix-descriptive-docs` (`ad1c0ae`) | Sí (2026-12-08) | | README en español, con inicio rápido `dev-env` → `dev-build`. |
-| AUD-10 | | | | | | |
-| AUD-11 | | | | | | |
+| AUD-10 | Aceptado, con `name:` en los compose en lugar de `-p` | Mateo Montovani | `feature/DTC-283-compose-project-names` | Sí (2026-12-21): test levantado con dev corriendo; los 6 contenedores de dev conservaron su ID y los dos entornos respondieron 200. Producción: solo la configuración combinada (se levanta en DTC-286) | Sí (eligió `name:` y explicó por qué se comparan los ID y no los nombres) | El hallazgo no mencionaba dos choques más: el `container_name` de `migrate`, que era el mismo en los tres entornos, y el puerto 80. Pendiente: simplificar `seed` de test. |
+| AUD-11 | Aceptado | Mateo Montovani | `feature/DTC-282-docker-log-rotation` | Sí (2026-12-21): en dev, `docker inspect` muestra `max-size=10m` y `max-file=5` en `backend`, `postgres` y `web`; la config combinada de producción lo muestra también en `migrate`. Falta verlo en el stack de producción levantado (DTC-286) | Sí (explicó qué pasa con los logs al recrear el contenedor, el riesgo de un límite chico y por qué el compose y no solo el daemon) | Límite en el compose base. El del daemon de la EC2, como red de seguridad, va en DTC-287. |
 | AUD-12 | | | | | | |
 | AUD-13 | | | | | | |
 | AUD-14 | | | | | | |

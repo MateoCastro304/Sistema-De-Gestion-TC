@@ -86,10 +86,12 @@ export interface QuotationRequestSummary {
   requestDate: string
   customerReference: string | null
   description: string
-  manager: { factoryId: string; id: string; firstName: string; lastName: string }
+  manager: { factoryId: string; id: string; firstName: string; lastName: string | null }
   factory: { id: string; legalName: string; code: string }
   assignee: Assignee
   documentCounts: Record<DocumentType, number>
+  /** Aviso "Ofertas vencidas" (Sprint 4, D-100, D-117). La pantalla lo muestra solo al EC. */
+  expiredOffersWarning: boolean
 }
 
 /** Lo que se manda en `POST /quotation-requests` (JSON, sin archivos: D-57). */
@@ -107,6 +109,8 @@ export interface QuotationRequestListParams {
   page?: number
   limit?: number
   search?: string
+  /** Solo las asignadas a ese Encargado de Cotización ("Sólo las asignadas a mí", Sprint 4, D-99). */
+  assigneeId?: number
 }
 
 /**
@@ -117,7 +121,7 @@ export interface RequesterOption {
   id: string
   factoryId: string
   firstName: string
-  lastName: string
+  lastName: string | null
   mail: string | null
   phone: string | null
   isActive: boolean

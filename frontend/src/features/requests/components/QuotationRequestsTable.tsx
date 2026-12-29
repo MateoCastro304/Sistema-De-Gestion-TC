@@ -1,45 +1,39 @@
 import type { ReactNode } from 'react'
-import { Badge, EntityIcon, Table, ValueOrDash } from '@/shared/components/ui'
-import type { BadgeVariant, Column } from '@/shared/components/ui'
-import {
-  DOCUMENT_TYPES,
-  REQUEST_STATUS_LABEL,
-  type QuotationRequestStatus,
-  type QuotationRequestSummary,
-} from '../types/quotation-request'
+import { Link } from 'react-router'
+import { EntityIcon, StatusBadge, Table } from '@/shared/components/ui'
+import type { Column } from '@/shared/components/ui'
+import { DOCUMENT_TYPES, type QuotationRequestSummary } from '../types/quotation-request'
 import { formatDay } from '../utils/dates'
 import { DOCUMENT_GROUP, fileCountLabel } from '../utils/documents'
-
-/** Los colores del estado del prototipo (`EST_SOL`). */
-const STATUS_VARIANT: Record<QuotationRequestStatus, BadgeVariant> = {
-  PENDING: 'ambar',
-  IN_QUOTATION: 'azul',
-  CONCLUDED: 'verde',
-  DISMISSED: 'neutral',
-}
+import { requestPath } from '../utils/paths'
+import { personFullName } from '../utils/requestDetail'
+import { RequestStatusBadge } from './RequestStatusBadge'
 
 interface QuotationRequestsTableProps {
   requests: QuotationRequestSummary[]
+  /** Muestra la etiqueta "Ofertas vencidas": solo para quien cotiza (contrato §3.11). */
+  showExpiredOffers?: boolean
   /** Qué mostrar si no hay filas: sin registros, sin resultados o error. */
   emptyState?: ReactNode
   /** Pie del listado (la paginación). */
   footer?: ReactNode
 }
 
-/**
- * Listado de solicitudes con las columnas del prototipo. El detalle de la
- * solicitud es de otra historia: las filas no llevan a ningún lado todavía.
- */
-export function QuotationRequestsTable({ requests, emptyState, footer }: QuotationRequestsTableProps) {
+/** Listado de solicitudes, con las columnas del contrato vigente. Tocar una fila abre su detalle, igual que "Ver". */
+export function QuotationRequestsTable({
+  requests,
+  showExpiredOffers = false,
+  emptyState,
+  footer,
+}: QuotationRequestsTableProps) {
   const columns: Column<QuotationRequestSummary>[] = [
     { header: 'Solicitud', render: (r) => <b className="table__cell--mono">{r.code}</b> },
-    { header: 'Fecha', render: (r) => <span className="table__cell--mono">{formatDay(r.requestDate)}</span> },
     {
       header: 'Cliente',
       render: (r) => (
         <span className="cell-stack">
           <span>
-            {r.manager.firstName} {r.manager.lastName}
+            {personFullName(r.manager)}
           </span>
           <span className="cell-icon cell-stack__sub">
             <EntityIcon name="fabrica" />
@@ -48,32 +42,54 @@ export function QuotationRequestsTable({ requests, emptyState, footer }: Quotati
         </span>
       ),
     },
-    { header: 'N.º de pedido', render: (r) => <ValueOrDash value={r.customerReference} /> },
     {
       header: 'Descripción',
       render: (r) => (
-        <span className="table__cell--clamp" title={r.description}>
-          {r.description}
-        </span>
+        <>
+          <span className="table__cell--clamp table__cell--desc" title={r.description}>
+            {r.description}
+          </span>
+          {/* Solo en celular (contrato §3.11): el listado de escritorio no tiene columna de adjuntos. */}
+          <span className="cell-stack__sub request-attachments">{attachmentsLabel(r)}</span>
+        </>
       ),
     },
-    { header: 'Adjuntos', render: (r) => <span>{attachmentsLabel(r)}</span> },
     {
       header: 'Asignada a',
       render: (r) => (
-        <span>
+        <span className="table__cell--persona">
           {r.assignee.firstName} {r.assignee.lastName}
         </span>
       ),
     },
     {
       header: 'Estado',
-      render: (r) => <Badge variant={STATUS_VARIANT[r.status]}>{REQUEST_STATUS_LABEL[r.status]}</Badge>,
+      cellClassName: 'table__cell--tipos',
+      render: (r) => (
+        <>
+          <RequestStatusBadge status={r.status} colored />
+          {showExpiredOffers && r.expiredOffersWarning && <StatusBadge tone="peligro">Ofertas vencidas</StatusBadge>}
+        </>
+      ),
+    },
+    { header: 'Fecha', render: (r) => <span className="table__cell--fecha">{formatDay(r.requestDate)}</span> },
+    {
+      header: '',
+      align: 'center',
+      cellClassName: 'table__cell--acciones',
+      render: (r) => (
+        <Link className="link-btn table__ver" to={requestPath(r.id)}>
+          Ver
+        </Link>
+      ),
     },
   ]
 
   return (
     <Table
+      variant="cards"
+      gridTemplate="90px minmax(130px,1fr) minmax(0,2.4fr) 130px 156px 90px 80px"
+      rowHref={(r) => requestPath(r.id)}
       columns={columns}
       data={requests}
       rowKey={(r) => r.id}
@@ -83,10 +99,9 @@ export function QuotationRequestsTable({ requests, emptyState, footer }: Quotati
   )
 }
 
-/** "Planos: 2 archivos · Diseños 3D: 1 archivo", o "Sin archivos". */
+/** "Planos: 2 archivos · Diseños 3D: 1 archivo"; vacío si no tiene. */
 function attachmentsLabel(request: QuotationRequestSummary): string {
-  const parts = DOCUMENT_TYPES.filter((type) => request.documentCounts[type] > 0).map(
-    (type) => `${DOCUMENT_GROUP[type].title}: ${fileCountLabel(request.documentCounts[type])}`,
-  )
-  return parts.length > 0 ? parts.join(' · ') : 'Sin archivos'
+  return DOCUMENT_TYPES.filter((type) => request.documentCounts[type] > 0)
+    .map((type) => `${DOCUMENT_GROUP[type].title}: ${fileCountLabel(request.documentCounts[type])}`)
+    .join(' · ')
 }

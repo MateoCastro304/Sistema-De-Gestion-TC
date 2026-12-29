@@ -1,0 +1,3 @@
+type: string
+description: Cómo muestra el informe los componentes. `WITH_PRICE` exige descuentos `ITEMIZED`.
+enum: [NONE, DESCRIPTION, WITH_PRICE]

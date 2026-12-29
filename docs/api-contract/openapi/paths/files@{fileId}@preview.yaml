@@ -2,7 +2,7 @@ parameters:
   - $ref: '../components/parameters/FileId.yaml'
 get:
   summary: Vista previa para la web
-  description: 'Rol: `ERP` o `EC`.'
+  description: 'Rol: `ERP`, `EC` o `JT` (este último, solo archivos de una orden de trabajo).'
   operationId: getFilePreview
   tags: [Archivos]
   responses:

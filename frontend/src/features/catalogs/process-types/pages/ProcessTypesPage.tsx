@@ -111,7 +111,7 @@ export function ProcessTypesPage() {
         title="Tipos de proceso"
         photo={fotoCnc}
         photoPosition="center 55%"
-        back={{ to: PANELS.gestion.to, label: PANELS.gestion.label }}
+        back={PANELS.gestion.to}
       >
         {count.isPending ? (
           'Cargando…'

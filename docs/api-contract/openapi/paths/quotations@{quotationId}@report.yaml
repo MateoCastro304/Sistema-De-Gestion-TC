@@ -1,0 +1,44 @@
+parameters:
+  - $ref: '../components/parameters/QuotationId.yaml'
+post:
+  summary: Generar informe en PDF
+  description: 'Rol: `EC`. Devuelve una URL firmada del PDF.'
+  operationId: createQuotationReport
+  tags: [Cotizaciones]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/QuotationReportRequest.yaml'
+  responses:
+    '200':
+      description: El informe.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/QuotationReport.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`QUOTATION_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`QUOTATION_NOT_ISSUED`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '502':
+      description: '`REPORT_GENERATION_FAILED`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

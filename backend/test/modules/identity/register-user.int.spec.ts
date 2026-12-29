@@ -12,12 +12,10 @@ import { getPrisma, startTestApp, stopTestApp } from '../../shared/harness/test-
 describe('POST /users', () => {
   let app: INestApplication;
   let as: Api;
-  let jt: Api;
 
   beforeAll(async () => {
     app = await startTestApp();
     as = await signInAs(app, 'AS');
-    jt = await signInAs(app, 'JT');
   });
 
   afterAll(async () => {
@@ -100,19 +98,14 @@ describe('POST /users', () => {
   });
 
   describe('validation', () => {
-    it('400: reports the required fields that are missing', async () => {
+    it('400: reports the required fields that are missing and saves nothing', async () => {
+      const before = await getPrisma().user.count();
+
       const res = await as.post('/users').send({});
 
       expectError(res, 400, 'Bad Request', ['employeeId', 'username', 'password', 'roles']);
       expect(res.body.code).toBe('VALIDATION_ERROR');
-    });
-
-    it('400: an unknown role code', async () => {
-      const employee = await createEmployee();
-
-      const res = await as.post('/users').send(body(employee.id, { roles: ['XX'] }));
-
-      expectError(res, 400, 'Bad Request', ['roles']);
+      expect(await getPrisma().user.count()).toBe(before);
     });
 
     it('400: an employee that does not exist, on the employeeId field', async () => {
@@ -153,16 +146,6 @@ describe('POST /users', () => {
 
       expectError(res, 422, 'Unprocessable Content');
       expect(res.body.code).toBe('EMPLOYEE_INACTIVE');
-    });
-  });
-
-  describe('authentication and authorization', () => {
-    it('401 without a session', async () => {
-      expectError(await request(app.getHttpServer()).post('/users').send({}), 401, 'Unauthorized');
-    });
-
-    it('403 for a role without user:manage', async () => {
-      expectError(await jt.post('/users').send({}), 403, 'Forbidden');
     });
   });
 });

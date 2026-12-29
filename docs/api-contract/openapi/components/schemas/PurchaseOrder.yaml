@@ -1,0 +1,29 @@
+type: object
+required: [type, number, reference, date, document, notes, totalAmount, registeredAt, registeredBy]
+properties:
+  type:
+    $ref: './PurchaseOrderType.yaml'
+  number:
+    type: string
+    nullable: true
+  reference:
+    type: string
+    example: OCI-COT-123-1
+  date:
+    type: string
+    format: date
+  document:
+    type: object
+    nullable: true
+    allOf:
+      - $ref: './File.yaml'
+  notes:
+    type: string
+    nullable: true
+  totalAmount:
+    type: number
+  registeredAt:
+    type: string
+    format: date-time
+  registeredBy:
+    $ref: './PersonSummary.yaml'

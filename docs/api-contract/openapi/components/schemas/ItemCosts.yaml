@@ -1,0 +1,12 @@
+type: object
+properties:
+  batchCost:
+    type: number
+  unitCost:
+    type: number
+  ownCost:
+    type: number
+  componentsCost:
+    type: number
+  totalCost:
+    type: number

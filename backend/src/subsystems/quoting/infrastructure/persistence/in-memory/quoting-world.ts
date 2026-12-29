@@ -6,16 +6,21 @@ import { NewItemProps, QuoteItem } from '../../../core/domain/entities/quote-ite
 import { QuoteRequest, QuoteRequestStatus } from '../../../core/domain/entities/quote-request.entity';
 import { QuotationInMemoryRepository } from './quotation.repository';
 import { InMemoryQuoteRequestRepository } from './in-memory-quote-request.repository';
+import { InMemoryPurchaseOrderRepository } from './in-memory-purchase-order.repository';
 import { QuoteRequestDetails } from '../../../core/domain/value-objects/quote-request-details.vo';
 import {
   FakeCatalogDirectory,
   FakeClock,
   FakeItemDocuments,
+  FakeItemWorkOrders,
   FakePartDirectory,
+  FakePurchaseOrderDocuments,
   FakeQuotationHeaderReader,
+  FakeQuotationHistoryReader,
   FakeQuotationListReader,
   FakeRequesterDirectory,
   FakeStaffDirectory,
+  FakeWorkOrderCreator,
 } from './quoting-fakes';
 
 export const QUOTATION_ID = 1;
@@ -37,9 +42,14 @@ export class QuotingWorld {
   readonly requesters = new FakeRequesterDirectory();
   readonly staff = new FakeStaffDirectory();
   readonly clock = new FakeClock();
+  readonly purchaseOrders = new InMemoryPurchaseOrderRepository();
+  readonly purchaseOrderDocuments = new FakePurchaseOrderDocuments();
+  readonly workOrderCreator = new FakeWorkOrderCreator();
+  readonly itemWorkOrders = new FakeItemWorkOrders();
+  readonly quotationHistory = new FakeQuotationHistoryReader();
 
   constructor() {
-    this.catalog.materialRefs.push({ id: 2, name: 'Acero', quality: '1045' });
+    this.catalog.materialRefs.push({ id: 2, name: 'Acero', quality: '1045', active: true });
     this.catalog.processTypeRefs.push({ id: 2, name: 'Mecanizado Torno CNC' });
     this.catalog.supplierRefs.push(
       { id: 9, legalName: 'Hierros Ferreyra', kind: 'MATERIAL', active: true },

@@ -127,6 +127,31 @@ describe('S3FileStorageAdapter', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  // Descarga del original y URL internas del conversor (DTC-245).
+  it('firma la descarga con el nombre original como adjunto y la vigencia pedida', async () => {
+    const url = new URL(await storage.signedDownloadUrl(KEY, 300, 'Eje transmisión "A".pdf'));
+
+    expect(url.origin).toBe('http://storage-public:8333');
+    expect(url.pathname).toBe(`/files/${KEY}`);
+    expect(url.searchParams.get('X-Amz-Expires')).toBe('300');
+    expect(url.searchParams.get('response-content-disposition')).toBe(
+      'attachment; filename="Eje transmisi_n _A_.pdf"; filename*=UTF-8\'\'Eje%20transmisi%C3%B3n%20%22A%22.pdf',
+    );
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['lectura', 'signedInternalReadUrl'],
+    ['escritura', 'signedInternalWriteUrl'],
+  ] as const)('firma la %s para el conversor con la dirección interna', async (_operacion, method) => {
+    const url = new URL(await storage[method]('derivatives/abc/thumbnail.png', 600));
+
+    expect(url.origin).toBe('http://storage-internal:8333');
+    expect(url.pathname).toBe('/files/derivatives/abc/thumbnail.png');
+    expect(url.searchParams.get('X-Amz-Expires')).toBe('600');
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('usa el dominio del bucket de AWS cuando no hay endpoint propio', async () => {
     const aws: StorageSettings = {
       ...SETTINGS,

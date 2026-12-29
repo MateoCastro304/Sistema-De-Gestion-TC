@@ -1,32 +1,40 @@
 import { cn } from '@/shared/lib/cn'
-import { ITEM_STEPS } from '../schemas/item.schema'
+import { stepLabel, stepOrder } from '../schemas/item.schema'
 
 interface ItemStepsProps {
+  /** Los pasos en el orden del tipo de ítem (`stepOrder`); por omisión, los de una pieza individual. */
+  order?: number[]
   current: number
-  /** El paso más avanzado al que se llegó: los anteriores se ven activos. */
+  /** El paso más avanzado al que se llegó: él y los anteriores en el orden se ven activos. */
   reached: number
   onGo: (step: number) => void
+  /** Los pasos de un componente, como pestañas adentro de su recuadro. */
+  component?: boolean
 }
 
-/** La barra de pasos de la carga del ítem: uno por cada paso visible, todos se pueden abrir. */
-export function ItemSteps({ current, reached, onGo }: ItemStepsProps) {
+/** La barra de pasos de la carga del ítem o de un componente: uno por cada paso, todos se pueden abrir. */
+export function ItemSteps({ order = stepOrder('SINGLE_PART'), current, reached, onGo, component = false }: ItemStepsProps) {
+  const reachedPosition = order.indexOf(reached)
   return (
-    <nav className="item-steps" aria-label="Pasos del ítem">
+    <nav
+      className={cn('item-steps', component && 'item-steps--comp')}
+      aria-label={component ? 'Pasos del componente' : 'Pasos del ítem'}
+    >
       <div className="item-steps__list">
-        {ITEM_STEPS.map((label, step) => (
+        {order.map((step, position) => (
           <button
-            key={label}
+            key={step}
             type="button"
             className={cn(
               'item-steps__step',
               step === current && 'item-steps__step--current',
-              step !== current && step <= reached && 'item-steps__step--reached',
+              step !== current && position <= reachedPosition && 'item-steps__step--reached',
             )}
             aria-current={step === current ? 'step' : undefined}
             onClick={() => onGo(step)}
           >
-            <span className="item-steps__number">{step + 1}</span>
-            {label}
+            <span className="item-steps__number">{position + 1}</span>
+            {stepLabel(step, component)}
           </button>
         ))}
       </div>
