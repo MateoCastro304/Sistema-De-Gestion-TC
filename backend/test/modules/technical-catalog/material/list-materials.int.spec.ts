@@ -92,6 +92,16 @@ describe('GET /materials', () => {
 
       expect(labels(res)).toEqual([`${BRONCE} SAE 62`, `${BRONCE} SAE 65`]);
     });
+
+    it('search contains the text of name and quality joined by a space, ignoring case and accents', async () => {
+      const search = `${ACERO} 10`.toUpperCase().replace('ACERO', 'ÁCERO');
+
+      const res = await at.get(`/materials?search=${encodeURIComponent(search)}`);
+
+      expect(res.status).toBe(200);
+      expect(labels(res)).toEqual([`${ACERO} 1010`, `${ACERO} 1045`]);
+      expect(res.body.total).toBe(2);
+    });
   });
 
   it('paginates, and the total is the one of the filtered set', async () => {

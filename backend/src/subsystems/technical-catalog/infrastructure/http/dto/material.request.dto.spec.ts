@@ -59,6 +59,7 @@ describe('ListMaterialsRequestDto (GET /materials query)', () => {
     ['limit=101', { limit: '101' }, 'limit'],
     ['name de más de 60 caracteres', { name: 'a'.repeat(61) }, 'name'],
     ['quality de más de 60 caracteres', { quality: 'a'.repeat(61) }, 'quality'],
+    ['search de más de 120 caracteres', { search: 'a'.repeat(121) }, 'search'],
     ['un parámetro que no existe', { color: 'rojo' }, 'color'],
   ])('rechaza %s con VALIDATION_ERROR sobre el parámetro (escenario 6)', async (_label, query, field) => {
     const details = await detailsOf(ListMaterialsRequestDto, 'query', query);
@@ -66,7 +67,9 @@ describe('ListMaterialsRequestDto (GET /materials query)', () => {
     expect(details?.map((d) => d.field)).toEqual([field]);
   });
 
-  it('acepta 60 caracteres justos y limit=100', async () => {
-    expect(await detailsOf(ListMaterialsRequestDto, 'query', { name: 'a'.repeat(60), limit: '100' })).toBeNull();
+  it('acepta 60 caracteres justos, un search de 120 y limit=100', async () => {
+    const query = { name: 'a'.repeat(60), search: 'a'.repeat(120), limit: '100' };
+
+    expect(await detailsOf(ListMaterialsRequestDto, 'query', query)).toBeNull();
   });
 });

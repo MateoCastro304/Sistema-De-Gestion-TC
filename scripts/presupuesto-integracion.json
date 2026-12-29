@@ -58,7 +58,7 @@
   "shared/transaction-manager": 5,
   "supplier/suppliers": 26,
   "technical-catalog/material/list-material-names": 2,
-  "technical-catalog/material/list-materials": 9,
+  "technical-catalog/material/list-materials": 10,
   "technical-catalog/material/register-material": 8,
   "technical-catalog/process-type/get-exchange-rate": 3,
   "technical-catalog/process-type/process-types": 19,
