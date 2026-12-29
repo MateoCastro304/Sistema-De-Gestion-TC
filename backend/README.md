@@ -15,6 +15,16 @@ make populate     # datos de demostración y un usuario por rol (solo desarrollo
 
 La API queda disponible en `http://localhost:3000` (o en `http://localhost/api` a través de Nginx).
 
+## Datos de demostración
+
+`make populate` carga rubros, proveedores, fábricas y usuarios, y además (`prisma/demo/`) solicitudes, cotizaciones, piezas y órdenes de trabajo en sus distintos estados, con sus historiales.
+
+- Los carga con los casos de uso de la aplicación y fechas relativas al día en que se corre.
+- Las solicitudes de la demo se reconocen por el N.º de pedido `DEMO-nn`. Una segunda corrida no las duplica y no borra lo que ya había. Para volver a empezar: `make db-reset` y `make populate`.
+- El control de vencimiento y el de demora corren durante la carga, así que también alcanzan a las cotizaciones y órdenes propias cuyo plazo ya pasó.
+- Escribe directo en la base lo que la aplicación todavía no hace: las filas de historial de alta, creación y emisión, y el avance de las órdenes de trabajo.
+- No carga archivos, órdenes de compra formales, compras, entregas ni facturas.
+
 ## Scripts
 
 | Comando | Descripción |
