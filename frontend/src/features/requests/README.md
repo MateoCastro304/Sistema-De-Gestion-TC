@@ -13,6 +13,7 @@ Esta feature tiene el listado de solicitudes, el alta de una solicitud con su do
 | Qué | Cómo | Dónde |
 | --- | --- | --- |
 | Orden y columnas | Las del contrato vigente: de la más nueva a la más vieja; Solicitud, Cliente, Descripción, Asignada a, Estado, Fecha y "Ver". Tocar la fila abre el detalle. En celular, cada tarjeta suma los archivos de cada grupo | `components/QuotationRequestsTable.tsx` |
+| Aspecto | El de los listados del Sprint 4 del prototipo: `AppLayout` le pone al `main` `main--lista main--legible` en el listado y `main--legible` en el detalle (el alta no los lleva). Las filas siguen siendo `Table variant="cards"`, para que en celular sean tarjetas con sus adjuntos | `app/layouts/AppLayout.tsx`, `styles/styles.css` |
 | Encabezado | "N solicitudes registradas" cuenta todas, sin la búsqueda ni el filtro (`limit=1` sin filtros) | `pages/QuotationRequestsPage.tsx` |
 | "Sólo las asignadas a mí" | Solo con permiso `quoting` (EC). Arranca marcada si el usuario tiene asignadas (`useHasAssignedRequests`, `limit=1`); mientras se averigua no se pide el listado. Marcada, manda `assigneeId`. Sin resultados: "No tenés solicitudes asignadas." (o su versión con búsqueda) con "Ver todas" | `pages/QuotationRequestsPage.tsx`, `api/quotation-requests.queries.ts` |
 | "Ofertas vencidas" | Etiqueta junto al estado con `expiredOffersWarning`, solo para quien cotiza | `components/QuotationRequestsTable.tsx` |

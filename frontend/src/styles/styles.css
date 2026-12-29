@@ -2051,7 +2051,7 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 /* Listado de solicitudes: los adjuntos de cada grupo, solo en la ficha de celular. */
 .request-attachments { display: none; }
 @media (max-width: 1080px) {
-  .request-attachments { display: inline; }
+  .request-attachments:not(:empty) { display: block; margin-top: 4px; }
 }
 
 /* Fila de un ítem. */
@@ -2568,7 +2568,7 @@ button.item-types__type { font-family: inherit; cursor: pointer; }
 .oc-price .form-field { gap: 4px; }
 .oc-items .table__td, .oc-items .table__th { padding-left: 11px; padding-right: 11px; }
 /* Las cotizaciones de una solicitud: siete columnas que entran sin desplazarse. */
-.request-quotations .table__td, .request-quotations .table__th { padding-left: 11px; padding-right: 11px; }
+.main .request-quotations .table__td, .main .request-quotations .table__th { padding-left: 8px; padding-right: 8px; }
 .request-quotations .table__td > b { white-space: nowrap; }
 .oc-items .quotation-item { min-width: 190px; }
 .oc-file { position: relative; align-self: flex-start; cursor: pointer; }
@@ -2643,7 +2643,7 @@ button.item-types__type { font-family: inherit; cursor: pointer; }
 .main.main--lista .table__row > td { transition: background .2s ease, box-shadow .2s ease; }
 .main.main--lista .table__row:hover > td { background: #f6f8fc; }
 .main.main--lista .table__row:hover > td:first-child { box-shadow: inset 4px 0 0 #3b5998; }
-.main.main--lista .table__td > b, .main.main--lista .table__td > b.table__cell--mono { font-family: inherit; font-size: 15px; font-weight: 800; color: #0f3483; white-space: nowrap; }
+.main.main--lista .table__td > b, .main.main--lista .table__td > b.table__cell--mono, .main.main--lista .table__cell > b.table__cell--mono { font-family: inherit; font-size: 15px; font-weight: 800; color: #0f3483; white-space: nowrap; }
 .main.main--lista .cell-stack > :first-child { font-size: 15px; font-weight: 700; color: #172645; }
 .main.main--lista .cell-stack__sub, .main.main--lista .cell-stack__sub .cell-icon__text { font-size: 13px; font-weight: 600; color: #6b7280; }
 .main.main--lista .cell-stack__sub svg { color: #3b5998; }
@@ -2653,6 +2653,13 @@ button.item-types__type { font-family: inherit; cursor: pointer; }
 .main.main--lista .status-badge { font-size: 11.5px; padding: 5px 10px; border-radius: 4px; letter-spacing: .06em; }
 .main.main--lista .table__ver { border: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border-radius: 6px; background: #eef1f7; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; color: #0f3483; transition: background .2s ease, color .2s ease; }
 .main.main--lista .table__ver:hover { background: #0f3483; color: #fff; }
+/* Lo mismo cuando el listado son filas en grid (Solicitudes, Table variant="cards"). El ancho
+   lo pone la columna del grid: la descripción y la persona no fijan uno propio. */
+.main.main--lista .table__cell { font-size: 14.5px; color: #172645; }
+.main.main--lista .table-card--cards .table__head { padding-left: 18px; padding-right: 18px; }
+.main.main--lista .table-card--cards .table__row { padding: 16px 18px; }
+.main.main--lista .table__cell .table__cell--desc { min-width: 0; max-width: none; }
+.main.main--lista .table__cell .table__cell--persona { white-space: normal; }
 
 /* ============================================================
    HISTORIAL DE COTIZACIONES DE UNA PIEZA (CU-16, features/quotations)

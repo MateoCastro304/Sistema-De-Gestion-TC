@@ -15,6 +15,7 @@ Archivo: `e2e/requests/quotation-requests/quotation-requests.e2e.spec.ts` (el de
 | # | Nivel | Archivo › describe › test | Estado |
 | --- | --- | --- | --- |
 | 1 | E2E | › `[DTC-252][CU-67] Consultar solicitudes` › el EC ve el listado con número, cliente (encargado y fábrica), descripción, fecha, estado y asignado | ✅ |
+| 1 (formato) | E2E | › `[DTC-252][CU-67] Consultar solicitudes` › el listado destaca el número, el cliente, la descripción y "Ver" como en el prototipo | ✅ |
 | 2 | E2E | › `[DTC-252][CU-67] Consultar solicitudes` › el listado ordena por fecha de solicitud, de la más reciente a la más antigua | ✅ |
 | 3 | → | ya cubierto por `quotation-requests.e2e.spec.ts › [DTC-2][CU-13] Registrar solicitud de cotización › el listado muestra las solicitudes de la semilla y busca por cliente o descripción` (sesión ERP) | — |
 | 4 | — | sin test en el navegador: forma de la respuesta (qué claves trae cada ítem); la pantalla no la observa | — |
