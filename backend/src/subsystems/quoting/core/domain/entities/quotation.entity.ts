@@ -2,6 +2,7 @@ import { Money } from '../value-objects/money.vo';
 import { QuoteItem, ItemChanges, ItemPricing, NewItemProps } from './quote-item.entity';
 import { ItemCatalog } from '../ports/catalog-directory.port';
 import { QuotationNotDraft } from '../errors/quotation-not-draft.error';
+import { QuotationNotIssued } from '../errors/quotation-not-issued.error';
 import { QuotationNotQuoted } from '../errors/quotation-not-quoted.error';
 import { QuotationExpired } from '../errors/quotation-expired.error';
 import { QuoteItemNotFound } from '../errors/quote-item-not-found.error';
@@ -190,6 +191,13 @@ export class Quotation {
   assertDraft(): void {
     if (!this.isDraft()) {
       throw new QuotationNotDraft();
+    }
+  }
+
+  /** El informe se genera en cualquier estado salvo borrador (CU-20). */
+  assertIssued(): void {
+    if (this.isDraft()) {
+      throw new QuotationNotIssued();
     }
   }
 

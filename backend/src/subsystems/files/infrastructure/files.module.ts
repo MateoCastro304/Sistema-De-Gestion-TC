@@ -18,6 +18,10 @@ import { PurgeUnconfirmedFiles } from '../core/application/use-cases/purge-uncon
 import { HoldFile } from '../core/application/use-cases/hold-file.use-case';
 import { PurgeUnusedFiles } from '../core/application/use-cases/purge-unused-files.use-case';
 import { RegisterFileUpload } from '../core/application/use-cases/register-file-upload.use-case';
+import { DiscardGeneratedFile } from '../core/application/use-cases/discard-generated-file.use-case';
+import { RegisterGeneratedFile } from '../core/application/use-cases/register-generated-file.use-case';
+import { ReserveGeneratedFile } from '../core/application/use-cases/reserve-generated-file.use-case';
+import { SignGeneratedFileUrl } from '../core/application/use-cases/sign-generated-file-url.use-case';
 import { VisibleFileFinder } from '../core/application/use-cases/visible-file-finder';
 import { FileDownloadLog } from '../core/domain/ports/file-download-log.port';
 import { FileStoragePort } from '../core/domain/ports/file-storage.port';
@@ -36,7 +40,7 @@ import { PurgeUnconfirmedFilesScheduler } from './scheduler/purge-unconfirmed-fi
  * Archivos y su almacenamiento (ADR-015). No expone un alta propia: el subsistema
  * dueño de la entidad la valida y después usa estos casos de uso. Ofrece subir,
  * confirmar y listar los archivos de una entidad, y a los ítems de cotización,
- * asociarlos a una pieza y describirlos. Sirve la lectura de un archivo por HTTP
+ * asociarlos a una pieza y describirlos, y guarda los que genera el sistema (el informe de cotización). Sirve la lectura de un archivo por HTTP
  * (`GET /files/**`, contrato §3.15) y procesa la cola de vistas previas (ADR-017).
  */
 @Module({
@@ -61,6 +65,10 @@ import { PurgeUnconfirmedFilesScheduler } from './scheduler/purge-unconfirmed-fi
     { provide: FileDownloadLog, useClass: PrismaFileDownloadLog },
     GetFileViews,
     LinkFilesToPart,
+    ReserveGeneratedFile,
+    RegisterGeneratedFile,
+    SignGeneratedFileUrl,
+    DiscardGeneratedFile,
     { provide: FileRepository, useClass: PrismaFileRepository },
     {
       provide: ClockPort,
@@ -93,6 +101,10 @@ import { PurgeUnconfirmedFilesScheduler } from './scheduler/purge-unconfirmed-fi
     ListConfirmedFiles,
     GetFileViews,
     LinkFilesToPart,
+    ReserveGeneratedFile,
+    RegisterGeneratedFile,
+    SignGeneratedFileUrl,
+    DiscardGeneratedFile,
     PurgeUnusedFiles,
     HoldFile,
   ],

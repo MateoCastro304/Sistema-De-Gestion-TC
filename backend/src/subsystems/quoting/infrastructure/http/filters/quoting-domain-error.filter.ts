@@ -34,7 +34,10 @@ const CONFLICT = new Set([
   'QUOTATION_NOT_QUOTED',
   'QUOTATION_EXPIRED',
   'FILE_NOT_UPLOADED',
+  'QUOTATION_NOT_ISSUED',
 ]);
+/** Un servicio del que depende el pedido no pudo cumplirlo: se puede reintentar. */
+const BAD_GATEWAY = new Set(['REPORT_GENERATION_FAILED']);
 const UNPROCESSABLE = new Set([
   'QUOTATION_WITHOUT_ITEMS',
   'PAYMENT_TERMS_REQUIRED',
@@ -48,6 +51,7 @@ const NAMES: Record<number, string> = {
   [HttpStatus.NOT_FOUND]: 'Not Found',
   [HttpStatus.CONFLICT]: 'Conflict',
   [HttpStatus.UNPROCESSABLE_ENTITY]: 'Unprocessable Content',
+  [HttpStatus.BAD_GATEWAY]: 'Bad Gateway',
 };
 
 /**
@@ -94,6 +98,7 @@ export class QuotingDomainErrorFilter implements ExceptionFilter {
     if (exception.code && NOT_FOUND.has(exception.code)) return HttpStatus.NOT_FOUND;
     if (exception.code && CONFLICT.has(exception.code)) return HttpStatus.CONFLICT;
     if (exception.code && UNPROCESSABLE.has(exception.code)) return HttpStatus.UNPROCESSABLE_ENTITY;
+    if (exception.code && BAD_GATEWAY.has(exception.code)) return HttpStatus.BAD_GATEWAY;
     return HttpStatus.INTERNAL_SERVER_ERROR;
   }
 }

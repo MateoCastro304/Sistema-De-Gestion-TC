@@ -13,9 +13,11 @@ from app.api.errors import ErrorResponder
 from app.config import Settings
 from app.core.convert import ConvertFile
 from app.core.pipelines import PIPELINES
+from app.core.report import GenerateReport
 from app.infrastructure.allowed_hosts import AllowedHosts
 from app.infrastructure.job_process import JobLimits
 from app.infrastructure.job_runner import SubprocessJobRunner
+from app.infrastructure.report_renderer import WeasyPrintReportRenderer
 from app.infrastructure.storage import HttpStorage
 
 
@@ -37,7 +39,8 @@ class ConverterApplication:
         # Sin documentación publicada: lo consume solo el backend.
         app = FastAPI(lifespan=self._lifespan, docs_url=None, redoc_url=None, openapi_url=None)
         ErrorResponder().register(app)
-        app.include_router(ConvertController(self._converter).router)
+        reports = GenerateReport(self._storage, WeasyPrintReportRenderer())
+        app.include_router(ConvertController(self._converter, reports).router)
         return app
 
     @asynccontextmanager

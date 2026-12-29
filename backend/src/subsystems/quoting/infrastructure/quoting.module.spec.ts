@@ -29,6 +29,9 @@ import { QuotationRequestsController } from './http/controllers/quotation-reques
 import { PrismaQuoteRequestRepository } from './persistence/prisma/prisma-quote-request.repository';
 import { PrismaRequestHistoryReader } from './persistence/prisma/prisma-request-history.reader';
 import { PrismaRequestOffersReader } from './persistence/prisma/prisma-request-offers.reader';
+import { GenerateQuotationReport } from '../core/application/use-cases/quote/generate-quotation-report.use-case';
+import { QuotationReportRenderer } from '../core/domain/ports/quotation-report-renderer.port';
+import { HttpQuotationReportRendererAdapter } from './external/http-quotation-report-renderer.adapter';
 import { QuotingModule } from './quoting.module';
 
 /** En lugar de `PrismaModule`: componer el módulo no necesita una base. */
@@ -67,6 +70,8 @@ describe('QuotingModule', () => {
     expect(module.get(WorkOrderItemReader)).toBeInstanceOf(PrismaWorkOrderItemReader);
     expect(module.get(FindItemIdsByDescription)).toBeDefined();
     expect(module.get(GetWorkOrderItemData)).toBeDefined();
+    expect(module.get(GenerateQuotationReport)).toBeDefined();
+    expect(module.get(QuotationReportRenderer)).toBeInstanceOf(HttpQuotationReportRendererAdapter);
     await module.close();
   });
 

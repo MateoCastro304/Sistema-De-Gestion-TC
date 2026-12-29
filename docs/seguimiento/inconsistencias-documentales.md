@@ -66,6 +66,7 @@ Diferencias entre documentos, o entre un documento y el código, que todavía no
 | DOC-64 | Jobs de la CI: ADR-010 frente al workflow | Resuelta (23/12/2026): ADR-010 |
 | DOC-65 | Herramientas del conversor: ADR-026 frente a lo implementado | Resuelta (23/12/2026): ADR-026, que sigue en estado Propuesta |
 | DOC-66 | Huecos del contrato V4 en el historial de la pieza (DTC-4, CU-16) | Abierta: implementado como dice cada punto, falta en el contrato |
+| DOC-67 | Descuentos en el informe de cotización: RN42 frente a RN30 | Decidida por el desarrollador (26/12/2026): se sigue RN30 y el contrato |
 
 > Las «decididas en el contrato» tienen una decisión del [contrato vigente](../api-contract/), pero los documentos de origen (historias, reglas, prototipo) todavía dicen otra cosa. Se borran cuando esos documentos se alinean.
 
@@ -483,3 +484,11 @@ La task dice en la línea 187 que «el conversor firma contra el endpoint intern
 - **a. `itemId` de una fila de componente.** El contrato (líneas 5319-5321) fija `quantity` y `unitPrice`, pero no dice si `itemId` es el del componente o el del conjunto, y «Usar como base» (líneas 5354-5358) copia desde ese ítem. **Implementado:** el del componente.
 - **b. `drawing` con solo espacios o guiones.** El `400` (línea 5340) solo nombra el parámetro ausente o de más de 60 caracteres. **Implementado** (decisión del desarrollador, 23/12/2026): `400 VALIDATION_ERROR`, «Ingresá el número de plano o el código interno.», también con una fábrica inexistente.
 - **c. Orden.** Las líneas 5302-5304 dicen «ordenado por revisión y variante» y «de la más reciente a la más antigua por `quotedAt`». **Implementado:** las revisiones y variantes vacías primero y los números en orden (`2` antes que `10`); a igual fecha, la solicitud de número más alto, después la cotización de orden más alto y después la posición del ítem.
+
+### DOC-67 · Descuentos en el informe de cotización
+
+[RN42](../dominio/02-reglas-de-negocio.md), líneas 480-482, pone los descuentos y el costo total del ítem en el nivel (c), información comercial reservada, y dice que el informe al cliente «solo contiene el nivel (a)». RN30 (líneas 349-351), el contrato V4 (`POST /quotations/{quotationId}/report`), DTC-8 y [07-matriz-rbac.md](../dominio/07-matriz-rbac.md) muestran en el informe los descuentos discriminados y el costo total de los componentes.
+
+**Decisión (26/12/2026):** el informe sigue a RN30 y al contrato.
+
+**Propuesta:** en RN42, aclarar que el informe puede mostrar los descuentos y el costo total de cada componente según las opciones de RN30.

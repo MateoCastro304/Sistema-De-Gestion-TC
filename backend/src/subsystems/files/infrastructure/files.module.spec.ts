@@ -13,6 +13,10 @@ import { GetFilePrintable } from '../core/application/use-cases/get-file-printab
 import { ProcessPendingPreviews } from '../core/application/use-cases/process-pending-previews.use-case';
 import { ListConfirmedFiles } from '../core/application/use-cases/list-confirmed-files.use-case';
 import { RegisterFileUpload } from '../core/application/use-cases/register-file-upload.use-case';
+import { DiscardGeneratedFile } from '../core/application/use-cases/discard-generated-file.use-case';
+import { RegisterGeneratedFile } from '../core/application/use-cases/register-generated-file.use-case';
+import { ReserveGeneratedFile } from '../core/application/use-cases/reserve-generated-file.use-case';
+import { SignGeneratedFileUrl } from '../core/application/use-cases/sign-generated-file-url.use-case';
 import { FileStoragePort } from '../core/domain/ports/file-storage.port';
 import { PreviewGeneratorPort } from '../core/domain/ports/preview-generator.port';
 import { UnconfiguredFileStorageAdapter } from './external/unconfigured-file-storage.adapter';
@@ -54,6 +58,10 @@ describe('FilesModule', () => {
     expect(module.get(GetFilePreview)).toBeDefined();
     expect(module.get(GetFilePrintable)).toBeDefined();
     expect(module.get(DownloadFile)).toBeDefined();
+    expect(module.get(ReserveGeneratedFile)).toBeDefined();
+    expect(module.get(RegisterGeneratedFile)).toBeDefined();
+    expect(module.get(SignGeneratedFileUrl)).toBeDefined();
+    expect(module.get(DiscardGeneratedFile)).toBeDefined();
     await module.close();
   });
 

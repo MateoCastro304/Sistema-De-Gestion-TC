@@ -2,9 +2,13 @@
 
 from abc import ABC, abstractmethod
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from app.core.job_folder import JobFolder
 from app.core.result import PipelineResult
+
+if TYPE_CHECKING:
+    from app.core.report import Report
 
 
 class Storage(ABC):
@@ -23,3 +27,9 @@ class JobRunner(ABC):
     @abstractmethod
     def run(self, extension: str, folder: JobFolder) -> PipelineResult:
         """Convierte el original que está en la carpeta, aislado del servicio."""
+
+
+class ReportRenderer(ABC):
+    @abstractmethod
+    def render(self, report: "Report", destination: Path) -> None:
+        """Escribe el PDF del informe. Lanza `ToolFailed` si no puede."""

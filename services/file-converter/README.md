@@ -1,8 +1,9 @@
 # Conversor de vistas previas
 
-Servicio interno que genera la miniatura y la vista web de los archivos que se suben al sistema. Lo llama
-solo el backend (`PreviewGeneratorPort` → `HttpPreviewGeneratorAdapter`, subsistema `files`), por HTTP y
-dentro de la red de Docker. Las decisiones están en
+Servicio interno que genera la miniatura y la vista web de los archivos que se suben al sistema, y el PDF del
+informe de cotización. Lo llama solo el backend, por HTTP y dentro de la red de Docker: `PreviewGeneratorPort` →
+`HttpPreviewGeneratorAdapter` (subsistema `files`) y `QuotationReportRenderer` →
+`HttpQuotationReportRendererAdapter` (subsistema `quoting`). Las decisiones están en
 [ADR-017](../../docs/decisiones/017-cola-y-conversor-de-vistas-previas.md) (cola y conversor) y
 [ADR-026](../../docs/decisiones/026-herramientas-del-conversor.md) (herramientas).
 
@@ -48,6 +49,19 @@ Respuesta `200`:
 El cuerpo de un error es `{"message": "…"}`. Los derivados se suben recién cuando está todo generado, y un
 reintento sobrescribe las mismas URL.
 
+### `POST /generate-quotation-report`
+
+El informe de cotización al cliente (CU-20). El backend manda lo que dice el informe, ya calculado, y una URL
+firmada donde dejar el PDF; el conversor solo lo maqueta (`app/infrastructure/report_renderer.py`, con
+WeasyPrint) y lo sube como `application/pdf`. No pasa por la guarda de un trabajo a la vez.
+
+```json
+{ "report": { "number": "COT-123-1", "date": "2026-11-20", "…": "…" }, "uploadUrl": "<URL firmada>" }
+```
+
+Respuesta `200`: `{ "sizeBytes": 18234 }`. Errores: `400` (pedido mal formado o URL ajena), `500` (no se
+pudo armar el PDF) y `502` (no se pudo subir).
+
 ## Formatos
 
 | Extensión | Vista | Miniatura (PNG, hasta 480 px) | Herramientas |
@@ -88,6 +102,7 @@ flowchart TD
 
     BE -->|"toma un pendiente"| DB
     BE -->|"POST /convert con URL firmadas"| API
+    BE -->|"POST /generate-quotation-report"| API
     BE -->|"verifica y copia el original"| S3
     INFRA -->|"lee el original y escribe los derivados"| S3
 ```
@@ -187,8 +202,8 @@ classDiagram
 | Carpeta | Qué hay |
 | --- | --- |
 | `app/api/` | El controlador, el pedido y la respuesta, y el paso de cada falla a su código HTTP |
-| `app/core/` | La orquestación (`ConvertFile`), los errores, los puertos y un pipeline por formato |
-| `app/infrastructure/` | El almacenamiento por HTTP, el subproceso vigilado y las herramientas externas |
+| `app/core/` | La orquestación (`ConvertFile`, y `GenerateReport` para el informe), los errores, los puertos y un pipeline por formato |
+| `app/infrastructure/` | El almacenamiento por HTTP, el PDF del informe (`report_renderer.py`, con WeasyPrint), el subproceso vigilado y las herramientas externas |
 | `app/worker.py`, `app/model_worker.py` | Los puntos de entrada de los subprocesos |
 
 **Sumar un formato:** una clase `Pipeline` en `app/core/pipelines/`, su entrada en `PIPELINES`
@@ -203,7 +218,7 @@ classDiagram
 | `CONVERTER_JOB_TIMEOUT_SECONDS` | `90` | Tiempo máximo de un trabajo. Menor que la espera del backend (`FILE_CONVERTER_TIMEOUT_MS`, 2 minutos) |
 | `CONVERTER_JOB_MEMORY_MB` | `650` | Memoria máxima del trabajo y sus hijos. Tiene que dejar lugar para el servicio dentro del contenedor |
 
-El backend lo usa si tiene `FILE_CONVERTER_URL`; sin ella, los archivos esperan en `PROCESSING`. Los compose
+El backend lo usa si tiene `FILE_CONVERTER_URL`; sin ella, los archivos esperan en `PROCESSING` y el informe de cotización responde `502 REPORT_GENERATION_FAILED`. Los compose
 de desarrollo y producción ya definen todo ([guía de Docker](../../infrastructure/docker/README.md)).
 
 ## Seguridad

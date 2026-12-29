@@ -28,7 +28,7 @@ configuración ([§5](#5-configuración)).
 | Bucket (nombre en dev) | Qué guarda | Quién escribe | Cuánto dura |
 | --- | --- | --- | --- |
 | `S3_BUCKET_UPLOADS` (`torneria-subidas`) | Lo que sube el navegador, antes de confirmarse | El navegador, con una URL firmada | **Se borra solo al día** (regla de expiración del bucket) |
-| `S3_BUCKET` (`torneria-archivos`) | Las copias definitivas de los archivos confirmados | Solo el backend, al confirmar | Permanente, salvo un [documento que nadie usa](#documentos-confirmados-que-nadie-usa) |
+| `S3_BUCKET` (`torneria-archivos`) | Las copias definitivas de los archivos confirmados | El backend al confirmar, y el conversor con el PDF del informe (URL firmada) | Permanente, salvo un [documento que nadie usa](#documentos-confirmados-que-nadie-usa) |
 | `S3_BUCKET_BACKUPS` (`torneria-backups`) | Los dumps diarios de la base | Solo el servicio `backup` | Permanente |
 
 La regla de expiración la carga `storage-init` al arrancar
@@ -113,6 +113,8 @@ hora) lo elimina entre las 24 y las 25 horas de confirmado.
 | --- | --- | --- |
 | Clave en `subidas` | `files/<id>/original` | `StoredFile.create` ([stored-file.entity.ts](../../backend/src/subsystems/files/core/domain/entities/stored-file.entity.ts)) |
 | Clave en `archivos` | `files/<id>/<intento>/original`: cada intento de confirmación copia a una clave propia y el registro guarda la del que gana | `StoredFile.keptKeyFor` (mismo archivo) |
+| Clave en `archivos` de un archivo que genera el sistema | `generated/<id>/original`, con un `<id>` propio de la clave (no es `file.id`) | `ReserveGeneratedFile` ([reserve-generated-file.use-case.ts](../../backend/src/subsystems/files/core/application/use-cases/reserve-generated-file.use-case.ts)) |
+| Vigencia de la URL de escritura de un archivo generado | 10 minutos, contra la dirección interna | `WRITE_URL_SECONDS` (mismo archivo) |
 | Vigencia de la URL de subida | 30 minutos | `StoredFile.UPLOAD_URL_SECONDS` |
 | Plazo para confirmar | 24 horas | `StoredFile.UNCONFIRMED_RETENTION_HOURS` |
 | Plazo para usar el documento de una orden de compra | 24 horas desde la confirmación | `PurchaseOrderDocumentPolicy.UNUSED_RETENTION_HOURS` ([purchase-order-document-policy.ts](../../backend/src/subsystems/quoting/core/domain/purchase-order-document-policy.ts)) |
@@ -142,6 +144,14 @@ hora) lo elimina entre las 24 y las 25 horas de confirmado.
   ([backend.md](backend.md#archivos)).
 - El [conversor de vistas previas](../../services/file-converter/README.md) es el otro proceso que lee y escribe:
   no tiene credenciales ni conoce los buckets, solo usa las URL firmadas que le pasa `files`.
+
+### Archivos que genera el sistema
+
+El PDF del informe de cotización no pasa por `subidas`: se escribe directo en `archivos`. `files` exporta para eso
+`ReserveGeneratedFile` (clave y URL de escritura), `RegisterGeneratedFile` (lo registra ya confirmado),
+`SignGeneratedFileUrl` (URL para verlo) y `DiscardGeneratedFile` (borra el que no se llegó a registrar). El ejemplo
+es `FilesReportFilesAdapter`
+([files-report-files.adapter.ts](../../backend/src/subsystems/quoting/infrastructure/acl/files-report-files.adapter.ts)).
 
 ### Si tu historia tiene archivos
 
@@ -263,7 +273,7 @@ responde `AccessDenied`.
   [ADR-009](../decisiones/009-deploy-infrastructure.md).
 - **El PDF imprimible.** El backend lo sabe servir, pero el conversor no lo genera (fase 4 de
   [ADR-017](../decisiones/017-cola-y-conversor-de-vistas-previas.md)).
-- **Otros dueños de archivos.** Hoy solo `quoting` registra archivos: la documentación de las solicitudes y el
-  documento de la orden de compra. `work-orders` todavía no.
+- **Otros dueños de archivos.** Hoy solo `quoting` registra archivos: la documentación de las solicitudes, el
+  documento de la orden de compra y el PDF del informe de cotización. `work-orders` todavía no.
 - **La aprobación de las decisiones del almacenamiento.** El emulador local, los buckets, las credenciales y los
   vencimientos están en [ADR-024](../decisiones/024-almacenamiento-de-objetos.md), todavía en estado Propuesta.
