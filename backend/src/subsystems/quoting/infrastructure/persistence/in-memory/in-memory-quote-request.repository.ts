@@ -70,15 +70,6 @@ export class InMemoryQuoteRequestRepository extends QuoteRequestRepository {
     return Promise.resolve(next);
   }
 
-  /** Como la base: solo escribe el estado. */
-  save(request: QuoteRequest): Promise<void> {
-    const row = this.rows.find((candidate) => candidate.id === request.getId());
-    if (row) {
-      row.status = request.getStatus();
-    }
-    return Promise.resolve();
-  }
-
   /** Como la base: escribe solo si la solicitud sigue en el estado de partida. */
   saveStatusChange(requestId: number, change: StatusChange<QuoteRequestStatus>): Promise<boolean> {
     const row = this.rows.find((candidate) => candidate.id === requestId);

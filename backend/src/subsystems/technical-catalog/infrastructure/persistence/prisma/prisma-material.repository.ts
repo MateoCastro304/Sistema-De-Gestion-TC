@@ -33,10 +33,11 @@ export class PrismaMaterialRepository extends MaterialRepository {
     return row?.name ?? null;
   }
 
-  async list({ page, limit, name, quality }: MaterialListParams): Promise<MaterialListResult> {
+  async list({ page, limit, name, quality, search }: MaterialListParams): Promise<MaterialListResult> {
     // Los textos buscados se normalizan igual que las claves al guardar (sin mayúsculas, acentos ni espacios repetidos).
     const nameKey = TextKey.create(name ?? '').getValue();
     const qualityKey = TextKey.create(quality ?? '').getValue();
+    const searchKey = TextKey.create(search ?? '').getValue();
     const where: Prisma.MaterialWhereInput = {
       ...(nameKey ? { nameKey } : {}),
       ...(qualityKey ? { qualityKey: { contains: qualityKey } } : {}),
@@ -45,7 +46,11 @@ export class PrismaMaterialRepository extends MaterialRepository {
     // El orden natural de la calidad lo aplica la aplicación, no la base (DV-4): se trae el
     // conjunto filtrado (el catálogo tiene decenas de filas), se ordena y se corta la página.
     const rows = await this.clients.current().material.findMany({ where });
-    const sorted = rows.map((row) => MaterialPrismaMapper.toDomain(row)).sort(compareMaterials);
+    // `search` se aplica acá porque cruza las dos columnas: la base no filtra sobre su unión desde Prisma.
+    const sorted = rows
+      .filter((row) => `${row.nameKey} ${row.qualityKey}`.includes(searchKey))
+      .map((row) => MaterialPrismaMapper.toDomain(row))
+      .sort(compareMaterials);
 
     return { items: sorted.slice((page - 1) * limit, page * limit), total: sorted.length };
   }

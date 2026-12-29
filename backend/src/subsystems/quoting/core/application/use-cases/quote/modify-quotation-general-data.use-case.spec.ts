@@ -27,7 +27,7 @@ describe('ModifyQuotationGeneralData', () => {
     expect([saved?.getExchangeRate(), saved?.getValidityDays(), saved?.getNotes()]).toEqual([1100, 10, 'Revisado']);
     expect(saved?.getId()).toBe(QUOTATION_ID);
     expect(saved?.getSequence()).toBe(1);
-    expect(await world.quotations.countByRequest(10)).toBe(1);
+    expect(await world.quotations.statusesByRequest(10)).toHaveLength(1);
   });
 
   it('informa una cotización inexistente', async () => {

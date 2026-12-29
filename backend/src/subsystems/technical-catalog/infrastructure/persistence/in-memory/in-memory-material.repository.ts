@@ -23,12 +23,14 @@ export class InMemoryMaterialRepository extends MaterialRepository {
     return this.saved.find((m) => m.getNameKey() === nameKey)?.getName() ?? null;
   }
 
-  async list({ page, limit, name, quality }: MaterialListParams): Promise<MaterialListResult> {
+  async list({ page, limit, name, quality, search }: MaterialListParams): Promise<MaterialListResult> {
     const nameKey = TextKey.create(name ?? '').getValue();
     const qualityKey = TextKey.create(quality ?? '').getValue();
+    const searchKey = TextKey.create(search ?? '').getValue();
     const matching = this.saved
       .filter((m) => !nameKey || m.getNameKey() === nameKey)
       .filter((m) => m.getQualityKey().includes(qualityKey))
+      .filter((m) => `${m.getNameKey()} ${m.getQualityKey()}`.includes(searchKey))
       .sort(compareMaterials);
     return { items: matching.slice((page - 1) * limit, page * limit), total: matching.length };
   }

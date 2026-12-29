@@ -76,11 +76,6 @@ export class QuotationInMemoryRepository implements QuotationRepository {
     return true;
   }
 
-  async countByRequest(requestId: number): Promise<number> {
-    return Array.from(this.quotations.values()).filter((quotation) => quotation.getQuoteRequestId() === requestId)
-      .length;
-  }
-
   async save(quotation: Quotation): Promise<Quotation> {
     const saved = Quotation.reconstruct({
       id: quotation.getId(),

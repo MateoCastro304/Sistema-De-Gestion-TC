@@ -367,7 +367,7 @@ describe('Detalle de una solicitud de cotización', () => {
       ]);
     });
 
-    it('no muestra en el historial los cambios de un borrador eliminado', async () => {
+    it('no muestra los cambios de un borrador eliminado y sí la vuelta de la solicitud a PENDING', async () => {
       const { assignee, quotationRequest } = await aStoredRequest(16);
       await setQuoteRequestStatus(quotationRequest.id, 'IN_QUOTATION', 1);
       const draft = await createDatedQuote({
@@ -391,15 +391,31 @@ describe('Detalle de una solicitud de cotización', () => {
         changedAt: '2026-11-04T13:00:00.000Z',
         changedByUserId: assignee.id,
       });
-      // DELETE /quotations/{quotationId}: rol EC. La solicitud vuelve a PENDING, pero ese cambio
-      // todavía no se escribe en su historial, así que quedan solo las filas sembradas.
+      // DELETE /quotations/{quotationId}: rol EC.
       expectNoContent(await ec.delete(`/quotations/${draft.id}`));
 
       const res = await api.get(`/quotation-requests/${quotationRequest.id}`);
 
-      const history: Array<{ quotationCode: string | null }> = expectData(res, 200).history;
-      expect(history).toHaveLength(1);
-      expect(history[0].quotationCode).toBeNull();
+      expect(expectData(res, 200).history).toEqual([
+        {
+          at: '2026-11-02T13:10:00.000Z',
+          quotationCode: null,
+          from: null,
+          to: 'PENDING',
+          actor: 'USER',
+          user: { id: assignee.id, firstName: 'Federico', lastName: 'Paz' },
+          reason: null,
+        },
+        {
+          at: expect.any(String),
+          quotationCode: null,
+          from: 'IN_QUOTATION',
+          to: 'PENDING',
+          actor: 'USER',
+          user: { id: ec.userId, firstName: expect.any(String), lastName: expect.any(String) },
+          reason: null,
+        },
+      ]);
     });
 
     it('muestra los datos vigentes del encargado y de la fábrica, no los del registro', async () => {

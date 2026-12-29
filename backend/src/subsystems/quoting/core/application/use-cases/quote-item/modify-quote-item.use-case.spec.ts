@@ -271,7 +271,7 @@ describe('ModifyQuoteItem', () => {
       seedAssembly();
       const quotation = (await world.quotations.findById(QUOTATION_ID))!;
       quotation.applyCommercialConditions(CommercialConditions.create({ paymentTerms: 'Contado' }));
-      quotation.issue('2026-11-20');
+      quotation.issue('2026-11-20', new Date('2026-11-20T12:00:00.000Z'), 7);
 
       await expect(modify({ components })).rejects.toMatchObject({ code: 'VALIDATION_ERROR', field });
     });
@@ -295,7 +295,7 @@ describe('ModifyQuoteItem', () => {
       seedAssembly();
       const quotation = (await world.quotations.findById(QUOTATION_ID))!;
       quotation.applyCommercialConditions(CommercialConditions.create({ paymentTerms: 'Contado' }));
-      quotation.issue('2026-11-20');
+      quotation.issue('2026-11-20', new Date('2026-11-20T12:00:00.000Z'), 7);
 
       await expect(modify({ components: [{ id: 999 }] })).rejects.toThrow(QuotationNotDraft);
     });

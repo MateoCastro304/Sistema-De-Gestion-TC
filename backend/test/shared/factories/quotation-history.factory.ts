@@ -18,7 +18,7 @@ type RequestStatusChangeOverrides = {
   reason?: string | null;
 };
 
-/** Siembra directo una fila de `quote_request_status_change` (hoy ningún caso de uso la escribe). */
+/** Siembra directo una fila de `quote_request_status_change`, con la fecha que pida la prueba. */
 export async function createRequestStatusChange(overrides: RequestStatusChangeOverrides) {
   return getPrisma().quoteRequestStatusChange.create({
     data: {
@@ -53,6 +53,42 @@ export async function createQuoteStatusChange(overrides: QuoteStatusChangeOverri
       changedAt: new Date(overrides.changedAt),
     },
   });
+}
+
+type StoredChangeRow = {
+  fromStatus: { name: string } | null;
+  toStatus: { name: string };
+  changedByUserId: number | null;
+  reason: string | null;
+};
+
+function toStoredChange(row: StoredChangeRow) {
+  return {
+    from: row.fromStatus?.name ?? null,
+    to: row.toStatus.name,
+    changedByUserId: row.changedByUserId,
+    reason: row.reason,
+  };
+}
+
+/** Historial guardado de una solicitud (solo sus propios cambios), en el orden en que se registró. */
+export async function storedRequestChanges(quoteRequestId: number) {
+  const rows = await getPrisma().quoteRequestStatusChange.findMany({
+    where: { quoteRequestId },
+    include: { fromStatus: true, toStatus: true },
+    orderBy: { id: 'asc' },
+  });
+  return rows.map(toStoredChange);
+}
+
+/** Historial guardado de una cotización, en el orden en que se registró. */
+export async function storedQuoteChanges(quoteId: number) {
+  const rows = await getPrisma().quoteStatusChange.findMany({
+    where: { quoteId },
+    include: { fromStatus: true, toStatus: true },
+    orderBy: { id: 'asc' },
+  });
+  return rows.map(toStoredChange);
 }
 
 type DatedQuoteOverrides = {

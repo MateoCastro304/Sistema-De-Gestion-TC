@@ -213,6 +213,7 @@ describe('Quotation', () => {
 
   describe('draft()', () => {
     const props = {
+      createdAt: new Date('2026-11-20T12:00:00.000Z'),
       quoteRequestId: 10,
       factoryId: 2,
       sequence: 1,
@@ -300,14 +301,16 @@ describe('Quotation', () => {
   });
 
   describe('issue()', () => {
+    const ISSUED_AT = new Date('2026-11-20T12:00:00.000Z');
     const issuable = (overrides: Parameters<typeof aQuotation>[0] = {}) =>
       aQuotation({ items: [anItem(1)], paymentTerms: '50 % anticipo', ...overrides });
 
     it('pasa a cotizada, registra la fecha y fija el vencimiento en días hábiles (RN29)', () => {
       const quotation = issuable();
 
-      quotation.issue('2026-11-20');
+      const change = quotation.issue('2026-11-20', ISSUED_AT, 7);
 
+      expect(change).toEqual(StatusChange.byUser('DRAFT', 'QUOTED', ISSUED_AT, 7));
       expect(quotation.getStatus()).toBe('QUOTED');
       expect(quotation.getQuotedAt()).toBe('2026-11-20');
       expect(quotation.getExpiresAt()).toBe('2026-12-01');
@@ -317,27 +320,27 @@ describe('Quotation', () => {
     it('el precio final es la suma de los precios totales de los ítems con sus descuentos (RN25)', () => {
       const quotation = issuable({ items: [anItem(1, 100000), anItem(2, 50000)], general: 10 });
 
-      quotation.issue('2026-11-20');
+      quotation.issue('2026-11-20', ISSUED_AT, 7);
 
       const expected = quotation.getItems().reduce((total, item) => total + quotation.pricingOf(item).totalPrice, 0);
       expect(quotation.totals().finalPrice).toBeCloseTo(expected, 2);
     });
 
     it('rechaza una cotización sin ítems', () => {
-      expect(() => issuable({ items: [] }).issue('2026-11-20')).toThrow(QuotationWithoutItems);
+      expect(() => issuable({ items: [] }).issue('2026-11-20', ISSUED_AT, 7)).toThrow(QuotationWithoutItems);
     });
 
     it('rechaza una cotización sin condición de pago', () => {
       const quotation = issuable({ paymentTerms: null });
 
-      expect(() => quotation.issue('2026-11-20')).toThrow(PaymentTermsRequired);
+      expect(() => quotation.issue('2026-11-20', ISSUED_AT, 7)).toThrow(PaymentTermsRequired);
       expect(quotation.getStatus()).toBe('DRAFT');
     });
 
     it('sin ítems y sin condición de pago, prevalece la falta de ítems', () => {
       const quotation = aQuotation({ items: [], paymentTerms: null });
 
-      expect(() => quotation.issue('2026-11-20')).toThrow(QuotationWithoutItems);
+      expect(() => quotation.issue('2026-11-20', ISSUED_AT, 7)).toThrow(QuotationWithoutItems);
     });
 
     it('rechaza emitir otra vez y no cambia las fechas', () => {
@@ -347,7 +350,7 @@ describe('Quotation', () => {
         details: { quotedAt: '2026-11-01', expiresAt: '2026-11-10' },
       });
 
-      expect(() => quotation.issue('2026-11-20')).toThrow(QuotationNotDraft);
+      expect(() => quotation.issue('2026-11-20', ISSUED_AT, 7)).toThrow(QuotationNotDraft);
       expect(quotation.getQuotedAt()).toBe('2026-11-01');
       expect(quotation.getExpiresAt()).toBe('2026-11-10');
     });

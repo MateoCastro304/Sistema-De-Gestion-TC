@@ -40,6 +40,10 @@ export class PrismaQuotationRepository implements QuotationRepository {
         exchangeRate: draft.general.exchangeRate,
         validityDays: draft.general.validityDays,
         notes: draft.general.notes,
+        // La creación queda en el historial (RN49) en la misma escritura, sin estado anterior.
+        statusChanges: {
+          create: { toStatusId: status.id, changedByUserId: draft.responsibleUserId, changedAt: draft.createdAt },
+        },
       },
       include: QUOTATION_INCLUDE,
     });
@@ -86,10 +90,6 @@ export class PrismaQuotationRepository implements QuotationRepository {
     });
     const { count } = await client.quote.deleteMany({ where: { id: quotationId, statusId: draft.id } });
     return count > 0;
-  }
-
-  async countByRequest(requestId: number): Promise<number> {
-    return await this.clients.current().quote.count({ where: { quoteRequestId: requestId } });
   }
 
   async countItemsUsingPart(partId: number): Promise<number> {
