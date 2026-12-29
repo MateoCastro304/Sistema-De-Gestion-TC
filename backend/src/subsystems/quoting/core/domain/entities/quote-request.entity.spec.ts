@@ -97,52 +97,64 @@ describe('QuoteRequest', () => {
   });
 
   describe('openQuotation()', () => {
-    it('una solicitud pendiente pasa a estar en cotización (T2)', () => {
+    const at = new Date('2026-12-05T12:00:00.000Z');
+
+    it('una solicitud pendiente pasa a estar en cotización y devuelve el cambio de quien cotiza (T2)', () => {
       const request = stored('PENDING');
 
-      request.openQuotation();
+      const change = request.openQuotation(at, 7);
 
       expect(request.getStatus()).toBe('IN_QUOTATION');
+      expect(change).toEqual(StatusChange.byUser('PENDING', 'IN_QUOTATION', at, 7));
     });
 
-    it('una solicitud en cotización sigue en cotización (T3)', () => {
+    it('una solicitud en cotización sigue en cotización, sin cambio (T3)', () => {
       const request = stored('IN_QUOTATION');
 
-      request.openQuotation();
-
+      expect(request.openQuotation(at, 7)).toBeNull();
       expect(request.getStatus()).toBe('IN_QUOTATION');
     });
 
     it('una solicitud cerrada no cambia de estado', () => {
       const request = stored('CONCLUDED');
 
-      expect(() => request.openQuotation()).toThrow(QuoteRequestClosed);
+      expect(() => request.openQuotation(at, 7)).toThrow(QuoteRequestClosed);
       expect(request.getStatus()).toBe('CONCLUDED');
     });
   });
 
   describe('releaseQuotation()', () => {
-    it('sin otras cotizaciones, vuelve a pendiente (T4)', () => {
+    const at = new Date('2026-12-05T12:00:00.000Z');
+
+    it('sin otras cotizaciones, vuelve a pendiente por quien la eliminó (T4)', () => {
       const request = stored('IN_QUOTATION');
 
-      request.releaseQuotation(0);
+      const change = request.releaseQuotation([], at, 7);
 
       expect(request.getStatus()).toBe('PENDING');
+      expect(change).toEqual(StatusChange.byUser('IN_QUOTATION', 'PENDING', at, 7));
     });
 
-    it('con otras cotizaciones, sigue en cotización', () => {
+    it('con otras cotizaciones sin cerrar, sigue en cotización', () => {
       const request = stored('IN_QUOTATION');
 
-      request.releaseQuotation(1);
-
+      expect(request.releaseQuotation(['AWARDED', 'DRAFT'], at, 7)).toBeNull();
       expect(request.getStatus()).toBe('IN_QUOTATION');
+    });
+
+    it('si las que quedan están cerradas y alguna adjudicada, pasa a concretada por el sistema (T5)', () => {
+      const request = stored('IN_QUOTATION');
+
+      const change = request.releaseQuotation(['AWARDED', 'EXPIRED'], at, 7);
+
+      expect(request.getStatus()).toBe('CONCLUDED');
+      expect(change?.isBySystem()).toBe(true);
     });
 
     it('no toca una solicitud cerrada', () => {
       const request = stored('CONCLUDED');
 
-      request.releaseQuotation(0);
-
+      expect(request.releaseQuotation([], at, 7)).toBeNull();
       expect(request.getStatus()).toBe('CONCLUDED');
     });
   });

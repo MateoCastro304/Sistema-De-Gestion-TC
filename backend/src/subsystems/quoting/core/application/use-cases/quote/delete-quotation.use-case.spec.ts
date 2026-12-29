@@ -1,5 +1,7 @@
 import { DeleteQuotation } from './delete-quotation.use-case';
 import { Quotation } from '../../../domain/entities/quotation.entity';
+import { FakeClock } from '../../../../infrastructure/persistence/in-memory/quoting-fakes';
+import { StatusChange } from '../../../domain/value-objects/status-change.vo';
 import { QuoteItem } from '../../../domain/entities/quote-item.entity';
 import { aDraftDetails } from '../../../../infrastructure/persistence/in-memory/quotation-details';
 import {
@@ -17,18 +19,47 @@ describe('DeleteQuotation', () => {
 
   beforeEach(() => {
     world = new QuotingWorld();
-    useCase = new DeleteQuotation(world.quotations, world.requests, world.parts, world.transactions);
+    useCase = new DeleteQuotation(
+      world.quotations,
+      world.requests,
+      world.parts,
+      world.transactions,
+      new FakeClock('2026-11-20'),
+    );
   });
 
   it('elimina la única cotización de la solicitud y esta vuelve a estar pendiente', async () => {
     world.request({ status: 'IN_QUOTATION', lastSequence: 1 });
     world.quotation();
 
-    await useCase.execute({ quotationId: QUOTATION_ID });
+    await useCase.execute({ quotationId: QUOTATION_ID, userId: 7 });
 
     expect(await world.quotations.findById(QUOTATION_ID)).toBeNull();
     expect((await world.requests.findById(REQUEST_ID))?.getStatus()).toBe('PENDING');
     expect(world.transactions.runs).toBe(1);
+  });
+
+  it('registra en el historial que la solicitud volvió a pendiente, por quien eliminó el borrador', async () => {
+    world.request({ status: 'IN_QUOTATION', lastSequence: 1 });
+    world.quotation();
+
+    await useCase.execute({ quotationId: QUOTATION_ID, userId: 7 });
+
+    const at = new Date('2026-11-20T12:00:00.000Z');
+    expect(world.requests.statusChanges).toEqual([
+      { requestId: REQUEST_ID, change: StatusChange.byUser('IN_QUOTATION', 'PENDING', at, 7) },
+    ]);
+  });
+
+  it('si las que quedan están cerradas y alguna adjudicada, la solicitud pasa a concretada (T5)', async () => {
+    world.request({ status: 'IN_QUOTATION', lastSequence: 2 });
+    world.quotation({ id: 2, status: 'AWARDED' });
+    world.quotation({ id: QUOTATION_ID });
+
+    await useCase.execute({ quotationId: QUOTATION_ID, userId: 7 });
+
+    expect((await world.requests.findById(REQUEST_ID))?.getStatus()).toBe('CONCLUDED');
+    expect(world.requests.statusChanges.map(({ change }) => change.getTo())).toEqual(['CONCLUDED']);
   });
 
   it('si la solicitud tiene otra cotización, sigue en cotización', async () => {
@@ -36,7 +67,7 @@ describe('DeleteQuotation', () => {
     world.quotation({ id: 2, status: 'QUOTED' });
     world.quotation({ id: QUOTATION_ID });
 
-    await useCase.execute({ quotationId: QUOTATION_ID });
+    await useCase.execute({ quotationId: QUOTATION_ID, userId: 7 });
 
     expect(await world.quotations.findById(QUOTATION_ID)).toBeNull();
     expect(await world.quotations.findById(2)).not.toBeNull();
@@ -66,7 +97,7 @@ describe('DeleteQuotation', () => {
     seedWith(2, 'QUOTED', [sharedPart.id]);
     seedWith(QUOTATION_ID, 'DRAFT', [ownPart.id, sharedPart.id]);
 
-    await useCase.execute({ quotationId: QUOTATION_ID });
+    await useCase.execute({ quotationId: QUOTATION_ID, userId: 7 });
 
     expect(world.parts.deleted).toEqual([ownPart.id]);
   });
@@ -84,7 +115,7 @@ describe('DeleteQuotation', () => {
       world.itemCatalog(),
     );
 
-    await useCase.execute({ quotationId: QUOTATION_ID });
+    await useCase.execute({ quotationId: QUOTATION_ID, userId: 7 });
 
     expect(world.parts.deleted).toEqual([root, shaft]);
   });
@@ -93,21 +124,21 @@ describe('DeleteQuotation', () => {
     world.request({ status: 'IN_QUOTATION', lastSequence: 1 });
     world.quotation();
 
-    await useCase.execute({ quotationId: QUOTATION_ID });
+    await useCase.execute({ quotationId: QUOTATION_ID, userId: 7 });
 
     expect(world.requests.lockedReads).toEqual([REQUEST_ID]);
     expect(world.transactions.runs).toBe(1);
   });
 
   it('informa una cotización inexistente', async () => {
-    await expect(useCase.execute({ quotationId: 99 })).rejects.toThrow(QuotationNotFound);
+    await expect(useCase.execute({ quotationId: 99, userId: 7 })).rejects.toThrow(QuotationNotFound);
   });
 
   it('rechaza eliminar una cotización emitida y no toca la solicitud', async () => {
     world.request({ status: 'IN_QUOTATION', lastSequence: 1 });
     world.quotation({ status: 'QUOTED' });
 
-    await expect(useCase.execute({ quotationId: QUOTATION_ID })).rejects.toThrow(QuotationNotDraft);
+    await expect(useCase.execute({ quotationId: QUOTATION_ID, userId: 7 })).rejects.toThrow(QuotationNotDraft);
 
     expect(await world.quotations.findById(QUOTATION_ID)).not.toBeNull();
     expect((await world.requests.findById(REQUEST_ID))?.getStatus()).toBe('IN_QUOTATION');

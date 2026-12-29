@@ -6,6 +6,7 @@ import { expectData } from '../../shared/contract/envelopes';
 import { expectErrorCode } from '../../shared/contract/errors';
 import { expectQuotationShape } from '../../shared/contract/quotation';
 import { CLOCK_OVERRIDE } from '../../shared/factories/clock.factory';
+import { storedQuoteChanges, storedRequestChanges } from '../../shared/factories/quotation-history.factory';
 import { clearQuotingTables } from '../../shared/factories/quoting-db';
 import {
   aQuotationBody,
@@ -104,6 +105,12 @@ describe('POST /quotations', () => {
       expect(request.status.name).toBe('IN_QUOTATION');
       expect(request.assignedUserId).toBe(assignee.userId);
       expect(request.lastQuoteSequence).toBe(1);
+      expect(await storedQuoteChanges(body.id)).toEqual([
+        { from: null, to: 'DRAFT', changedByUserId: api.userId, reason: null },
+      ]);
+      expect(await storedRequestChanges(quoteRequest.id)).toEqual([
+        { from: 'PENDING', to: 'IN_QUOTATION', changedByUserId: api.userId, reason: null },
+      ]);
     });
 
     it('no reutiliza el número de una cotización eliminada', async () => {
@@ -125,6 +132,11 @@ describe('POST /quotations', () => {
         select: { sequence: true },
       });
       expect(sequences.map((q) => q.sequence)).toEqual([1, 3]);
+      // La solicitud ya estaba en cotización: otra cotización no le suma un cambio de estado.
+      expect(await storedQuoteChanges(body.id)).toEqual([
+        { from: null, to: 'DRAFT', changedByUserId: api.userId, reason: null },
+      ]);
+      expect(await storedRequestChanges(quoteRequest.id)).toEqual([]);
     });
 
     it('asigna números distintos a dos creaciones simultáneas sobre la misma solicitud', async () => {
@@ -141,6 +153,9 @@ describe('POST /quotations', () => {
       expect(await getPrisma().quote.count({ where: { quoteRequestId: quoteRequest.id } })).toBe(2);
       const request = await getPrisma().quoteRequest.findUniqueOrThrow({ where: { id: quoteRequest.id } });
       expect(request.lastQuoteSequence).toBe(2);
+      expect(await storedRequestChanges(quoteRequest.id)).toEqual([
+        { from: 'PENDING', to: 'IN_QUOTATION', changedByUserId: expect.any(Number), reason: null },
+      ]);
     });
 
     it.each(['CONCLUDED', 'DISMISSED'] as const)(

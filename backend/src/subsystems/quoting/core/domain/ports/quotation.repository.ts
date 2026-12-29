@@ -21,8 +21,6 @@ export abstract class QuotationRepository {
    * otro pedido emitió después de leerla. Devuelve si borró.
    */
   abstract deleteDraft(quotationId: number): Promise<boolean>;
-  /** Cuántas cotizaciones tiene la solicitud. */
-  abstract countByRequest(requestId: number): Promise<number>;
   /** En cuántos ítems, de cualquier cotización, figura la pieza (RN47). */
   abstract countItemsUsingPart(partId: number): Promise<number>;
   /** En cuántos ítems, de cualquier cotización y en cualquier estado, figura cada pieza. Las que no figuran, con 0. */

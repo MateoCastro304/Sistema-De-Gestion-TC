@@ -7,6 +7,7 @@ import { expectErrorCode } from '../../shared/contract/errors';
 import { expectQuotationShape } from '../../shared/contract/quotation';
 import { CLOCK_OVERRIDE } from '../../shared/factories/clock.factory';
 import { createPart } from '../../shared/factories/part.factory';
+import { storedQuoteChanges, storedRequestChanges } from '../../shared/factories/quotation-history.factory';
 import { createItemRefs, createQuoteItem, ItemRefs } from '../../shared/factories/quote-item.factory';
 import { createQuote, createQuoteRequest, snapshotQuotationState } from '../../shared/factories/quote-request.factory';
 import { clearQuotingTables } from '../../shared/factories/quoting-db';
@@ -92,7 +93,7 @@ describe('POST /quotations/:quotationId/issue', () => {
     });
 
     it('permite que otro EC emita un borrador que creó un compañero', async () => {
-      const { quote } = await draftWith({ items: true, paymentTerms: 'Cheque a 60 días' });
+      const { quote, quoteRequest } = await draftWith({ items: true, paymentTerms: 'Cheque a 60 días' });
       const other = await signInAs(app, 'EC');
 
       const res = await other.post(`/quotations/${quote.id}/issue`);
@@ -100,6 +101,10 @@ describe('POST /quotations/:quotationId/issue', () => {
       const body = expectData(res, 200);
       expect(body.status).toBe('QUOTED');
       expect(body.responsible.id).toBe(api.userId);
+      expect(await storedQuoteChanges(quote.id)).toEqual([
+        { from: 'DRAFT', to: 'QUOTED', changedByUserId: other.userId, reason: null },
+      ]);
+      expect(await storedRequestChanges(quoteRequest.id)).toEqual([]);
     });
   });
 

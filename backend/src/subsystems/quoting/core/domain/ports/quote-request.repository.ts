@@ -44,9 +44,6 @@ export abstract class QuoteRequestRepository {
    */
   abstract reserveQuotationSequence(requestId: number): Promise<number>;
 
-  /** Guarda el estado de la solicitud, y nada más. */
-  abstract save(request: QuoteRequest): Promise<void>;
-
   /**
    * Guarda el cambio de estado y lo registra en el historial (RN49), solo si la solicitud sigue en el estado de
    * partida: es una escritura condicional. Devuelve si escribió.

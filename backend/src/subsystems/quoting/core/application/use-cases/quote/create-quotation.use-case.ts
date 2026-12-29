@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ClockPort } from '../../../../../../shared/clock/clock.port';
 import { TransactionManagerPort } from '../../../../../../shared/transaction/transaction-manager.port';
 import { Quotation, QuotationCurrency } from '../../../domain/entities/quotation.entity';
 import { QuotingValidationError } from '../../../domain/errors/quoting-validation.error';
@@ -23,6 +24,7 @@ export class CreateQuotation {
     private readonly requests: QuoteRequestRepository,
     private readonly quotations: QuotationRepository,
     private readonly transactions: TransactionManagerPort,
+    private readonly clock: ClockPort,
   ) {}
 
   /**
@@ -41,6 +43,7 @@ export class CreateQuotation {
       request.assertOpen();
 
       const sequence = await this.requests.reserveQuotationSequence(request.getId());
+      const now = this.clock.now();
       const draft = Quotation.draft({
         quoteRequestId: request.getId(),
         factoryId: request.getFactoryId(),
@@ -50,10 +53,13 @@ export class CreateQuotation {
         exchangeRate: input.exchangeRate,
         validityDays: input.validityDays,
         notes: input.notes ?? null,
+        createdAt: now,
       });
       const quotation = await this.quotations.create(draft);
-      request.openQuotation();
-      await this.requests.save(request);
+      const change = request.openQuotation(now, input.userId);
+      if (change) {
+        await this.requests.saveStatusChange(request.getId(), change);
+      }
       return quotation;
     });
 

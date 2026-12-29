@@ -6,6 +6,7 @@ import { expectErrorCode } from '../../shared/contract/errors';
 import { createCategory } from '../../shared/factories/category.factory';
 import { createFactory } from '../../shared/factories/factory.factory';
 import { createManager } from '../../shared/factories/manager.factory';
+import { storedRequestChanges } from '../../shared/factories/quotation-history.factory';
 import {
   aQuotationRequestBody,
   clearQuotingTables,
@@ -146,6 +147,9 @@ describe('Registro de solicitudes de cotización', () => {
         customerReference: '4512',
         description: body.description,
       });
+      expect(await storedRequestChanges(created.id)).toEqual([
+        { from: null, to: 'PENDING', changedByUserId: api.userId, reason: null },
+      ]);
       expect(await getPrisma().quote.count()).toBe(0);
     });
 

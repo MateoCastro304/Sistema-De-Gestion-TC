@@ -60,6 +60,13 @@ describe('QuoteRequestPrismaMapper', () => {
       customer: { connect: { factoryId_id: { factoryId: 10, id: 2 } } },
       assignedTo: { connect: { id: 3 } },
       createdBy: { connect: { id: 4 } },
+      statusChanges: {
+        create: {
+          toStatus: { connect: { scope_name: { scope: 'QUOTE_REQUEST', name: 'PENDING' } } },
+          changedBy: { connect: { id: 4 } },
+          changedAt: CREATED_AT,
+        },
+      },
     });
   });
 });

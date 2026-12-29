@@ -79,15 +79,18 @@ export class QuotationsController {
   @Delete(':quotationId')
   @RequirePermissions('quote:manage')
   @HttpCode(204)
-  async remove(@Param('quotationId', QUOTATION_ID()) quotationId: number): Promise<void> {
-    await this.deleteQuotation.execute({ quotationId });
+  async remove(
+    @Param('quotationId', QUOTATION_ID()) quotationId: number,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<void> {
+    await this.deleteQuotation.execute({ quotationId, userId: user.userId });
   }
 
   @Post(':quotationId/issue')
   @RequirePermissions('quote:manage')
   @HttpCode(200)
-  async issue(@Param('quotationId', QUOTATION_ID()) quotationId: number) {
-    await this.issueQuotation.execute({ quotationId });
+  async issue(@Param('quotationId', QUOTATION_ID()) quotationId: number, @CurrentUser() user: AuthenticatedUser) {
+    await this.issueQuotation.execute({ quotationId, userId: user.userId });
     return QuotationResponse.from(await this.getQuotationDetail.execute(quotationId), true);
   }
 

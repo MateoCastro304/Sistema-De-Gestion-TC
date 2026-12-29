@@ -1,6 +1,8 @@
 import { CreateQuotation, CreateQuotationInput } from './create-quotation.use-case';
+import { FakeClock } from '../../../../infrastructure/persistence/in-memory/quoting-fakes';
 import { QuotingWorld, REQUEST_ID, USER_ID } from '../../../../infrastructure/persistence/in-memory/quoting-world';
 import { QuoteRequestClosed } from '../../../domain/errors/quote-request-closed.error';
+import { StatusChange } from '../../../domain/value-objects/status-change.vo';
 
 describe('CreateQuotation', () => {
   let world: QuotingWorld;
@@ -8,7 +10,7 @@ describe('CreateQuotation', () => {
 
   beforeEach(() => {
     world = new QuotingWorld();
-    useCase = new CreateQuotation(world.requests, world.quotations, world.transactions);
+    useCase = new CreateQuotation(world.requests, world.quotations, world.transactions, new FakeClock('2026-11-20'));
   });
 
   const input = (overrides: Partial<CreateQuotationInput> = {}): CreateQuotationInput => ({
@@ -34,6 +36,19 @@ describe('CreateQuotation', () => {
     expect(quotation?.getNotes()).toBe('Entrega en planta');
     expect((await world.requests.findById(REQUEST_ID))?.getStatus()).toBe('IN_QUOTATION');
     expect(world.transactions.runs).toBe(1);
+  });
+
+  it('registra la creación del borrador y el paso de la solicitud a en cotización en el mismo instante', async () => {
+    world.request();
+    const create = jest.spyOn(world.quotations, 'create');
+    const at = new Date('2026-11-20T12:00:00.000Z');
+
+    await useCase.execute(input({ userId: 7 }));
+
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ responsibleUserId: 7, createdAt: at }));
+    expect(world.requests.statusChanges).toEqual([
+      { requestId: REQUEST_ID, change: StatusChange.byUser('PENDING', 'IN_QUOTATION', at, 7) },
+    ]);
   });
 
   it('deja como responsable a quien la crea', async () => {
@@ -104,7 +119,7 @@ describe('CreateQuotation', () => {
       await expect(useCase.execute(input())).rejects.toThrow(QuoteRequestClosed);
 
       expect(world.requests.lockedReads).toEqual([REQUEST_ID]);
-      expect(await world.quotations.countByRequest(REQUEST_ID)).toBe(0);
+      expect(await world.quotations.statusesByRequest(REQUEST_ID)).toEqual([]);
       expect(world.requests.lastSequenceOf(REQUEST_ID)).toBe(3);
       expect((await world.requests.findById(REQUEST_ID))?.getStatus()).toBe(status);
     },
@@ -115,7 +130,7 @@ describe('CreateQuotation', () => {
 
     await expect(useCase.execute(input({ exchangeRate: 0 }))).rejects.toMatchObject({ field: 'exchangeRate' });
 
-    expect(await world.quotations.countByRequest(REQUEST_ID)).toBe(0);
+    expect(await world.quotations.statusesByRequest(REQUEST_ID)).toEqual([]);
     expect((await world.requests.findById(REQUEST_ID))?.getStatus()).toBe('PENDING');
   });
 });

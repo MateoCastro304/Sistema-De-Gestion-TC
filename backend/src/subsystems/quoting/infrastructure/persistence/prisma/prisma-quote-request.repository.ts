@@ -124,13 +124,6 @@ export class PrismaQuoteRequestRepository extends QuoteRequestRepository {
     }
   }
 
-  async save(request: QuoteRequest): Promise<void> {
-    await this.clients.current().quoteRequest.update({
-      where: { id: request.getId() },
-      data: { status: QuoteRequestPrismaMapper.statusConnect(request.getStatus()) },
-    });
-  }
-
   // Escritura condicional sobre el estado de partida, con su fila de historial (`changed_by_user_id` NULL = el
   // sistema). Tiene que correr dentro de la transacción del caso de uso.
   async saveStatusChange(requestId: number, change: StatusChange<QuoteRequestStatus>): Promise<boolean> {

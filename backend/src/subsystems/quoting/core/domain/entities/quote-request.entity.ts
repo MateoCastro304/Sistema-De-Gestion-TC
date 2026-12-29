@@ -111,19 +111,33 @@ export class QuoteRequest {
     }
   }
 
-  /** Se crea una cotización: una solicitud pendiente pasa a estar en cotización (T2). */
-  openQuotation(): void {
+  /**
+   * Se crea una cotización: una solicitud pendiente pasa a estar en cotización (T2). Devuelve el cambio para el
+   * historial, hecho por `userId` en `at`, o `null` si ya lo estaba.
+   */
+  openQuotation(at: Date, userId: number): StatusChange<QuoteRequestStatus> | null {
     this.assertOpen();
-    if (this.fields.status === 'PENDING') {
-      this.fields = { ...this.fields, status: 'IN_QUOTATION' };
+    if (this.fields.status !== 'PENDING') {
+      return null;
     }
+    this.fields = { ...this.fields, status: 'IN_QUOTATION' };
+    return StatusChange.byUser<QuoteRequestStatus>('PENDING', 'IN_QUOTATION', at, userId);
   }
 
-  /** Se elimina una cotización: sin ninguna otra, la solicitud vuelve a estar pendiente (T4). */
-  releaseQuotation(remainingQuotations: number): void {
-    if (this.fields.status === 'IN_QUOTATION' && remainingQuotations === 0) {
-      this.fields = { ...this.fields, status: 'PENDING' };
+  /**
+   * Se elimina una cotización. Recibe los estados de las que quedan: sin ninguna, una solicitud en cotización vuelve a
+   * estar pendiente (T4), por `userId`; con alguna, evalúa su cierre (T5). Devuelve el cambio para el historial, o
+   * `null` si sigue como estaba.
+   */
+  releaseQuotation(remaining: QuotationStatus[], at: Date, userId: number): StatusChange<QuoteRequestStatus> | null {
+    if (remaining.length > 0) {
+      return this.evaluateClosure(remaining, at);
     }
+    if (this.fields.status !== 'IN_QUOTATION') {
+      return null;
+    }
+    this.fields = { ...this.fields, status: 'PENDING' };
+    return StatusChange.byUser<QuoteRequestStatus>('IN_QUOTATION', 'PENDING', at, userId);
   }
 
   /**

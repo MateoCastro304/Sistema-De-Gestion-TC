@@ -50,6 +50,8 @@ export type NewQuotation = {
   responsibleUserId: number;
   currency: QuotationCurrency;
   general: GeneralData;
+  /** Cuándo se creó, para el historial (RN49). */
+  createdAt: Date;
 };
 
 const CURRENCIES: QuotationCurrency[] = ['ARS', 'USD'];
@@ -136,6 +138,7 @@ export class Quotation {
     exchangeRate: number;
     validityDays: number;
     notes: string | null;
+    createdAt: Date;
   }): NewQuotation {
     Quotation.assertCurrency(props.currency);
     return {
@@ -149,6 +152,7 @@ export class Quotation {
         validityDays: props.validityDays,
         notes: props.notes,
       }),
+      createdAt: props.createdAt,
     };
   }
 
@@ -219,8 +223,9 @@ export class Quotation {
   /**
    * Emite la cotización (CU-14, C4): registra la fecha de cotización y fija el vencimiento en días hábiles desde
    * ella (RN29). Antes revisa el estado, los ítems y la condición de pago, en ese orden. `today` es `YYYY-MM-DD`.
+   * Devuelve el cambio para el historial, hecho por `userId` en `at`.
    */
-  issue(today: string): void {
+  issue(today: string, at: Date, userId: number): StatusChange<QuotationStatus> {
     this.assertDraft();
     if (this._items.length === 0) {
       throw QuotationWithoutItems.whenIssuing();
@@ -231,6 +236,7 @@ export class Quotation {
     this._status = 'QUOTED';
     this._quotedAt = today;
     this._expiresAt = BusinessDays.add(today, this._general.validityDays);
+    return StatusChange.byUser<QuotationStatus>('DRAFT', 'QUOTED', at, userId);
   }
 
   /**
