@@ -10,7 +10,6 @@ import { RegisterQuoteRequest } from '../../src/subsystems/quoting/core/applicat
 import type { QuotationCurrency } from '../../src/subsystems/quoting/core/domain/entities/quotation.entity';
 import type { DemoApplication } from './demo-application';
 import type { DemoClock } from './demo-clock';
-import type { DemoHistory } from './demo-history';
 import type { DemoItem, DemoItems } from './demo-items';
 
 export type DemoUsers = {
@@ -48,12 +47,14 @@ export type DemoAward = {
   discount?: number;
 };
 
-/** Lo que comparten las solicitudes y cotizaciones de la demo: la aplicación, el reloj y lo que no hace la app. */
+/**
+ * Lo que comparten las solicitudes y cotizaciones de la demo: la aplicación, el reloj y el armado de ítems. El
+ * historial de estados lo escriben los casos de uso, con la fecha del reloj de la demo.
+ */
 export class DemoQuoting {
   constructor(
     readonly app: DemoApplication,
     readonly clock: DemoClock,
-    readonly history: DemoHistory,
     readonly items: DemoItems,
     readonly users: DemoUsers,
   ) {}
@@ -82,7 +83,6 @@ export class DemoQuoting {
       assigneeId,
       createdByUserId: this.users.receptionId,
     });
-    await this.history.request(request.getId(), { from: null, to: 'PENDING', userId: this.users.receptionId, at });
     return new DemoRequest(this, request.getId(), factory.id, assigneeId);
   }
 }
@@ -97,14 +97,10 @@ export class DemoRequest {
 
   /** Crea un borrador con sus ítems (CU-14 y CU-14.1). */
   async quote(spec: DemoQuotationSpec): Promise<DemoQuotation> {
-    const { app, clock, history, items } = this.quoting;
-    const at = clock.travelTo(spec.daysAgo, 10);
+    const { app, clock, items } = this.quoting;
+    clock.travelTo(spec.daysAgo, 10);
     const currency = spec.currency ?? 'ARS';
     const exchangeRate = Math.round(1450 - spec.daysAgo * 1.3);
-    const before = await app.database.quoteRequest.findUniqueOrThrow({
-      where: { id: this.id },
-      include: { status: true },
-    });
 
     const { quotationId } = await app.get(CreateQuotation).execute({
       requestId: this.id,
@@ -114,16 +110,12 @@ export class DemoRequest {
       validityDays: spec.validityDays ?? 15,
       notes: spec.notes ?? null,
     });
-    await history.quotation(quotationId, { from: null, to: 'DRAFT', userId: this.quoterId, at });
-    if (before.status.name === 'PENDING') {
-      await history.request(this.id, { from: 'PENDING', to: 'IN_QUOTATION', userId: this.quoterId, at });
-    }
 
     for (const item of spec.items ?? []) {
       const input = await items.build(item, this.factoryId, { daysAgo: spec.daysAgo, currency, exchangeRate });
       await app.get(RegisterQuoteItem).execute({ ...input, quotationId, userId: this.quoterId });
     }
-    return new DemoQuotation(this.quoting, this, quotationId, this.quoterId, spec.daysAgo);
+    return new DemoQuotation(this.quoting, quotationId, this.quoterId, spec.daysAgo);
   }
 
   /** Desestima la solicitud (CU-62). Los borradores que le queden se eliminan. */
@@ -131,22 +123,11 @@ export class DemoRequest {
     this.quoting.clock.travelTo(daysAgo, 16);
     await this.quoting.app.get(DismissQuoteRequest).execute({ requestId: this.id, reason, userId: this.quoterId });
   }
-
-  /** Después de eliminar un borrador: si la solicitud volvió a pendiente, lo deja en su historial. */
-  async recordReopening(at: Date): Promise<void> {
-    const request = await this.quoting.app.database.quoteRequest.findUniqueOrThrow({
-      where: { id: this.id },
-      include: { status: true },
-    });
-    if (request.status.name !== 'PENDING') return;
-    await this.quoting.history.request(this.id, { from: 'IN_QUOTATION', to: 'PENDING', userId: this.quoterId, at });
-  }
 }
 
 export class DemoQuotation {
   constructor(
     private readonly quoting: DemoQuoting,
-    private readonly request: DemoRequest,
     private readonly id: number,
     private readonly quoterId: number,
     private readonly daysAgo: number,
@@ -154,8 +135,8 @@ export class DemoQuotation {
 
   /** Registra las condiciones comerciales y emite (CU-14.3 y CU-14). */
   async issue(extra: { generalDiscount?: number; downPayment?: number } = {}): Promise<this> {
-    const { app, clock, history } = this.quoting;
-    const at = clock.travelTo(this.daysAgo, 12);
+    const { app, clock } = this.quoting;
+    clock.travelTo(this.daysAgo, 12);
     await app.get(ApplyCommercialConditions).execute({
       quotationId: this.id,
       conditions: {
@@ -166,8 +147,7 @@ export class DemoQuotation {
         downPaymentPercentage: extra.downPayment ?? null,
       },
     });
-    await app.get(IssueQuotation).execute({ quotationId: this.id });
-    await history.quotation(this.id, { from: 'DRAFT', to: 'QUOTED', userId: this.quoterId, at });
+    await app.get(IssueQuotation).execute({ quotationId: this.id, userId: this.quoterId });
     return this;
   }
 
@@ -208,10 +188,9 @@ export class DemoQuotation {
     await app.get(ExpireOverdueQuotations).execute();
   }
 
-  /** Elimina el borrador (CU-14, A10). */
+  /** Elimina el borrador (CU-14, A10). Si era el único, la solicitud vuelve a pendiente. */
   async discard(daysAgo: number): Promise<void> {
-    const at = this.quoting.clock.travelTo(daysAgo, 15);
-    await this.quoting.app.get(DeleteQuotation).execute({ quotationId: this.id });
-    await this.request.recordReopening(at);
+    this.quoting.clock.travelTo(daysAgo, 15);
+    await this.quoting.app.get(DeleteQuotation).execute({ quotationId: this.id, userId: this.quoterId });
   }
 }
