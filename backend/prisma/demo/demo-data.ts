@@ -1,7 +1,6 @@
 import { DemoApplication } from './demo-application';
 import { DemoCatalog } from './demo-catalog';
 import { DemoClock } from './demo-clock';
-import { DemoHistory } from './demo-history';
 import { DemoItems } from './demo-items';
 import { DemoQuoting } from './demo-quoting';
 import { DemoScenarios } from './demo-scenarios';
@@ -16,7 +15,7 @@ export class DemoData {
       const catalog = await DemoCatalog.load(app, clock);
       console.log('Catálogos de la demo -> materiales y tipos de proceso listos');
 
-      const quoting = new DemoQuoting(app, clock, new DemoHistory(app.database), new DemoItems(app.database, catalog), {
+      const quoting = new DemoQuoting(app, clock, new DemoItems(app.database, catalog), {
         receptionId: await app.userId('recepcion'),
         quoterId: await app.userId('cotizacion'),
         otherQuoterId: await app.userId('superadmin'),
