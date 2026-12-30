@@ -14,6 +14,8 @@ import {
   ValidateIf,
   validateSync,
 } from 'class-validator';
+import { DatabaseUrl } from './database-url';
+import { FileSecrets } from './file-secrets';
 
 enum Entorno {
   Development = 'development',
@@ -196,13 +198,31 @@ class EnvironmentVariables {
 }
 
 export function validate(config: Record<string, unknown>) {
-  const validatedConfig = plainToInstance(EnvironmentVariables, config, {
+  // Primero los secretos que llegan como archivo (`X_FILE`): después se validan como cualquier `X`.
+  const secrets = FileSecrets.resolve(config);
+  const errors = [...secrets.errors];
+
+  // Sin DATABASE_URL (prod) se arma con las POSTGRES_*. Queda en la configuración validada y, por
+  // eso, en process.env, donde la lee PrismaService.
+  // Recibe el entorno original: resuelve POSTGRES_PASSWORD_FILE por su cuenta, como en prisma.config.ts.
+  const env = { ...secrets.env };
+  if (secrets.errors.length === 0) {
+    try {
+      env.DATABASE_URL = DatabaseUrl.from(config);
+    } catch (error) {
+      errors.push((error as Error).message);
+    }
+  }
+
+  const validatedConfig = plainToInstance(EnvironmentVariables, env, {
     enableImplicitConversion: true,
   });
 
-  const errors = validateSync(validatedConfig, {
-    skipMissingProperties: false,
-  }).map((error) => `${error.property}: ${Object.values(error.constraints ?? {}).join(', ')}`);
+  errors.push(
+    ...validateSync(validatedConfig, {
+      skipMissingProperties: false,
+    }).map((error) => `${error.property}: ${Object.values(error.constraints ?? {}).join(', ')}`),
+  );
 
   // Con el mismo secreto, un refresh token pasaria como access token (y al reves).
   if (validatedConfig.JWT_SECRET && validatedConfig.JWT_SECRET === validatedConfig.JWT_REFRESH_SECRET) {

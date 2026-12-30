@@ -1,4 +1,7 @@
 import 'reflect-metadata';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { validate } from './env.validation';
 
 const baseEnv = {
@@ -63,6 +66,67 @@ describe('validate (auth variables)', () => {
 
   it('keeps rejecting an environment where the two JWT secrets match', () => {
     expect(() => validate({ ...baseEnv, JWT_REFRESH_SECRET: baseEnv.JWT_SECRET })).toThrow(/JWT_REFRESH_SECRET/);
+  });
+});
+
+describe('validate (secrets as files)', () => {
+  let dir: string;
+  const { JWT_SECRET: _direct, ...envWithoutJwtSecret } = baseEnv;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'env-validation-'));
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  function jwtSecretFile(content: string): string {
+    const path = join(dir, 'jwt_secret');
+    writeFileSync(path, content);
+    return path;
+  }
+
+  it('returns the secret read from the file under its plain name', () => {
+    const config = validate({ ...envWithoutJwtSecret, JWT_SECRET_FILE: jwtSecretFile('c'.repeat(32)) });
+
+    expect(config.JWT_SECRET).toBe('c'.repeat(32));
+  });
+
+  it('validates the content of the file like a direct value', () => {
+    expect(() => validate({ ...envWithoutJwtSecret, JWT_SECRET_FILE: jwtSecretFile('short') })).toThrow(
+      /JWT_SECRET: .*32/,
+    );
+  });
+
+  it('builds DATABASE_URL from the parts and the password file when it is not set (prod)', () => {
+    const { DATABASE_URL: _url, ...envWithoutUrl } = baseEnv;
+    const passwordFile = join(dir, 'db_password');
+    writeFileSync(passwordFile, 'p@ss/word\n');
+
+    const config = validate({
+      ...envWithoutUrl,
+      POSTGRES_USER: 'torneria',
+      POSTGRES_HOST: 'postgres',
+      POSTGRES_DB: 'torneria',
+      POSTGRES_PASSWORD_FILE: passwordFile,
+    });
+
+    expect(config.DATABASE_URL).toBe('postgresql://torneria:p%40ss%2Fword@postgres:5432/torneria');
+  });
+
+  it('rejects an environment without DATABASE_URL and without its parts', () => {
+    const { DATABASE_URL: _url, ...envWithoutUrl } = baseEnv;
+
+    expect(() => validate(envWithoutUrl)).toThrow(/DATABASE_URL: falta/);
+  });
+
+  it('reports an unreadable file together with the other errors', () => {
+    const missing = join(dir, 'missing');
+
+    expect(() => validate({ ...envWithoutJwtSecret, PORT: '0', JWT_SECRET_FILE: missing })).toThrow(
+      new RegExp(`JWT_SECRET_FILE: no se puede leer[\\s\\S]*PORT`),
+    );
   });
 });
 

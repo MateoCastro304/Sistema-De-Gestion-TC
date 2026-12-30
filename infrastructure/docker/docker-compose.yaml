@@ -1,7 +1,10 @@
 name: torneria
 
+# `${POSTGRES_PASSWORD:-}` (vacía si falta) y no `${POSTGRES_PASSWORD}`: en producción la contraseña
+# es un archivo (docker-compose.prod.yaml) y esta variable no existe a propósito; sin el `:-`, Compose
+# avisaría en cada comando. En dev, si falta, Postgres no arranca y lo dice en su log.
 x-database-url: &database-url
-  DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+  DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD:-}@postgres:5432/${POSTGRES_DB}
 
 # Limita los logs de cada contenedor a 50 MB (5 archivos de 10 MB; se borra el más
 # viejo). Sin esto crecen sin límite y, si llenan el disco, PostgreSQL deja de
@@ -46,7 +49,7 @@ services:
     container_name: torneria-postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       POSTGRES_DB: ${POSTGRES_DB}
     restart: 'unless-stopped'
     logging: *logging

@@ -39,6 +39,10 @@ node_modules/
 # contenedor; esto cubre el caso de que alguien las escriba en el repo.
 infrastructure/docker/seaweed/s3.json
 
+# Secretos de producción como archivos (docker-compose.prod.yaml, bloque `secrets:`).
+# Viven solo en la EC2.
+infrastructure/docker/secrets/
+
 # Overrides locales de Vite (ej: .env.local, vite.config.local.ts)
 *.local
 

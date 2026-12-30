@@ -2,6 +2,27 @@
 # nombre: si se cambia con producción en marcha, la base queda en el volumen viejo.
 name: torneria-prod
 
+# Los secretos llegan como archivos en /run/secrets/<nombre>, no como variables: no aparecen en
+# `docker inspect` ni en `docker compose config`, y Compose no interpola su contenido (un `$` no
+# los corta). Cada archivo tiene solo el valor; se genera con `openssl rand -hex 32`.
+# En .env.prod NO van POSTGRES_PASSWORD, JWT_SECRET ni JWT_REFRESH_SECRET: con el valor y el
+# archivo a la vez, el backend no arranca.
+secrets:
+  db_password:
+    file: ./secrets/db_password
+  jwt_secret:
+    file: ./secrets/jwt_secret
+  jwt_refresh_secret:
+    file: ./secrets/jwt_refresh_secret
+
+# El backend y migrate arman la URL con estas partes y la contraseña del archivo
+# (backend/src/config/database-url.ts).
+x-database-parts: &database-parts
+  POSTGRES_USER: ${POSTGRES_USER}
+  POSTGRES_DB: ${POSTGRES_DB}
+  POSTGRES_HOST: postgres
+  POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+
 services:
   backend:
     container_name: torneria-backend-prod
@@ -10,8 +31,18 @@ services:
     env_file:
       - ./.env.prod
     environment:
+      <<: *database-parts
+      # Sin la DATABASE_URL del compose base: tiene la contraseña adentro. El !reset va acá y no en
+      # el ancla, porque Compose lo ignora dentro de un `<<`.
+      DATABASE_URL: !reset null
+      # Fijo acá y no en .env.prod: `environment` pisa al `env_file`. Un .env.prod con
+      # `development` dejaría producción en modo de desarrollo sin avisar.
+      NODE_ENV: production
+      JWT_SECRET_FILE: /run/secrets/jwt_secret
+      JWT_REFRESH_SECRET_FILE: /run/secrets/jwt_refresh_secret
       FILE_CONVERTER_URL: ${FILE_CONVERTER_URL:-http://file-converter:8090}
       FILE_CONVERTER_TIMEOUT_MS: ${FILE_CONVERTER_TIMEOUT_MS:-120000}
+    secrets: [db_password, jwt_secret, jwt_refresh_secret]
     depends_on:
       file-converter:
         condition: service_healthy
@@ -40,6 +71,12 @@ services:
 
   postgres:
     container_name: torneria-postgres-prod
+    # La imagen oficial lee la contraseña del archivo. Solo se usa al crear el volumen: cambiar el
+    # archivo después no cambia la contraseña de la base (se cambia con ALTER USER).
+    environment:
+      POSTGRES_PASSWORD: !reset null
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
     volumes:
       - postgres_prod_data:/var/lib/postgresql/data
     deploy:
@@ -75,6 +112,12 @@ services:
   # Docker no admite dos contenedores con el mismo nombre, y dev usa el del base.
   migrate:
     container_name: torneria-migrate-prod
+    environment:
+      <<: *database-parts
+      # Sin la DATABASE_URL del compose base: tiene la contraseña adentro. El !reset va acá y no en
+      # el ancla, porque Compose lo ignora dentro de un `<<`.
+      DATABASE_URL: !reset null
+    secrets: [db_password]
 
 volumes:
   postgres_prod_data:
