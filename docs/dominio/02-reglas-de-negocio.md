@@ -1,6 +1,6 @@
 # 02 · Reglas de negocio
 
-> Fuente: ERS V1.4 §3.1 (RN01–RN49; RN43 eliminada).
+> Fuente: ERS V1.5 §3.1 (RN01–RN50; RN43 eliminada).
 >
 > **Formato de cada regla**
 > - **Tipo:** `Estructural` (define datos o relaciones) · `Restricción` (prohíbe o condiciona una operación) · `Cálculo` (fórmula) · `Disparador` (acción automática ante un evento o el tiempo) · `Acceso` (quién ve o hace qué).
@@ -12,7 +12,7 @@
 |---|---|
 | A. Clientes y solicitudes | RN01–RN03, RN45, RN48 |
 | B. Cotización: identidad y composición | RN04–RN12, RN47 |
-| C. Materiales, proveedores y mano de obra | RN13–RN22 |
+| C. Materiales, proveedores y mano de obra | RN13–RN22, RN50 |
 | D. Cálculo del precio | RN23–RN29, RN46 |
 | E. Informe y ciclo de la cotización | RN30–RN33, RN49 |
 | F. Trabajo adjudicado (Orden de Trabajo) | RN34–RN41 |
@@ -31,6 +31,7 @@
   - Una fábrica dada de baja **se reactiva al registrarla de nuevo con su CUIT**, y con ella vuelven los encargados que se dieron de baja junto con ella; los dados de baja por separado no se reactivan.
   - De cada encargado se registran: nombre, apellido, correo electrónico, teléfono y fábrica a la que pertenece.
   - Una fábrica puede tener varios encargados de distintas áreas solicitando cotizaciones.
+  - **«Cliente»** es el encargado de una fábrica y, por extensión, también la **fábrica** a la que pertenece: lo que se cotiza, entrega o factura a un encargado corresponde a su fábrica. Los reportes y las estadísticas **agrupan por fábrica**, reuniendo a todos sus encargados.
   - Si el solicitante es un **particular**, se registra igualmente como encargado asociado a una fábrica cliente de rubro **«Particular»**.
 - **Trazabilidad:** CU-01..04, CU-58..61 · `FabricaCliente`, `EncargadoCliente`, `Rubro`.
 
@@ -68,9 +69,9 @@
 
   - `Concretada` y `Desestimada` son **finales**: sobre ellos no se crean nuevas cotizaciones.
   - Pasa de `Pendiente` a `EnCotizacion` al crearse su primera cotización, y **vuelve a `Pendiente`** si se elimina su único borrador.
-  - Se **concreta automáticamente** cuando una de sus cotizaciones alcanza un estado final y se cumple la condición anterior.
+  - Se **concreta automáticamente** cuando una de sus cotizaciones alcanza un estado final, **o se elimina uno de sus borradores**, y se cumple la condición anterior (p. ej., si ya tiene una cotización adjudicada y se elimina el único borrador que quedaba).
   - Puede **desestimarse** desde `Pendiente` o `EnCotizacion` siempre que ninguna de sus cotizaciones esté adjudicada ni en estado cotizada vigente; al desestimarse **se eliminan sus borradores**.
-  - El sistema **advierte** sobre las solicitudes en cotización cuyas cotizaciones están todas vencidas desde hace más de una cantidad de días parametrizable, para que el encargado de cotización decida crear una nueva cotización o desestimar la solicitud.
+  - El sistema **advierte** sobre las solicitudes en cotización cuyas cotizaciones están todas vencidas desde hace más de una cantidad de días parametrizable, para que el encargado de cotización decida crear una nueva cotización o desestimar la solicitud. ⚠️ Pendiente de relevamiento con el cliente: los días se configuran en el CU-66, pero ningún caso de uso muestra todavía el aviso.
 - **Trazabilidad:** CU-13, CU-14, CU-22, CU-23, CU-62 · `SolicitudCotizacion → CambioEstado → Estado` · `06-maquinas-de-estado.md` §2 · RNF15.
 
 ### RN48 — Encargado asignado y responsable de la cotización
@@ -183,14 +184,18 @@
 
 ### RN13 — Clasificación del material
 - **Tipo:** Estructural
-- **Enunciado:** Los materiales se clasifican por **calidad** (p. ej. Acero 1010 o 1045) y por **presentación**, entendida como la forma en que se pide el material al proveedor: cilindro sólido, hexágono sólido, planchuela, caño, cortado por hilo o láser, entre otras. **La presentación se registra como texto libre** en cada material cotizado o comprado (no es un catálogo parametrizable).
-- **Trazabilidad:** `Material.calidad`, `CompraDeMaterial.presentacion`.
+- **Enunciado:** Los materiales se clasifican por **calidad** (p. ej. Acero 1010 o 1045) y por **presentación**, entendida como la forma en que se pide el material al proveedor.
+  - De cada material se registra además su **densidad**, en kg/dm³.
+  - La presentación se elige de una **lista cerrada** —barra redonda, placa o chapa, tubo redondo, barra hexagonal, barra cuadrada, caño cuadrado, perfil L y hierro T— y se registra con **sus medidas** y el **largo total** en cada material cotizado o comprado (no es un catálogo parametrizable, RN50).
+  - El material que se pide **ya cortado por hilo o láser** se registra como placa o chapa, y el corte, como proceso tercerizado (RN19).
+  - **Implementación:** la calculadora de material y la lista de presentaciones están definidas, pero **sin sprint asignado** (DTC-293). Hasta entonces la presentación se carga como texto, con sus medidas; la cantidad se ingresa a mano y no se solicita el largo total.
+- **Trazabilidad:** CU-14.1, CU-25, CU-37, CU-38 · `Material.calidad`, `Material.densidad`, `CompraDeMaterial → 1 Presentacion`.
 
 ### RN14 — Valorización y estimación del material
 - **Tipo:** Cálculo
-- **Enunciado:** El precio del material se establece **por la unidad de medida que el encargado de cotización elige al registrarlo** en la cotización: **por kilogramo**, habitualmente, o **por metro** cuando la presentación es caño o cilindro hueco. La cantidad a cotizar se estima para **toda la cantidad efectiva del ítem** (RN46; por ejemplo, el material de los cinco ejes), según supuestos de trabajo: cantidad de piezas, sobrante previsto y forma de la presentación.
+- **Enunciado:** El precio del material se establece **por la unidad de medida que el encargado de cotización elige al registrarlo** en la cotización: **por kilogramo**, habitualmente, o **por metro** cuando la presentación es tubo redondo o caño cuadrado. La cantidad a cotizar se estima para **toda la cantidad efectiva del ítem** (RN46; por ejemplo, el material de los cinco ejes), según supuestos de trabajo: cantidad de piezas, sobrante previsto y forma de la presentación. Puede **ingresarse a mano o calcularse** con la calculadora de material (RN50), cuyo resultado puede ajustarse.
 - **Fórmula:** `costoMaterial = cantidadMaterial × precioXUnidad`, con `unidadMedida ∈ {kg, metro}` elegida por el EC.
-- **Trazabilidad:** CU-14.1, CU-25 · `CompraDeMaterial.unidadMedida`, `CompraDeMaterial.cantidad`, `CompraDeMaterial.precioUnitario`.
+- **Trazabilidad:** CU-14.1, CU-25, CU-69 · `CompraDeMaterial.unidadMedida`, `CompraDeMaterial.cantidad`, `CompraDeMaterial.precioUnitario`.
 
 ### RN15 — Preselección y cambio de proveedor
 - **Tipo:** Restricción
@@ -245,6 +250,28 @@
 - **Enunciado:** Una pieza o conjunto puede requerir componentes que la empresa no fabrica (rodamientos, tornillos, retenes). Para cada repuesto se registran descripción, **cantidad por unidad del ítem** (por ejemplo, 2 rodamientos por eje), proveedor y costo estimado por unidad del repuesto. Su costo se suma al análisis económico y al precio final.
 - **Fórmula:** `costoRepuestosPorUnidad = Σ(cantidadPorUnidad × precioUnitario)` (costo por unidad, RN23).
 - **Trazabilidad:** CU-14.1 · `Repuesto`.
+
+### RN50 — Cálculo de la cantidad de material
+- **Tipo:** Cálculo
+- **Enunciado:** El **peso teórico** del material se calcula a partir de su **presentación**, sus **medidas**, el **largo total** que se necesita —incluido el sobrante previsto, no por pieza— y la **densidad** del material. Las medidas y el largo total se expresan en milímetros, la densidad en kg/dm³ y el resultado se redondea a dos decimales.
+- **Fórmula:** `peso (kg) = redondear(sección (mm²) × largoTotal (mm) × densidad (kg/dm³) / 1.000.000, 2)`, con la sección según la presentación:
+
+  | Presentación | Medidas (mm) | Sección | Validación | Prueba con densidad 7,85 |
+  |---|---|---|---|---|
+  | Barra redonda | Diámetro D | `π × D² / 4` | — | D 50, largo 2.800: 43,16 kg |
+  | Placa o chapa | Ancho A, espesor e | `A × e` | — | 1.000 × 3, largo 2.000: 47,10 kg |
+  | Tubo redondo | Diámetro exterior D, espesor e | `π × e × (D − e)` | e < D / 2 | 60 × 3, largo 2.800: 11,81 kg |
+  | Barra hexagonal | Distancia entre caras E | `(√3 / 2) × E²` | — | E 30, largo 2.800: 17,13 kg |
+  | Barra cuadrada | Lado L | `L²` | — | L 40, largo 2.800: 35,17 kg |
+  | Caño cuadrado | Lado L, espesor e | `4 × e × (L − e)` | e < L / 2 | 40 × 2, largo 2.800: 6,68 kg |
+  | Perfil L | Lados A y B, espesor e | `e × (A + B − e)` | e < A y e < B | 50 × 50 × 5, largo 2.800: 10,44 kg |
+  | Hierro T | Ala B, alto H, espesor e (igual en ambos) | `e × (B + H − e)` | e < B y e < H | 50 × 50 × 6, largo 2.800: 12,40 kg |
+
+  - Todas las medidas deben ser **mayores a cero** y posibles. El cálculo no considera radios ni tolerancias.
+  - La **densidad utilizada se conserva** en la cotización o en la compra: un cambio posterior en el catálogo no las altera.
+  - Las presentaciones **no se administran desde el sistema**, porque cada una tiene sus propias medidas y su forma de cálculo (RNF15).
+  - **Implementación:** Definido, **sin sprint asignado** (DTC-293). Hasta entonces la presentación se carga como texto, con sus medidas; la cantidad se ingresa a mano y no se solicita el largo total.
+- **Trazabilidad:** CU-69, CU-14.1 (A21), CU-25 (A10) · `Presentacion.calcularSeccion()`, `Presentacion.calcularPeso(densidad)`, `CompraDeMaterial.densidadUsada`.
 
 ---
 
@@ -304,6 +331,7 @@
 - **Tipo:** Cálculo
 - **Enunciado:** Cuando la compra de material es costosa, la cotización incluye una **seña**, expresada como porcentaje del precio final.
 - **Fórmula:** `montoSeña = redondear(precioFinal × porcSeña / 100, 2)`, con `0 < porcSeña < 100` y hasta dos decimales. Como se calcula sobre el precio final, si cambia un descuento se recalcula.
+- ⚠️ Pendiente de relevamiento con el cliente: si el sistema registra el cobro de la seña, si se factura como anticipo —RN41 no admite facturar más de lo entregado— y sobre qué importe se calcula en una adjudicación parcial.
 - **Trazabilidad:** CU-14.3 · `Cotizacion.calcularSeña()`.
 
 ### RN28 — Moneda de referencia y actualización por dólar
@@ -385,6 +413,7 @@
   - Al registrarla, el **precio unitario** de cada ítem adjudicado se precarga con su precio cotizado y **puede ajustarse** para reflejar negociaciones no registradas en la cotización; el precio total del ítem es su precio unitario por la cantidad, y el de la orden de compra, la suma de los ítems adjudicados.
   - Se registran además el número y la fecha de la orden de compra, su documento y las **observaciones** que justifiquen los ajustes.
   - En una orden de compra **informal** el número y el documento son **opcionales**; si no tiene número, el sistema asigna una **referencia interna** derivada del número de la cotización (p. ej. `OCI-COT-123-1`).
+  - ⚠️ Pendiente de relevamiento con el cliente (orden de compra recibida en término y cargada después del vencimiento): si la vigencia de la cotización se controla contra la fecha en que se recibió la orden de compra o contra la fecha en que se carga.
 - **Trazabilidad:** CU-23 · `Cotizacion → 0..1 OrdenDeCompra` (`tipo`, `numero`, `fecha`, `documento`, `observaciones`) · `Cotizacion.adjudicar()` · `ItemCotizacion.precioPactado`, `ItemCotizacion.estaAdjudicado` · RNF11 (atomicidad).
 
 ### RN49 — Historial de estados
@@ -420,8 +449,10 @@
 - **Enunciado:** Cada OT recorre: `PteCompraMaterial` → `MaterialPedido` → `PteConstruccion` → `EnConstruccion` → `Finalizado` → `Entregado` → `Facturado`; excepcionalmente puede pasar a `Cancelado` antes de finalizar (CU-24).
   - **Estado inicial:** nace en `PteCompraMaterial` si el ítem o alguno de sus componentes tiene **material cotizado**; en caso contrario nace directamente en `PteConstruccion`.
   - En `PteCompraMaterial` se registra **la compra de cada material cotizado** —proveedor, precio y cantidad efectivamente comprada— (**puede haber varias compras por OT**, y compras adicionales); la OT pasa a `MaterialPedido` cuando todos los materiales tienen su compra registrada. ⚠️ SUPUESTO (pendiente de relevamiento con el cliente): compras de material en conjuntos.
+  - ⚠️ Pendiente de relevamiento con el cliente (material sin compra): cómo avanza la OT cuando el material cotizado sale de stock o lo provee el cliente, ya que hoy debe registrarse una compra con precio mayor a cero.
   - Al pasar a `EnConstruccion` **se genera el plan de producción (hoja de ruta)**.
   - Al pasar a `Finalizado` **se registra la hoja de ruta completada**.
+  - De la recepción del material se registra además la **fecha en que llegó**, que puede ser anterior a la del cambio de estado.
   - Cada cambio de estado se registra con su fecha y hora y su responsable (RN49).
 - **Trazabilidad:** CU-23..27, CU-30..32 · `06-maquinas-de-estado.md` §3 · `OrdenDeTrabajo → 1..* CambioEstado`.
 
@@ -434,24 +465,28 @@
 
 ### RN39 — Hoja de ruta: emisión, ejecución y registro
 - **Tipo:** Estructural
-- **Enunciado:** La hoja de ruta es la tabla de procesos a realizar, con las columnas **responsable, tiempo empleado y observaciones**, inicialmente vacías. Se imprime y acompaña a la pieza por el taller, donde cada responsable anota nombre y apellido, tiempo empleado y observaciones. Al terminar la pieza, la hoja se registra en el sistema **vinculando cada proceso del plan de producción con su ejecución real**; **un proceso que no figuraba en el plan puede agregarse al registrarla**.
+- **Enunciado:** La hoja de ruta es la tabla de procesos a realizar, con las columnas **fecha, responsable, observaciones, horas de inicio, horas de final y horas totales**, inicialmente vacías, y puede llevar una **observación inicial** del jefe de taller. Se imprime y acompaña a la pieza por el taller, donde cada responsable anota nombre y apellido, la fecha, las horas y las observaciones de su proceso. Al terminar la pieza, la hoja se registra en el sistema **vinculando cada proceso del plan de producción con su ejecución real**; **un proceso que no figuraba en el plan puede agregarse al registrarla**.
+  - Se registra además su **cierre**: la cantidad realizada, que no puede superar la de la orden; si hubo retrabajos; y el motivo del retraso, obligatorio si la OT superó su fecha de entrega pactada o está marcada como demorada.
+  - La hoja de ruta completada puede volver a verse e imprimirse desde `Finalizado`.
+  - ⚠️ Pendiente de relevamiento con el cliente (cantidad realizada menor a la pedida): cómo se entrega y se factura la OT, ya que hoy pasa a `Entregado` solo cuando se entrega toda su cantidad (RN41).
 - **Trazabilidad:** CU-27, CU-30 · `OrdenDeTrabajo.iniciarConstruccion()`, `finalizar()` · `OrdenDeTrabajo → 0..* ProcesoHojaRuta → 0..1 EjecucionProceso` · RNF04.
 
 ### RN40 — Cálculo del desvío
 - **Tipo:** Cálculo
 - **Enunciado:** El desvío de un trabajo se obtiene comparando, **de a pares**, cada componente real contra su planificación en la cotización:
-  - **Horas de procesos propios:** el tiempo real de cada proceso es el total empleado para todas las unidades del ítem, por lo que se compara contra las horas por unidad planificadas multiplicadas por la cantidad efectiva. Un proceso **agregado al plan de producción después de la adjudicación** se compara contra **cero horas cotizadas**, y uno **planificado que no se realizó**, contra **cero horas reales**.
+  - **Horas de procesos propios y de pintado:** el tiempo real de cada proceso es el total empleado para todas las unidades del ítem, por lo que se compara contra las horas por unidad planificadas multiplicadas por la cantidad efectiva. Un proceso **agregado al plan de producción después de la adjudicación** se compara contra **cero horas cotizadas**, y uno **planificado que no se realizó**, contra **cero horas reales**.
   - **Material:** **desvío económico**, que compara la cantidad y el precio comprados contra los cotizados, y **desvío técnico**, que compara la cantidad realmente utilizada contra la cotizada y sirve para estimar el sobrante en futuras cotizaciones.
   - **Procesos tercerizados, insumo de pintura y repuestos:** costo real contra costo cotizado. Un costo real registrado **después de la finalización** (por ejemplo, la factura de un servicio tercerizado) **recalcula el desvío**.
-  - **Valor económico de los procesos propios:** horas reales valorizadas con el precio hora del tipo de proceso **vigente a la fecha de finalización**, contra lo cotizado. El precio hora se toma en la moneda de la cotización.
+  - **Valor económico de las horas:** desvío de horas por el **costo hora cotizado** (en el pintado, el precio hora de pintado cotizado). Se usa el precio de la cotización y no el vigente al finalizar, para que un aumento del catálogo no se informe como desvío. Por ejemplo, un torneado cotizado en 10 horas a $1.500 que llevó 15 horas tiene un desvío de (15 − 10) × 1.500 = $7.500. Un proceso que **no estaba cotizado** se valoriza con el precio hora de su tipo de proceso **vigente a la fecha de finalización**, en la moneda de la cotización.
 
-  El desvío económico del trabajo es la suma de los desvíos económicos de sus componentes y, por agregación, se obtiene el de los conjuntos que lo contienen.
+  El desvío económico del trabajo compara **todo lo cotizado contra lo real**: es la suma de los desvíos económicos de las horas, el material, los procesos tercerizados, el insumo de pintura y los repuestos. Un valor **positivo** indica que el trabajo costó más que lo cotizado, y es la medida de su **rentabilidad** respecto de la cotización. Por agregación, se obtiene el de los conjuntos que lo contienen.
 - **Fórmula:**
   ```
-  desvíoHoras         = horasReales − horasPorUnidad × cantidadEfectiva
-  desvíoEconómicoProp = horasReales × precioHoraVigenteAlFinalizar
-                      − horasPorUnidad × cantidadEfectiva × costoHoraCotizado
-  desvíoTrabajo       = Σ desvíos económicos de sus componentes   (recursivo en conjuntos)
+  desvíoHoras          = horasReales − horasPorUnidad × cantidadEfectiva
+  desvíoEconómicoHoras = desvíoHoras × costoHoraCotizado
+                         (proceso no cotizado: horasReales × precioHoraVigenteAlFinalizar)
+  desvíoTrabajo        = Σ desvíos económicos de horas, material, tercerizados, insumo de pintura y repuestos
+                         (recursivo en conjuntos)
   ```
 - **Trazabilidad:** CU-30, CU-51, CU-63 · `EjecucionProceso.calcularDesvio()`, `OrdenDeTrabajo.calcularDesvio()` · `CompraDeMaterial.cantidadUtilizada`, `ContratacionReal`.
 
@@ -462,6 +497,7 @@
   - Un mismo remito o factura puede comprender **varias OT de la misma fábrica**.
   - **Restricción de cantidades:** la cantidad facturada no puede superar la entregada, ni ésta la cantidad de la orden.
   - La OT pasa a `Entregado` cuando se entregó **toda** su cantidad y a `Facturado` cuando se facturó **toda**.
+  - ⚠️ Pendiente de relevamiento con el cliente (entregas durante la producción): si puede entregarse parte de la cantidad de una OT antes de terminarla por completo; hoy solo se entrega desde `Finalizado`.
   - La **emisión** de remitos y facturas queda fuera del alcance del sistema.
 - **Trazabilidad:** CU-31, CU-32 · `Entrega → 1..* ItemEntregado → 1 OrdenDeTrabajo` · `Factura → 1..* ItemFacturado → 1 OrdenDeTrabajo` · `OrdenDeTrabajo.calcularCantidadEntregada()`, `calcularCantidadFacturada()`.
 
@@ -471,16 +507,16 @@
 
 ### RN42 — Separación entre información al cliente e información interna
 - **Tipo:** Acceso
-- **Enunciado:** La información se clasifica en **tres niveles**:
+- **Enunciado:** La información se clasifica en **tres niveles**. El cliente **no es usuario del sistema**: solo recibe el informe de cotización. Un mismo dato puede informarse al cliente y ser reservado dentro de la empresa (p. ej., la seña o la condición de pago):
 
   | Nivel | Contenido |
   |---|---|
   | **(a) Información al cliente** | Precios unitarios y totales por ítem, precio final, plazos de entrega, condición de pago, seña y validez de la oferta |
-  | **(b) Información de producción** | Material (calidad, presentación, cantidad, proveedor y precio, cotizados y comprados); procesos tercerizados, insumo de pintura y repuestos (proveedor y costo, cotizados y reales); procesos propios **sin importes** (tipo, descripción y horas por unidad); horas reales; desvíos en horas y desvíos de material, tercerizados, pintura y repuestos |
-  | **(c) Información comercial reservada** | Costo hora y mano de obra de procesos propios y de pintura; costo total del ítem; precios cotizados y pactados; descuentos; seña; condición de pago; ajustes y observaciones de la orden de compra; desvío económico de procesos propios y total; rentabilidad; montos facturados; reportes de facturación y efectividad |
+  | **(b) Información de producción** | Material (calidad, presentación, cantidad, proveedor y precio, cotizados y comprados); procesos tercerizados, insumo de pintura y repuestos (proveedor y costo, cotizados y reales); procesos propios **sin importes** (tipo, descripción y horas por unidad); horas reales; desvíos en horas y desvíos de material, procesos tercerizados, insumo de pintura y repuestos, **en cantidad y en importe** |
+  | **(c) Información comercial reservada** | Costo hora y mano de obra de procesos propios y de pintura; costo total del ítem; precios cotizados y pactados; descuentos; seña; condición de pago; ajustes y observaciones de la orden de compra; desvío económico de los procesos propios y de las horas de pintado; desvío económico total (rentabilidad); montos facturados; reportes de facturación y efectividad |
 
-  El informe al cliente **solo contiene el nivel (a)**. El jefe de taller **solo tiene acceso al nivel (b)**.
-- **Trazabilidad:** CU-19, CU-20, CU-25, CU-30, CU-63 · RNF09 · `07-matriz-rbac.md`.
+  El informe al cliente **solo contiene el nivel (a)**. El jefe de taller **solo tiene acceso al nivel (b)**: ve los precios de materiales, procesos tercerizados, insumo de pintura y repuestos, pero **no los de la mano de obra ni el desvío económico total**, del que podrían deducirse. El encargado de recepción ve, en el detalle de la OT, los importes de las compras y contrataciones y **todos los desvíos, incluido el económico total**.
+- **Trazabilidad:** CU-19, CU-20, CU-25, CU-30, CU-63, CU-69 · RNF09 · `07-matriz-rbac.md`.
 
 ### RN43 — ~~ELIMINADA~~
 - Su contenido (acceso restringido del personal de taller) se incorporó a RN42 en la ERS V1.3; en la ERS V1.4 figura como **eliminada**. El número no se reutiliza.

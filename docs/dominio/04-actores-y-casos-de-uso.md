@@ -1,6 +1,6 @@
 # 04 · Actores y casos de uso
 
-> Fuente: Casos de Uso V1.4 (§1.1–1.5). Los diagramas de casos de uso son los del documento V1.4 (código Mermaid en `Workspace/Diagramas`).
+> Fuente: Casos de Uso V1.5 (§1.1–1.5). Los diagramas de casos de uso son los del documento V1.5 (código Mermaid en `Workspace/Diagramas` y, los modificados en esa versión, en `Workspace/Diagramas V1.5`).
 
 ---
 
@@ -11,8 +11,8 @@
 | Sigla | Actor | Tipo | Rol frente al sistema | Hereda de |
 |---|---|---|---|---|
 | US | **Usuario** | Persona (abstracto) | Cualquier persona autorizada. Se autentica, cambia su contraseña y cierra sesión. | — |
-| JT | **Jefe de Taller** | Persona | Encargado de producción: coordina y supervisa la ejecución de las OT en el taller, el avance de la producción y el abastecimiento de materiales, servicios tercerizados, pintura y repuestos. Puede cambiar y dar de alta proveedores y registrar los costos reales de esas compras y contrataciones. **No accede a la información comercial** (costo de la mano de obra propia, precios, descuentos, seña ni negociación con el cliente, RN42). | US |
-| ERP | **Encargado de Recepción** | Persona | Contacto inicial con el cliente y gestión administrativa de la recepción y entrega de trabajos (solicitudes, OC, remitos, facturas) y de la **cancelación de trabajos** acordada con el cliente. Mantiene clientes, fábricas y rubros. | US |
+| JT | **Jefe de Taller** | Persona | Encargado de producción: coordina y supervisa la ejecución de las OT en el taller, el avance de la producción y el abastecimiento de materiales, servicios tercerizados, pintura y repuestos. Puede cambiar y dar de alta proveedores y registrar los costos reales de esas compras y contrataciones. Ve los precios de materiales, servicios tercerizados, pintura y repuestos, pero **no accede a la información comercial** (costo de la mano de obra propia, precios al cliente, descuentos, seña ni negociación con el cliente, RN42). | US |
+| ERP | **Encargado de Recepción** | Persona | Contacto inicial con el cliente y gestión administrativa de la recepción y entrega de trabajos (solicitudes, OC, remitos, facturas) y de la **cancelación de trabajos** acordada con el cliente. Consulta las órdenes de trabajo para registrar su cancelación, entrega y facturación. Mantiene clientes, fábricas y rubros. El cliente es el encargado de una fábrica y, por extensión, también la fábrica (RN01). | US |
 | ER | **Encargado de Reportes** | Persona | Obtiene información estadística y gerencial para el seguimiento de la empresa y la toma de decisiones. | US |
 | AT | **Administrativo Técnico** | Persona | Mantiene la información técnica usada para planificar y ejecutar trabajos: catálogos de materiales, tipos de proceso y proveedores. | US |
 | EC | **Encargado de Cotización** | Persona | Elabora y administra las cotizaciones: evalúa trabajos anteriores, calcula presupuestos y genera la documentación. **Hereda del AT**, por lo que durante una cotización puede dar de alta materiales, proveedores y tipos de proceso. | AT (→ US) |
@@ -36,7 +36,7 @@ flowchart BT
 
 > Los roles del sistema (RN44) son exactamente JT, ERP, ER, EC, AT y AS. Un usuario puede tener varios.
 
-**Actores, generalización y casos de uso de sesión (V1.4):**
+**Actores, generalización y casos de uso de sesión (V1.5):**
 
 ```mermaid
 usecase-beta
@@ -116,11 +116,12 @@ US --> U54
 | CU-34 | Modificar Proveedor | Actualizar un proveedor. | AT | — | S |
 | CU-35 | Consultar Proveedor | Visualizar los proveedores. | AT | — | S |
 | CU-36 | Registrar Baja de Proveedor | Baja lógica de un proveedor. | AT | — | S |
-| CU-37 | Registrar Material | Registrar un nuevo material para usar en cotizaciones. | AT, JT | — | S (extiende CU-14.1) |
-| CU-38 | Modificar Material | Actualizar un material. | AT | — | S |
-| CU-39 | Consultar Materiales | Consultar los materiales. | AT | — | S |
+| CU-37 | Registrar Material | Registrar el nombre, la calidad y la densidad (kg/dm³, obligatoria) de un nuevo material para usar en cotizaciones y compras. | AT, JT | — | S (extiende CU-14.1) |
+| CU-38 | Modificar Material | Actualizar los datos de un material, incluida su densidad, sin alterar las cotizaciones ni las compras ya registradas. | AT | — | S |
+| CU-39 | Consultar Materiales | Consultar los materiales, con su calidad y su densidad. | AT | — | S |
 | CU-40 | Registrar Baja de Material | Baja lógica de un material. | AT | — | S |
-| CU-55 | Consultar Historial de Compras a Proveedores | Consultar las compras de material a proveedores (material, calidad, presentación, cantidad, precio unitario, fecha), filtrando por proveedor, material y fechas. | EC, JT | — | S (extiende CU-35) |
+| CU-55 | Consultar Historial de Compras a Proveedores | Consultar las compras de material a proveedores (material, calidad, presentación con sus medidas, cantidad, precio unitario, fecha), filtrando por proveedor, material y fechas. | EC, JT | — | S (extiende CU-35) |
+| CU-69 | Calcular Cantidad de Material | Calcular el peso del material necesario a partir de su presentación, sus medidas, el largo total y la densidad, desde el menú o durante la carga de un ítem de cotización o de una compra de material. | EC, JT | — | E (extiende CU-14.1 y CU-25) |
 
 ### 2.4 Solicitudes y cotización — RF08, RF09
 
@@ -133,10 +134,10 @@ US --> U54
 | CU-14.3 | Aplicar Condiciones Comerciales | Registrar la condición de pago de la cotización (sugerida a partir de la condición de pago de la fábrica y modificable), el descuento general y los descuentos por ítem (porcentuales y acumulables) y la seña, recalculando los precios. **Abstracto**, incluido por CU-14 y CU-18. | EC | — | E |
 | CU-15 | Consultar Cotizaciones | Visualizar las cotizaciones, ordenadas por fecha de solicitud de la más reciente a la más antigua, filtrando por cliente, fábrica, nº de plano (incluido el código interno de las piezas sin plano), estado, responsable de la cotización (el usuario que la creó), descripción del trabajo de la solicitud e intervalo de fechas de solicitud, y abrir el detalle de una cotización, desde el que el EC puede retomar un borrador. | EC, ERP | — | E |
 | CU-16 | Consultar Historial de Cotizaciones de una Pieza | Consultar por nº de plano las cotizaciones anteriores de todas sus revisiones y variantes, agrupadas por pieza, con fecha, adjudicación, dólar del momento, desvío y observaciones, con acceso a la hoja de ruta y al detalle. | EC | — | E (extiende CU-14.1) |
-| CU-17 | Registrar Ítem a partir de Cotización Anterior | Durante la carga de un ítem, reutilizar la cotización anterior de una pieza (de la misma pieza o de otra revisión o variante del mismo número de plano), precargando material, procesos, tercerizados, pintura y repuestos modificables. Extiende al CU-14.1; la copia de una cotización completa vencida corresponde al CU-64, que lo incluye. | EC | — | E (extiende CU-16) |
+| CU-17 | Registrar Ítem a partir de Cotización Anterior | Durante la carga de un ítem, reutilizar la cotización anterior de una pieza (de la misma pieza o de otra revisión o variante del mismo número de plano), precargando material, procesos, tercerizados, pintura y repuestos modificables. El material se copia con su presentación, sus medidas y su largo total. Extiende al CU-14.1; la copia de una cotización completa vencida corresponde al CU-64, que lo incluye. | EC | — | E (extiende CU-16) |
 | CU-18 | Modificar Cotización | Modificar una cotización en estado `Cotizado` y vigente —datos generales, ítems y condiciones comerciales—, registrando cada variación en el historial y, si el EC lo decide, re-emitiéndola con nueva fecha de emisión y de vencimiento. Se inicia desde el detalle de la cotización; las vencidas se recotizan con el CU-64 y los borradores se retoman con el CU-14. | EC | — | E |
 | CU-20 | Generar Informe de Cotización | Generar el PDF con el formato de Tornería Castro: plazo de validez, condición de pago y, por ítem, descripción, cantidad, precio unitario, precio total y plazo de entrega. El EC elige el nivel de detalle entre opciones cerradas (componentes: no mostrar, descripción sin precio o con precio; descuentos: discriminados o incluidos), **sin informar nunca costos internos**. | EC | — | E (extiende CU-14) |
-| CU-21 | Enviar Informe de Cotización | Enviar el informe al cliente por mail o WhatsApp. | EC | SC, SM | E (extiende CU-20) |
+| CU-21 | Enviar Informe de Cotización | Enviar el informe al cliente por mail o WhatsApp. Por mail, el asunto —que propone el número de pedido de la solicitud o, si no lo tiene, el número de la cotización— y el mensaje pueden editarse; por WhatsApp se envía un mensaje predeterminado. Cada envío queda registrado en la cotización. | EC | SC, SM | E (extiende CU-20) |
 | CU-22 | Verificar Validez de Oferta de Cotización | Diariamente, pasar a `Vencido` las cotizaciones `Cotizado` cuyo plazo de validez venció (habitualmente 7 días). Al vencer, la cotización pide a su solicitud que evalúe su cierre. | T | — | E |
 | CU-62 | Registrar Desestimación de Solicitud de Cotización | Desde el detalle de una solicitud `Pendiente` o `EnCotizacion`, registrar que su demanda terminó sin trabajo, indicando el motivo, siempre que ninguna de sus cotizaciones esté adjudicada ni cotizada vigente; elimina sus borradores y deja la solicitud en `Desestimada`. | EC | — | E |
 | CU-64 | Recotizar Cotización Vencida | Crear una nueva cotización de la misma solicitud a partir de una cotización vencida, copiando sus ítems (CU-17) y condiciones comerciales, vinculada a ella como antecedente, para que el EC actualice sus importes y la emita. | EC | SCD | E |
@@ -148,36 +149,36 @@ US --> U54
 
 | CU | Nombre | Objetivo | AP | AS | Cat. |
 |---|---|---|---|---|---|
-| CU-19 | Consultar Órdenes de Trabajo | Consultar las OT **en cualquier estado**, mostrando por defecto las que aún no fueron facturadas ni canceladas, filtrando por estado y descripción; muestra descripción, cotización de origen, estado, fecha de entrega y cantidad de piezas. | JT | — | E |
+| CU-19 | Consultar Órdenes de Trabajo | Consultar las OT **en cualquier estado**, mostrando por defecto las que aún no fueron facturadas ni canceladas, filtrando por estado y descripción, y ver su detalle, que incluye los movimientos de compras y contrataciones y da acceso a las acciones que admite. El ERP las consulta para registrar su cancelación, entrega o facturación. El JT no ve el costo de la mano de obra ni el desvío económico total (RN42). | JT, ERP | — | E |
 | CU-23 | Registrar Orden de Compra | Desde el detalle de una cotización `Cotizado` y vigente, registrar la aprobación total o parcial del presupuesto mediante la orden de compra (formal o informal), fijando el precio pactado de los ítems adjudicados (ajustable, con observaciones) y generando una OT por ítem en `PteCompraMaterial` o `PteConstruccion` según tenga material cotizado. La orden de compra es única y los ítems no adjudicados no pueden adjudicarse después. | ERP | — | E |
 | CU-24 | Registrar Cancelación de Trabajo | Cancelar un trabajo adjudicado aún no finalizado, registrando el motivo. | ERP | — | E |
-| CU-25 | Registrar Compra de Material | Registrar la compra de material de una pieza adjudicada, con cambio de proveedor o material (calidad, presentación y cantidad) respecto de lo cotizado y el precio real total; admite varias compras por OT y compras adicionales no cotizadas. La OT pasa a `MaterialPedido` cuando todos los materiales cotizados tienen su compra. Puede registrar un proveedor nuevo (CU-33). | JT | — | E |
-| CU-26 | Registrar Recepción de Material | Registrar la llegada del material. OT → `PteConstruccion`. | JT | — | E |
+| CU-25 | Registrar Compra de Material | Registrar la compra de cada material cotizado de una OT, confirmando o cambiando proveedor, material, presentación, medidas y cantidad respecto de lo cotizado y registrando el precio real total; admite varias compras por OT y compras adicionales no cotizadas. La OT pasa a `MaterialPedido` cuando todos los materiales cotizados tienen su compra. Puede registrar un proveedor nuevo (CU-33) y calcular la cantidad (CU-69). | JT | SCD | E |
+| CU-26 | Registrar Recepción de Material | Registrar la llegada del material, con su fecha de recepción. OT → `PteConstruccion`. | JT | — | E |
 | CU-27 | Registrar Inicio de Construcción de Trabajo | Registrar el inicio de la construcción y generar la hoja de ruta con los procesos planificados, que pueden modificarse (cambios al historial). OT → `EnConstruccion`. | JT | — | E |
-| CU-28 | Modificar Hoja de Ruta | Cambiar los procesos propios planificados (tipo, descripción y horas) de un trabajo adjudicado sin modificar el precio, registrando los cambios en el historial. | JT | — | E |
+| CU-28 | Modificar Hoja de Ruta | Cambiar los procesos propios planificados (agregar, quitar, reordenar o cambiar su descripción y sus horas) y la observación inicial de un trabajo adjudicado sin modificar el precio, registrando los cambios en el historial. | JT | — | E |
 | CU-29 | Validar Plazo de Entrega de Trabajo | Diariamente, marcar como demorados los trabajos no finalizados cuya fecha de entrega pactada pasó, sin cambiar su estado. | T | — | E |
-| CU-30 | Registrar Finalización de Trabajo | Registrar la hoja de ruta completada (responsables, tiempos reales, observaciones) y la cantidad real de material, calculando los desvíos técnico y económico contra lo planificado. OT → `Finalizado`. | JT | SCD | E |
-| CU-31 | Registrar Entrega de Trabajo | Registrar una entrega total o parcial de una o más OT de la misma fábrica, con su número de remito, fecha y cantidad entregada de cada OT; la OT pasa a `Entregado` cuando se entregó toda su cantidad. | ERP | — | E |
-| CU-32 | Registrar Facturación de Trabajo | Registrar una facturación total o parcial de una o más OT de la misma fábrica, con su número de factura, fecha, importe neto, moneda y valor del dólar, y la cantidad facturada de cada OT (no mayor a la entregada); la OT pasa a `Facturado` cuando se facturó toda su cantidad. | ERP | — | E |
-| CU-63 | Registrar Contratación a Proveedores | Registrar, para una OT, la contratación de servicios tercerizados y la compra de insumo de pintura y repuestos, confirmando o cambiando el proveedor cotizado y registrando el costo real, que queda en el historial y se usa en el cálculo del desvío (RN35, RN40). | JT | — | E |
+| CU-30 | Registrar Finalización de Trabajo | Registrar la hoja de ruta completada (fecha, responsable, tiempos reales y observaciones de cada proceso; cantidad realizada, retrabajos y motivo del retraso) y la cantidad real de material, calculando los desvíos técnico y económico contra lo planificado. OT → `Finalizado`. | JT | SCD | E |
+| CU-31 | Registrar Entrega de Trabajo | Registrar una entrega total o parcial de una o más OT de la misma fábrica, con su número de remito, fecha y cantidad entregada de cada OT; la OT pasa a `Entregado` cuando se entregó toda su cantidad. ⚠️ Pendiente de relevamiento con el cliente: si puede entregarse parte de la cantidad antes de terminar toda la orden. | ERP | — | E |
+| CU-32 | Registrar Facturación de Trabajo | Registrar una facturación total o parcial de una o más OT de la misma fábrica, con su número de factura, fecha, importe neto, moneda y valor del dólar, y la cantidad facturada de cada OT (no mayor a la entregada); la OT pasa a `Facturado` cuando se facturó toda su cantidad. | ERP | SCD | E |
+| CU-63 | Registrar Contratación de Servicios y Compra de Insumos | Registrar, para una OT, la contratación de servicios tercerizados y la compra de insumo de pintura y repuestos, confirmando o cambiando el proveedor cotizado y registrando el costo real, que queda en el historial y se usa en el cálculo del desvío (RN35, RN40). | JT | SCD | E |
 
 ### 2.6 Reportes y consultas gerenciales — RF09, RF11
 
 | CU | Nombre | Objetivo | AP | AS | Cat. |
 |---|---|---|---|---|---|
-| CU-49 | Generar Reporte Mensual de Facturación | Total facturado a un cliente en un mes, en la moneda que elige el usuario (pesos o dólares), convirtiendo el importe de cada factura con su valor del dólar. | ER | — | E |
-| CU-50 | Generar Reporte Anual de Facturación por Rubro | Total facturado a los clientes de un rubro en un año, en la moneda que elige el usuario (pesos o dólares), convirtiendo el importe de cada factura con su valor del dólar. | ER | — | E |
-| CU-51 | Generar Estadísticas de Desvíos de Cotizaciones | Desvío promedio de las cotizaciones adjudicadas y entregadas, filtrando por mes, cliente y encargado de cotización (responsable de la cotización): tiempo real vs. planificado por proceso, material comprado vs. planificado y precio hora real. | ER | — | E |
+| CU-49 | Generar Reporte Mensual de Facturación por Fábrica | Total facturado a una fábrica cliente, reuniendo a todos sus encargados, en un mes, en la moneda que elige el usuario (pesos o dólares), convirtiendo el importe de cada factura con su valor del dólar. | ER | — | E |
+| CU-50 | Generar Reporte Anual de Facturación por Rubro | Total facturado a las fábricas de un rubro en un año, en la moneda que elige el usuario (pesos o dólares), convirtiendo el importe de cada factura con su valor del dólar. | ER | — | E |
+| CU-51 | Generar Estadísticas de Desvíos de Cotizaciones | Desvío promedio de las cotizaciones adjudicadas y entregadas, filtrando por mes, fábrica y encargado de cotización (responsable de la cotización). Compara lo real con lo cotizado: las horas de cada proceso valorizadas al costo hora cotizado, el material, los procesos tercerizados, la pintura y los repuestos (RN40). | ER | — | E |
 | CU-56 | Consultar Trabajos Realizados | Consultar los trabajos ejecutados filtrando por fábrica, material y descripción, con acceso a cotización de origen, hoja de ruta y desvíos. | ER | — | E |
-| CU-57 | Generar Estadística de Efectividad de Adjudicación de Presupuestos | Proporción de solicitudes concretadas sobre el total de solicitudes concretadas y desestimadas en el período, filtrando por período, cliente y encargado de cotización asignado a la solicitud. | ER | — | E |
+| CU-57 | Generar Estadística de Efectividad de Adjudicación de Presupuestos | Proporción de solicitudes concretadas sobre el total de solicitudes concretadas y desestimadas en el período, filtrando por período, fábrica y encargado de cotización asignado a la solicitud. | ER | — | E |
 
-**Control:** 12 + 12 + 13 + 17 + 12 + 5 = **71 CU** (CU-01 a CU-68, más CU-14.1, CU-14.2 y CU-14.3).
+**Control:** 12 + 12 + 14 + 17 + 12 + 5 = **72 CU** (CU-01 a CU-69, más CU-14.1, CU-14.2 y CU-14.3).
 
 ---
 
 ## 3. Relaciones entre casos de uso
 
-> Según las asociaciones de las descripciones de CU V1.4 y los diagramas por paquete (§4).
+> Según las asociaciones de las descripciones de CU V1.5 y los diagramas por paquete (§4).
 
 | Relación | CU origen | CU destino | Condición / punto de extensión |
 |---|---|---|---|
@@ -191,9 +192,11 @@ US --> U54
 | `«extend»` | CU-14.2 Registrar Componentes de Conjunto | CU-14.1 Registrar Ítem de Cotización | Paso 7: ítem de tipo conjunto o reparación (A1) |
 | `«include»` | CU-64 Recotizar Cotización Vencida | CU-17 Registrar Ítem a partir de Cotización Anterior | Paso 6: copia de cada ítem |
 | `«include»` | CU-64 Recotizar Cotización Vencida | CU-65 Obtener Valor del Dólar | Paso 2 (A1: valor no disponible) |
-| `«include»` | CU-64 Recotizar Cotización Vencida | CU-14 Registrar Cotización | Paso 8: continúa desde el paso 7 de CU-14 ⚠️ ver nota 1 |
+| `«include»` | CU-64 Recotizar Cotización Vencida | CU-14 Registrar Cotización | Paso 8: continúa desde el paso 7 de CU-14 |
 | `«extend»` | CU-64 Recotizar Cotización Vencida | CU-18 Modificar Cotización | Cotización vencida (A1 del CU-18) |
-| `«extend»` | CU-64 Recotizar Cotización Vencida | CU-15 Consultar Cotizaciones | Detalle de una cotización vencida ⚠️ ver nota 1 |
+| `«extend»` | CU-64 Recotizar Cotización Vencida | CU-15 Consultar Cotizaciones | Detalle de una cotización vencida |
+| `«extend»` | CU-23 Registrar Orden de Compra | CU-15 Consultar Cotizaciones | Desde el detalle de una cotización `Cotizado` y vigente |
+| `«extend»` | CU-13, CU-14 y CU-15 | CU-67 Consultar Solicitudes de Cotización | Acciones desde la consulta o el detalle de una solicitud |
 | `«extend»` | CU-58 Registrar Fábrica | CU-13 Registrar Solicitud | La fábrica del cliente solicitante no está registrada (A4) |
 | `«extend»` | CU-01 Registrar Cliente | CU-13 Registrar Solicitud | El encargado cliente solicitante no está registrado (A4) |
 | `«extend»` | CU-68 Modificar Solicitud de Cotización | CU-67 Consultar Solicitudes de Cotización | Desde el detalle de una solicitud abierta |
@@ -203,26 +206,30 @@ US --> U54
 | `«extend»` | CU-37 Registrar Material | CU-14.1 Registrar Ítem de Cotización | Paso 7: material inexistente (A6) |
 | `«extend»` | CU-09 Registrar Tipo de Proceso | CU-14.1 Registrar Ítem de Cotización | Paso 10: tipo de proceso inexistente (A8) |
 | `«extend»` | CU-33 Registrar Proveedor | CU-14.1 Registrar Ítem de Cotización | Pasos 7, 13, 15 y 17: proveedor inexistente (A7) |
+| `«extend»` | CU-69 Calcular Cantidad de Material | CU-14.1 Registrar Ítem de Cotización | Paso 7: calcular la cantidad de material (A21) |
+| `«extend»` | CU-69 Calcular Cantidad de Material | CU-25 Registrar Compra de Material | Paso 5: calcular la cantidad (A10) |
 | `«extend»` | CU-33 Registrar Proveedor | CU-25 Registrar Compra de Material | Proveedor nuevo al comprar el material |
 | `«extend»` | CU-37 Registrar Material | CU-25 Registrar Compra de Material | Material inexistente al comprar |
-| `«extend»` | CU-33 Registrar Proveedor | CU-63 Registrar Contratación a Proveedores | Proveedor nuevo al contratar |
+| `«extend»` | CU-33 Registrar Proveedor | CU-63 Registrar Contratación de Servicios y Compra de Insumos | Proveedor nuevo al contratar |
 | `«extend»` | CU-25 Registrar Compra de Material | CU-30 Registrar Finalización de Trabajo | Compras no cotizadas registradas al finalizar |
-| `«extend»` | CU-63 Registrar Contratación a Proveedores | CU-30 Registrar Finalización de Trabajo | Costos reales registrados al finalizar |
+| `«extend»` | CU-63 Registrar Contratación de Servicios y Compra de Insumos | CU-30 Registrar Finalización de Trabajo | Costos reales registrados al finalizar |
+| `«extend»` | CU-24, 25, 26, 27, 28, 30, 31, 32 y 63 | CU-19 Consultar Órdenes de Trabajo | Acciones desde el detalle de la OT, según su estado y el rol |
+| `«extend»` | CU-25 Registrar Compra de Material | CU-26 Registrar Recepción de Material | El material recibido difiere del comprado (A2) |
+| `«extend»` | CU-28 Modificar Hoja de Ruta | CU-27 Registrar Inicio de Construcción | Modificar antes de imprimir (A3) |
+| `«include»` | CU-32 Registrar Facturación de Trabajo | CU-65 Obtener Valor del Dólar | Paso 2 (A1: valor no disponible) |
 | `«extend»` | CU-65 Obtener Valor del Dólar | CU-18, CU-25, CU-30, CU-63 | Conversión de importes en otra moneda; valor propuesto modificable |
 | `«include»` | CU-09, CU-10 y CU-11 (Tipo de Proceso) | CU-65 Obtener Valor del Dólar | Equivalente en dólares del precio hora (RN18) |
 | `«extend»` | CU-20 Generar Informe | CU-14 Registrar Cotización | Paso 15: el EC elige generar el informe (A11) |
 | `«extend»` | CU-21 Enviar Informe | CU-20 Generar Informe | El EC elige enviar el informe generado |
 | `«extend»` | CU-55 Historial de Compras a Proveedores | CU-35 Consultar Proveedor | Consulta del historial desde el proveedor |
 
-> **Nota 1 (diferencia entre documentos de workspace):** la descripción del CU 64 declara que incluye al CU 14 (paso 8) y que extiende a los CU 15 y 18; el diagrama de CU V1.4 (`cu1_cotizaciones`) solo dibuja `64 include 17`, `64 include 65` y `64 extend 18`. Se documentan ambas y queda pendiente que el equipo decida cuál refleja la intención.
->
-> CU-18, ante una cotización vencida, no la modifica: se recotiza con el CU-64, que genera una nueva cotización de la misma solicitud con el mismo mecanismo de precarga del CU-17. Las transiciones se inician desde el detalle de la entidad, con opciones que solo se ofrecen en los estados admitidos (CU-18, 23, 25, 30, 62, 63, 64 y 68).
+> CU-18, ante una cotización vencida, no la modifica: se recotiza con el CU-64, que genera una nueva cotización de la misma solicitud con el mismo mecanismo de precarga del CU-17. Las transiciones se inician desde el detalle de la entidad, con opciones que solo se ofrecen en los estados admitidos (CU-18, 23 a 28, 30 a 32, 62, 63, 64 y 68).
 
 ---
 
 ## 4. Diagramas de casos de uso (Mermaid)
 
-> Diagramas de la V1.4, generados en Mermaid (`usecase-beta`) y divididos por paquete; código fuente en `Workspace/Diagramas/*.mmd`. Actores a los lados del límite del sistema; `..>:include` = inclusión (de la base hacia el incluido); `..>:extend` = extensión (de la extensión hacia la base); `--|>` = generalización.
+> Diagramas de la V1.5, generados en Mermaid (`usecase-beta`) y divididos por paquete; código fuente en `Workspace/Diagramas/*.mmd` y `Workspace/Diagramas V1.5/*.mmd`. Actores a los lados del límite del sistema; `..>:include` = inclusión (de la base hacia el incluido); `..>:extend` = extensión (de la extensión hacia la base); `--|>` = generalización.
 
 ### Vista de casos de uso esenciales
 
@@ -241,6 +248,7 @@ systemBoundary S["Casos de uso esenciales · Solicitudes de cotización"]
   U68("68. Modificar Solicitud de Cotización")
   U62("62. Registrar Desestimación de Solicitud")
   U15("15. Consultar Cotizaciones")
+  U14("14. Registrar Cotización")
 end
 ERP --> U13
 ERP --> U67
@@ -249,10 +257,14 @@ ERP --> U15
 EC --> U67
 EC --> U62
 EC --> U15
+EC --> U14
 U1 ..>:extend U13
 U58 ..>:extend U13
 U68 ..>:extend U67
 U62 ..>:extend U67
+U13 ..>:extend U67
+U14 ..>:extend U67
+U15 ..>:extend U67
 ```
 
 ### 4.2 Cotizaciones
@@ -270,6 +282,7 @@ systemBoundary S["Casos de uso esenciales · Cotizaciones"]
   U143("14.3 Aplicar Condiciones Comerciales")
   U16("16. Consultar Historial de Cotizaciones de una Pieza")
   U17("17. Registrar Ítem a partir de Cotización Anterior")
+  U15("15. Consultar Cotizaciones")
   U18("18. Modificar Cotización")
   U64("64. Recotizar Cotización Vencida")
   U20("20. Generar Informe de Cotización")
@@ -279,6 +292,7 @@ systemBoundary S["Casos de uso esenciales · Cotizaciones"]
   U9("9. Registrar Tipo de Proceso")
   U33("33. Registrar Proveedor")
   U37("37. Registrar Material")
+  U69("69. Calcular Cantidad de Material")
 end
 actor SC("Servidor de Correo")
 actor SM("Servidor de Mensajería")
@@ -289,6 +303,7 @@ EC --> U18
 EC --> U64
 EC --> U20
 EC --> U21
+EC --> U69
 EC --|> AT
 T --> U22
 U14 ..>:include U141
@@ -301,12 +316,16 @@ U17 ..>:extend U141
 U9 ..>:extend U141
 U33 ..>:extend U141
 U37 ..>:extend U141
+U69 ..>:extend U141
 U18 ..>:include U141
 U18 ..>:include U143
 U18 ..>:include U20
 U64 ..>:extend U18
 U64 ..>:include U17
 U64 ..>:include U65
+U64 ..>:include U14
+U64 ..>:extend U15
+U65 ..>:extend U18
 U20 ..>:extend U14
 U21 ..>:extend U20
 U21 --> SC
@@ -323,13 +342,14 @@ actor ERP("Encargado de Recepción")
 actor JT("Jefe de Taller")
 actor T("Temporizador")
 systemBoundary S["Casos de uso esenciales · Adjudicación, producción, entrega y facturación"]
+  U15("15. Consultar Cotizaciones")
   U23("23. Registrar Orden de Compra")
   U24("24. Registrar Cancelación de Trabajo")
   U31("31. Registrar Entrega de Trabajo")
   U32("32. Registrar Facturación de Trabajo")
   U19("19. Consultar Órdenes de Trabajo")
   U25("25. Registrar Compra de Material")
-  U63("63. Registrar Contratación a Proveedores")
+  U63("63. Registrar Contratación de Servicios y Compra de Insumos")
   U26("26. Registrar Recepción de Material")
   U27("27. Registrar Inicio de Construcción de Trabajo")
   U28("28. Modificar Hoja de Ruta")
@@ -338,6 +358,7 @@ systemBoundary S["Casos de uso esenciales · Adjudicación, producción, entrega
   U29("29. Validar Plazo de Entrega de Trabajo")
   U33("33. Registrar Proveedor")
   U37("37. Registrar Material")
+  U69("69. Calcular Cantidad de Material")
   U65("65. Obtener Valor del Dólar")
 end
 actor SCD("Servicio de Cotización del Dólar")
@@ -345,6 +366,7 @@ ERP --> U23
 ERP --> U24
 ERP --> U31
 ERP --> U32
+ERP --> U19
 JT --> U19
 JT --> U25
 JT --> U63
@@ -353,8 +375,23 @@ JT --> U27
 JT --> U28
 JT --> U30
 JT --> U55
+JT --> U69
 T --> U29
+U23 ..>:extend U15
 U25 ..>:extend U30
+U25 ..>:extend U26
+U28 ..>:extend U27
+U69 ..>:extend U25
+U32 ..>:include U65
+U24 ..>:extend U19
+U25 ..>:extend U19
+U26 ..>:extend U19
+U27 ..>:extend U19
+U28 ..>:extend U19
+U30 ..>:extend U19
+U31 ..>:extend U19
+U32 ..>:extend U19
+U63 ..>:extend U19
 U63 ..>:extend U30
 U33 ..>:extend U25
 U37 ..>:extend U25
@@ -372,7 +409,7 @@ usecase-beta
 direction LR
 actor ER("Encargado de Reportes")
 systemBoundary S["Casos de uso esenciales · Reportes y estadísticas"]
-  U49("49. Generar Reporte Mensual de Facturación")
+  U49("49. Generar Reporte Mensual de Facturación por Fábrica")
   U50("50. Generar Reporte Anual de Facturación por Rubro")
   U51("51. Generar Estadísticas de Desvíos de Cotizaciones")
   U56("56. Consultar Trabajos Realizados")
@@ -447,6 +484,7 @@ systemBoundary S["Casos de uso de soporte · Catálogos técnicos"]
 end
 actor SCD("Servicio de Cotización del Dólar")
 EC --|> AT
+EC --> U55
 AT --> U9
 AT --> U10
 AT --> U11
@@ -502,7 +540,7 @@ AS --> U66
 
 ## 5. Descripciones de casos de uso
 
-> Están descriptos en detalle los CU-13, CU-14, CU-14.1, CU-14.2, CU-14.3, CU-18, CU-23, CU-25, CU-30, CU-62, CU-63, CU-64, CU-65, CU-66, CU-67 y CU-68 (Casos de Uso V1.4 §1.5). Para el resto, el objetivo del catálogo (§2) más las reglas de negocio vinculadas son la especificación vigente.
+> Están descriptos en detalle los CU-13, CU-14, CU-14.1, CU-14.2, CU-14.3, CU-18, CU-19, CU-23 a CU-32 y CU-62 a CU-69 (Casos de Uso V1.5 §1.5). Para el resto, el objetivo del catálogo (§2) más las reglas de negocio vinculadas son la especificación vigente.
 
 ### CU-13 · Registrar Solicitud de Cotización
 
@@ -577,8 +615,8 @@ AS --> U66
 | **Precondición** | El EC inició sesión. Existe una solicitud de cotización en estado `Pendiente` o `EnCotizacion`. |
 | **Reglas** | RN04, RN05, RN09, RN25, RN28, RN29, RN31, RN32, RN45, RN48 |
 | **RNF** | RNF01, RNF03, RNF13 |
-| **Inclusiones / extensiones** | Incluye CU-14.1, CU-14.3 y CU-65 (paso 2, A12). Lo extiende CU-20. Lo incluye CU-64 desde su paso 7 (nota 1 de §3). |
-| **Cambios de estado** | `Cotizacion`: creación en `Borrador` (paso 6), `Borrador` → `Cotizado` (paso 15), eliminación del borrador (A10) · `SolicitudCotizacion`: `Pendiente` → `EnCotizacion` (paso 6), `EnCotizacion` → `Pendiente` (A10) |
+| **Inclusiones / extensiones** | Incluye CU-14.1, CU-14.3 y CU-65 (paso 2, A12). Lo extiende CU-20. Lo incluye CU-64 desde su paso 7. Extiende a CU-67. |
+| **Cambios de estado** | `Cotizacion`: creación en `Borrador` (paso 6), `Borrador` → `Cotizado` (paso 15), eliminación del borrador (A10) · `SolicitudCotizacion`: `Pendiente` → `EnCotizacion` (paso 6), `EnCotizacion` → `Pendiente` (A10), `EnCotizacion` → `Concretada` si se cumple la guarda de RN45 (A10) |
 
 #### Secuencia principal
 
@@ -614,7 +652,7 @@ AS --> U66
 | A7 | 10 | Agregar otro ítem | Vuelve al paso 8. |
 | A8 | 14 | El EC no confirma la emisión | Puede volver al paso 7 o al 12 para corregir. Si sale, la cotización queda en `Borrador`. Fin del CU. |
 | A9 | > 6 | Salir | El EC abandona la carga. La cotización queda en `Borrador` con todo lo registrado. Fin del CU. |
-| A10 | > 6 | Eliminar el borrador | El sistema solicita confirmación. Si confirma, elimina la cotización con todos sus ítems y, si era la única cotización de la solicitud, la vuelve a `Pendiente`; fin del CU. Si no confirma, continúa donde estaba. |
+| A10 | > 6 | Eliminar el borrador | El sistema solicita confirmación. Si confirma, elimina la cotización con todos sus ítems y, si era la única cotización de la solicitud, la vuelve a `Pendiente`; si no lo era, pide a la solicitud que evalúe su cierre (RN45). Fin del CU. Si no confirma, continúa donde estaba. |
 | A11 | 15 | Generar el informe | Emitida la cotización, si el EC elige generar el informe, se ejecuta CU-20. |
 | A12 | 2 | Valor del dólar no disponible | Si el sistema no puede obtener el valor del dólar de la API externa, deja el campo vacío para que el EC lo ingrese. |
 | A13 | 14 | Sin ítems o sin condición de pago | El sistema no permite emitir e indica que la cotización debe tener al menos un ítem y condición de pago; vuelve al paso 7 o al 12. |
@@ -639,9 +677,9 @@ AS --> U66
 | **Actor secundario** | — |
 | **Objetivo** | Registrar un ítem de una cotización —su identificación, cantidad, plazo de entrega y los costos de material, procesos propios, procesos tercerizados, pintura y repuestos— y calcular su costo total y su precio. |
 | **Precondición** | Existe una cotización en `Borrador` (CU-14), una cotización en `Cotizado` no adjudicada (CU-18) o un conjunto en registro (CU-14.2). |
-| **Reglas** | RN06, RN07, RN10, RN12, RN14, RN16, RN17, RN19–RN25, RN32, RN47 |
+| **Reglas** | RN06, RN07, RN10, RN12, RN13, RN14, RN16, RN17, RN19–RN25, RN32, RN47, RN50 |
 | **RNF** | RNF01, RNF03, RNF11, RNF16 |
-| **Inclusiones / extensiones** | Lo incluyen CU-14, CU-18 y CU-14.2. Lo extienden CU-14.2 (paso 7), CU-16 y CU-17 (A5) y CU-09, CU-33 y CU-37 (altas durante la carga). |
+| **Inclusiones / extensiones** | Lo incluyen CU-14, CU-18 y CU-14.2. Lo extienden CU-14.2 (paso 7), CU-16 y CU-17 (A5), CU-09, CU-33 y CU-37 (altas durante la carga) y CU-69 (A21). |
 
 #### Secuencia principal
 
@@ -653,7 +691,7 @@ AS --> U66
 | 4 | **EC:** selecciona los archivos e ingresa el número de plano y la revisión. |
 | 5 | **Sistema:** busca, en la fábrica de la solicitud, piezas con ese número de plano y revisión, y no encuentra ninguna. Solicita el nombre de la pieza, la descripción del ítem, la cantidad y el plazo de entrega en días hábiles. |
 | 6 | **EC:** ingresa nombre de la pieza, descripción del ítem, cantidad y plazo de entrega. |
-| 7 | **Sistema:** valida los datos, y son válidos. Solicita los datos del material: material del catálogo (tipo y calidad), presentación, proveedor, cantidad estimada para todas las unidades del ítem y precio por kilogramo —o por metro si la presentación es caño o cilindro hueco— en la moneda de la cotización. |
+| 7 | **Sistema:** valida los datos, y son válidos. Solicita los datos del material: material del catálogo (tipo y calidad), presentación —elegida de la lista (RN13)— con sus medidas y largo total, proveedor, cantidad estimada para todas las unidades del ítem y precio por kilogramo —o por metro si la presentación es tubo redondo o caño cuadrado— en la moneda de la cotización. Ofrece calcular la cantidad. |
 | 8 | **EC:** ingresa los datos del material. |
 | 9 | **Sistema:** calcula el costo del material y solicita los procesos propios: tipo de proceso del catálogo, descripción y horas por unidad. |
 | 10 | **EC:** registra uno o más procesos propios. |
@@ -693,9 +731,10 @@ AS --> U66
 | A15 | 21 | Ítem sin costos | Si el costo total resulta cero, el sistema informa que el ítem debe tener al menos un costo y vuelve al paso 7. |
 | A16 | 22 | El EC no confirma el ítem | Puede volver a cualquiera de los pasos 7 a 20 para corregir. Si cancela, el ítem no se registra —o conserva sus datos anteriores, si se estaba editando— y el control vuelve al CU que lo invocó. |
 | A17 | 1 | Edición de un ítem existente | El sistema muestra los datos registrados, con el tipo de ítem y la pieza vinculada no modificables. El EC modifica lo que desee y continúa en el paso 21. |
-| A18 | 6 (en edición) | Cambio de cantidad | El sistema recalcula los costos por unidad y las cantidades efectivas de los componentes, pero no los costos de lote, y advierte que deben revisarse el material, los procesos tercerizados y el insumo de pintura (RN32). |
+| A18 | 6 (en edición) | Cambio de cantidad | El sistema recalcula los costos por unidad y las cantidades efectivas de los componentes, pero no los costos de lote, y advierte que deben revisarse el material —incluido su largo total—, los procesos tercerizados y el insumo de pintura (RN32). |
 | A19 | 5 | Pieza existente | El sistema encuentra una pieza de la fábrica con ese número de plano y revisión y la muestra con su nombre e indica cuántas cotizaciones emitidas anteriores tiene, sin contar los borradores, y no las muestra. El EC confirma que el ítem corresponde a esa pieza. El sistema no solicita el nombre de la pieza, precarga la descripción del ítem con él y continúa en el paso 6. |
 | A20 | 5 | Otras revisiones o variantes | Si existen piezas de la fábrica con ese número de plano en otra revisión, o variantes de la misma revisión, el sistema las muestra. El EC elige una (continúa como en A19), confirma que es una revisión nueva, o registra una variante nueva indicando en qué se diferencia; en estos dos casos el sistema registrará una nueva pieza y continúa en el paso 5 (RN07). |
+| A21 | 7 | Calcular la cantidad de material | El EC selecciona calcular la cantidad y se ejecuta CU-69 Calcular Cantidad de Material. Continúa en el paso 7 con la presentación, las medidas, el largo total y la cantidad completados, que el EC puede ajustar. Si ingresa la cantidad a mano, las medidas y el largo total son opcionales. |
 
 #### Resultado
 - **Éxito:** el ítem queda registrado —o actualizado— vinculado a su pieza y a los archivos seleccionados, con cantidad, plazo de entrega, costos y precios calculados. El subtotal de la cotización se recalcula.
@@ -810,6 +849,7 @@ AS --> U66
 
 #### Observaciones
 - Los descuentos son siempre porcentuales y se acumulan: primero el general y luego el del ítem (RN26). La seña se calcula sobre el precio final y su monto se redondea a dos decimales (RN27).
+- ⚠️ Pendiente de relevamiento con el cliente (seña): registro de su cobro, factura de anticipo e importe en una adjudicación parcial.
 - La condición de pago es una sola para toda la cotización y se informa al cliente (RN02, RN30).
 
 ---
@@ -872,6 +912,55 @@ AS --> U66
 
 ---
 
+### CU-19 · Consultar Órdenes de Trabajo
+
+| Campo | Valor |
+|---|---|
+| **Paquete** | RF10 · Gestionar Trabajos Adjudicados |
+| **Categoría / Tipo** | Esencial · Concreto |
+| **Actor principal** | Jefe de Taller (JT), Encargado de Recepción (ERP) |
+| **Actor secundario** | — |
+| **Objetivo** | Consultar las órdenes de trabajo (OT) en cualquier estado y ver el detalle de una de ellas, incluidos sus movimientos de compras y contrataciones, desde el que se accede a las acciones que admite. |
+| **Precondición** | El actor inició sesión con rol JT o ERP. |
+| **Reglas** | RN42 |
+| **RNF** | RNF04, RNF05 y RNF09 |
+| **Inclusiones / extensiones** | Lo extienden los CU-24, 25, 26, 27, 28, 30, 31, 32 y 63 (acciones desde el detalle) |
+| **Cambios de estado** | — |
+
+#### Secuencia principal
+
+| # | Acción |
+|---|---|
+| 1 | **Actor:** selecciona la opción Órdenes de trabajo. |
+| 2 | **Sistema:** muestra las OT que aún no fueron facturadas ni canceladas, ordenadas por fecha de entrega pactada, de la más próxima a la más lejana, con su número, descripción, fábrica, cotización a la que pertenece, estado, fecha de entrega pactada, cantidad y marca de demora. Ofrece filtrar por estado y descripción. |
+| 3 | **Actor:** ingresa los filtros. |
+| 4 | **Sistema:** muestra las OT que coinciden con los filtros. |
+| 5 | **Actor:** selecciona una OT. |
+| 6 | **Sistema:** muestra su detalle: datos de la pieza y documentos vinculados; cantidades pedida, entregada y facturada; historial de estados; hoja de ruta; movimientos de compras y contrataciones, del más reciente al más antiguo, y componentes cotizados que todavía no tienen ninguno; y desvíos, según la información que puede ver su rol (RN42). Ofrece las acciones que admiten el estado de la OT y el rol del actor. |
+| 7 | **Actor:** finaliza la consulta. |
+| 8 | Fin del CU. |
+
+#### Alternativas y excepciones
+
+| ID | Paso | Condición | Comportamiento |
+|---|---|---|---|
+| A1 | 2 | Sin órdenes de trabajo | El sistema informa que no hay OT para mostrar. Fin del caso de uso. |
+| A2 | 4 | Sin resultados | El sistema informa que ninguna OT coincide con los filtros y ofrece limpiarlos. Vuelve al paso 3. |
+| A3 | 6 | Acciones del JT | Según el estado de la OT, el JT puede registrar una compra de material (CU-25), la recepción del material (CU-26), el inicio de la construcción (CU-27), modificar la hoja de ruta (CU-28), registrar la finalización (CU-30) o una contratación de servicios o compra de insumos (CU-63). Se ejecuta el caso de uso seleccionado. |
+| A4 | 6 | Acciones del ERP | Según el estado de la OT, el ERP puede registrar su cancelación (CU-24), una entrega (CU-31) o una facturación (CU-32). Se ejecuta el caso de uso seleccionado. |
+| A5 | 6 | Imprimir la hoja de ruta | En el estado En Construcción, el JT puede imprimir la hoja de ruta (RNF04). Desde Finalizado, el JT y el ERP pueden ver, imprimir o descargar la hoja de ruta completada, con lo registrado en el CU-30. Continúa en el paso 6. |
+| A6 | 6 | Ver un movimiento | El actor selecciona un movimiento y el sistema muestra sus datos y sus correcciones, con el valor anterior y el nuevo, el usuario y la fecha y hora. Si el actor es el JT, puede corregirlo: se ejecuta el CU-25 (A8) si es una compra de material, o el CU-63 (A8) en los demás casos. Continúa en el paso 6. |
+
+#### Resultado
+- **Éxito:** El actor visualiza las OT y, si lo desea, el detalle de una de ellas con sus movimientos.
+- **Fracaso:** No existen OT para mostrar o ninguna coincide con los filtros (A1, A2).
+
+#### Observaciones
+- Cada movimiento muestra: fecha y tipo (material, proceso tercerizado, insumo de pintura o repuesto); pieza a la que corresponde; descripción (material con su presentación y sus medidas, servicio o repuesto); cantidad y proveedor cotizados y reales, señalando si cambiaron; importe cotizado, real y diferencia; si estaba cotizado o es adicional; y usuario y fecha de registro.
+- El JT ve los importes de los movimientos y los de los desvíos de material, tercerizados, insumo de pintura y repuestos (nivel b, RN42), pero no el importe del desvío de horas ni el desvío económico total. El ERP ve los importes de los movimientos, que no puede corregir, y todos los desvíos, incluido el económico total.
+
+---
+
 ### CU-23 · Registrar Orden de Compra
 
 | Campo | Valor |
@@ -928,6 +1017,54 @@ AS --> U66
 - (excepción del ajuste de precio), RNF11 y RNF13.
 - La condición de material se evalúa sobre todo el árbol del ítem (RN11): un conjunto sin material propio pero con componentes que lo tienen nace en Pendiente de Compra de Material.
 - Pendiente de relevamiento (visibilidad de la información por rol, RN42): qué ve el ERP del precio cotizado y de los descuentos.
+- ⚠️ Pendiente de relevamiento con el cliente (orden de compra recibida en término y cargada después del vencimiento, RN33): hoy el paso 2 controla el vencimiento contra la fecha actual; falta definir si debe controlarse contra la fecha en que se recibió la orden de compra.
+
+---
+
+### CU-24 · Registrar Cancelación de Trabajo
+
+| Campo | Valor |
+|---|---|
+| **Paquete** | RF10 · Gestionar Trabajos Adjudicados |
+| **Categoría / Tipo** | Esencial · Concreto |
+| **Actor principal** | Encargado de Recepción (ERP) |
+| **Actor secundario** | — |
+| **Objetivo** | Registrar la cancelación de un trabajo adjudicado que todavía no fue finalizado, con su motivo. |
+| **Precondición** | El ERP inició sesión y está en el detalle de una OT en estado Pendiente de Compra de Material, Material Pedido, Pendiente de Construcción o En Construcción (CU-19). La opción sólo se ofrece en esos estados. |
+| **Reglas** | RN27, RN36, RN49 |
+| **RNF** | RNF03, RNF10 y RNF11 |
+| **Inclusiones / extensiones** | Extiende al CU-19 Consultar Órdenes de Trabajo |
+| **Cambios de estado** | OT: PendienteCompraMaterial, MaterialPedido, PendienteConstrucción o EnConstrucción → Cancelado (paso 6) |
+
+#### Secuencia principal
+
+| # | Acción |
+|---|---|
+| 1 | **ERP:** selecciona la opción de cancelar el trabajo. |
+| 2 | **Sistema:** muestra los datos de la OT, indica si ya tiene compras o contrataciones registradas y solicita el motivo de la cancelación. |
+| 3 | **ERP:** ingresa el motivo. |
+| 4 | **Sistema:** valida que el motivo no esté vacío, y no lo está. Advierte que la cancelación es definitiva y solicita confirmación. |
+| 5 | **ERP:** confirma. |
+| 6 | **Sistema:** verifica que la OT siga en un estado anterior a Finalizado, y es así. Cambia su estado a Cancelado y registra el motivo, el usuario y la fecha y hora. |
+| 7 | **Sistema:** muestra el detalle de la OT cancelada. |
+| 8 | Fin del CU. |
+
+#### Alternativas y excepciones
+
+| ID | Paso | Condición | Comportamiento |
+|---|---|---|---|
+| A1 | 4 | Motivo vacío | El sistema informa que el motivo es obligatorio y vuelve al paso 3. |
+| A2 | 5 | El ERP no confirma | La OT no cambia. Fin del caso de uso. |
+| A3 | 6 | La OT ya fue finalizada | Si mientras tanto la OT pasó a Finalizado, el sistema informa que ya no puede cancelarse (RN36). Fin del caso de uso. |
+| A4 | 6 | Falla al registrar | El sistema deshace todos los cambios, informa la situación, conserva los datos ingresados y permite reintentar (RNF11, RNF13). |
+
+#### Resultado
+- **Éxito:** La OT queda en estado Cancelado, con su motivo, usuario y fecha y hora.
+- **Fracaso:** El ERP no confirma, la OT ya fue finalizada o la operación falla: la OT no cambia (A2, A3, A4).
+
+#### Observaciones
+- La cotización y la solicitud no cambian de estado. Las compras, las contrataciones y la hoja de ruta registradas se conservan.
+- ⚠️ Pendiente de relevamiento con el cliente (seña, RN27): qué ocurre con la seña si ya fue cobrada.
 
 ---
 
@@ -938,12 +1075,12 @@ AS --> U66
 | **Paquete** | RF10 · Gestionar Trabajos Adjudicados |
 | **Categoría / Tipo** | Esencial · Concreto |
 | **Actor principal** | Jefe de Taller (JT) |
-| **Actor secundario** | — |
+| **Actor secundario** | Servicio de Cotización del Dólar (SCD) |
 | **Objetivo** | Registrar la compra real de los materiales de una OT —confirmando o cambiando proveedor, material, presentación y cantidad respecto de lo cotizado y registrando el precio real— y pasar la OT a Material Pedido cuando todos los materiales cotizados fueron comprados. |
 | **Precondición** | El JT inició sesión y está en el detalle de una OT (CU-19). La opción de registrar compras de material se ofrece en los estados anteriores a Finalizado; las compras cotizadas, sólo en Pendiente de Compra de Material. |
-| **Reglas** | RN15, RN35, RN40, RN42 |
-| **RNF** | RNF03 y RNF10 |
-| **Inclusiones / extensiones** | Lo extienden los CU-33 Registrar Proveedor (A2), 37 Registrar Material (A3) y 65 Obtener Valor del Dólar (A4); extiende al CU-30 Registrar Finalización de Trabajo (compra adicional) |
+| **Reglas** | RN13, RN15, RN35, RN37, RN40, RN42, RN50 |
+| **RNF** | RNF03, RNF10 y RNF11 |
+| **Inclusiones / extensiones** | Lo extienden los CU-33 Registrar Proveedor (A2), 37 Registrar Material (A3), 65 Obtener Valor del Dólar (A4) y 69 Calcular Cantidad de Material (A10); extiende a los CU-19 Consultar Órdenes de Trabajo, 26 Registrar Recepción de Material (A2 de ese caso de uso) y 30 Registrar Finalización de Trabajo (compra adicional) |
 | **Cambios de estado** | OT: PendienteCompraMaterial → MaterialPedido [todos los materiales cotizados tienen compra registrada] (paso 7) |
 
 #### Secuencia principal
@@ -951,9 +1088,9 @@ AS --> U66
 | # | Acción |
 |---|---|
 | 1 | **JT:** selecciona la opción de registrar una compra de material de la OT. |
-| 2 | **Sistema:** muestra los materiales cotizados del ítem y de todos sus componentes —pieza a la que corresponde, material y calidad, presentación, unidad de medida, cantidad estimada y proveedor preseleccionado—, indicando para cada uno si ya tiene una compra registrada. Pendiente de relevamiento (visibilidad de la información por rol, RN42): no muestra los precios cotizados. Solicita seleccionar un material pendiente. |
+| 2 | **Sistema:** muestra los materiales cotizados del ítem y de todos sus componentes —pieza a la que corresponde, material y calidad, presentación con sus medidas y largo total, unidad de medida, cantidad estimada, proveedor preseleccionado y precio cotizado (nivel b, RN42)—, indicando para cada uno si ya tiene una compra registrada. Solicita seleccionar un material pendiente. |
 | 3 | **JT:** selecciona un material. |
-| 4 | **Sistema:** precarga el proveedor, el material, la calidad, la presentación, la unidad de medida y la cantidad cotizados, y solicita confirmarlos o modificarlos e ingresar el precio total real, la moneda y la fecha de compra. |
+| 4 | **Sistema:** precarga el proveedor, el material, la calidad, la presentación con sus medidas y largo total, la unidad de medida y la cantidad cotizados, y solicita confirmarlos o modificarlos e ingresar el precio total real, la moneda y la fecha de compra. |
 | 5 | **JT:** confirma los datos cotizados e ingresa el precio total, la moneda y la fecha de compra. |
 | 6 | **Sistema:** valida que la cantidad y el precio sean mayores a cero (con hasta dos decimales) y que la fecha no sea anterior a la de la orden de compra ni posterior a la actual, y son válidos. Registra la compra real vinculada a su material cotizado, con usuario y fecha de registro. |
 | 7 | **Sistema:** verifica si todos los materiales cotizados de la OT tienen su compra registrada, y es así. Cambia el estado de la OT a Material Pedido. |
@@ -963,26 +1100,217 @@ AS --> U66
 
 | ID | Paso | Condición | Comportamiento |
 |---|---|---|---|
-| A1 | 5 | Cambio respecto de lo cotizado | El JT modifica el proveedor, el material, la calidad, la presentación o la cantidad. El sistema registra el cambio en el historial de la OT con valor cotizado, valor real, usuario y fecha (RN15, RN35). Continúa en el paso 6. |
+| A1 | 5 | Cambio respecto de lo cotizado | El JT modifica el proveedor, el material, la calidad, la presentación, sus medidas o la cantidad. El sistema registra el cambio en el historial de la OT con valor cotizado, valor real, usuario y fecha (RN15, RN35). Continúa en el paso 6. |
 | A2 | 5 | Proveedor inexistente | El JT selecciona registrar un nuevo proveedor y se ejecuta el CU-33 Registrar Proveedor. Vuelve al paso 5 con el proveedor registrado seleccionado. |
 | A3 | 5 | Material inexistente | El JT selecciona registrar un nuevo material y se ejecuta el CU-37 Registrar Material. Vuelve al paso 5 con el material registrado seleccionado. |
 | A4 | 6 | Compra en otra moneda | Si la moneda de la compra difiere de la de la cotización, el sistema propone el valor del dólar obtenido mediante el CU-65 Obtener Valor del Dólar, que el JT puede modificar si la compra es de otra fecha. Registra el importe original, su moneda y el valor del dólar utilizado para convertirlo a la moneda de la cotización. Continúa en el paso 7. |
 | A5 | 6 | Datos inválidos | El sistema indica los campos con error y vuelve al paso 5. |
 | A6 | 7 | Quedan materiales sin comprar | La OT permanece en Pendiente de Compra de Material. El sistema muestra los materiales pendientes y consulta si se desea registrar otra compra: si el JT acepta, vuelve al paso 2; si no, fin del caso de uso. |
-| A7 | 2 | Compra adicional no cotizada | El JT selecciona registrar una compra de un material no cotizado (por ejemplo, material que faltó). Indica la pieza a la que corresponde, el material, la calidad, la presentación, la unidad de medida, la cantidad, el proveedor, el precio total y la fecha. El sistema la registra sin vínculo con un material cotizado y la anota en el historial de la OT. Esta compra puede registrarse en cualquier estado anterior a Finalizado y no interviene en la condición del paso 7. |
-| A8 | 3 | Corrección de una compra registrada | El JT selecciona un material que ya tiene compra registrada y modifica sus datos. El sistema registra la corrección en el historial de la OT con usuario y fecha y continúa en el paso 7. |
+| A7 | 2 | Compra adicional no cotizada | El JT selecciona registrar una compra de un material no cotizado (por ejemplo, material que faltó). Indica la pieza a la que corresponde, el material, la calidad, la presentación con sus medidas, la unidad de medida, la cantidad, el proveedor, el precio total y la fecha. El sistema la registra sin vínculo con un material cotizado y la anota en el historial de la OT. Esta compra puede registrarse en cualquier estado anterior a Finalizado, no interviene en la condición del paso 7 y no cambia el estado de la OT. Fin del caso de uso. |
+| A8 | 3 | Corrección de una compra registrada | El JT selecciona un material que ya tiene compra registrada y modifica sus datos. El sistema registra la corrección en el historial de la OT con usuario y fecha. Si la OT está en Pendiente de Compra de Material, continúa en el paso 7; si ya avanzó, su estado no cambia. Fin del caso de uso. |
 | A9 | Cualquier paso anterior al 6 | Cancelación | El JT cancela. No se registra la compra. Fin del caso de uso. |
+| A10 | 5 | Calcular la cantidad | El JT selecciona calcular la cantidad y se ejecuta el CU-69 Calcular Cantidad de Material. Vuelve al paso 5 con la presentación, las medidas, el largo total y la cantidad completados, que el JT puede ajustar. |
+| A11 | 6 y 7 | Falla al registrar | El sistema deshace todos los cambios, informa la situación, conserva los datos ingresados y permite reintentar (RNF11, RNF13). |
 
 #### Resultado
-- **Éxito:** La compra real queda registrada y vinculada a su material cotizado (o como compra adicional). Si todos los materiales cotizados tienen compra, la OT pasa a Material Pedido. Los cambios respecto de lo cotizado quedan en el historial de la OT.
-- **Fracaso:** El JT cancela: no se registra la compra (A9).
+- **Éxito:** La compra real queda registrada, vinculada a su material cotizado (o como compra adicional) y visible en los movimientos de la OT (CU-19). Si todos los materiales cotizados tienen compra, la OT pasa a Material Pedido. Los cambios respecto de lo cotizado quedan en el historial de la OT.
+- **Fracaso:** El JT cancela o la operación falla: no se registra la compra (A9, A11).
 
 #### Observaciones
+- El CU-69 (calculadora de material) está definido, pero sin sprint asignado (DTC-293). Hasta entonces la presentación se carga como texto, con sus medidas; la cantidad se ingresa a mano y no se solicita el largo total.
 - La compra real alimenta el desvío económico de material (cantidad y precio comprados contra cotizados, RN40); la cantidad utilizada se registra al finalizar (CU-30).
-- La presentación se registra como texto libre y la unidad de medida (kilogramo o metro) es la elegida al cotizar el material, modificable en la compra.
+- La presentación se elige de la lista (RN13) y la unidad de medida (kilogramo o metro) es la elegida al cotizar el material, modificable en la compra.
 - Pendiente de relevamiento (compras de material en conjuntos): esta descripción asume que una OT admite varias compras, una por cada material cotizado del árbol.
 - Si el relevamiento define una sola compra por OT, se eliminan A6 y la condición del paso 7.
 - Se agrega el JT como actor del CU-37 Registrar Material.
+- Puede compartir pantalla con el CU-63: una única opción «Registrar compra o contratación» en la que el JT elige qué registra.
+- ⚠️ Pendiente de relevamiento con el cliente (material sin compra, RN37): cómo avanza la OT cuando el material cotizado sale de stock o lo provee el cliente; hoy el paso 6 exige una compra con precio mayor a cero.
+
+---
+
+### CU-26 · Registrar Recepción de Material
+
+| Campo | Valor |
+|---|---|
+| **Paquete** | RF10 · Gestionar Trabajos Adjudicados |
+| **Categoría / Tipo** | Esencial · Concreto |
+| **Actor principal** | Jefe de Taller (JT) |
+| **Actor secundario** | — |
+| **Objetivo** | Registrar que llegó el material comprado para una OT y dejarla en condiciones de iniciar su construcción. |
+| **Precondición** | El JT inició sesión y está en el detalle de una OT en estado Material Pedido (CU-19). La opción sólo se ofrece en ese estado. |
+| **Reglas** | RN37 |
+| **RNF** | RNF03, RNF10 y RNF11 |
+| **Inclusiones / extensiones** | Extiende al CU-19 Consultar Órdenes de Trabajo; lo extiende el CU-25 Registrar Compra de Material (A2) |
+| **Cambios de estado** | OT: MaterialPedido → PendienteConstrucción (paso 4) |
+
+#### Secuencia principal
+
+| # | Acción |
+|---|---|
+| 1 | **JT:** selecciona la opción de registrar la recepción del material. |
+| 2 | **Sistema:** muestra las compras de material de la OT —material, presentación y medidas, cantidad, proveedor y fecha de compra— y solicita confirmar que llegó todo el material e indicar la fecha de recepción, proponiendo la actual. |
+| 3 | **JT:** indica la fecha de recepción y confirma. |
+| 4 | **Sistema:** valida que la fecha no sea anterior a la de la última compra ni posterior a la actual, y es válida. Cambia el estado de la OT a Pendiente de Construcción y registra la fecha de recepción, el usuario y la fecha y hora. |
+| 5 | Fin del CU. |
+
+#### Alternativas y excepciones
+
+| ID | Paso | Condición | Comportamiento |
+|---|---|---|---|
+| A1 | 3 | Falta material | El JT no confirma. La OT permanece en Material Pedido hasta que llegue todo el material. Fin del caso de uso. |
+| A2 | 3 | El material recibido difiere del comprado | Se ejecuta el CU-25 Registrar Compra de Material para corregir la compra (A8) o registrar una adicional (A7). Vuelve al paso 2. |
+| A3 | 4 | Falla al registrar | El sistema deshace todos los cambios, informa la situación, conserva los datos ingresados y permite reintentar (RNF11, RNF13). |
+| A4 | 4 | Fecha inválida | El sistema indica el error y vuelve al paso 3. |
+| A5 | 4 | Recepción ya registrada | Si mientras tanto otro usuario registró la recepción, el sistema informa que la OT ya cambió de estado y no duplica el registro. Fin del caso de uso. |
+
+#### Resultado
+- **Éxito:** La OT queda en estado Pendiente de Construcción.
+- **Fracaso:** Falta material o la operación falla: la OT permanece en Material Pedido (A1, A3).
+
+#### Observaciones
+- La recepción se registra una sola vez, cuando llegó todo el material. La fecha de recepción puede ser anterior a la del cambio de estado si se registra más tarde; en ese caso queda anotado en el historial de la OT.
+
+---
+
+### CU-27 · Registrar Inicio de Construcción de Trabajo
+
+| Campo | Valor |
+|---|---|
+| **Paquete** | RF10 · Gestionar Trabajos Adjudicados |
+| **Categoría / Tipo** | Esencial · Concreto |
+| **Actor principal** | Jefe de Taller (JT) |
+| **Actor secundario** | — |
+| **Objetivo** | Registrar el inicio de la construcción de una OT y generar su hoja de ruta (plan de producción) con los procesos cotizados. |
+| **Precondición** | El JT inició sesión y está en el detalle de una OT en estado Pendiente de Construcción (CU-19). La opción sólo se ofrece en ese estado. |
+| **Reglas** | RN35, RN37, RN39 |
+| **RNF** | RNF03, RNF04, RNF10 y RNF11 |
+| **Inclusiones / extensiones** | Extiende al CU-19 Consultar Órdenes de Trabajo; lo extiende el CU-28 Modificar Hoja de Ruta (A3) |
+| **Cambios de estado** | OT: PendienteConstrucción → EnConstrucción (paso 4) |
+
+#### Secuencia principal
+
+| # | Acción |
+|---|---|
+| 1 | **JT:** selecciona la opción de iniciar la construcción. |
+| 2 | **Sistema:** muestra los procesos cotizados del ítem y de cada uno de sus componentes, incluido el pintado, con su tipo, descripción y horas totales (horas por unidad × cantidad efectiva), sin importes. Solicita confirmar el inicio y permite ingresar una observación inicial para el taller. |
+| 3 | **JT:** confirma. |
+| 4 | **Sistema:** en una única operación (RNF11): copia los procesos cotizados al plan de producción de la OT, registra la observación inicial, si la hay, cambia su estado a En Construcción y registra el usuario y la fecha y hora. |
+| 5 | **Sistema:** muestra la hoja de ruta y ofrece modificarla o imprimirla. |
+| 6 | **JT:** selecciona imprimirla. |
+| 7 | **Sistema:** genera la hoja de ruta en formato A4 apaisado, con el número de OT, la denominación, el cliente, el número de plano y su revisión, el material, la observación inicial, la cantidad inicial y los procesos de cada componente, y con espacios para anotar la fecha, el responsable, las observaciones y las horas de cada proceso, la cantidad realizada, si hubo retrabajos y el motivo del retraso (RNF04). También permite descargarla en PDF. |
+| 8 | Fin del CU. |
+
+#### Alternativas y excepciones
+
+| ID | Paso | Condición | Comportamiento |
+|---|---|---|---|
+| A1 | 3 | El JT no confirma | La OT no cambia. Fin del caso de uso. |
+| A2 | 4 | Sin procesos cotizados | El plan de producción se genera vacío y el JT puede agregarle procesos (A3). Continúa en el paso 5. |
+| A3 | 6 | Modificar la hoja de ruta | Se ejecuta el CU-28 Modificar Hoja de Ruta. Vuelve al paso 5. |
+| A4 | 6 | No imprimir | El JT puede imprimirla más tarde desde el detalle de la OT (CU-19, A5). Fin del caso de uso. |
+| A5 | 4 | Falla al registrar | El sistema deshace todos los cambios, informa la situación, conserva los datos ingresados y permite reintentar (RNF11, RNF13). |
+
+#### Resultado
+- **Éxito:** La OT queda en estado En Construcción, con su plan de producción generado.
+- **Fracaso:** El JT no confirma o la operación falla: la OT permanece en Pendiente de Construcción (A1, A5).
+
+#### Observaciones
+- El plan de producción es una copia de los procesos cotizados: sus modificaciones no alteran la cotización (RN35).
+
+---
+
+### CU-28 · Modificar Hoja de Ruta
+
+| Campo | Valor |
+|---|---|
+| **Paquete** | RF10 · Gestionar Trabajos Adjudicados |
+| **Categoría / Tipo** | Esencial · Concreto |
+| **Actor principal** | Jefe de Taller (JT) |
+| **Actor secundario** | — |
+| **Objetivo** | Cambiar los procesos del plan de producción de una OT sin modificar el precio ni la cotización, dejando registro en el historial. |
+| **Precondición** | El JT inició sesión y la OT está en estado En Construcción. Se inicia desde el detalle de la OT (CU-19) o desde el CU-27. |
+| **Reglas** | RN35, RN40 |
+| **RNF** | RNF03, RNF10 y RNF11 |
+| **Inclusiones / extensiones** | Extiende a los CU-19 Consultar Órdenes de Trabajo y 27 Registrar Inicio de Construcción de Trabajo |
+| **Cambios de estado** | OT: EnConstrucción → EnConstrucción (autotransición modificarHojaRuta(), paso 8) |
+
+#### Secuencia principal
+
+| # | Acción |
+|---|---|
+| 1 | **JT:** selecciona la opción de modificar la hoja de ruta. |
+| 2 | **Sistema:** muestra los procesos de cada componente en su orden, con su tipo, descripción y horas totales, y la observación inicial. Ofrece agregar, editar, quitar o reordenar procesos y cambiar la observación. |
+| 3 | **JT:** edita la descripción o las horas totales de un proceso. |
+| 4 | **Sistema:** valida que las horas sean mayores a cero, con hasta dos decimales, y lo son. Consulta si se desea realizar otra modificación. |
+| 5 | **JT:** indica que no. |
+| 6 | **Sistema:** muestra los valores anteriores y los nuevos, y solicita un motivo (opcional) y la confirmación. |
+| 7 | **JT:** confirma. |
+| 8 | **Sistema:** aplica las modificaciones y las registra en el historial de la OT con usuario, fecha y hora, motivo y valores anterior y nuevo. Ofrece imprimir la hoja de ruta actualizada. |
+| 9 | Fin del CU. |
+
+#### Alternativas y excepciones
+
+| ID | Paso | Condición | Comportamiento |
+|---|---|---|---|
+| A1 | 3 | Agregar un proceso | El JT indica el componente al que corresponde, el tipo de proceso, la descripción y las horas totales. Continúa en el paso 4. |
+| A2 | 3 | Quitar un proceso | El sistema lo pasa a la lista de procesos quitados, desde la que el JT puede volver a agregarlo con sus datos mientras no confirme los cambios. Si el proceso ya tiene horas reales guardadas (CU-30, A7), antes advierte que se perderán y solicita confirmación. Continúa en el paso 4. |
+| A3 | 3 | Reordenar | El JT cambia el orden de los procesos. Continúa en el paso 4. |
+| A4 | 3 | Tipo de proceso inexistente | El sistema informa que el tipo de proceso debe darlo de alta el Administrativo Técnico (CU-9). Vuelve al paso 3. |
+| A5 | 4 | Datos inválidos | El sistema indica los campos con error y vuelve al paso 3. |
+| A6 | 5 | Otra modificación | El JT indica que desea realizar otra. Vuelve al paso 3. |
+| A7 | 7 | El JT no confirma | No se aplica ninguna modificación. Fin del caso de uso. |
+| A8 | 8 | Falla al registrar | El sistema deshace todos los cambios, informa la situación, conserva los datos ingresados y permite reintentar (RNF11, RNF13). |
+| A9 | 3 | Cambiar la observación inicial | El JT modifica la observación inicial, que sale impresa en la hoja de ruta. Continúa en el paso 4. |
+| A10 | 6 | Sin cambios | Si no hay diferencias con la hoja de ruta vigente, el sistema lo informa y no registra nada. Fin del caso de uso. |
+
+#### Resultado
+- **Éxito:** El plan de producción queda modificado y cada cambio, registrado en el historial de la OT.
+- **Fracaso:** El JT no confirma o la operación falla: el plan de producción no cambia (A7, A8).
+
+#### Observaciones
+- El desvío se calcula contra lo cotizado y no contra el plan modificado: un proceso agregado tiene cero horas cotizadas (RN40).
+- El tipo de un proceso cotizado no se edita: si cambia, se quita ese proceso y se agrega otro.
+
+---
+
+### CU-29 · Validar Plazo de Entrega de Trabajo
+
+| Campo | Valor |
+|---|---|
+| **Paquete** | RF10 · Gestionar Trabajos Adjudicados |
+| **Categoría / Tipo** | Esencial · Concreto |
+| **Actor principal** | Temporizador (T) |
+| **Actor secundario** | — |
+| **Objetivo** | Marcar como demoradas las OT no finalizadas cuya fecha de entrega pactada fue superada. |
+| **Precondición** | No aplica: se ejecuta automáticamente una vez por día. |
+| **Reglas** | RN38 |
+| **RNF** | RNF13 |
+| **Inclusiones / extensiones** | No aplica |
+| **Cambios de estado** | Ninguno: la demora es una marca (`estaDemorado`), no un estado (RN38) |
+
+#### Secuencia principal
+
+| # | Acción |
+|---|---|
+| 1 | **T:** inicia el control diario. |
+| 2 | **Sistema:** busca las OT en estados anteriores a Finalizado, sin marca de demora y con fecha de entrega pactada anterior a la fecha actual, y encuentra al menos una. |
+| 3 | **Sistema:** marca cada una de esas OT como demorada, con la fecha de la marca, sin cambiar su estado. |
+| 4 | Fin del CU. |
+
+#### Alternativas y excepciones
+
+| ID | Paso | Condición | Comportamiento |
+|---|---|---|---|
+| A1 | 2 | Ninguna OT demorada | El sistema no encuentra OT que cumplan la condición. Fin del caso de uso. |
+| A2 | 3 | Falla en una OT | El sistema registra el error (RNF13) y continúa con las demás. La OT con error se controla en la próxima ejecución. |
+| A3 | 1 | El control no se ejecutó un día | La ejecución siguiente marca todas las OT que cumplan la condición, ya que ésta depende de la fecha y no del día de ejecución. Continúa en el paso 2. |
+
+#### Resultado
+- **Éxito:** Las OT con su fecha de entrega superada quedan marcadas como demoradas.
+- **Fracaso:** Una OT no pudo marcarse: queda para la próxima ejecución (A2).
+
+#### Observaciones
+- Las OT canceladas no se controlan. Al finalizar una OT demorada, la marca se conserva como antecedente.
 
 ---
 
@@ -994,11 +1322,11 @@ AS --> U66
 | **Categoría / Tipo** | Esencial · Concreto |
 | **Actor principal** | Jefe de Taller (JT) |
 | **Actor secundario** | Servicio de Cotización del Dólar (SCD) |
-| **Objetivo** | Registrar la hoja de ruta completada de una OT —responsables, horas reales y observaciones de cada proceso— y la cantidad de material realmente utilizada, calcular los desvíos contra lo cotizado y pasar la OT a Finalizado. |
+| **Objetivo** | Registrar la hoja de ruta completada de una OT —fecha, responsable, horas reales y observaciones de cada proceso, y su cierre— y la cantidad de material realmente utilizada, calcular los desvíos contra lo cotizado y pasar la OT a Finalizado. |
 | **Precondición** | El JT inició sesión y está en el detalle de una OT en estado En Construcción, con su plan de producción (hoja de ruta) generado por el CU-27 (CU-19). La opción sólo se ofrece en ese estado. |
-| **Reglas** | RN40, RN42 |
+| **Reglas** | RN38, RN39, RN40, RN42 |
 | **RNF** | RNF04, RNF11, RNF13 y RNF16 |
-| **Inclusiones / extensiones** | Lo extienden los CU-65 Obtener Valor del Dólar (A9, cotización en dólares), 25 Registrar Compra de Material (A5) y 63 Registrar Contratación a Proveedores (A6) |
+| **Inclusiones / extensiones** | Lo extienden los CU-65 Obtener Valor del Dólar (A9, proceso no cotizado en una cotización en dólares), 25 Registrar Compra de Material (A5) y 63 Registrar Contratación de Servicios y Compra de Insumos (A6); extiende al CU-19 Consultar Órdenes de Trabajo |
 | **Cambios de estado** | OT: EnConstrucción → Finalizado (paso 8) |
 
 #### Secuencia principal
@@ -1006,39 +1334,137 @@ AS --> U66
 | # | Acción |
 |---|---|
 | 1 | **JT:** selecciona la opción de registrar la finalización del trabajo. |
-| 2 | **Sistema:** muestra la hoja de ruta: para el ítem y cada uno de sus componentes, los procesos del plan de producción en su orden —tipo de proceso, descripción y horas planificadas totales (horas por unidad × cantidad efectiva)—, incluido el pintado. Solicita para cada proceso el responsable, las horas reales empleadas para todas las unidades y las observaciones. |
-| 3 | **JT:** ingresa, para cada proceso, el responsable, las horas reales y las observaciones. |
-| 4 | **Sistema:** valida que cada responsable sea un empleado activo y que las horas sean mayores a cero (con hasta dos decimales), y son válidos. Solicita, para cada compra de material registrada, la cantidad realmente utilizada, en la unidad de la compra. |
+| 2 | **Sistema:** muestra la hoja de ruta: para el ítem y cada uno de sus componentes, los procesos del plan de producción en su orden —tipo de proceso, descripción y horas planificadas totales (horas por unidad × cantidad efectiva)—, incluido el pintado. Solicita para cada proceso la fecha, el responsable, las horas de inicio y de final (opcionales), las horas totales empleadas para todas las unidades y las observaciones. Solicita también el cierre de la hoja de ruta: la cantidad realizada, proponiendo la de la OT; si hubo retrabajos; y el motivo del retraso. |
+| 3 | **JT:** ingresa los datos de cada proceso y del cierre. Si carga las horas de inicio y de final, el sistema calcula las totales, que puede modificar. |
+| 4 | **Sistema:** valida que las fechas no sean posteriores a la actual; que cada responsable sea un empleado activo; que las horas totales sean mayores a cero (con hasta dos decimales) y la hora de final, posterior a la de inicio; que la cantidad realizada no supere la de la OT; y que el motivo del retraso esté indicado si la OT superó su fecha de entrega pactada o está marcada como demorada, y son válidos. Solicita, para cada compra de material registrada, la cantidad realmente utilizada, en la unidad de la compra. |
 | 5 | **JT:** ingresa las cantidades utilizadas. |
 | 6 | **Sistema:** valida que sean mayores o iguales a cero y no superen la cantidad comprada, y son válidas. Verifica que todos los procesos tercerizados, el insumo de pintura y los repuestos cotizados tengan su contratación registrada (CU-63), y es así. Muestra el resumen y solicita confirmar la finalización. |
 | 7 | **JT:** confirma. |
-| 8 | **Sistema:** en una única operación (RNF11): registra la ejecución de cada proceso vinculada a su proceso del plan de producción, con usuario y fecha de registro; toma para cada proceso propio el precio hora del tipo de proceso vigente a la fecha actual; calcula los desvíos (RN40): de horas por proceso, técnico de material (utilizado contra cotizado), económico de material (comprado contra cotizado), de tercerizados, insumo de pintura y repuestos (real contra cotizado), económico de los procesos propios y económico total; y cambia el estado de la OT a Finalizado. |
-| 9 | **Sistema:** muestra los desvíos en horas y en cantidades de material. Pendiente de relevamiento (visibilidad de la información por rol, RN42): los desvíos económicos sólo se muestran a los roles con acceso al nivel (c). |
+| 8 | **Sistema:** en una única operación (RNF11): registra la ejecución de cada proceso vinculada a su proceso del plan de producción, con usuario y fecha de registro, y el cierre, que anota en el historial de la OT; calcula los desvíos (RN40): de horas por proceso, incluido el pintado, técnico de material (utilizado contra cotizado), económico de material (comprado contra cotizado), de tercerizados, insumo de pintura y repuestos (real contra cotizado), económico de las horas (desvío de horas por el costo hora cotizado) y económico total; y cambia el estado de la OT a Finalizado. Los procesos que no estaban cotizados se valorizan con el precio hora de su tipo de proceso vigente a la fecha actual. |
+| 9 | **Sistema:** muestra al JT los desvíos en horas y los de material, procesos tercerizados, insumo de pintura y repuestos, en cantidad y en importe. El desvío económico de las horas y el total no se muestran al JT; el ERP los ve en el detalle de la OT (CU-19, RN42). |
 | 10 | Fin del CU. |
 
 #### Alternativas y excepciones
 
 | ID | Paso | Condición | Comportamiento |
 |---|---|---|---|
-| A1 | 3 | Proceso no realizado | El JT indica que un proceso planificado no se realizó e ingresa una observación obligatoria. El sistema registra cero horas reales; su desvío es igual a las horas planificadas con signo negativo. Continúa en el paso 3 con los demás procesos. |
-| A2 | 3 | Proceso no planificado | El JT agrega un proceso ejecutado que no figuraba en el plan de producción (tipo de proceso, descripción, responsable, horas reales y observaciones). El sistema lo registra con cero horas planificadas y lo anota en el historial de la OT. Continúa en el paso 3. |
+| A1 | 3 | Proceso no realizado | El JT indica que un proceso planificado no se realizó e ingresa una observación obligatoria. El sistema no solicita su fecha, responsable ni horas y registra cero horas reales; su desvío es igual a las horas cotizadas con signo negativo. Continúa en el paso 3 con los demás procesos. |
+| A2 | 3 | Proceso no planificado | El JT agrega un proceso ejecutado que no figuraba en el plan de producción (tipo de proceso, pieza a la que corresponde, fecha, responsable y horas totales). El sistema lo registra con cero horas planificadas y lo anota en el historial de la OT. Continúa en el paso 3. |
 | A3 | 4 | Responsable no registrado | El sistema informa que el responsable debe estar registrado como empleado (CU-45, a cargo del AS). El JT puede guardar el avance (A7) y completar la carga más tarde. |
 | A4 | 4 u 6 | Datos inválidos | El sistema indica los campos con error y vuelve al paso 3 o al 5. |
 | A5 | 6 | Material utilizado mayor al comprado | El sistema informa que la diferencia indica una compra no registrada y ofrece registrarla: se ejecuta el CU-25 Registrar Compra de Material (compra adicional, A7) y vuelve al paso 5. |
 | A6 | 6 | Contrataciones pendientes | El sistema lista los tercerizados, insumos de pintura o repuestos sin contratación registrada y advierte que el desvío quedará parcial. El JT puede registrarlas (se ejecuta el CU-63) o continuar: la OT se finaliza igual y su desvío se recalcula cuando se registren (CU-63). Continúa en el paso 6. |
 | A7 | Cualquier paso anterior al 7 | Guardar avance | El JT guarda lo cargado sin finalizar. La OT permanece En Construcción y, al volver a seleccionarla, el sistema recupera los datos guardados (RNF13). Fin del caso de uso. |
 | A8 | 7 | El JT no confirma | El JT puede volver a los pasos 3 o 5 para corregir, o cancelar sin registrar (lo guardado con A7 se conserva). Fin del caso de uso. |
-| A9 | 8 | Cotización en dólares | Si la moneda de la cotización es el dólar, el sistema obtiene el valor del dólar mediante el CU-65 para expresar en dólares el precio hora vigente del catálogo (en pesos) y lo registra junto con el desvío. |
+| A9 | 8 | Proceso no cotizado en una cotización en dólares | Si hay procesos que no estaban cotizados y la moneda de la cotización es el dólar, el sistema obtiene el valor del dólar mediante el CU-65 para expresar en dólares el precio hora vigente del catálogo (en pesos). |
 | A10 | 8 | Falla al registrar | El sistema deshace todos los cambios, informa la situación, conserva los datos cargados y permite reintentar (RNF11, RNF13). La OT permanece En Construcción. |
 
 #### Resultado
-- **Éxito:** Las ejecuciones de los procesos y las cantidades utilizadas quedan registradas. Los desvíos del trabajo quedan calculados y registrados. La OT queda en estado Finalizado; si estaba marcada como demorada, la marca se conserva como antecedente.
+- **Éxito:** Las ejecuciones de los procesos, las cantidades utilizadas y el cierre de la hoja de ruta quedan registrados. La hoja completada puede volver a verse e imprimirse desde el detalle de la OT (CU-19, A5). Los desvíos del trabajo quedan calculados y registrados. La OT queda en estado Finalizado; si estaba marcada como demorada, la marca se conserva como antecedente.
 - **Fracaso:** El JT guarda el avance o cancela: la OT sigue En Construcción (A7, A8). Falla de la operación: no se registra nada (A10).
 
 #### Observaciones
-- Los desvíos se calculan contra lo cotizado, no contra el plan de producción modificado (RN40): un proceso agregado tiene cero horas cotizadas y uno quitado, cero horas reales.
+- ⚠️ Pendiente de relevamiento con el cliente (cantidad realizada menor a la pedida, RN39): cómo se entrega y se factura la OT; hoy pasa a Entregado sólo cuando se entrega toda su cantidad (RN41).
+- ⚠️ Pendiente de relevamiento con el cliente (material utilizado): la hoja de ruta impresa no tiene un espacio para anotarlo, pero el paso 4 lo solicita; definir de dónde lo toma el JT.
+- Los desvíos se calculan contra lo cotizado, no contra el plan de producción modificado (RN40): un proceso agregado tiene cero horas cotizadas y uno quitado, cero horas reales. El costo hora también es el cotizado, de modo que un aumento del catálogo no se informa como desvío.
 - El desvío de material es doble (RN40): el técnico (utilizado contra cotizado) sirve para estimar el sobrante en futuras cotizaciones y el económico (comprado contra cotizado) mide el costo real.
 - Pendiente de relevamiento (compras de material en conjuntos): si una OT admite una sola compra de material, el paso 4 pide una única cantidad utilizada.
+
+---
+
+### CU-31 · Registrar Entrega de Trabajo
+
+| Campo | Valor |
+|---|---|
+| **Paquete** | RF10 · Gestionar Trabajos Adjudicados |
+| **Categoría / Tipo** | Esencial · Concreto |
+| **Actor principal** | Encargado de Recepción (ERP) |
+| **Actor secundario** | — |
+| **Objetivo** | Registrar una entrega total o parcial de una o más OT de la misma fábrica, con su número de remito. |
+| **Precondición** | El ERP inició sesión y está en el detalle de una OT en estado Finalizado con cantidad pendiente de entregar (CU-19). La opción sólo se ofrece en ese caso. |
+| **Reglas** | RN41 |
+| **RNF** | RNF03, RNF10 y RNF11 |
+| **Inclusiones / extensiones** | Extiende al CU-19 Consultar Órdenes de Trabajo |
+| **Cambios de estado** | OT: Finalizado → Entregado [entregado = cantidad] (paso 6). En una entrega parcial no cambia |
+
+#### Secuencia principal
+
+| # | Acción |
+|---|---|
+| 1 | **ERP:** selecciona la opción de registrar una entrega. |
+| 2 | **Sistema:** muestra las cantidades pedida, entregada y pendiente de la OT, y las demás OT finalizadas de la misma fábrica con cantidad pendiente. Solicita el número de remito, la fecha y la cantidad a entregar de cada OT, proponiendo la pendiente. |
+| 3 | **ERP:** ingresa el número de remito, la fecha y la cantidad. |
+| 4 | **Sistema:** valida que el número de remito tenga el formato 0001-00000123 y no esté registrado, que la fecha no sea anterior a la finalización de las OT ni posterior a la actual, y que cada cantidad sea un entero mayor a cero que no supere la pendiente, y son válidos. Muestra el resumen y solicita confirmación. |
+| 5 | **ERP:** confirma. |
+| 6 | **Sistema:** en una única operación (RNF11): registra la entrega con la cantidad de cada OT y el usuario, y cambia a Entregado el estado de cada OT que completó su cantidad. |
+| 7 | Fin del CU. |
+
+#### Alternativas y excepciones
+
+| ID | Paso | Condición | Comportamiento |
+|---|---|---|---|
+| A1 | 3 | Varias OT en un mismo remito | El ERP agrega otras OT de la lista e indica la cantidad de cada una. Continúa en el paso 4. |
+| A2 | 4 | Datos inválidos o remito repetido | El sistema indica los campos con error, o que el número de remito ya está registrado, y vuelve al paso 3. |
+| A3 | 5 | El ERP no confirma | No se registra la entrega. Fin del caso de uso. |
+| A4 | 6 | Entrega parcial | Si queda cantidad pendiente, la OT permanece en Finalizado con sus cantidades actualizadas. Fin del caso de uso. |
+| A5 | 6 | Falla al registrar | El sistema deshace todos los cambios, informa la situación, conserva los datos ingresados y permite reintentar (RNF11, RNF13). |
+
+#### Resultado
+- **Éxito:** La entrega queda registrada con su remito, y las OT que completaron su cantidad, en estado Entregado.
+- **Fracaso:** El ERP no confirma o la operación falla: no se registra la entrega (A3, A5).
+
+#### Observaciones
+- El sistema registra el número de remito, pero no emite el remito (RN41).
+- ⚠️ Pendiente de relevamiento con el cliente (entregas durante la producción, RN41): si puede entregarse parte de la cantidad antes de terminar toda la orden.
+
+---
+
+### CU-32 · Registrar Facturación de Trabajo
+
+| Campo | Valor |
+|---|---|
+| **Paquete** | RF10 · Gestionar Trabajos Adjudicados |
+| **Categoría / Tipo** | Esencial · Concreto |
+| **Actor principal** | Encargado de Recepción (ERP) |
+| **Actor secundario** | Servicio de Cotización del Dólar (SCD) |
+| **Objetivo** | Registrar una facturación total o parcial de una o más OT de la misma fábrica, con los datos de su factura. |
+| **Precondición** | El ERP inició sesión y está en el detalle de una OT en estado Finalizado o Entregado con cantidad entregada sin facturar (CU-19). La opción sólo se ofrece en ese caso. |
+| **Reglas** | RN27, RN41 |
+| **RNF** | RNF03, RNF10 y RNF11 |
+| **Inclusiones / extensiones** | Extiende al CU-19 Consultar Órdenes de Trabajo; incluye al CU-65 Obtener Valor del Dólar (paso 2) |
+| **Cambios de estado** | OT: Entregado → Facturado [facturado = cantidad] (paso 6). En una facturación parcial no cambia |
+
+#### Secuencia principal
+
+| # | Acción |
+|---|---|
+| 1 | **ERP:** selecciona la opción de registrar una facturación. |
+| 2 | **Sistema:** muestra las cantidades entregada, facturada y disponible para facturar y el precio unitario pactado de la OT, y las demás OT de la misma fábrica con cantidad disponible. Solicita el número de factura, la fecha, la moneda, el importe neto, el valor del dólar —propuesto mediante el CU-65 Obtener Valor del Dólar y modificable— y la cantidad a facturar de cada OT. |
+| 3 | **ERP:** ingresa los datos. |
+| 4 | **Sistema:** valida que el número de factura no esté registrado, que la fecha no sea posterior a la actual, que el importe y el valor del dólar sean mayores a cero y que cada cantidad sea un entero mayor a cero que no supere la disponible, y son válidos. Compara el importe con el que resulta de los precios pactados por las cantidades, y coinciden. Muestra el resumen y solicita confirmación. |
+| 5 | **ERP:** confirma. |
+| 6 | **Sistema:** en una única operación (RNF11): registra la facturación con la cantidad de cada OT y el usuario, y cambia a Facturado el estado de cada OT que completó su cantidad. |
+| 7 | Fin del CU. |
+
+#### Alternativas y excepciones
+
+| ID | Paso | Condición | Comportamiento |
+|---|---|---|---|
+| A1 | 2 | Valor del dólar no disponible | El sistema deja el campo vacío para que el ERP lo ingrese. Continúa en el paso 3. |
+| A2 | 3 | Varias OT en una misma factura | El ERP agrega otras OT de la lista e indica la cantidad de cada una. Continúa en el paso 4. |
+| A3 | 4 | Datos inválidos o factura repetida | El sistema indica los campos con error, o que el número de factura ya está registrado, y vuelve al paso 3. |
+| A4 | 4 | El importe no coincide con lo pactado | El sistema muestra la diferencia y permite corregir el importe (vuelve al paso 3) o continuar con la confirmación. |
+| A5 | 5 | El ERP no confirma | No se registra la facturación. Fin del caso de uso. |
+| A6 | 6 | Facturación parcial | Si queda cantidad sin facturar, la OT conserva su estado con sus cantidades actualizadas. Fin del caso de uso. |
+| A7 | 6 | Falla al registrar | El sistema deshace todos los cambios, informa la situación, conserva los datos ingresados y permite reintentar (RNF11, RNF13). |
+
+#### Resultado
+- **Éxito:** La facturación queda registrada, y las OT que completaron su cantidad, en estado Facturado, con lo que finaliza su ciclo operativo.
+- **Fracaso:** El ERP no confirma o la operación falla: no se registra la facturación (A5, A7).
+
+#### Observaciones
+- El sistema registra los datos de la factura, pero no la emite (RN41).
+- ⚠️ Pendiente de relevamiento con el cliente (seña, RN27): si la seña se factura como anticipo. A validar: si el importe se registra neto sin IVA (RN41).
 
 ---
 
@@ -1089,27 +1515,27 @@ AS --> U66
 
 ---
 
-### CU-63 · Registrar Contratación a Proveedores
+### CU-63 · Registrar Contratación de Servicios y Compra de Insumos
 
 | Campo | Valor |
 |---|---|
 | **Paquete** | RF10 · Gestionar Trabajos Adjudicados |
 | **Categoría / Tipo** | Esencial · Concreto |
 | **Actor principal** | Jefe de Taller (JT) |
-| **Actor secundario** | — |
+| **Actor secundario** | Servicio de Cotización del Dólar (SCD) |
 | **Objetivo** | Registrar, para una OT, la contratación real de los procesos tercerizados y la compra del insumo de pintura y de los repuestos, confirmando o cambiando el proveedor cotizado y registrando el costo real, que se usa en el cálculo del desvío. |
 | **Precondición** | El JT inició sesión y está en el detalle de una OT que no está Cancelada (CU-19). |
 | **Reglas** | RN15, RN35, RN40, RN42 |
-| **RNF** | RNF03 y RNF10 |
-| **Inclusiones / extensiones** | Lo extienden los CU-33 Registrar Proveedor (A3) y 65 Obtener Valor del Dólar (A4); extiende al CU-30 Registrar Finalización de Trabajo (A6) |
+| **RNF** | RNF03, RNF10 y RNF11 |
+| **Inclusiones / extensiones** | Lo extienden los CU-33 Registrar Proveedor (A3) y 65 Obtener Valor del Dólar (A4); extiende a los CU-19 Consultar Órdenes de Trabajo y 30 Registrar Finalización de Trabajo (A6) |
 | **Cambios de estado** |  |
 
 #### Secuencia principal
 
 | # | Acción |
 |---|---|
-| 1 | **JT:** selecciona la opción de registrar una contratación a proveedores de la OT. |
-| 2 | **Sistema:** muestra, para el ítem y cada uno de sus componentes, los procesos tercerizados (nombre, descripción y proveedor), el insumo de pintura (tipo de pintura, litros y proveedor) y los repuestos (descripción, cantidad total y proveedor) cotizados, indicando cuáles ya tienen contratación registrada. Pendiente de relevamiento (visibilidad de la información por rol, RN42): no muestra los importes cotizados. Solicita seleccionar uno pendiente. |
+| 1 | **JT:** selecciona la opción de registrar una contratación de servicios o compra de insumos de la OT. |
+| 2 | **Sistema:** muestra, para el ítem y cada uno de sus componentes, los procesos tercerizados (nombre, descripción, proveedor y costo), el insumo de pintura (tipo de pintura, litros, proveedor y precio por litro) y los repuestos (descripción, cantidad total, proveedor y precio unitario) cotizados, indicando cuáles ya tienen contratación registrada. Solicita seleccionar uno pendiente. |
 | 3 | **JT:** selecciona un proceso tercerizado. |
 | 4 | **Sistema:** precarga el proveedor cotizado y solicita confirmarlo o cambiarlo e ingresar el costo real total, la moneda y la fecha. |
 | 5 | **JT:** confirma el proveedor e ingresa el costo real, la moneda y la fecha. |
@@ -1128,19 +1554,21 @@ AS --> U66
 | A4 | 6 | Costo en otra moneda | El sistema propone el valor del dólar mediante el CU-65 Obtener Valor del Dólar, modificable por el JT, y registra el importe original, su moneda y el valor utilizado para convertirlo a la moneda de la cotización. |
 | A5 | 6 | Datos inválidos | El sistema indica los campos con error y vuelve al paso 5. |
 | A6 | 6 | OT ya finalizada | Si la OT está en estado Finalizado, Entregado o Facturado, el sistema recalcula sus desvíos (RN40) con el nuevo costo real. Continúa en el paso 7. |
-| A7 | 2 | Contratación no cotizada | El JT registra un servicio, insumo o repuesto que no estaba cotizado (por ejemplo, un tratamiento térmico no previsto), indicando la pieza, el nombre o descripción, el proveedor, el costo real y la fecha. El sistema lo registra con costo cotizado cero y lo anota en el historial de la OT. Continúa en el paso 7. |
+| A7 | 2 | Contratación no cotizada | El JT registra un servicio, insumo o repuesto que no estaba cotizado (por ejemplo, un tratamiento térmico no previsto), indicando la pieza, el nombre o descripción, el proveedor, el costo real, la moneda y la fecha. El sistema lo registra con costo cotizado cero y lo anota en el historial de la OT. Continúa en el paso 7. |
 | A8 | 3 | Corrección de una contratación registrada | El JT selecciona una contratación ya registrada y modifica sus datos. El sistema registra la corrección en el historial de la OT y continúa en el paso 6. |
 | A9 | 8 | Registrar otra contratación | El JT indica que desea registrar otra. Vuelve al paso 2. |
 | A10 | Cualquier paso anterior al 6 | Cancelación | El JT cancela. No se registra la contratación. Fin del caso de uso. |
+| A11 | 6 | Falla al registrar | El sistema deshace todos los cambios, informa la situación, conserva los datos ingresados y permite reintentar (RNF11, RNF13). |
 
 #### Resultado
-- **Éxito:** La contratación real queda registrada y vinculada a su componente cotizado (o como contratación no cotizada). Los cambios de proveedor y las correcciones quedan en el historial de la OT. Si la OT estaba finalizada, sus desvíos quedan recalculados.
-- **Fracaso:** El JT cancela: no se registra la contratación (A10).
+- **Éxito:** La contratación real queda registrada, vinculada a su componente cotizado (o como contratación no cotizada) y visible en los movimientos de la OT (CU-19). Los cambios de proveedor y las correcciones quedan en el historial de la OT. Si la OT estaba finalizada, sus desvíos quedan recalculados.
+- **Fracaso:** El JT cancela o la operación falla: no se registra la contratación (A10, A11).
 
 #### Observaciones
 - no modifica el estado de la OT.
 - Se admite en cualquier estado salvo Cancelado porque las facturas de los servicios tercerizados suelen llegar después de terminar el trabajo.
-- Pendiente de relevamiento (visibilidad de la información por rol, RN42): qué importes ve el JT.
+- Puede compartir pantalla con el CU-25: una única opción «Registrar compra o contratación» en la que el JT elige qué registra.
+- El JT ve los importes cotizados y reales de los procesos tercerizados, del insumo de pintura y de los repuestos, pero no el precio hora de pintado (nivel b, RN42).
 
 ---
 
@@ -1168,7 +1596,7 @@ AS --> U66
 | 3 | **EC:** verifica o modifica el valor del dólar, el plazo de validez y las observaciones. |
 | 4 | **Sistema:** muestra los ítems de primer nivel de la cotización vencida y solicita seleccionar los que se copiarán, mostrándolos todos seleccionados. |
 | 5 | **EC:** confirma la selección. |
-| 6 | **Sistema:** crea la nueva cotización en estado Borrador con el número siguiente de la solicitud (por ejemplo, COT-123-3), con el EC como responsable y vinculada a la cotización vencida como su antecedente, y copia los ítems seleccionados aplicando para cada uno el CU-17 Registrar Ítem a partir de Cotización Anterior —pieza, documentos vinculados, componentes, material, procesos propios, tercerizados, pintura, repuestos y descuentos, con los importes tal como fueron cotizados—, junto con la condición de pago y la seña. |
+| 6 | **Sistema:** crea la nueva cotización en estado Borrador con el número siguiente de la solicitud (por ejemplo, COT-123-3), con el EC como responsable y vinculada a la cotización vencida como su antecedente, y copia los ítems seleccionados aplicando para cada uno el CU-17 Registrar Ítem a partir de Cotización Anterior —pieza, documentos vinculados, componentes, material (con su presentación, medidas, largo total y densidad utilizada), procesos propios, tercerizados, pintura, repuestos y descuentos, con los importes tal como fueron cotizados—, junto con la condición de pago y la seña. |
 | 7 | **Sistema:** señala los procesos propios cuyo costo hora difiere del precio vigente del catálogo e informa que los importes copiados deben revisarse. |
 | 8 | Se ejecuta el CU-14 Registrar Cotización desde su paso 7, con la cotización creada. |
 | 9 | Fin del CU. |
@@ -1207,7 +1635,7 @@ AS --> U66
 | **Precondición** | Un caso de uso que requiere el valor del dólar lo invoca. |
 | **Reglas** | RN18 |
 | **RNF** | — |
-| **Inclusiones / extensiones** | Lo incluyen los CU-9 Registrar Tipo de Proceso, 10 Modificar Tipo de Proceso, 11 Consultar Tipo de Proceso (incluido su historial de precios), 14 Registrar Cotización y 64 Recotizar Cotización Vencida; extiende a los CU-18 Modificar Cotización, 25 Registrar Compra de Material, 30 Registrar Finalización de Trabajo y 63 Registrar Contratación a Proveedores |
+| **Inclusiones / extensiones** | Lo incluyen los CU-9 Registrar Tipo de Proceso, 10 Modificar Tipo de Proceso, 11 Consultar Tipo de Proceso (incluido su historial de precios), 14 Registrar Cotización, 32 Registrar Facturación de Trabajo y 64 Recotizar Cotización Vencida; extiende a los CU-18 Modificar Cotización, 25 Registrar Compra de Material, 30 Registrar Finalización de Trabajo y 63 Registrar Contratación de Servicios y Compra de Insumos |
 | **Cambios de estado** | — |
 
 #### Secuencia principal
@@ -1281,7 +1709,7 @@ AS --> U66
 
 #### Observaciones
 - Las cotizaciones ya creadas conservan el plazo de validez con el que se crearon.
-- Los tipos de proveedor son una lista cerrada (material, servicio tercerizado, pintura, repuesto) y la presentación del material es texto libre, por lo que no son parámetros (RNF15); se quitan del RNF15.
+- Los tipos de proveedor son una lista cerrada (material, servicio tercerizado, pintura, repuesto) y las presentaciones del material también, por lo que no son parámetros (RNF15).
 - A validar: si el plazo de validez debe administrarlo un rol de negocio (EC) en lugar del AS, y si las credenciales de correo y WhatsApp (RNF21) se administran aquí.
 
 ---
@@ -1387,5 +1815,57 @@ AS --> U66
 - Esta descripción usa el formulario del CU-13.
 - La reasignación resuelve el caso de un EC dado de baja: los CU-8 Registrar Baja de Usuario y 48 Registrar Baja de Empleado advierten si el usuario tiene solicitudes abiertas asignadas.
 - Las modificaciones quedan en el historial de modificaciones de la solicitud (RNF10).
+
+---
+
+### CU-69 · Calcular Cantidad de Material
+
+| Campo | Valor |
+|---|---|
+| **Paquete** | RF06 · Administrar Materiales |
+| **Categoría / Tipo** | Esencial · Concreto |
+| **Actor principal** | Encargado de Cotización (EC), Jefe de Taller (JT) |
+| **Actor secundario** | — |
+| **Objetivo** | Calcular el peso del material necesario a partir de su presentación, sus medidas, el largo total y la densidad del material. |
+| **Precondición** | El actor inició sesión. Se inicia desde el menú o durante la carga de un material en el CU-14.1 (paso 7) o en el CU-25 (paso 5). |
+| **Reglas** | RN50 |
+| **RNF** | RNF01, RNF03 y RNF16 |
+| **Inclusiones / extensiones** | Extiende a los CU-14.1 Registrar Ítem de Cotización (A21) y 25 Registrar Compra de Material (A10) |
+| **Cambios de estado** | — |
+
+#### Secuencia principal
+
+| # | Acción |
+|---|---|
+| 1 | **Actor:** selecciona la opción de calcular la cantidad de material. |
+| 2 | **Sistema:** muestra los materiales activos y las ocho presentaciones disponibles con su imagen (RN50), y solicita seleccionar un material y una presentación. |
+| 3 | **Actor:** selecciona el material y la presentación. |
+| 4 | **Sistema:** muestra la imagen de la presentación con sus medidas señaladas y la densidad del material, y solicita las medidas y el largo total, en milímetros, incluido el sobrante previsto. |
+| 5 | **Actor:** ingresa las medidas y el largo total. |
+| 6 | **Sistema:** valida los datos ingresados, y son válidos. Calcula la sección y el peso total (RN50) y muestra el peso en kilogramos y el largo total en metros, aclarando que son valores teóricos. |
+| 7 | **Actor:** acepta el resultado. |
+| 8 | **Sistema:** completa en el caso de uso invocante el material, la presentación, las medidas, el largo total y la cantidad, en kilogramos o en metros según la unidad de medida elegida. |
+| 9 | Fin del CU. |
+
+#### Alternativas y excepciones
+
+| ID | Paso | Condición | Comportamiento |
+|---|---|---|---|
+| A1 | 1 | Desde el menú | El resultado sólo se muestra y no se guarda. En el paso 7 el actor puede realizar otro cálculo (vuelve al paso 2) o salir. Fin del caso de uso. |
+| A2 | 2 | Material ya cargado | Si el caso de uso invocante ya tiene un material seleccionado, el sistema lo muestra preseleccionado. Continúa en el paso 3. |
+| A3 | 4 | Material sin densidad | El sistema solicita una densidad válida sólo para este cálculo e informa que falta cargarla en el catálogo (CU-38). Continúa en el paso 5. |
+| A4 | 6 | Datos inválidos | Si algún valor no es mayor a cero o las medidas son imposibles (por ejemplo, un espesor mayor al radio de un tubo), el sistema indica el campo con error y vuelve al paso 5. |
+| A5 | 7 | Corregir | El actor cambia el material o la presentación (vuelve al paso 2) o las medidas (vuelve al paso 4). |
+| A6 | Cualquier paso anterior al 8 | Cancelación | El actor cancela. No se completa ningún dato en el caso de uso invocante. Fin del caso de uso. |
+
+#### Resultado
+- **Éxito:** La cantidad queda completada en el caso de uso invocante, con la presentación, las medidas, el largo total y la densidad utilizada, o se muestra en pantalla si se inició desde el menú.
+- **Fracaso:** El actor cancela: no se completa ningún dato (A6).
+
+#### Observaciones
+- El uso de la calculadora es opcional: la cantidad puede ingresarse a mano, y el resultado, ajustarse antes de confirmar el material.
+- Las presentaciones forman una lista cerrada. Agregar una requiere desarrollo, porque cada una tiene sus medidas y su forma de cálculo (RNF15).
+- La densidad utilizada se conserva en la cotización o en la compra: un cambio posterior en el catálogo no las altera.
+- El CU-69 (calculadora de material) está definido, pero sin sprint asignado (DTC-293). Hasta entonces la presentación se carga como texto, con sus medidas; la cantidad se ingresa a mano y no se solicita el largo total.
 
 ---

@@ -1,6 +1,6 @@
 # Matriz de permisos — Castro Tornería
 
-Fuente: historias de usuario del Jira (proyecto **DTC**) y actores de *Casos de Uso V1.4*. Actualizado el 12/12/2026 (Casos de Uso V1.4).
+Fuente: historias de usuario del Jira (proyecto **DTC**) y actores de *Casos de Uso V1.5*. Actualizado el 30/12/2026 (Casos de Uso V1.5).
 
 ## Cómo leerla
 
@@ -42,13 +42,17 @@ Roles: **ERP** Encargado de Recepción · **EC** Encargado de Cotización · **A
 | DTC-117 | 38 | Modificar material | | | ✅¹ | ✅ | | | |
 | DTC-118 | 39 | Consultar materiales | | | ✅¹ | ✅ | | | |
 | DTC-119 | 40 | Registrar baja de material | | | ✅¹ | ✅ | | | |
+| DTC-293 | 69 | Calcular cantidad de material (sin sprint asignado) | | | ✅ | | ✅ | | |
 | DTC-203 | 09 | Registrar tipo de proceso | | | ✅¹ | ✅ | | | |
 | DTC-204 | 10 | Modificar tipo de proceso | | | ✅¹ | ✅ | | | |
 | DTC-205 | 11 | Consultar tipo de proceso | | | ✅¹ | ✅ | | | |
 | DTC-206 | 12 | Registrar baja de tipo de proceso | | | ✅¹ | ✅ | | | |
 | **Cotizaciones** |||||||||
 | DTC-2 | 13 | Registrar solicitud de cotización | | ✅ | | | | | |
+| DTC-252 | 67 | Consultar solicitudes de cotización | | ✅ | ✅ | | | | |
+| DTC-253 | 68 | Modificar solicitud de cotización | | ✅ | | | | | |
 | DTC-1 | 14 | Registrar cotización | | | ✅ | | | | |
+| DTC-251 | 64 | Recotizar cotización vencida | | | ✅ | | | | |
 | DTC-228 | 14.1 | Registrar ítem de cotización | | | ✅ | | | | |
 | DTC-230 | 14.2 | Registrar componentes de conjunto | | | ✅ | | | | |
 | DTC-229 | 14.3 | Aplicar condiciones comerciales | | | ✅ | | | | |
@@ -63,10 +67,11 @@ Roles: **ERP** Encargado de Recepción · **EC** Encargado de Cotización · **A
 | DTC-20 | 22 | Verificar validez de oferta | *Sistema* | | | | | | |
 | DTC-10 | 23 | Registrar orden de compra | | ✅ | | | | | |
 | **Taller** |||||||||
-| DTC-7 | 19 | Consultar órdenes de trabajo | | | | | ✅ | | |
+| DTC-7 | 19 | Consultar órdenes de trabajo | | ✅ | | | ✅ | | |
+| DTC-294 | 19 | Consultar movimientos de compras y contrataciones de la OT | | ✅ | | | ✅ | | |
 | DTC-11 | 24 | Registrar cancelación de trabajo | | ✅ | | | | | |
 | DTC-12 | 25 | Registrar compra de material | | | | | ✅ | | |
-| — | 63 | Registrar contratación a proveedores | | | | | ✅ | | |
+| DTC-250 | 63 | Registrar contratación de servicios y compra de insumos | | | | | ✅ | | |
 | DTC-13 | 26 | Registrar recepción de material | | | | | ✅ | | |
 | DTC-14 | 27 | Registrar inicio de construcción | | | | | ✅ | | |
 | DTC-21 | 28 | Modificar hoja de ruta | | | | | ✅ | | |
@@ -75,7 +80,7 @@ Roles: **ERP** Encargado de Recepción · **EC** Encargado de Cotización · **A
 | DTC-23 | 31 | Registrar entrega de trabajo | | ✅ | | | | | |
 | DTC-24 | 32 | Registrar facturación de trabajo | | ✅ | | | | | |
 | **Reportes** |||||||||
-| DTC-29 | 49 | Reporte mensual de facturación | | | | | | ✅ | |
+| DTC-29 | 49 | Reporte mensual de facturación por fábrica | | | | | | ✅ | |
 | DTC-30 | 50 | Reporte anual de facturación por rubro | | | | | | ✅ | |
 | DTC-31 | 51 | Estadísticas de desvíos de cotizaciones | | | | | | ✅ | |
 | DTC-216 | 56 | Consultar trabajos realizados | | | | | | ✅ | |
@@ -89,21 +94,14 @@ Roles: **ERP** Encargado de Recepción · **EC** Encargado de Cotización · **A
 | DTC-130 | 06 | Modificar usuario | | | | | | | ✅ |
 | DTC-131 | 07 | Consultar usuarios | | | | | | | ✅ |
 | DTC-132 | 08 | Registrar baja de usuario | | | | | | | ✅ |
+| DTC-296 | 66 | Modificar parámetros del sistema | | | | | | | ✅ |
 
-**Casos de uso nuevos de la V1.4 (todavía sin historia de usuario en Jira):**
-
-| Jira | CU | Historia | US | ERP | EC | AT | JT | ER | AS |
-|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| — | 64 | Recotizar cotización vencida | | | ✅ | | | | |
-| — | 66 | Modificar parámetros del sistema | | | | | | | ✅ |
-| — | 67 | Consultar solicitudes de cotización | | ✅ | ✅ | | | | |
-| — | 68 | Modificar solicitud de cotización | | ✅ | | | | | |
-
-El CU 65 (Obtener Valor del Dólar) es abstracto: lo invoca el sistema y su actor es el servicio externo DolarAPI (SCD); no se expone como endpoint propio.
+El CU 65 (Obtener Valor del Dólar, DTC-295) es abstracto: lo invoca el sistema y su actor es el servicio externo DolarAPI (SCD); no se expone como endpoint propio.
 
 ## Notas para el API contract
 
-- CU-63 y los CU 64 a 68 todavía no tienen historia de usuario en Jira.
+- CU-19: el ERP ve los importes de los movimientos de la OT y el desvío económico total; al JT no se le muestran el costo de la mano de obra ni ese total, que no viajan en la respuesta (DTC-16, DTC-294).
+- CU-25 y CU-69: el JT necesita consultar los materiales, y hoy CU-39 solo está habilitado para AT y EC.
 - Lo que ve cada rol dentro de una operación (niveles de información de RN42) está en [`07-matriz-rbac.md`](07-matriz-rbac.md) §2.
 
 - Sin sesión válida → `401`. Con sesión pero sin ninguno de los roles de la fila → `403`.

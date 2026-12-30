@@ -1,7 +1,7 @@
 # 06 · Máquinas de estado
 
-> Fuente: Modelo de Dominio V1.4 §2 (diagramas Mermaid de `Workspace/Diagramas/me1..me3`).
-> **Historial de estados (RN49):** en el modelo V1.4 el estado de cada entidad no es un atributo sino el `CambioEstado` vigente (`CambioEstado → Estado`); cada transición cierra el cambio vigente y abre uno nuevo, con fecha y hora y usuario (vacío si lo produjo el temporizador).
+> Fuente: Modelo de Dominio V1.5 §2 (diagramas Mermaid de `Workspace/Diagramas/me1..me3`; `me2`, en `Workspace/Diagramas V1.5`).
+> **Historial de estados (RN49):** en el modelo V1.5 el estado de cada entidad no es un atributo sino el `CambioEstado` vigente (`CambioEstado → Estado`); cada transición cierra el cambio vigente y abre uno nuevo, con fecha y hora y usuario (vacío si lo produjo el temporizador).
 > **Regla de implementación:** toda transición que **no** figure en estas tablas debe **rechazarse** (p. ej. HTTP 409). Cada evento es un método explícito de la clase.
 > Notación de transición: `evento() [guarda] / acción`.
 
@@ -78,7 +78,7 @@ direction LR
 Pendiente --> EnCotizacion : T2 · CU 14 · agregarCotizacion()
 EnCotizacion --> EnCotizacion : T3 · CU 14 / CU 64 · agregarCotizacion()
 EnCotizacion --> Pendiente : T4 · CU 14 · quitarCotizacion()<br/>[sin cotizaciones]
-EnCotizacion --> Concretada : T5 · CU 22 / CU 23 · evaluarCierre()<br/>[todas en estado final y alguna adjudicada]
+EnCotizacion --> Concretada : T5 · CU 14 / CU 22 / CU 23 · evaluarCierre()<br/>[todas en estado final y alguna adjudicada]
 Pendiente --> Desestimada : T6 · CU 62 · desestimar(motivo)
 EnCotizacion --> Desestimada : T7 · CU 62 · desestimar(motivo)<br/>[ninguna adjudicada ni cotizada vigente]
 Concretada --> [*]
@@ -170,18 +170,20 @@ note right of EnConstruccion : CU 29 · marcarDemorada() [fechaActual > fechaEnt
 | O1b | — | `new()` | Ítem adjudicado sin material cotizado en el ítem ni en sus componentes | `PteConstruccion` | Igual que O1 | CU-23 | RN33, RN34, RN37, RN38 |
 | O2 | `PteCompraMaterial` | `registrarCompra()` | Proveedor, cantidad y precio informados | `PteCompraMaterial` | Crea una `CompraDeMaterial` real vinculada al material cotizado que satisface (o adicional, sin vínculo); admite varias compras por OT. Autotransición mientras queden materiales cotizados sin comprar | CU-25 | RN15, RN35, RN37 |
 | O2b | `PteCompraMaterial` | `registrarCompra()` | Todos los materiales cotizados tienen compra | `MaterialPedido` | Igual que O2; un cambio de proveedor o material queda en el historial de modificaciones | CU-25 | RN15, RN35, RN37 |
-| O3 | `MaterialPedido` | `recibirMaterial()` | — | `PteConstruccion` | — | CU-26 | RN37 |
-| O4 | `PteConstruccion` | `iniciarConstruccion()` | — | `EnConstruccion` | Genera el plan de producción (`ProcesoHojaRuta`: copia de los procesos cotizados, modificable) | CU-27 | RN35, RN37, RN39 |
+| O3 | `MaterialPedido` | `recibirMaterial()` | Fecha de recepción entre la última compra y la fecha actual | `PteConstruccion` | Registra la fecha de recepción | CU-26 | RN37 |
+| O4 | `PteConstruccion` | `iniciarConstruccion()` | — | `EnConstruccion` | Genera el plan de producción (`ProcesoHojaRuta`: copia de los procesos cotizados, modificable) y registra la observación inicial, si la hay | CU-27 | RN35, RN37, RN39 |
 | O5 | `EnConstruccion` | `modificarHojaRuta()` | — | `EnConstruccion` | Cambia el plan de producción; `RegistroModificacion`; **el precio no cambia** | CU-28 | RN35 |
 | O6 | Cualquier estado salvo `Cancelado` | `registrarContratacion()` | Proveedor y costo real informados | (sin cambio) | Crea una `ContratacionReal`; si la OT ya está `Finalizado` o posterior, recalcula su desvío (las facturas de tercerizados suelen llegar después) | CU-63 | RN35, RN40 |
-| O7 | `EnConstruccion` | `finalizar()` | Hoja de ruta completa (responsable y horas reales por proceso, cantidad real de material) | `Finalizado` | `registrarHojaDeRuta()`: crea las `EjecucionProceso`, toma el precio hora vigente (`PrecioTipoProceso`) a la fecha de finalización y calcula los desvíos técnico y económico. **Atómico** | CU-30 | RN39, RN40 |
+| O7 | `EnConstruccion` | `finalizar()` | Hoja de ruta completa (fecha, responsable y horas reales por proceso; cantidad real de material; cantidad realizada y retrabajos; motivo del retraso si la OT está atrasada) | `Finalizado` | `registrarHojaDeRuta()`: crea las `EjecucionProceso`, toma el precio hora vigente (`PrecioTipoProceso`) a la fecha de finalización solo para los procesos no cotizados, y calcula los desvíos técnico y económico. **Atómico** | CU-30 | RN39, RN40 |
 | O8 | `Finalizado` | `registrarEntrega()` | Remito y cantidad informados; entregado < cantidad | `Finalizado` | Crea `Entrega` / `ItemEntregado` (un remito puede abarcar varias OT de la misma fábrica). Autotransición | CU-31 | RN41 |
 | O8b | `Finalizado` | `registrarEntrega()` | Entregado = cantidad | `Entregado` | Igual que O8 | CU-31 | RN41 |
 | O9 | `Finalizado`, `Entregado` | `registrarFacturacion()` | Factura, importe, moneda y valor del dólar informados; facturado ≤ entregado; facturado < cantidad | (sin cambio) | Crea `Factura` / `ItemFacturado`. Autotransición | CU-32 | RN41 |
 | O9b | `Entregado` | `registrarFacturacion()` | Facturado = cantidad | `Facturado` | Igual que O9 | CU-32 | RN41 |
 | O10 | `PteCompraMaterial`, `MaterialPedido`, `PteConstruccion`, `EnConstruccion` | `cancelar()` | `motivoCancelacion` informado | `Cancelado` | — | CU-24 | RN36 |
 
-O6: según la descripción V1.4 del CU-63, las contrataciones pueden registrarse en cualquier estado salvo `Cancelado`.
+O6: según la descripción V1.5 del CU-63, las contrataciones pueden registrarse en cualquier estado salvo `Cancelado`.
+
+⚠️ Pendiente de relevamiento con el cliente (RN37, RN41): cómo avanza la OT cuando el material cotizado no requiere una compra (stock o provisto por el cliente), y si pueden registrarse entregas antes de `Finalizado`.
 
 ### 3.3 Marca ortogonal: demora
 
@@ -224,13 +226,13 @@ O6: según la descripción V1.4 del CU-63, las contrataciones pueden registrarse
 | OrdenDeTrabajo | `new()` | CU-23 | (no descripto) |
 | OrdenDeTrabajo | `registrarCompra()` | CU-25 | (no descripto) |
 | OrdenDeTrabajo | `registrarContratacion()` | CU-63 | (no descripto) |
-| OrdenDeTrabajo | `recibirMaterial()` | CU-26 | (no descripto) |
-| OrdenDeTrabajo | `iniciarConstruccion()` (genera el plan de producción) | CU-27 | (no descripto) |
-| OrdenDeTrabajo | `modificarHojaRuta()` | CU-28 | (no descripto) |
+| OrdenDeTrabajo | `recibirMaterial()` | CU-26 | Paso 4 |
+| OrdenDeTrabajo | `iniciarConstruccion()` (genera el plan de producción) | CU-27 | Paso 4 |
+| OrdenDeTrabajo | `modificarHojaRuta()` | CU-28 | Paso 8 |
 | OrdenDeTrabajo | `finalizar()`, `registrarHojaDeRuta()` | CU-30 | (no descripto) |
-| OrdenDeTrabajo | `registrarEntrega()` | CU-31 | (no descripto) |
-| OrdenDeTrabajo | `registrarFacturacion()` | CU-32 | (no descripto) |
-| OrdenDeTrabajo | `cancelar()` | CU-24 | (no descripto) |
+| OrdenDeTrabajo | `registrarEntrega()` | CU-31 | Paso 6 |
+| OrdenDeTrabajo | `registrarFacturacion()` | CU-32 | Paso 6 |
+| OrdenDeTrabajo | `cancelar()` | CU-24 | Paso 6 |
 | OrdenDeTrabajo | `verificarDemora()`, `marcarDemorado()` | CU-29 | (no descripto) |
 
 ---

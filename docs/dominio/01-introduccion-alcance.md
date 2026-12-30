@@ -1,6 +1,6 @@
 # 01 · Introducción, propuesta y alcance
 
-> Fuente: ERS V1.4 §1, §2, §2.1–2.4. Convenciones en `00-indice-y-convenciones.md`.
+> Fuente: ERS V1.5 §1, §2, §2.1–2.4. Convenciones en `00-indice-y-convenciones.md`.
 
 ---
 
@@ -18,7 +18,7 @@ Trasladado a la [visión general, «Propósito»](../vision-general.md#propósit
 2. El **Encargado de Cotización** completa los datos generales (plazo de validez, moneda —que queda fija para toda la cotización— y valor del dólar, propuesto desde DolarAPI y modificable). Al confirmarlos, el sistema crea la cotización en **Borrador** con un número derivado del de la solicitud (`COT-123-1`, `COT-123-2`, …) y la solicitud pasa a **En cotización**.
 3. Luego cotiza **cada ítem de forma secuencial**. Un ítem puede ser **pieza individual**, **conjunto/ensamblaje** o **reparación**. Para cada ítem registra:
    1. Tipo de trabajo y pieza: número de plano, revisión y variante (o código interno si no tiene plano), y los archivos de la solicitud que le corresponden.
-   2. Material: calidad, presentación (texto libre), unidad de medida, proveedor y cantidad total estimada para todas las unidades del ítem (kg o metros según la presentación).
+   2. Material: calidad, presentación (elegida de una lista cerrada) con sus medidas, unidad de medida, proveedor y cantidad total estimada para todas las unidades del ítem (kg o metros según la presentación), ingresada a mano o calculada con la calculadora de material (RN50).
    3. Procesos propios: tipo, descripción, costo por hora y horas estimadas **por unidad**.
    4. Procesos tercerizados: nombre (galvanizado, zincado, tratamiento térmico, corte por hilo…), descripción, proveedor y costo total del servicio por todas las unidades.
    5. Pintura: tipo, proveedor, litros y costo por litro para todo el ítem, y horas de aplicación por unidad con su costo por hora.
@@ -29,7 +29,7 @@ Trasladado a la [visión general, «Propósito»](../vision-general.md#propósit
 4. Si la pieza ya fue cotizada (mismo **número de plano**), puede consultar su historial y **partir de una cotización anterior** con procesos y costos precargados y modificables. Una cotización **vencida** puede **recotizarse**: el sistema crea una nueva cotización de la misma solicitud a partir de ella, vinculada como antecedente.
 5. Calculados los costos y aplicados los descuentos (porcentuales, generales y/o por ítem) y la seña, el sistema genera el **informe de cotización en PDF** y lo envía por mail o WhatsApp. Al emitirse, la cotización pasa a **Cotizado** y comienza a correr su plazo de validez; mientras está vigente puede modificarse y re-emitirse con nueva fecha de emisión y vencimiento.
 6. El cliente adjudica la cotización **total o parcialmente** mediante una orden de compra (formal o informal). **Cada ítem adjudicado genera una Orden de Trabajo (OT) independiente**, que avanza por su propio ciclo de producción: nace en *Pendiente de compra de material* si el ítem o algún componente tiene material cotizado, o directamente en *Pendiente de construcción* en caso contrario.
-7. El **Jefe de Taller** conduce cada OT y gestiona los proveedores durante la construcción: compra de material (una o varias compras; la OT pasa a *Material pedido* cuando todos los materiales cotizados fueron comprados) y contratación de tercerizados, pintura y repuestos (puede cambiar proveedores y registrar costos reales) → recepción → construcción (con hoja de ruta, copia modificable de los procesos cotizados) → finalización (con registro de lo real y cálculo de desvíos). **No accede a la información comercial** (RN42).
+7. El **Jefe de Taller** conduce cada OT y gestiona los proveedores durante la construcción: compra de material (una o varias compras; la OT pasa a *Material pedido* cuando todos los materiales cotizados fueron comprados) y contratación de tercerizados, pintura y repuestos (puede cambiar proveedores y registrar costos reales) → recepción → construcción (con hoja de ruta, copia modificable de los procesos cotizados) → finalización (con registro de lo real y cálculo de desvíos). Ve los precios de materiales, tercerizados, pintura y repuestos, pero **no accede a la información comercial** ni al costo de la mano de obra (RN42).
 8. El **Encargado de Recepción** registra las entregas (nº de remito, fecha y cantidad), las facturaciones (nº de factura, fecha, importe neto, moneda, valor del dólar y cantidad) —ambas totales o parciales— y, excepcionalmente, la cancelación de un trabajo antes de su finalización. Los trabajos que superan su fecha de entrega pactada se **marcan como demorados** sin cambiar de estado.
 9. El **Encargado de Reportes** obtiene reportes de facturación (en pesos o en dólares, a elección), desvíos y efectividad de adjudicación. El **Administrador del Sistema** mantiene los parámetros del negocio (plazo de validez por defecto, días de aviso de solicitudes vencidas y tipo de dólar de referencia).
 
@@ -63,7 +63,7 @@ Trasladado a la [visión general, «Propósito»](../vision-general.md#propósit
 | A-03 | Registro de piezas —identificadas por fábrica, número de plano, revisión y variante— y su documentación (planos PDF/AutoCAD, fotos de pieza patrón, diseños 3D SolidWorks/STEP) | RF08 |
 | A-04 | Registro de procesos propios y tercerizados necesarios para fabricar cada pieza | RF08 |
 | A-05 | Tipos de proceso con costo por hora preestablecido en pesos, su equivalente en dólares (según el valor del dólar de referencia) y su historial de precios | RF03 |
-| A-06 | Registro de materiales y calidades; la presentación, la unidad de medida y el proveedor se registran en cada material cotizado o comprado | RF06, RF05 |
+| A-06 | Registro de materiales, sus calidades y su densidad; la presentación con sus medidas, la unidad de medida y el proveedor se registran en cada material cotizado o comprado. Cálculo del peso del material según su presentación, sus medidas y el largo total (calculadora de material) | RF06, RF05 |
 | A-07 | Administración de proveedores, clasificados por tipo (material, servicio tercerizado, pintura o repuesto; lista cerrada) | RF05 |
 | A-08 | Gestión de cotizaciones: ítems, descuentos porcentuales generales y por ítem, señas, cálculo de costos y presupuesto | RF08 |
 | A-09 | Consulta del historial de cotizaciones de una pieza por número de plano, reutilización de un ítem cotizado anteriormente y recotización de cotizaciones vencidas | RF08, RF09 |
@@ -96,7 +96,7 @@ Listados en [`03-requerimientos.md`](03-requerimientos.md#requerimientos-futuros
 
 - Aplicación que **reemplaza el manejo manual** de la información de cotización y seguimiento de trabajos.
 - **Repositorio centralizado** de información técnica y económica de piezas cotizadas y fabricadas: antecedentes, documentos, precios históricos y desvíos. Convierte conocimiento tácito en información estructurada.
-- Información que administra: solicitudes de cotización · clientes, fábricas y rubros · cotizaciones e ítems · piezas y documentación · procesos planificados (propios y tercerizados) y registros de procesos reales · tipos de proceso con precio hora en pesos, equivalente en dólares e historial de precios · materiales y calidades; presentaciones y unidades de medida de cada material cotizado o comprado · proveedores, clasificados por tipo · estados de solicitudes, cotizaciones y trabajos, con su historial · historial de modificaciones de solicitudes, cotizaciones emitidas y trabajos adjudicados · entregas y facturaciones (remitos y facturas, cantidades e importes) · usuarios, empleados, roles y sesiones · parámetros del negocio y registro de envíos de informes.
+- Información que administra: solicitudes de cotización · clientes, fábricas y rubros · cotizaciones e ítems · piezas y documentación · procesos planificados (propios y tercerizados) y registros de procesos reales · tipos de proceso con precio hora en pesos, equivalente en dólares e historial de precios · materiales, sus calidades y su densidad; presentaciones, medidas y unidades de medida de cada material cotizado o comprado · proveedores, clasificados por tipo · estados de solicitudes, cotizaciones y trabajos, con su historial · historial de modificaciones de solicitudes, cotizaciones emitidas y trabajos adjudicados · entregas y facturaciones (remitos y facturas, cantidades e importes) · usuarios, empleados, roles y sesiones · parámetros del negocio y registro de envíos de informes.
 - Interacción con sistemas externos: **Servidor de correo (SMTP)** y **API oficial de WhatsApp Business** para el envío de informes (RNF19, RNF20), y **DolarAPI** para obtener el valor del dólar (CU-65, RNF15).
 
 ## 7. Usuarios
