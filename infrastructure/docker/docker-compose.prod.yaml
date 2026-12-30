@@ -10,6 +10,9 @@ services:
     env_file:
       - ./.env.prod
     environment:
+      # Fijo acá y no en .env.prod: `environment` pisa al `env_file`. Un .env.prod con
+      # `development` dejaría producción en modo de desarrollo sin avisar.
+      NODE_ENV: production
       FILE_CONVERTER_URL: ${FILE_CONVERTER_URL:-http://file-converter:8090}
       FILE_CONVERTER_TIMEOUT_MS: ${FILE_CONVERTER_TIMEOUT_MS:-120000}
     depends_on:
