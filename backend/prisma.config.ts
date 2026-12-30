@@ -1,5 +1,7 @@
 import 'dotenv/config';
-import { defineConfig, env } from 'prisma/config';
+import { defineConfig } from 'prisma/config';
+// Misma URL que la app: DATABASE_URL, o armada con las POSTGRES_* (prod, con POSTGRES_PASSWORD_FILE).
+import { DatabaseUrl } from './src/config/database-url';
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',
@@ -9,6 +11,6 @@ export default defineConfig({
     seed: 'prisma db execute --file prisma/seed/minimal.sql',
   },
   datasource: {
-    url: env('DATABASE_URL'),
+    url: DatabaseUrl.from(process.env),
   },
 });
