@@ -171,11 +171,16 @@ implementa el puerto `RequestDocuments` de `quoting` y traduce entre la solicitu
 
 ### Sin almacenamiento configurado
 
-`FileStorageFactory` elige el adaptador al arrancar según `STORAGE_DRIVER`. Con `s3` usa S3 y la validación del
-entorno exige las variables. Con cualquier otro valor (o sin definir) usa `UnconfiguredFileStorageAdapter`: la
-aplicación arranca, las consultas responden sin miniatura (`thumbnailUrl: null`) y **subir, confirmar o borrar
-falla** con "El almacenamiento de archivos no está configurado". Si ves ese error, te falta `STORAGE_DRIVER=s3` o
-SeaweedFS no está levantado.
+`FileStorageFactory` elige el adaptador al arrancar según `STORAGE_DRIVER`. El único valor es `s3`: usa S3 y la
+validación del entorno exige las variables.
+
+- **En producción** `STORAGE_DRIVER=s3` es obligatoria: sin ella el backend **no arranca** y la validación lo dice
+  (fail fast, AUD-13). Antes arrancaba con una advertencia en el log y fallaba con el primer archivo.
+- **En dev y test**, sin definir, usa `UnconfiguredFileStorageAdapter`: la aplicación arranca, las consultas
+  responden sin miniatura (`thumbnailUrl: null`) y **subir, confirmar o borrar falla** con "El almacenamiento de
+  archivos no está configurado". Si ves ese error, te falta `STORAGE_DRIVER=s3` o SeaweedFS no está levantado.
+
+No hay almacenamiento local: `STORAGE_DRIVER=local` no pasa la validación.
 
 ---
 

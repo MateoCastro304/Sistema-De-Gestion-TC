@@ -23,7 +23,7 @@ describe('FileSecrets.resolve', () => {
   it('leaves the environment as is when no _FILE variable is set (dev)', () => {
     const env = { JWT_SECRET: 'direct-value' };
 
-    expect(FileSecrets.resolve(env)).toEqual({ env, errors: [] });
+    expect(FileSecrets.resolve(env)).toEqual({ env, errors: [], failures: {} });
   });
 
   it.each(FileSecrets.NAMES)('loads %s from the file named by its _FILE variable', (name) => {
@@ -78,9 +78,17 @@ describe('FileSecrets.resolve', () => {
     expect(errors).toEqual([`JWT_SECRET_FILE: el archivo ${path} está vacío`]);
   });
 
+  it('keeps each error under the name of the secret that failed', () => {
+    const missing = join(dir, 'missing.txt');
+
+    const { failures } = FileSecrets.resolve({ JWT_SECRET_FILE: missing, POSTGRES_PASSWORD_FILE: secretFile('ok') });
+
+    expect(failures).toEqual({ JWT_SECRET: `JWT_SECRET_FILE: no se puede leer el archivo ${missing}` });
+  });
+
   it('ignores _FILE variables of names that are not secrets', () => {
     const env = { PORT_FILE: secretFile('3000') };
 
-    expect(FileSecrets.resolve(env)).toEqual({ env, errors: [] });
+    expect(FileSecrets.resolve(env)).toEqual({ env, errors: [], failures: {} });
   });
 });

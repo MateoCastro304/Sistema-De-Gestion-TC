@@ -164,7 +164,7 @@ Registrado el 10 de diciembre de 2026. HU-13 (registrar solicitud de cotización
 
 - **Posible duplicación del subsistema `quoting`** por trabajo en paralelo: no se investigó. Hay que auditarlo antes de mergear.
 - **Preparar AWS:** dos contenedores (subidas y definitivo), CORS, expiración en el de subidas y permisos de lectura, escritura, borrado y listado en los dos.
-- **Verificar `STORAGE_DRIVER=s3` en producción:** sin él la aplicación arranca con una advertencia y las subidas responden `500`.
+- ~~**Verificar `STORAGE_DRIVER=s3` en producción.**~~ Resuelto con el DTC-284 (AUD-13): en producción, sin `STORAGE_DRIVER=s3` el backend no arranca.
 - **Probar contra S3:** subida, confirmación, reemplazo del PDF y limpieza. Las pruebas automáticas usan un reemplazo del almacenamiento.
 
 ## A-10 · P1 · Dependencia entre HU-14.2 y HU-23

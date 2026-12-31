@@ -1,7 +1,8 @@
 ﻿import { registerAs } from '@nestjs/config';
 
 export default registerAs('storage', () => ({
-  driver: process.env.STORAGE_DRIVER ?? 'local',
+  // Sin valor por defecto: `s3` o nada (dev y test sin almacenamiento). Producción exige `s3` al validar.
+  driver: process.env.STORAGE_DRIVER,
   s3Region: process.env.S3_REGION,
   // Sin endpoint, el SDK usa el de AWS para la region.
   s3Endpoint: process.env.S3_ENDPOINT,

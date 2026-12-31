@@ -55,6 +55,12 @@ describe('DatabaseUrl.from', () => {
     );
   });
 
+  it('builds the URL even if another secret file fails: only the password matters here', () => {
+    expect(DatabaseUrl.from({ ...parts, JWT_SECRET_FILE: '/no/such/file' })).toBe(
+      'postgresql://torneria:secret@postgres:5432/torneria',
+    );
+  });
+
   it('names every missing part when there is no DATABASE_URL', () => {
     expect(() => DatabaseUrl.from({ POSTGRES_USER: 'torneria', POSTGRES_HOST: '' })).toThrow(
       'DATABASE_URL: falta, o faltan las partes para armarla (POSTGRES_PASSWORD, POSTGRES_HOST, POSTGRES_DB)',
