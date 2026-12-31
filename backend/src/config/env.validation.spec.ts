@@ -121,6 +121,44 @@ describe('validate (secrets as files)', () => {
     expect(() => validate(envWithoutUrl)).toThrow(/DATABASE_URL: falta/);
   });
 
+  describe('reports each cause once, without the errors it drags along', () => {
+    const { DATABASE_URL: _url, JWT_SECRET: _jwt, ...prodLike } = baseEnv;
+    const parts = { POSTGRES_USER: 'torneria', POSTGRES_HOST: 'postgres', POSTGRES_DB: 'torneria' };
+
+    function errorsOf(env: Record<string, unknown>): string[] {
+      try {
+        validate(env);
+        return [];
+      } catch (error) {
+        return (error as Error).message.split('\n');
+      }
+    }
+
+    it('a missing JWT secret file: neither "JWT_SECRET is too short" nor a DATABASE_URL error', () => {
+      const passwordFile = join(dir, 'db_password');
+      writeFileSync(passwordFile, 'secret');
+      const missing = join(dir, 'jwt_secret');
+
+      expect(
+        errorsOf({ ...prodLike, ...parts, POSTGRES_PASSWORD_FILE: passwordFile, JWT_SECRET_FILE: missing }),
+      ).toEqual([`JWT_SECRET_FILE: no se puede leer el archivo ${missing}`]);
+    });
+
+    it('a missing database password file: no extra DATABASE_URL error', () => {
+      const missing = join(dir, 'db_password');
+
+      expect(errorsOf({ ...prodLike, ...parts, JWT_SECRET: 'c'.repeat(32), POSTGRES_PASSWORD_FILE: missing })).toEqual([
+        `POSTGRES_PASSWORD_FILE: no se puede leer el archivo ${missing}`,
+      ]);
+    });
+
+    it('no DATABASE_URL and no parts: only the message that says what to set', () => {
+      expect(errorsOf({ ...prodLike, JWT_SECRET: 'c'.repeat(32) })).toEqual([
+        'DATABASE_URL: falta, o faltan las partes para armarla (POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_HOST, POSTGRES_DB)',
+      ]);
+    });
+  });
+
   it('reports an unreadable file together with the other errors', () => {
     const missing = join(dir, 'missing');
 

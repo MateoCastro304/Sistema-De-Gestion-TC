@@ -203,16 +203,21 @@ export function validate(config: Record<string, unknown>) {
   // Primero los secretos que llegan como archivo (`X_FILE`): después se validan como cualquier `X`.
   const secrets = FileSecrets.resolve(config);
   const errors = [...secrets.errors];
+  // Variables cuyo error ya se informó: no se repite "falta" o "es corta" por la misma causa.
+  const alreadyReported = new Set<string>(Object.keys(secrets.failures));
 
   // Sin DATABASE_URL (prod) se arma con las POSTGRES_*. Queda en la configuración validada y, por
   // eso, en process.env, donde la lee PrismaService.
   // Recibe el entorno original: resuelve POSTGRES_PASSWORD_FILE por su cuenta, como en prisma.config.ts.
   const env = { ...secrets.env };
-  if (secrets.errors.length === 0) {
+  if (secrets.failures.POSTGRES_PASSWORD) {
+    alreadyReported.add('DATABASE_URL');
+  } else {
     try {
       env.DATABASE_URL = DatabaseUrl.from(config);
     } catch (error) {
       errors.push((error as Error).message);
+      alreadyReported.add('DATABASE_URL');
     }
   }
 
@@ -223,7 +228,9 @@ export function validate(config: Record<string, unknown>) {
   errors.push(
     ...validateSync(validatedConfig, {
       skipMissingProperties: false,
-    }).map((error) => `${error.property}: ${Object.values(error.constraints ?? {}).join(', ')}`),
+    })
+      .filter((error) => !alreadyReported.has(error.property))
+      .map((error) => `${error.property}: ${Object.values(error.constraints ?? {}).join(', ')}`),
   );
 
   // Con el mismo secreto, un refresh token pasaria como access token (y al reves).

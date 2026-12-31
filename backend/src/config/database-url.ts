@@ -18,8 +18,10 @@ export class DatabaseUrl {
     const direct = env.DATABASE_URL;
     if (typeof direct === 'string' && direct !== '') return direct;
 
+    // Solo importa la contraseña: si falla otro secreto (un JWT), la URL se puede armar igual.
     const secrets = FileSecrets.resolve(env);
-    if (secrets.errors.length > 0) throw new Error(secrets.errors.join('\n'));
+    const passwordFailure = secrets.failures.POSTGRES_PASSWORD;
+    if (passwordFailure) throw new Error(passwordFailure);
 
     const missing = DatabaseUrl.PARTS.filter((part) => !DatabaseUrl.isSet(secrets.env[part]));
     if (missing.length > 0) {
