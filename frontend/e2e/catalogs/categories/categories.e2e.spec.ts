@@ -69,15 +69,15 @@ test.describe('[CU-41][CU-42][CU-43][CU-44] Rubros', { tag: '@sprint1' }, () => 
     await expect(row(page, 'Agroindustria y alimentos')).toBeVisible()
   })
 
-  test('da de baja un rubro libre y no deja dar de baja uno en uso', async ({ page }) => {
-    await page.getByRole('button', { name: 'Dar de baja Autopartes' }).click()
-    await page.getByRole('dialog', { name: 'Dar de baja rubro' }).getByRole('button', { name: 'Dar de baja' }).click()
-    await expect(toast(page, /existen 1 fábricas activas asociadas/)).toBeVisible()
+  test('[DTC-318] elimina un rubro libre y no deja eliminar uno en uso', async ({ page }) => {
+    await page.getByRole('button', { name: 'Eliminar Autopartes' }).click()
+    await page.getByRole('dialog', { name: 'Eliminar rubro' }).getByRole('button', { name: 'Eliminar' }).click()
+    await expect(toast(page, 'No se puede eliminar el rubro: tiene fábricas activas asociadas. Reasignalas antes de continuar.')).toBeVisible()
     await expect(row(page, 'Autopartes')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Dar de baja Particular' }).click()
-    await page.getByRole('dialog', { name: 'Dar de baja rubro' }).getByRole('button', { name: 'Dar de baja' }).click()
-    await expect(toast(page, 'Rubro "Particular" dado de baja.')).toBeVisible()
+    await page.getByRole('button', { name: 'Eliminar Particular' }).click()
+    await page.getByRole('dialog', { name: 'Eliminar rubro' }).getByRole('button', { name: 'Eliminar' }).click()
+    await expect(toast(page, 'Rubro "Particular" eliminado.')).toBeVisible()
     await expect(row(page, 'Particular')).toHaveCount(0)
   })
 })

@@ -75,7 +75,7 @@ export function QuotationRequestDetailPage() {
               <p className="page-header__subtitle">{requestSubtitle(request)}</p>
             </div>
           </div>
-          <RequestActions request={request} canQuote={canQuote} canModify={canAccess(roles, 'requestsCreate')} />
+          <RequestActions request={request} canQuote={canQuote} />
         </div>
       </div>
 

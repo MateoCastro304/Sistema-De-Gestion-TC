@@ -237,6 +237,15 @@ test.describe('[CU-52] Cerrar sesión', { tag: '@sprint2' }, () => {
 test.describe('[DTC-32][CU-52] Cerrar sesión desde el menú de usuario', { tag: '@sprint2' }, () => {
   test.use({ sessionUser: 'mrios' })
 
+  test('[DTC-318] el menú muestra el nombre, el usuario y las acciones, sin los roles', async ({ page }) => {
+    await page.goto(ROUTES.customersPanel)
+    await page.getByRole('button', { name: 'Menú de usuario' }).click()
+    await expect(page.getByText('Usuario mrios')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Cambiar contraseña' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible()
+    await expect(page.getByText('Encargado de Recepción')).toHaveCount(0)
+  })
+
   test('cierra la sesión, avisa y no vuelve al recargar', async ({ page }) => {
     await page.goto(ROUTES.customersPanel)
     await openLogout(page)

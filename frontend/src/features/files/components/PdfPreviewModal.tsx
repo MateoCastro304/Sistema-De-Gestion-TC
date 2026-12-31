@@ -7,7 +7,7 @@ import { FileIcon } from './FileIcon'
 import { PdfViewer } from './PdfViewer'
 
 interface PdfPreviewModalProps {
-  /** Título de la ventana (el informe: "Informe COT-120-1"). */
+  /** Título de la ventana (el de una cotización: "Documento COT-120-1"). */
   title: string
   /** Nombre con el que se descarga y que se muestra al pie. */
   fileName: string

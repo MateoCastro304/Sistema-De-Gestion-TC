@@ -25,7 +25,7 @@ Esta feature tiene el listado de solicitudes, el alta de una solicitud con su do
 | Parte | Qué muestra | Dónde |
 | --- | --- | --- |
 | Encabezado | "Fábrica · descripción" (cortada a 60 caracteres), el estado y "COT-n · Pedido x · fecha · asignada a …" | `pages/QuotationRequestDetailPage.tsx`, `utils/requestDetail.ts` |
-| Acciones | Solo en Pendiente y En cotización. Quien cotiza: "Desestimar" (abre la desestimación) y "Cotizar" o "Nueva cotización" (`/cotizar/:id`). Quien registra: "Modificar" deshabilitado con la etiqueta "A futuro" (CU-68 no tiene endpoint) | `components/RequestActions.tsx` |
+| Acciones | Solo en Pendiente y En cotización. Quien cotiza: "Desestimar" (abre la desestimación) y "Cotizar" o "Nueva cotización" (`/cotizar/:id`). Quien registra no tiene acciones: "Modificar" (CU-68) no se muestra hasta que exista (DTC-318) | `components/RequestActions.tsx` |
 | Aviso | Desestimada (fecha, hora, quién y motivo), Concretada, u ofertas vencidas hace N días (solo quien cotiza) | `components/RequestNotice.tsx` |
 | Datos | Número, estado, fecha, N.º de pedido ("Sin número"), asignado y descripción | `components/RequestData.tsx` |
 | Cliente | Encargado, contacto, fábrica y código, rubro, CUIT y condición de pago. "Ver encargado" solo con permiso `customers` (ERP) | `components/RequestCustomer.tsx` |

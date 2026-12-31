@@ -127,7 +127,7 @@ export function GeneralDataFields({
           className="form-field__textarea"
           rows={3}
           maxLength={MAX_NOTES_LENGTH}
-          placeholder="Se imprimen en el informe de cotización."
+          placeholder="Se imprimen en el documento de cotización."
           aria-invalid={errors.notes ? true : undefined}
           {...register('notes')}
         />

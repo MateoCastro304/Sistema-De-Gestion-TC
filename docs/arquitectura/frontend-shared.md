@@ -356,7 +356,7 @@ Muestra el dato o, si falta (vacío, solo espacios, `null` o `undefined`), un gu
 
 ### `Modal`
 
-Diálogo que se dibuja sobre toda la página (`role="dialog"`, nombrado con su `title`). Se cierra con Escape o con un click afuera (que empiece y termine en el fondo: seleccionar texto adentro y soltar afuera no la cierra), y bloquea el scroll del fondo mientras está abierto.
+Diálogo que se dibuja sobre toda la página (`role="dialog"`, nombrado con su `title`). Se cierra con Escape o con un click afuera (que empiece y termine en el fondo: seleccionar texto adentro y soltar afuera no la cierra), y bloquea el scroll del fondo mientras está abierto. Con una ventana encima de otra, Escape cierra solo la de arriba.
 
 - `open`, `onClose` y `title` son obligatorios.
 - `size`: `sm`, `md` (por defecto), `lg` o `xl` (1100 px, la ventana de un visor de archivos).

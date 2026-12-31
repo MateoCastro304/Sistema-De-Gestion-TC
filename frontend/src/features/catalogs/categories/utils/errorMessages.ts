@@ -14,3 +14,14 @@ export function categoryErrorMessage(error: unknown, fallback: string): string {
   if (error.isNotFound) return 'El rubro ya no existe.'
   return fallback
 }
+
+/**
+ * Mensaje cuando no se puede eliminar un rubro. El 409 (tiene fábricas activas)
+ * no se muestra tal cual: el backend dice "dar de baja" y la pantalla, "eliminar" (DTC-318).
+ */
+export function categoryDeletionErrorMessage(error: unknown): string {
+  if (isApiError(error) && error.isConflict) {
+    return 'No se puede eliminar el rubro: tiene fábricas activas asociadas. Reasignalas antes de continuar.'
+  }
+  return categoryErrorMessage(error, 'No se pudo eliminar el rubro.')
+}
