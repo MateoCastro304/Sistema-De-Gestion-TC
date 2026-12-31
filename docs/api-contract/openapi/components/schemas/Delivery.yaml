@@ -1,0 +1,39 @@
+type: object
+required: [id, deliveryNoteNumber, date, factory, registeredAt, registeredBy, items]
+properties:
+  id:
+    type: integer
+  deliveryNoteNumber:
+    type: string
+  date:
+    type: string
+    format: date
+  factory:
+    $ref: './FactoryRef.yaml'
+  registeredAt:
+    type: string
+    format: date-time
+  registeredBy:
+    $ref: './PersonSummary.yaml'
+  items:
+    type: array
+    items:
+      type: object
+      required: [workOrder, quantity, orderedQuantity, deliveredQuantity, pendingDeliveryQuantity]
+      properties:
+        workOrder:
+          allOf:
+            - $ref: './WorkOrderSummary.yaml'
+            - type: object
+              required: [description]
+              properties:
+                description:
+                  type: string
+        quantity:
+          type: integer
+        orderedQuantity:
+          type: integer
+        deliveredQuantity:
+          type: integer
+        pendingDeliveryQuantity:
+          type: integer

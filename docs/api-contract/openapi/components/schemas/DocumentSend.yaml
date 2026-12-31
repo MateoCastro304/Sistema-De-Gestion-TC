@@ -1,0 +1,26 @@
+type: object
+description: Envío (o intento de envío) del informe de una cotización.
+required: [id, channel, recipient, components, discounts, subject, at, user, result]
+properties:
+  id:
+    type: integer
+  channel:
+    $ref: './SendChannel.yaml'
+  recipient:
+    type: string
+    description: Correo o teléfono al que se envió. Es una copia.
+  components:
+    $ref: './ReportComponents.yaml'
+  discounts:
+    $ref: './ReportDiscounts.yaml'
+  subject:
+    type: string
+    nullable: true
+    description: '`null` por WhatsApp.'
+  at:
+    type: string
+    format: date-time
+  user:
+    $ref: './PersonSummary.yaml'
+  result:
+    $ref: './SendResult.yaml'

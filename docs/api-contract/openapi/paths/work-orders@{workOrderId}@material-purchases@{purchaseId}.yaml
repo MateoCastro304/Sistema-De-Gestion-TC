@@ -1,0 +1,39 @@
+parameters:
+  - $ref: '../components/parameters/WorkOrderId.yaml'
+  - $ref: '../components/parameters/PurchaseId.yaml'
+patch:
+  summary: Corregir una compra de material
+  description: 'Rol: `JT`. Hasta `IN_CONSTRUCTION`. No cambia el estado de la orden; una compra no se elimina.'
+  operationId: updateMaterialPurchase
+  tags: [Órdenes de trabajo]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/MaterialPurchaseUpdate.yaml'
+  responses:
+    '200':
+      description: 'Las compras de la orden.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/WorkOrderMaterialPurchases.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`WORK_ORDER_NOT_FOUND`, `MATERIAL_PURCHASE_NOT_FOUND`, `SUPPLIER_NOT_FOUND` o `MATERIAL_NOT_FOUND`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`WORK_ORDER_INVALID_STATUS`, con `currentStatus`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

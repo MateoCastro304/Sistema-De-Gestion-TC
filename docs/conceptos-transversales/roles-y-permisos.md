@@ -10,7 +10,7 @@ La [Matriz de permisos](../dominio/Matriz%20de%20permisos.md) relaciona historia
 
 La matriz RBAC establece denegación por defecto y control en el backend tanto de las operaciones como de los campos devueltos. Ocultar una opción en la interfaz no reemplaza ese control. Sin sesión válida corresponde `401`; con sesión pero sin un rol permitido, `403`.
 
-El Jefe de Taller consulta operativamente trabajos no facturados (CU-19). Puede ver y registrar precios de materiales, pero no precios hora, costos de procesos, precios pactados, descuentos, señas, márgenes ni desvíos económicos. La exclusión de OTs canceladas de la consulta operativa sigue marcada como supuesto en RN43 y la matriz RBAC.
+El Jefe de Taller y el Encargado de Recepción consultan las órdenes de trabajo (CU-19); por defecto, las que no están facturadas ni canceladas. El Jefe de Taller puede ver y registrar los importes de materiales, tercerizados, insumo de pintura y repuestos, y sus desvíos, pero no precios hora, costo de la mano de obra, precios pactados, descuentos, señas ni el desvío económico de las horas o total (RN42). El Encargado de Recepción ve los importes de las compras y contrataciones y todos los desvíos, incluido el económico total.
 
 ## Información para el cliente y el taller
 

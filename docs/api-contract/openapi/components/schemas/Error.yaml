@@ -82,6 +82,19 @@ properties:
       - PREVIEW_NOT_READY
       - PREVIEW_NOT_AVAILABLE
       - FILE_SIZE_MISMATCH
+      # Sprint 5
+      - EMPLOYEE_ALREADY_INACTIVE
+      - CANNOT_DELETE_SELF
+      - LAST_ACTIVE_ADMIN
+      - SEND_CHANNEL_UNAVAILABLE
+      - RECIPIENT_NOT_AVAILABLE
+      - DOCUMENT_SEND_FAILED
+      - WORK_ORDER_INVALID_STATUS
+      - MATERIAL_ALREADY_PURCHASED
+      - MATERIAL_PURCHASE_NOT_FOUND
+      - ROUTE_SHEET_NOT_AVAILABLE
+      - DELIVERY_NOTE_NUMBER_TAKEN
+      - DELIVERY_FACTORY_MISMATCH
     example: USERNAME_TAKEN
   message:
     type: string
@@ -113,3 +126,41 @@ properties:
           type: string
         name:
           type: string
+  blockingQuotations:
+    type: array
+    description: 'Solo en `FACTORY_HAS_ACTIVE_QUOTATIONS` (`id`, `number`) y `QUOTATION_REQUEST_NOT_DISMISSABLE` (`id`, `code`, `status`, `expiresAt`).'
+    items:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: integer
+        number:
+          type: string
+        code:
+          type: string
+        status:
+          $ref: './QuotationStatus.yaml'
+        expiresAt:
+          type: string
+          format: date
+          nullable: true
+  blockingWorkOrders:
+    type: array
+    description: Solo en `FACTORY_HAS_ACTIVE_WORK_ORDERS`.
+    items:
+      type: object
+      required: [id, code]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+  currentStatus:
+    description: Solo en `WORK_ORDER_INVALID_STATUS`, el estado actual de la orden.
+    allOf:
+      - $ref: './WorkOrderStatus.yaml'
+  documentSend:
+    description: Solo en `DOCUMENT_SEND_FAILED`, el intento que quedó registrado.
+    allOf:
+      - $ref: './DocumentSend.yaml'

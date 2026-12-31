@@ -1,0 +1,32 @@
+type: object
+description: La hoja como tiene que quedar, no los cambios.
+required: [initialObservation, processes]
+properties:
+  initialObservation:
+    type: string
+    nullable: true
+    maxLength: 1000
+  reason:
+    type: string
+    nullable: true
+    maxLength: 500
+  processes:
+    type: array
+    description: Todos los procesos en el orden nuevo; el que no está, se quita.
+    items:
+      type: object
+      description: Sin `id` es un proceso nuevo. `itemId` y `processTypeId` son obligatorios en uno nuevo o `ADDED`, y no se envían en uno `QUOTED`.
+      required: [plannedHours]
+      properties:
+        id:
+          type: integer
+        itemId:
+          type: integer
+        processTypeId:
+          type: integer
+        description:
+          type: string
+          nullable: true
+          maxLength: 300
+        plannedHours:
+          $ref: './PositiveAmount.yaml'

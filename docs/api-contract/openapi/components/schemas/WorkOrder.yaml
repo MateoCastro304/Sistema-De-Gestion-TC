@@ -1,6 +1,6 @@
 type: object
 description: Orden de trabajo. No trae importes.
-required: [id, code, status, delayed, delayedAt, delayDays, description, quantity, agreedDeliveryDate, createdAt, quotation, factory, manager, part]
+required: [id, code, status, delayed, delayedAt, delayDays, description, quantity, deliveredQuantity, pendingDeliveryQuantity, agreedDeliveryDate, createdAt, finishedAt, quotation, factory, manager, part]
 properties:
   id:
     type: integer
@@ -17,16 +17,28 @@ properties:
     nullable: true
   delayDays:
     type: integer
+    description: Días corridos de atraso; `0` si no está demorada. Se congela al finalizar.
   description:
     type: string
   quantity:
     type: integer
+  deliveredQuantity:
+    type: integer
+    description: Suma de sus entregas.
+  pendingDeliveryQuantity:
+    type: integer
+    description: '`quantity − deliveredQuantity`.'
   agreedDeliveryDate:
     type: string
     format: date
   createdAt:
     type: string
     format: date-time
+  finishedAt:
+    type: string
+    format: date-time
+    nullable: true
+    description: Cuándo se registró la finalización.
   quotation:
     type: object
     required: [id, code, itemId, itemPosition]

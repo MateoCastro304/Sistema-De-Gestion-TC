@@ -1,0 +1,4 @@
+type: array
+description: Descripciones de los componentes desde el ítem; vacía si es del ítem.
+items:
+  type: string

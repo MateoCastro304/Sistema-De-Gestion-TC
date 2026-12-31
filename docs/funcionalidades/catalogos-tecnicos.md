@@ -8,12 +8,12 @@ Proporcionar los materiales, proveedores y tipos de proceso usados para [cotizar
 
 El Administrativo Técnico (AT) administra los catálogos; el Encargado de Cotización (EC) hereda esas operaciones. La consulta del historial de compras a proveedores (CU-55) corresponde únicamente a EC, según la [matriz de permisos](../dominio/Matriz%20de%20permisos.md).
 
-El material se identifica por nombre y calidad. La presentación, unidad, cantidad, precio y proveedor pertenecen a la compra de material del trabajo. El tipo de proceso define el precio hora base. El proveedor suministra materiales, servicios tercerizados, repuestos o pintura. Estas distinciones provienen del [modelo, §§2.3–2.6](../dominio/05-modelo-de-dominio.md).
+El material se identifica por nombre y calidad, y registra su densidad. La presentación (de una lista cerrada, con sus medidas), unidad, cantidad, precio y proveedor pertenecen a la compra de material del trabajo. El tipo de proceso define el precio hora base. El proveedor suministra materiales, servicios tercerizados, repuestos o pintura. Estas distinciones provienen del [modelo, §§2.3–2.6](../dominio/05-modelo-de-dominio.md).
 
 ## Relaciones y reglas
 
 - Puede haber varios proveedores para un material, servicio o repuesto. Al cotizar se preselecciona uno; después de adjudicar puede cambiarse con registro en el historial (RN15).
-- El precio del material se calcula por kilogramo, excepto caño o cilindro hueco, que se calcula por metro (RN14).
+- El precio del material se calcula por kilogramo, o por metro si la presentación es tubo redondo o caño cuadrado (RN14). La cantidad podrá calcularse con la calculadora de material (CU-69, RN50), todavía sin sprint asignado (DTC-293).
 - El precio hora del catálogo se propone al cotizar. El EC puede modificar su copia para esa cotización o actualizar el catálogo para cotizaciones futuras (RN17).
 - Al variar el tipo de cambio, se recalcula el precio hora en dólares y se mantiene el precio en pesos (RN18).
 - Los procesos tercerizados se valorizan por el costo total del servicio; la pintura combina insumo y mano de obra; los repuestos se incorporan por cantidad y precio (RN19–RN22).

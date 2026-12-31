@@ -1,0 +1,62 @@
+parameters:
+  - $ref: '../components/parameters/WorkOrderId.yaml'
+get:
+  summary: Consultar materiales cotizados y compras
+  description: 'Rol: `JT` o `ERP`, en cualquier estado de la orden.'
+  operationId: getWorkOrderMaterialPurchases
+  tags: [Órdenes de trabajo]
+  responses:
+    '200':
+      description: 'Materiales cotizados, su compra y las adicionales.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/WorkOrderMaterialPurchases.yaml'
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`WORK_ORDER_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+post:
+  summary: Registrar compra de material
+  description: 'Rol: `JT`. Compra de un material cotizado (solo en `PENDING_MATERIAL_PURCHASE`) o adicional (hasta `IN_CONSTRUCTION`). La última compra cotizada pendiente pasa la orden a `MATERIAL_ORDERED`.'
+  operationId: createMaterialPurchase
+  tags: [Órdenes de trabajo]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/MaterialPurchaseCreate.yaml'
+  responses:
+    '201':
+      description: 'Las compras de la orden, ya con la nueva.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/WorkOrderMaterialPurchases.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`WORK_ORDER_NOT_FOUND`, `SUPPLIER_NOT_FOUND` o `MATERIAL_NOT_FOUND`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`WORK_ORDER_INVALID_STATUS` o `MATERIAL_ALREADY_PURCHASED`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

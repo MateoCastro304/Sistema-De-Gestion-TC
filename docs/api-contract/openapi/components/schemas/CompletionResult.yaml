@@ -1,0 +1,16 @@
+type: object
+required: [workOrder, deviations]
+properties:
+  workOrder:
+    allOf:
+      - $ref: './WorkOrderSummary.yaml'
+      - type: object
+        required: [delayed, finishedAt]
+        properties:
+          delayed:
+            type: boolean
+          finishedAt:
+            type: string
+            format: date-time
+  deviations:
+    $ref: './Deviations.yaml'

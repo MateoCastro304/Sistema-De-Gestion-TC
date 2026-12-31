@@ -1,6 +1,6 @@
 # 03 · Requerimientos funcionales y no funcionales
 
-> Fuente: ERS V1.4 §3.2 y §3.3. Los RF detallados reciben ID `RFxx.y` (nuevo en este SDD) y se vinculan al caso de uso que los realiza.
+> Fuente: ERS V1.5 §3.2 y §3.3. Los RF detallados reciben ID `RFxx.y` (nuevo en este SDD) y se vinculan al caso de uso que los realiza.
 > Prioridad (MoSCoW): **M** = Must, **S** = Should. `⚠️ SUPUESTO`: la prioridad la asignó el analista según la categoría del CU (esencial → M); validar.
 
 ---
@@ -72,7 +72,7 @@ Reglas: RN44.
 
 Reglas: RN15. Los tipos de proveedor forman una **lista cerrada** (`TipoProveedor`); un proveedor puede tener varios tipos.
 
-### RF06 · Administrar Materiales
+### RF06 · Administrar Materiales (con su calidad y su densidad)
 
 | ID | Requerimiento detallado | CU | Actor | Prio |
 |---|---|---|---|---|
@@ -80,8 +80,9 @@ Reglas: RN15. Los tipos de proveedor forman una **lista cerrada** (`TipoProveedo
 | RF06.2 | Consultar Materiales | CU-39 | AT | M |
 | RF06.3 | Modificar Material | CU-38 | AT | M |
 | RF06.4 | Registrar Baja de Material (lógica) | CU-40 | AT | M |
+| RF06.5 | Calcular Cantidad de Material (peso según la presentación, sus medidas, el largo total y la densidad; desde el menú o durante la carga de un ítem o de una compra) | CU-69 | EC, JT | M |
 
-Reglas: RN13, RN14.
+Reglas: RN13, RN14, RN50.
 
 ### RF07 · Administrar Rubros
 
@@ -99,7 +100,7 @@ Reglas: RN01 (rubro «Particular»).
 | ID | Requerimiento detallado | CU | Actor | Prio |
 |---|---|---|---|---|
 | RF08.1 | Registrar Solicitud de Cotización, con documentación adjunta opcional (PDF, planos, fotos de pieza patrón, diseño 3D) y asignación del encargado de cotización | CU-13 | ERP | M |
-| RF08.2 | Registrar Cotización (datos generales y cotización secuencial de ítems; la cotización se crea en `Borrador` al confirmar los datos generales; incluye el registro de los ítems y sus componentes y la aplicación de las condiciones comerciales: condición de pago, descuentos y seña) | CU-14, CU-14.1, CU-14.2, CU-14.3 | EC | M |
+| RF08.2 | Registrar Cotización (datos generales y cotización secuencial de ítems; la cantidad de material puede calcularse con la calculadora; la cotización se crea en `Borrador` al confirmar los datos generales; incluye el registro de los ítems y sus componentes y la aplicación de las condiciones comerciales: condición de pago, descuentos y seña) | CU-14, CU-14.1, CU-14.2, CU-14.3 | EC | M |
 | RF08.3 | Registrar Ítem a partir de Cotización Anterior (precarga material, procesos y costos modificables de un ítem cotizado antes) | CU-17 | EC | M |
 | RF08.4 | Modificar Cotización (solo cotizaciones **emitidas y vigentes**: descuentos porcentuales generales o por ítem, señas, condición de pago, datos generales, piezas, materiales, procesos, proveedores y cantidades; toda variación queda en el historial; re-emisión opcional con nueva fecha de emisión y de vencimiento) | CU-18 | EC | M |
 | RF08.5 | Generar Informe de Cotización (PDF con formato propio) | CU-20 | EC | M |
@@ -131,13 +132,13 @@ Reglas: RN08, RN42, RN48.
 | ID | Requerimiento detallado | CU | Actor | Prio |
 |---|---|---|---|---|
 | RF10.1 | Registrar Orden de Compra (aprobación total o parcial, **única por cotización**; permite ajustar el precio unitario de cada ítem adjudicado y registrar observaciones; **fija el precio**; admite orden de compra **informal**; genera una OT por ítem adjudicado, en `PteCompraMaterial` o en `PteConstruccion` según tenga material cotizado) | CU-23 | ERP | M |
-| RF10.2 | Consultar Órdenes de Trabajo (en cualquier estado, mostrando por defecto las que aún no fueron facturadas ni canceladas; filtros por estado y descripción) | CU-19 | JT | M |
-| RF10.3 | Registrar Compra de Material (una compra por cada material cotizado, con posibilidad de cambiar proveedor, material, calidad, presentación o cantidad respecto de lo cotizado y de registrar el precio real total; la OT pasa a `MaterialPedido` cuando todos los materiales cotizados tienen su compra; admite **compras adicionales** no cotizadas) | CU-25 | JT | M |
-| RF10.12 | Registrar Contratación a Proveedores (servicios tercerizados, insumo de pintura y repuestos: confirma o cambia el proveedor cotizado y registra el costo real; queda en el historial) | CU-63 | JT | M |
-| RF10.4 | Registrar Recepción de Material (OT → `PteConstruccion`) | CU-26 | JT | M |
-| RF10.5 | Registrar Inicio de Construcción (OT → `EnConstruccion`; genera la hoja de ruta con los procesos planificados, que forman el plan de producción de la OT) | CU-27 | JT | M |
+| RF10.2 | Consultar Órdenes de Trabajo (en cualquier estado, mostrando por defecto las que aún no fueron facturadas ni canceladas; filtros por estado y descripción; el detalle muestra los movimientos de compras y contrataciones de la orden, con lo cotizado, lo real y sus correcciones) | CU-19 | JT, ERP | M |
+| RF10.3 | Registrar Compra de Material (una compra por cada material cotizado, con posibilidad de cambiar proveedor, material, calidad, presentación, medidas o cantidad respecto de lo cotizado y de registrar el precio real total; la OT pasa a `MaterialPedido` cuando todos los materiales cotizados tienen su compra; admite **compras adicionales** no cotizadas) | CU-25 | JT | M |
+| RF10.12 | Registrar Contratación de Servicios y Compra de Insumos (servicios tercerizados, insumo de pintura y repuestos: confirma o cambia el proveedor cotizado y registra el costo real; queda en el historial) | CU-63 | JT | M |
+| RF10.4 | Registrar Recepción de Material (OT → `PteConstruccion`; registra la fecha en que llegó) | CU-26 | JT | M |
+| RF10.5 | Registrar Inicio de Construcción (OT → `EnConstruccion`; genera la hoja de ruta con los procesos planificados, que forman el plan de producción de la OT, y una observación inicial opcional) | CU-27 | JT | M |
 | RF10.6 | Modificar Hoja de Ruta (cambia los procesos del plan de producción sin modificar el precio ni la cotización; queda en el historial) | CU-28 | JT | M |
-| RF10.7 | Registrar Finalización de Trabajo (OT → `Finalizado`; carga la hoja de ruta completada con responsables, tiempos reales y observaciones, y la cantidad de material realmente utilizada; calcula los desvíos técnico y económico contra lo cotizado) | CU-30 | JT | M |
+| RF10.7 | Registrar Finalización de Trabajo (OT → `Finalizado`; carga la hoja de ruta completada con fechas, responsables, tiempos reales y observaciones, su cierre —cantidad realizada, retrabajos y motivo del retraso— y la cantidad de material realmente utilizada; calcula los desvíos técnico y económico contra lo cotizado) | CU-30 | JT | M |
 | RF10.8 | Registrar Entrega de Trabajo (nº de remito, fecha y cantidad entregada de una o más OT de la misma fábrica; admite entregas parciales por cantidad; la OT pasa a `Entregado` cuando se entregó toda su cantidad) | CU-31 | ERP | M |
 | RF10.9 | Registrar Facturación de Trabajo (nº de factura, fecha, importe neto, moneda, valor del dólar y cantidad facturada de una o más OT de la misma fábrica, no mayor a la entregada; admite facturación parcial; la OT pasa a `Facturado` cuando se facturó toda su cantidad y cierra su ciclo operativo) | CU-32 | ERP | M |
 | RF10.10 | Validar Plazo de Entrega (automático, diario: marca demorados sin cambiar el estado) | CU-29 | Temporizador | M |
@@ -149,10 +150,10 @@ Reglas: RN33–RN41, RN42, RN49.
 
 | ID | Requerimiento detallado | CU | Actor | Prio |
 |---|---|---|---|---|
-| RF11.1 | Generar Reporte Mensual de Facturación (total facturado por cliente en un mes, **en la moneda que elige el usuario: pesos o dólares**) | CU-49 | ER | S |
+| RF11.1 | Generar Reporte Mensual de Facturación por Fábrica (total facturado a cada fábrica cliente en un mes, **en la moneda que elige el usuario: pesos o dólares**) | CU-49 | ER | S |
 | RF11.2 | Generar Reporte Anual de Facturación por Rubro (total facturado por rubro en un año, **en la moneda que elige el usuario: pesos o dólares**) | CU-50 | ER | S |
-| RF11.3 | Generar Estadísticas de Desvíos de Cotizaciones (desvío promedio de cotizaciones adjudicadas y entregadas; filtros por mes, cliente y encargado de cotización —responsable de la cotización—; compara tiempo real vs. planificado por proceso, material comprado vs. planificado y precio hora real) | CU-51 | ER | S |
-| RF11.4 | Generar Estadística de Efectividad de Adjudicación (proporción de solicitudes concretadas sobre el total de solicitudes concretadas y desestimadas en el período; filtros por período, cliente y encargado de cotización asignado a la solicitud) | CU-57 | ER | S |
+| RF11.3 | Generar Estadísticas de Desvíos de Cotizaciones (desvío promedio de cotizaciones adjudicadas y entregadas; filtros por mes, fábrica y encargado de cotización —responsable de la cotización—; compara lo real con lo cotizado: horas de cada proceso valorizadas al costo hora cotizado, material, procesos tercerizados, pintura y repuestos) | CU-51 | ER | S |
+| RF11.4 | Generar Estadística de Efectividad de Adjudicación (proporción de solicitudes concretadas sobre el total de solicitudes concretadas y desestimadas en el período; filtros por período, fábrica y encargado de cotización asignado a la solicitud) | CU-57 | ER | S |
 
 Reglas: RN40, RN41, RN45, RN48. RNF: RNF06, RNF17.
 
@@ -176,7 +177,7 @@ Identificados en la elicitación y fuera del alcance de esta versión:
 - Margen de ganancia configurable sobre el costo del ítem. Hoy el costo total del ítem es su precio, porque la empresa obtiene su ganancia ajustando el precio hora de los tipos de proceso (RN24).
 - Conservar en cada cotización el nivel de detalle elegido para su informe, para que una reimpresión reproduzca el mismo informe (RN30).
 - Actualización automática de los importes de una cotización recotizada por variación del dólar (dividiendo cada importe por el valor del dólar de la cotización vencida y multiplicándolo por el valor actual). El vínculo entre la nueva cotización y la vencida (`Cotizacion.antecedente`) ya se incorpora en esta versión (CU-64).
-- Registrar, para cada ítem adjudicado, su precio cotizado y su precio pactado, para analizar las diferencias producto de la negociación.
+- Conservar, para cada ítem adjudicado, su precio cotizado junto con su precio pactado, para analizar las diferencias producto de la negociación. En esta versión solo se registra el precio pactado (RN33, RN34) y los ajustes se justifican en las observaciones de la orden de compra.
 - Adjudicar en una orden de compra posterior los ítems que no fueron adjudicados en una adjudicación parcial.
 
 ---
@@ -239,9 +240,10 @@ Identificados en la elicitación y fuera del alcance de esta versión:
 
 #### RNF04 · Usabilidad — Hoja de ruta imprimible
 - **Requisito:**
-  - La hoja de ruta se imprime en **A4, blanco y negro**, legible en el taller.
-  - Muestra destacados el nº de OT, la pieza y su nº de plano.
-  - Tiene espacios diferenciados para escribir a mano: responsables, tiempos reales, material usado y observaciones.
+  - La hoja de ruta se imprime en **A4 apaisada, blanco y negro**, legible en el taller, o se descarga en PDF.
+  - Muestra destacado el nº de OT, y la denominación de la pieza, el cliente, el nº de plano y su revisión, el material, la observación inicial y la cantidad inicial.
+  - Tiene espacios diferenciados para escribir a mano, en cada proceso, la fecha, el responsable, las observaciones y las horas de inicio, de final y totales; y, al pie, el total de horas, la cantidad realizada, los retrabajos y el motivo del retraso.
+  - ⚠️ Pendiente de relevamiento con el cliente (material utilizado): la hoja no tiene un espacio para anotarlo, aunque se solicita al finalizar el trabajo (CU-30).
   - No incluye costos ni precios hora (información comercial reservada, RN42).
 - **Verificación:** impresión de prueba revisada por el JT.
 
@@ -278,8 +280,8 @@ Identificados en la elicitación y fuera del alcance de esta versión:
 - **Requisito:**
   - El sistema restringe la información visible y las operaciones disponibles según el rol del usuario, aplicando los **tres niveles de RN42** (ver `07-matriz-rbac.md`):
     - el informe al cliente solo contiene el nivel (a), información al cliente;
-    - el JT solo accede al nivel (b), información de producción: material, tercerizados, pintura y repuestos con sus costos cotizados y reales, procesos propios sin importes, horas reales y desvíos no económicos;
-    - el nivel (c), información comercial reservada (costo hora, mano de obra, costo total del ítem, precios cotizados y pactados, descuentos, seña, condición de pago, desvío económico, facturación), solo lo ven los roles comerciales.
+    - el JT solo accede al nivel (b), información de producción: material, tercerizados, pintura y repuestos con sus costos cotizados y reales, procesos propios sin importes, horas reales, desvíos en horas y desvíos de material, tercerizados, pintura y repuestos en cantidad y en importe;
+    - el nivel (c), información comercial reservada (costo hora, mano de obra, costo total del ítem, precios cotizados y pactados, descuentos, seña, condición de pago, desvío económico de las horas y total, facturación), solo lo ven los roles comerciales.
   - Planos y diseños 3D del cliente solo son accesibles para usuarios autenticados y autorizados.
   - **El filtrado se hace en el backend**: las respuestas de la API para un rol no incluyen campos prohibidos para ese rol.
 - **Verificación:** por cada endpoint × rol de la matriz, test de integración que afirme el código HTTP **y la ausencia de las claves prohibidas en el cuerpo de la respuesta**.
@@ -320,7 +322,7 @@ Identificados en la elicitación y fuera del alcance de esta versión:
 - **Requisito:** un usuario autorizado administra desde el sistema, **sin tocar código ni reinstalar**:
   - tipos de proceso y sus precios hora, los rubros y los materiales, **desde sus propios casos de uso**;
   - desde el **CU-66 Modificar Parámetros del Sistema**: el **plazo de validez por defecto** de las cotizaciones (en días hábiles), la **cantidad de días para advertir** sobre solicitudes con todas sus cotizaciones vencidas (RN45) y el **tipo de dólar de referencia**.
-- Los **tipos de proveedor** forman una **lista cerrada** y la **presentación del material se registra como texto libre**; los porcentajes de descuento y seña se ingresan en cada cotización (no son parámetros).
+- Los **tipos de proveedor** forman una **lista cerrada** y las **presentaciones del material también**: cada una tiene sus medidas y su forma de cálculo, por lo que agregar una requiere desarrollo (RN50); los porcentajes de descuento y seña se ingresan en cada cotización (no son parámetros).
 - El **valor del dólar no es un parámetro**: el sistema lo obtiene de un servicio externo (**DolarAPI**, CU-65) al cargar los datos generales de la cotización y el encargado de cotización puede modificarlo; si el servicio no responde, lo ingresa manualmente (CU-14).
 - **Verificación:** cambiar cada parámetro desde la UI y verificar su efecto.
 
@@ -347,8 +349,8 @@ Identificados en la elicitación y fuera del alcance de esta versión:
 - **Requisito:**
   - Envío del informe como **PDF adjunto** por un servidor externo, con **SMTP autenticado + TLS**, desde una cuenta institucional.
   - Destinatario precargado con el mail del encargado cliente.
-  - Asunto con el nº de cotización.
-  - Cuerpo con texto predefinido, editable antes de enviar.
+  - Asunto editable y obligatorio, que propone el nº de pedido de la solicitud o, si no lo tiene, el nº de cotización.
+  - Cuerpo editable y obligatorio, que parte de un texto predefinido con el nº de cotización y su fecha de vencimiento.
 - **Verificación:** envío de prueba a un servidor SMTP de test.
 
 #### RNF20 · Compatibilidad — WhatsApp
@@ -363,6 +365,6 @@ Identificados en la elicitación y fuera del alcance de esta versión:
   - Si el correo o WhatsApp fallan o rechazan el envío, **no se bloquea la operación ni se pierde la cotización o el informe**; se informa el error y se permite reintentar.
   - El resultado se confirma al usuario en **≤ 30 s**.
   - Cada envío se registra con canal, destinatario, fecha y hora, usuario y resultado (enviado o fallido), consultable desde la cotización.
-  - Las credenciales de ambos servicios se guardan **cifradas** y las administra el AS sin tocar código.
+  - Las credenciales de ambos servicios se guardan **cifradas** y las administra el AS sin tocar código. ⚠️ Pendiente de relevamiento con el cliente: ningún caso de uso permite todavía administrarlas; definir si se incorporan al CU-66.
 - **Verificación:** simular un servicio caído; verificar el registro y el reintento.
 - `⚠️ SUPUESTO` El modelo de dominio no tiene una clase para el registro de envíos; hace falta una entidad del tipo `EnvioInforme` (canal, destinatario, fechaHora, usuario, resultado) en el `schema.prisma`.

@@ -1,0 +1,25 @@
+type: object
+required: [deliveryNoteNumber, date, items]
+properties:
+  deliveryNoteNumber:
+    type: string
+    pattern: '^[0-9]{4}-[0-9]{8}$'
+    example: 0001-00000123
+  date:
+    type: string
+    format: date
+    description: Entre la finalización más reciente de las órdenes elegidas y la fecha del día.
+  items:
+    type: array
+    minItems: 1
+    description: Sin repetir una orden; todas de la misma fábrica.
+    items:
+      type: object
+      required: [workOrderId, quantity]
+      properties:
+        workOrderId:
+          type: integer
+        quantity:
+          type: integer
+          minimum: 1
+          description: No más que la cantidad pendiente.

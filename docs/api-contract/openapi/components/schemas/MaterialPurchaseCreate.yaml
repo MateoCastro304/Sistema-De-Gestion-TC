@@ -1,0 +1,36 @@
+type: object
+required: [kind, itemId, materialId, supplierId, presentation, unit, quantity, currency, totalPrice, date]
+properties:
+  kind:
+    $ref: './PurchaseKind.yaml'
+  itemId:
+    type: integer
+    description: Pieza. Con `QUOTED`, una con material cotizado sin comprar.
+  materialId:
+    type: integer
+    description: Material activo.
+  supplierId:
+    type: integer
+    description: Proveedor activo de tipo `MATERIAL`.
+  presentation:
+    type: string
+    minLength: 1
+    maxLength: 100
+  unit:
+    $ref: './PurchaseUnit.yaml'
+  quantity:
+    $ref: './PositiveAmount.yaml'
+  currency:
+    $ref: './Currency.yaml'
+  totalPrice:
+    $ref: './PositiveAmount.yaml'
+  exchangeRate:
+    type: number
+    nullable: true
+    minimum: 0
+    exclusiveMinimum: true
+    description: Obligatorio si `currency` no es la de la cotización; si es la misma, `null` o ausente.
+  date:
+    type: string
+    format: date
+    description: Entre la fecha de la orden de compra y la del día.

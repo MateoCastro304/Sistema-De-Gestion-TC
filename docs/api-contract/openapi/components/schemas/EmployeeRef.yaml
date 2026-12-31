@@ -1,0 +1,13 @@
+type: object
+description: Empleado responsable de un proceso.
+required: [id, firstName, lastName, active]
+properties:
+  id:
+    type: integer
+  firstName:
+    type: string
+  lastName:
+    type: string
+  active:
+    type: boolean
+    description: '`false` si fue eliminado.'

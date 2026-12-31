@@ -1,0 +1,144 @@
+type: object
+description: Datos para registrar la finalización, con el avance guardado.
+required: [workOrder, currency, delayReasonRequired, processes, unplannedProcesses, materials, closing, pendingContracts, draft, pieces]
+properties:
+  workOrder:
+    allOf:
+      - $ref: './WorkOrderSummary.yaml'
+      - type: object
+        required: [quantity, agreedDeliveryDate, delayed]
+        properties:
+          quantity:
+            type: integer
+          agreedDeliveryDate:
+            type: string
+            format: date
+          delayed:
+            type: boolean
+  currency:
+    $ref: './Currency.yaml'
+  delayReasonRequired:
+    type: boolean
+  processes:
+    type: array
+    items:
+      $ref: './RouteSheetProcess.yaml'
+  unplannedProcesses:
+    type: array
+    description: Los del avance; cualquier dato puede ser `null`.
+    items:
+      type: object
+      required: [itemId, processType, date, responsible, startTime, endTime, hours, observations]
+      properties:
+        itemId:
+          type: integer
+          nullable: true
+        processType:
+          type: object
+          nullable: true
+          required: [id, name]
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+        date:
+          type: string
+          format: date
+          nullable: true
+        responsible:
+          type: object
+          nullable: true
+          allOf:
+            - $ref: './EmployeeRef.yaml'
+        startTime:
+          type: string
+          nullable: true
+        endTime:
+          type: string
+          nullable: true
+        hours:
+          type: number
+          nullable: true
+        observations:
+          type: string
+          nullable: true
+  materials:
+    type: array
+    description: Una fila por compra, primero las cotizadas.
+    items:
+      type: object
+      required: [purchaseId, kind, itemId, componentPath, material, presentation, unit, purchasedQuantity, quotedQuantity, quotedUnit, usedQuantity]
+      properties:
+        purchaseId:
+          type: integer
+        kind:
+          $ref: './PurchaseKind.yaml'
+        itemId:
+          type: integer
+        componentPath:
+          $ref: './ComponentPath.yaml'
+        material:
+          $ref: './MaterialRef.yaml'
+        presentation:
+          type: string
+        unit:
+          $ref: './PurchaseUnit.yaml'
+        purchasedQuantity:
+          type: number
+        quotedQuantity:
+          type: number
+          nullable: true
+        quotedUnit:
+          type: string
+          nullable: true
+          allOf:
+            - $ref: './MeasureUnit.yaml'
+        usedQuantity:
+          type: number
+          nullable: true
+  closing:
+    type: object
+    required: [completedQuantity, reworked, delayReason]
+    properties:
+      completedQuantity:
+        type: integer
+        nullable: true
+      reworked:
+        type: boolean
+        nullable: true
+      delayReason:
+        type: string
+        nullable: true
+  pendingContracts:
+    type: array
+    description: Cotizados sin costo real registrado.
+    items:
+      type: object
+      required: [kind, itemId, componentPath, name, supplier, quotedCost]
+      properties:
+        kind:
+          type: string
+          enum: [OUTSOURCED_PROCESS, PAINTING, SPARE_PART]
+        itemId:
+          type: integer
+        componentPath:
+          $ref: './ComponentPath.yaml'
+        name:
+          type: string
+        supplier:
+          type: object
+          nullable: true
+          allOf:
+            - $ref: './SupplierRef.yaml'
+        quotedCost:
+          type: number
+  draft:
+    type: object
+    nullable: true
+    allOf:
+      - $ref: './DraftStamp.yaml'
+  pieces:
+    type: array
+    items:
+      $ref: './WorkOrderPiece.yaml'

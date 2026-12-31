@@ -1,0 +1,9 @@
+type: object
+required: [id, name, quality]
+properties:
+  id:
+    type: integer
+  name:
+    type: string
+  quality:
+    type: string

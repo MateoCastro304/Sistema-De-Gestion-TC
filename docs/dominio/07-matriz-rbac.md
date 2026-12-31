@@ -1,6 +1,6 @@
 # 07 · Matriz de control de acceso por rol (RBAC)
 
-> Fuente: actores de los CU (Casos de Uso V1.4), RN42, RN44 y RNF09 (ERS V1.4).
+> Fuente: actores de los CU (Casos de Uso V1.5), RN42, RN44 y RNF09 (ERS V1.5).
 >
 > **Principios**
 > 1. **Denegar por defecto:** un rol solo hace lo que esta matriz le permite.
@@ -34,6 +34,7 @@ Leyenda: ✅ permitido · ⛔ denegado · 👁 solo lectura · 🔒 solo con la 
 | 37 | Registrar Material | ✅ | ⛔ | ⛔ | ✅ | ✅ | ⛔ |
 | 38–40 | Modificar, consultar y dar de baja Material | ⛔ | ⛔ | ⛔ | ✅ | ✅ | ⛔ |
 | 55 | Historial de compras a proveedores | 👁 | ⛔ | ⛔ | 👁 | ⛔ | ⛔ |
+| 69 | Calcular Cantidad de Material (sin mostrar costos) | ✅ | ⛔ | ⛔ | ✅ | ⛔ | ⛔ |
 | 13 | Registrar Solicitud de Cotización (con asignación del encargado de cotización) | ⛔ | ✅ | ⛔ | ⛔ | ⛔ | ⛔ |
 | 62 | Registrar Desestimación de Solicitud | ⛔ | ⛔ | ⛔ | ✅ | ⛔ | ⛔ |
 | 67 | Consultar Solicitudes de Cotización | ⛔ | 👁 | ⛔ | 👁 | ⛔ | ⛔ |
@@ -48,10 +49,10 @@ Leyenda: ✅ permitido · ⛔ denegado · 👁 solo lectura · 🔒 solo con la 
 | 20 | Generar Informe de Cotización | ⛔ | ⛔ | ⛔ | ✅ | ⛔ | ⛔ |
 | 21 | Enviar Informe de Cotización | ⛔ | ⛔ | ⛔ | ✅ | ⛔ | ⛔ |
 | 23 | Registrar Orden de Compra (adjudicar) | ⛔ | ✅ | ⛔ | ⛔ | ⛔ | ⛔ |
-| 19 | Consultar OTs (cualquier estado; por defecto, no facturadas ni canceladas) | 🔒 | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
+| 19 | Consultar OTs (cualquier estado; por defecto, no facturadas ni canceladas) y sus movimientos de compras y contrataciones (el JT, sin costo de la mano de obra ni desvío económico total) | 🔒 | 🔒 | ⛔ | ⛔ | ⛔ | ⛔ |
 | 24 | Registrar Cancelación de Trabajo | ⛔ | ✅ | ⛔ | ⛔ | ⛔ | ⛔ |
 | 25 | Registrar Compra de Material (**con precios de material**) | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
-| 63 | Registrar Contratación a Proveedores (tercerizados, pintura y repuestos, **con costos reales**) | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
+| 63 | Registrar Contratación de Servicios y Compra de Insumos (tercerizados, pintura y repuestos, **con costos reales**) | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
 | 26 | Registrar Recepción de Material | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
 | 27 | Registrar Inicio de Construcción (genera hoja de ruta) | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
 | 28 | Modificar Hoja de Ruta | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
@@ -59,7 +60,7 @@ Leyenda: ✅ permitido · ⛔ denegado · 👁 solo lectura · 🔒 solo con la 
 | 31 | Registrar Entrega (remito, fecha y cantidad; total o parcial) | ⛔ | ✅ | ⛔ | ⛔ | ⛔ | ⛔ |
 | 32 | Registrar Facturación (factura, fecha, importe neto, moneda, valor del dólar y cantidad; total o parcial) | ⛔ | ✅ | ⛔ | ⛔ | ⛔ | ⛔ |
 | 56 | Consultar Trabajos Realizados (historial de OTs) | ⛔ | ⛔ | 👁 | ⛔ | ⛔ | ⛔ |
-| 49 | Reporte mensual de facturación (en pesos o dólares) | ⛔ | ⛔ | 👁 | ⛔ | ⛔ | ⛔ |
+| 49 | Reporte mensual de facturación por fábrica (en pesos o dólares) | ⛔ | ⛔ | 👁 | ⛔ | ⛔ | ⛔ |
 | 50 | Reporte anual de facturación por rubro (en pesos o dólares) | ⛔ | ⛔ | 👁 | ⛔ | ⛔ | ⛔ |
 | 51 | Estadísticas de desvíos | ⛔ | ⛔ | 👁 | ⛔ | ⛔ | ⛔ |
 | 57 | Efectividad de adjudicación | ⛔ | ⛔ | 👁 | ⛔ | ⛔ | ⛔ |
@@ -69,9 +70,9 @@ Leyenda: ✅ permitido · ⛔ denegado · 👁 solo lectura · 🔒 solo con la 
 | — | Modificar o eliminar registros de auditoría | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
 | — | Modificar `precioPactado` de un ítem adjudicado | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
 
-`⚠️ SUPUESTO` Los CU-64 a CU-68 (V1.4) no tienen historia de usuario aún; los permisos de esta tabla salen de sus actores en el documento de CU. Las filas marcadas con "—" (sin CU) las derivó el analista de RNF09, RNF10, RNF15, RNF21 y RN34. En particular, el acceso a planos se otorgó a quien los necesita para trabajar (ERP los carga, EC cotiza, JT fabrica), y los parámetros económicos al EC. Validar con el cliente.
+`⚠️ SUPUESTO` Las filas marcadas con "—" (sin CU) las derivó el analista de RNF09, RNF10, RNF15, RNF21 y RN34. En particular, el acceso a planos se otorgó a quien los necesita para trabajar (ERP los carga, EC cotiza, JT fabrica), y los parámetros económicos al EC. Validar con el cliente.
 
-`⚠️ SUPUESTO` Los roles distintos de JT no tienen un CU de consulta de OTs; ERP necesita al menos ver las OTs `Finalizado` y `Entregado` para registrar remito y factura. Se asume que CU-31 y CU-32 incluyen una búsqueda de la OT con los datos necesarios.
+El ERP ve los importes de los movimientos de la OT, que no puede corregir, y todos los desvíos, incluido el económico total (RN42, CU-19, prototipo V5.0).
 
 ---
 
@@ -82,8 +83,8 @@ Regla (RN42): la información se clasifica en tres niveles y **el JT solo accede
 | Nivel | Quién lo ve | Contenido |
 |---|---|---|
 | (a) Información al cliente | Cliente (informe), EC, ERP, ER | Precios unitarios y totales por ítem, precio final, plazos de entrega, condición de pago, seña y validez de la oferta |
-| (b) Información de producción | JT, EC, ER | Material (calidad, presentación, cantidad, proveedor y precio, cotizados y comprados); tercerizados, insumo de pintura y repuestos (proveedor y costo, cotizados y reales); procesos propios sin importes (tipo, descripción y horas por unidad); horas reales; desvíos en horas y de material, tercerizados, pintura y repuestos |
-| (c) Información comercial reservada | EC, ER, ERP según su operación | Costo hora y mano de obra de procesos propios y de pintura; costo total del ítem; precios cotizados y pactados; descuentos; seña; condición de pago; ajustes y observaciones de la OC; desvío económico de procesos propios y total; rentabilidad; montos facturados; reportes de facturación y efectividad |
+| (b) Información de producción | JT, EC, ER | Material (calidad, presentación, cantidad, proveedor y precio, cotizados y comprados); tercerizados, insumo de pintura y repuestos (proveedor y costo, cotizados y reales); procesos propios sin importes (tipo, descripción y horas por unidad); horas reales; desvíos en horas y de material, tercerizados, pintura y repuestos, en cantidad y en importe |
+| (c) Información comercial reservada | EC, ER, ERP según su operación | Costo hora y mano de obra de procesos propios y de pintura; costo total del ítem; precios cotizados y pactados; descuentos; seña; condición de pago; ajustes y observaciones de la OC; desvío económico de los procesos propios y de las horas de pintado; desvío económico total (rentabilidad); montos facturados; reportes de facturación y efectividad |
 
 `⚠️ SUPUESTO` La columna "Quién lo ve" la derivó el analista de los actores de cada CU; RN42 solo restringe explícitamente al JT y al informe al cliente.
 
@@ -97,22 +98,22 @@ Regla (RN42): la información se clasifica en tres niveles y **el JT solo accede
 
 | Entidad | Campos **visibles** para JT | Campos **prohibidos** para JT (no deben viajar en la respuesta) |
 |---|---|---|
-| `OrdenDeTrabajo` | estado, estaDemorado, observaciones, motivoCancelacion, fechaEntregaPactada, cantidad de piezas, descripción | — |
+| `OrdenDeTrabajo` | estado, estaDemorado, observaciones, observacionInicial, motivoCancelacion, fechaEntregaPactada, fechaRecepcionMaterial, cantidadRealizada, huboRetrabajos, motivoRetraso, cantidad de piezas, descripción | — |
 | `ItemCotizacion` | descripción, cantidad, cantidadPorConjunto, tipoItem, plazoEntrega, piezasHijas (estructura) | precioUnitario, **precioPactado**, costo total, costos de lote y por unidad, descuentoItem |
 | `Cotizacion` | nroCotizacion, fábrica/cliente (nombre), moneda | precioFinal, porcSeña, descuentoGeneral, condicionPago, observacionesOC |
 | `Pieza` | nº de plano, revisión, variante, código interno, nombre, documentos vinculados | — |
-| `CompraDeMaterial` (cotizado y comprado) | material, calidad, presentación, unidadMedida, cantidadMaterial, **precioXUnidad**, proveedor | — |
+| `CompraDeMaterial` (cotizado y comprado) | material, calidad, presentación con sus medidas y largo total, unidadMedida, cantidadMaterial, **precioXUnidad**, proveedor, usuario y fecha de registro | — |
 | `ProcesoPropio` | orden, descripción, tipo de proceso (nombre), horasPorUnidad | **precioHora**, costo estimado |
 | `ProcesoTercerizado` | orden, nombre, descripción, proveedor, **costoTotalServicio** | — |
 | `Pintado` | orden, descripción, cantidadLitros, **costoXLitro**, proveedor, horasPintadoPorUnidad | **precioHora**, costo de mano de obra |
 | `Repuesto` (cotizado y real) | nombre, descripción, cantidadPorUnidad, proveedor, **precio** | — |
 | `ProcesoHojaRuta` | orden, descripción, horasPlanificadas (sin importes) | — |
-| `EjecucionProceso` | responsable, horasReales, observaciones | **precioHoraReal**, costo real, desvío económico |
-| `ContratacionReal` (tercerizado, insumo de pintura y repuesto) | proveedor real, **costoReal**, cantidadReal, moneda, valor del dólar, fecha | — |
+| `EjecucionProceso` | responsable, fecha, horaInicio, horaFin, horasReales, observaciones | **precioHoraReferencia**, costo real, desvío económico |
+| `ContratacionReal` (tercerizado, insumo de pintura y repuesto) | proveedor real, **costoReal**, cantidadReal, moneda, valor del dólar, fecha, usuario y fecha de registro | — |
 | `TipoProceso` | nombre, descripción | **precioHoraBasePesos**, **precioHoraBaseUSD** |
 | `Entrega` / `ItemEntregado` | número de remito, fecha, cantidad entregada por OT | — |
 | `Factura` / `ItemFacturado` | número, fecha, cantidad facturada por OT | **importe neto, moneda y valor del dólar** de la factura |
-| Desvíos | En horas; de material (cantidad y precio); de tercerizados, insumo de pintura y repuestos | Desvío económico de procesos propios y desvío económico total |
+| Desvíos | En horas; de material, tercerizados, insumo de pintura y repuestos, en cantidad y en importe | Desvío económico de las horas (procesos propios y pintado) y desvío económico total |
 
 `⚠️ SUPUESTO` La `moneda` de la cotización es visible para el JT porque la necesita para interpretar los precios de material, tercerizados y repuestos.
 

@@ -1,0 +1,68 @@
+parameters:
+  - $ref: '../components/parameters/WorkOrderId.yaml'
+get:
+  summary: Consultar la hoja de ruta
+  description: 'Rol: `JT`, `ERP` o `EC`. Vista previa, vigente o completada según el estado de la orden.'
+  operationId: getRouteSheet
+  tags: [Órdenes de trabajo]
+  responses:
+    '200':
+      description: 'La hoja de ruta.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/RouteSheet.yaml'
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`WORK_ORDER_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`ROUTE_SHEET_NOT_AVAILABLE`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+put:
+  summary: Modificar la hoja de ruta
+  description: 'Rol: `JT`. Solo en `IN_CONSTRUCTION`. Todos los cambios se aplican juntos o ninguno.'
+  operationId: updateRouteSheet
+  tags: [Órdenes de trabajo]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/RouteSheetUpdate.yaml'
+  responses:
+    '200':
+      description: 'La hoja como quedó.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/RouteSheet.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`WORK_ORDER_NOT_FOUND` o `PROCESS_TYPE_NOT_FOUND`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`WORK_ORDER_INVALID_STATUS`, con `currentStatus`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

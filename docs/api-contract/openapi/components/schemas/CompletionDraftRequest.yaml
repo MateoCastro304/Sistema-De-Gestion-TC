@@ -1,0 +1,97 @@
+type: object
+description: La forma de `CompletionRequest` con todo opcional. Reemplaza el avance anterior.
+properties:
+  processes:
+    type: array
+    nullable: true
+    items:
+      type: object
+      properties:
+        processId:
+          type: integer
+          nullable: true
+        performed:
+          type: boolean
+          nullable: true
+        date:
+          type: string
+          format: date
+          nullable: true
+        responsibleId:
+          type: integer
+          nullable: true
+        startTime:
+          type: string
+          nullable: true
+        endTime:
+          type: string
+          nullable: true
+        hours:
+          type: number
+          nullable: true
+          minimum: 0
+        observations:
+          type: string
+          nullable: true
+          maxLength: 500
+  unplannedProcesses:
+    type: array
+    nullable: true
+    items:
+      type: object
+      properties:
+        itemId:
+          type: integer
+          nullable: true
+        processTypeId:
+          type: integer
+          nullable: true
+        date:
+          type: string
+          format: date
+          nullable: true
+        responsibleId:
+          type: integer
+          nullable: true
+        startTime:
+          type: string
+          nullable: true
+        endTime:
+          type: string
+          nullable: true
+        hours:
+          type: number
+          nullable: true
+          minimum: 0
+        observations:
+          type: string
+          nullable: true
+          maxLength: 500
+  materials:
+    type: array
+    nullable: true
+    items:
+      type: object
+      properties:
+        purchaseId:
+          type: integer
+          nullable: true
+        usedQuantity:
+          type: number
+          nullable: true
+          minimum: 0
+  closing:
+    type: object
+    nullable: true
+    properties:
+      completedQuantity:
+        type: integer
+        nullable: true
+        minimum: 0
+      reworked:
+        type: boolean
+        nullable: true
+      delayReason:
+        type: string
+        nullable: true
+        maxLength: 500

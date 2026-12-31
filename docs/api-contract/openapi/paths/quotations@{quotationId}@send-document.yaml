@@ -1,0 +1,50 @@
+parameters:
+  - $ref: '../components/parameters/QuotationId.yaml'
+post:
+  summary: Enviar el informe de la cotización
+  description: 'Rol: `EC`. Genera el PDF y lo envía al encargado cliente por correo o WhatsApp. Solo cotizaciones `QUOTED` sin vencer. Responde en 30 segundos como máximo; no cambia la cotización.'
+  operationId: sendQuotationDocument
+  tags: [Cotizaciones]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/SendDocumentRequest.yaml'
+  responses:
+    '201':
+      description: El envío registrado.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/DocumentSend.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`QUOTATION_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`QUOTATION_NOT_QUOTED` o `QUOTATION_EXPIRED`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '422':
+      description: '`SEND_CHANNEL_UNAVAILABLE` o `RECIPIENT_NOT_AVAILABLE`. No se envía ni se registra nada.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '502':
+      description: '`REPORT_GENERATION_FAILED` (no se registra) o `DOCUMENT_SEND_FAILED` (el intento queda registrado y viene en `documentSend`).'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

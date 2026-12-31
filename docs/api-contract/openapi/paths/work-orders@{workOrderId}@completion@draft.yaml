@@ -1,0 +1,38 @@
+parameters:
+  - $ref: '../components/parameters/WorkOrderId.yaml'
+put:
+  summary: Guardar el avance de la finalización
+  description: 'Rol: `JT`. Solo en `IN_CONSTRUCTION`. Reemplaza el avance, aunque esté incompleto.'
+  operationId: saveCompletionDraft
+  tags: [Órdenes de trabajo]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/CompletionDraftRequest.yaml'
+  responses:
+    '200':
+      description: 'Lo mismo que la consulta, con lo guardado.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/WorkOrderCompletion.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`WORK_ORDER_NOT_FOUND`, `EMPLOYEE_NOT_FOUND` o `PROCESS_TYPE_NOT_FOUND`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`WORK_ORDER_INVALID_STATUS`, con `currentStatus`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
