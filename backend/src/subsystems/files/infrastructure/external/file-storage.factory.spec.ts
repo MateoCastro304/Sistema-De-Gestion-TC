@@ -17,30 +17,17 @@ const SETTINGS: StorageSettings = {
 };
 
 describe('FileStorageFactory', () => {
-  const warn = jest.fn<void, [string]>();
-  const create = (driver: string, environment: string | undefined) =>
-    FileStorageFactory.create({ ...SETTINGS, driver }, environment, new AdjustableClock(), { warn });
+  const create = (driver: string | undefined) =>
+    FileStorageFactory.create({ ...SETTINGS, driver }, new AdjustableClock());
 
-  beforeEach(() => warn.mockClear());
-
-  it.each(['development', 'test', 'production'])('con el driver s3 usa S3 sin advertir (%s)', (environment) => {
-    const storage = create('s3', environment);
+  it('con el driver s3 usa S3', () => {
+    const storage = create('s3');
 
     expect(storage).toBeInstanceOf(S3FileStorageAdapter);
     expect(storage.bucketName()).toBe('uploads');
-    expect(warn).not.toHaveBeenCalled();
   });
 
-  it('en producción sin S3 arranca sin configurar y lo advierte una vez', () => {
-    expect(create('local', 'production')).toBeInstanceOf(UnconfiguredFileStorageAdapter);
-
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0][0]).toContain('STORAGE_DRIVER=s3');
-    expect(warn.mock.calls[0][0]).not.toContain('testsecretkey');
-  });
-
-  it.each(['development', 'test', undefined])('fuera de producción sin S3 no advierte (%s)', (environment) => {
-    expect(create('local', environment)).toBeInstanceOf(UnconfiguredFileStorageAdapter);
-    expect(warn).not.toHaveBeenCalled();
+  it('sin driver (dev y test) arranca sin almacenamiento configurado', () => {
+    expect(create(undefined)).toBeInstanceOf(UnconfiguredFileStorageAdapter);
   });
 });

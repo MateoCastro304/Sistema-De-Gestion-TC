@@ -77,9 +77,8 @@ import { PurgeUnconfirmedFilesScheduler } from './scheduler/purge-unconfirmed-fi
     },
     {
       provide: FileStoragePort,
-      useFactory: (settings: StorageSettings, config: ConfigService, clock: ClockPort) =>
-        FileStorageFactory.create(settings, config.get<string>('NODE_ENV'), clock, new Logger(FileStorageFactory.name)),
-      inject: [storageConfig.KEY, ConfigService, ClockPort],
+      useFactory: (settings: StorageSettings, clock: ClockPort) => FileStorageFactory.create(settings, clock),
+      inject: [storageConfig.KEY, ClockPort],
     },
     {
       provide: PreviewGeneratorPort,

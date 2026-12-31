@@ -23,8 +23,8 @@ enum Entorno {
   Test = 'test',
 }
 
+// Solo s3: no hay almacenamiento local (AUD-13). Sin STORAGE_DRIVER, dev y test arrancan sin almacenamiento.
 enum StorageDriver {
-  Local = 'local',
   S3 = 's3',
 }
 
@@ -141,8 +141,10 @@ class EnvironmentVariables {
   @IsString()
   APP_TIMEZONE?: string;
 
-  @IsOptional()
-  @IsEnum(StorageDriver)
+  // Fail fast: en producción, sin almacenamiento el backend no arranca (antes arrancaba y fallaba
+  // con el primer archivo). En dev y test es opcional: sin ella, subir archivos falla con un mensaje.
+  @ValidateIf((env: EnvironmentVariables) => env.NODE_ENV === Entorno.Production || env.STORAGE_DRIVER !== undefined)
+  @IsEnum(StorageDriver, { message: 'STORAGE_DRIVER tiene que ser s3 (en producción es obligatoria)' })
   STORAGE_DRIVER?: StorageDriver;
 
   // Solo hacen falta si el driver es s3.

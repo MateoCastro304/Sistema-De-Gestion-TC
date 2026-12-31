@@ -1,22 +1,15 @@
-import type { LoggerService } from '@nestjs/common';
 import { ClockPort } from '../../../../shared/clock/clock.port';
 import { FileStoragePort } from '../../core/domain/ports/file-storage.port';
 import { S3ClientFactory, StorageSettings } from './s3-client.factory';
 import { S3FileStorageAdapter } from './s3-file-storage.adapter';
 import { UnconfiguredFileStorageAdapter } from './unconfigured-file-storage.adapter';
 
-/** Elige el almacenamiento según `STORAGE_DRIVER`. Se usa una sola vez, al arrancar. */
+/**
+ * Elige el almacenamiento según `STORAGE_DRIVER`. Se usa una sola vez, al arrancar.
+ * Sin driver solo se llega en dev y test: en producción la validación del entorno exige `s3`.
+ */
 export class FileStorageFactory {
-  private static readonly NOT_CONFIGURED_IN_PRODUCTION =
-    'El almacenamiento de archivos no está configurado: la aplicación arranca, pero subir documentos va a fallar. ' +
-    'Definí STORAGE_DRIVER=s3 y las variables S3_*.';
-
-  static create(
-    settings: StorageSettings,
-    environment: string | undefined,
-    clock: ClockPort,
-    logger: Pick<LoggerService, 'warn'>,
-  ): FileStoragePort {
+  static create(settings: StorageSettings, clock: ClockPort): FileStoragePort {
     if (settings.driver === 's3') {
       return new S3FileStorageAdapter(
         S3ClientFactory.forBackend(settings),
@@ -27,9 +20,6 @@ export class FileStorageFactory {
       );
     }
 
-    if (environment === 'production') {
-      logger.warn(FileStorageFactory.NOT_CONFIGURED_IN_PRODUCTION);
-    }
     return new UnconfiguredFileStorageAdapter();
   }
 }

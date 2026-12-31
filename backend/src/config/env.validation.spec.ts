@@ -158,8 +158,22 @@ describe('validate (storage variables)', () => {
     );
   });
 
-  it.each([undefined, 'local'])('does not require the buckets when STORAGE_DRIVER is %p', (driver) => {
-    expect(() => validate({ ...baseEnv, ...(driver ? { STORAGE_DRIVER: driver } : {}) })).not.toThrow();
+  it.each(['development', 'test'])('accepts %s without STORAGE_DRIVER and without buckets', (environment) => {
+    expect(() => validate({ ...baseEnv, NODE_ENV: environment })).not.toThrow();
+  });
+
+  it('rejects production without STORAGE_DRIVER: it does not start without storage', () => {
+    expect(() => validate({ ...baseEnv, NODE_ENV: 'production' })).toThrow(
+      'STORAGE_DRIVER tiene que ser s3 (en producción es obligatoria)',
+    );
+  });
+
+  it('accepts production with the s3 driver', () => {
+    expect(() => validate({ ...s3Env, NODE_ENV: 'production' })).not.toThrow();
+  });
+
+  it('rejects STORAGE_DRIVER=local, a driver that does not exist', () => {
+    expect(() => validate({ ...baseEnv, STORAGE_DRIVER: 'local' })).toThrow(/STORAGE_DRIVER tiene que ser s3/);
   });
 });
 
