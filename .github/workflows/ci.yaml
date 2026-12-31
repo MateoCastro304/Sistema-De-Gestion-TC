@@ -60,6 +60,9 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: backend/package-lock.json
+      # Antes de npm ci: solo lee dos archivos de texto. Falla si el código y el .env.example no coinciden.
+      - name: Variables del backend documentadas en el .env.example
+        run: node ../scripts/check-env-example.mjs
       - run: npm ci
       - run: npx prisma generate
         env:
