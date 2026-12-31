@@ -167,7 +167,7 @@ The backend validates its variables on startup (`backend/src/config/env.validati
 | `JWT_EXPIRATION` | No | Backend | Access token lifetime (`15m`, `1h`…). Default `15m` |
 | `JWT_REFRESH_EXPIRATION` | No | Backend | Refresh token lifetime (`7d`…). Default `7d` |
 | `ALLOWED_ORIGINS` | No | Backend | Comma-separated CORS origins. Dev: `http://localhost:8081` (Swagger UI). Leave it unset in prod |
-| `STORAGE_DRIVER` | No | Backend | `local` (default) or `s3`. Dev: `s3` (SeaweedFS) |
+| `STORAGE_DRIVER` | Yes (prod) | Backend | Only `s3`. Required in production: without it the backend does not start. In dev and test it is optional: without it the backend starts and uploads fail. Dev: `s3` (SeaweedFS) |
 | `S3_REGION`, `S3_BUCKET`, `S3_BUCKET_UPLOADS` | If `s3` | Backend | Region (SeaweedFS ignores it, but the AWS SDK requires it), business files bucket and unconfirmed uploads bucket |
 | `S3_ENDPOINT` | No | Backend | Where the backend connects. Dev: `http://seaweed:8333`. Unset: the AWS endpoint for the region |
 | `S3_PUBLIC_ENDPOINT` | No | Backend | Host signed into presigned URLs; the browser opens them. Dev: `http://localhost:8333`. Defaults to `S3_ENDPOINT` |
@@ -304,6 +304,9 @@ Changing `POSTGRES_USER`, `POSTGRES_PASSWORD` or `POSTGRES_DB` does not change a
 ### Production
 
 ```bash
+# After each git pull: validate the environment with the new image (see below)
+make prod-check-env
+
 # Start production environment
 make prod-up
 
@@ -332,6 +335,17 @@ openssl rand -hex 32 > secrets/db_password
 openssl rand -hex 32 > secrets/jwt_secret
 openssl rand -hex 32 > secrets/jwt_refresh_secret
 ```
+
+### Checking the Environment Before a Deploy
+
+`make prod-check-env` (or `sh infrastructure/docker/check-env.sh`, without make) builds the new backend image and runs only its environment validation (`backend/src/config/env.validation.ts`) in a throwaway container, with the same `env_file`, `environment` and secret files as the real backend. Run it after `git pull` and before `make prod-up`:
+
+- It passes: `check-env: ✅ el entorno de producción está completo`. Go on with `make prod-up`.
+- It fails: it lists each missing or invalid variable or secret file, once, and exits with an error. The running backend keeps serving: fix `.env.prod` or `secrets/` and run it again.
+
+It always checks `.env.prod`, the fixed `env_file` of the backend in `docker-compose.prod.yaml`. It does not start Postgres or the converter (`--no-deps`), but Compose creates the project network and volume if they do not exist yet.
+
+The other half runs in CI: `scripts/check-env-example.mjs` fails a PR when the backend declares a variable that `.env.example` does not document, or when `.env.example` has one nobody uses.
 
 Why files:
 
