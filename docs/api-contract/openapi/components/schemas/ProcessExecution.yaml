@@ -1,0 +1,30 @@
+type: object
+description: Lo que se hizo en un proceso.
+required: [performed, date, responsible, startTime, endTime, hours, observations]
+properties:
+  performed:
+    type: boolean
+  date:
+    type: string
+    format: date
+    nullable: true
+  responsible:
+    type: object
+    nullable: true
+    allOf:
+      - $ref: './EmployeeRef.yaml'
+  startTime:
+    type: string
+    nullable: true
+    description: '`HH:mm`, hora de Córdoba.'
+  endTime:
+    type: string
+    nullable: true
+    description: '`HH:mm`, hora de Córdoba.'
+  hours:
+    type: number
+    nullable: true
+    description: Para todas las unidades; `0` si no se realizó, `null` solo en un avance.
+  observations:
+    type: string
+    nullable: true

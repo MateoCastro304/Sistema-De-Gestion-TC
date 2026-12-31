@@ -1,0 +1,46 @@
+type: object
+required: [id, position, origin, kind, itemId, componentPath, processType, name, description, quotedHours, plannedHours, execution]
+properties:
+  id:
+    type: integer
+    nullable: true
+    description: '`null` en `PREVIEW`.'
+  position:
+    type: integer
+  origin:
+    $ref: './RouteProcessOrigin.yaml'
+  kind:
+    type: string
+    enum: [OWN_PROCESS, PAINTING]
+  itemId:
+    type: integer
+  componentPath:
+    $ref: './ComponentPath.yaml'
+  processType:
+    type: object
+    nullable: true
+    description: '`null` en el pintado.'
+    required: [id, name]
+    properties:
+      id:
+        type: integer
+      name:
+        type: string
+  name:
+    type: string
+  description:
+    type: string
+    nullable: true
+  quotedHours:
+    type: number
+    nullable: true
+    description: Horas cotizadas para toda la orden; `null` si no estaba cotizado.
+  plannedHours:
+    type: number
+    nullable: true
+    description: '`null` solo en `UNPLANNED`.'
+  execution:
+    type: object
+    nullable: true
+    allOf:
+      - $ref: './ProcessExecution.yaml'

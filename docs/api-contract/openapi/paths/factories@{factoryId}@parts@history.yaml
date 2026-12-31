@@ -2,7 +2,7 @@ parameters:
   - $ref: '../components/parameters/FactoryId.yaml'
 get:
   summary: Historial de cotizaciones de un plano
-  description: 'Rol: `EC`. Piezas del plano con sus cotizaciones emitidas.'
+  description: 'Rol: `EC`. Piezas del plano con sus cotizaciones emitidas. Con `workOrderId` se consulta la hoja de ruta.'
   operationId: getPartHistory
   tags: [Ítems y piezas]
   parameters:

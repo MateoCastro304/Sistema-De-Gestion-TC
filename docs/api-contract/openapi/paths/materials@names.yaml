@@ -1,6 +1,6 @@
 get:
   summary: Consultar los nombres de material
-  description: 'Rol: `AT` o `EC`. No paginado.'
+  description: 'Rol: `AT`, `EC` o `JT`. No paginado.'
   operationId: listMaterialNames
   tags: [Materiales]
   responses:

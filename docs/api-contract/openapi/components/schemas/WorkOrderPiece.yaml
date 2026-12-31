@@ -1,0 +1,13 @@
+type: object
+description: El ítem adjudicado o uno de sus componentes, en cualquier nivel.
+required: [itemId, componentPath, description, effectiveQuantity]
+properties:
+  itemId:
+    type: integer
+  componentPath:
+    $ref: './ComponentPath.yaml'
+  description:
+    type: string
+  effectiveQuantity:
+    type: integer
+    description: Unidades de esa pieza en toda la orden.

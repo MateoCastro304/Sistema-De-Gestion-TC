@@ -2,12 +2,12 @@ parameters:
   - $ref: '../components/parameters/WorkOrderId.yaml'
 get:
   summary: Consultar orden de trabajo
-  description: 'Rol: `JT` o `ERP`.'
+  description: 'Rol: `JT` o `ERP`. `deviations` y `events` dependen del rol.'
   operationId: getWorkOrder
   tags: [Órdenes de trabajo]
   responses:
     '200':
-      description: La orden, con su plan cotizado, archivos e historial.
+      description: La orden, con su plan cotizado, hoja de ruta, desvíos, entregas, archivos e historial.
       content:
         application/json:
           schema:

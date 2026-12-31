@@ -1,0 +1,9 @@
+description: Proveedor de una partida de costo.
+allOf:
+  - $ref: './SupplierRef.yaml'
+  - type: object
+    required: [active]
+    properties:
+      active:
+        type: boolean
+        description: '`false` si se dio de baja.'

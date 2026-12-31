@@ -1,0 +1,42 @@
+post:
+  summary: Registrar entrega de trabajo
+  description: 'Rol: `ERP`. Un remito con una o más órdenes `FINISHED` de la misma fábrica; se registra entero o no se registra.'
+  operationId: createDelivery
+  tags: [Entregas]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/DeliveryCreate.yaml'
+  responses:
+    '201':
+      description: 'La entrega y cómo quedó cada orden.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Delivery.yaml'
+    '400':
+      $ref: '../components/responses/ValidationError.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`WORK_ORDER_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`WORK_ORDER_INVALID_STATUS` o `DELIVERY_NOTE_NUMBER_TAKEN`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '422':
+      description: '`DELIVERY_FACTORY_MISMATCH`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

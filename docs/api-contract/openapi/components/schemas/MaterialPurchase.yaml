@@ -1,0 +1,42 @@
+type: object
+description: Compra de material de una orden de trabajo.
+required: [id, kind, itemId, componentPath, material, supplier, presentation, unit, quantity, currency, totalPrice, exchangeRate, convertedTotal, date, registeredAt, registeredBy]
+properties:
+  id:
+    type: integer
+  kind:
+    $ref: './PurchaseKind.yaml'
+  itemId:
+    type: integer
+  componentPath:
+    $ref: './ComponentPath.yaml'
+  material:
+    $ref: './MaterialRef.yaml'
+  supplier:
+    $ref: './SupplierRef.yaml'
+  presentation:
+    type: string
+  unit:
+    $ref: './PurchaseUnit.yaml'
+  quantity:
+    type: number
+  currency:
+    $ref: './Currency.yaml'
+  totalPrice:
+    type: number
+    description: En `currency`.
+  exchangeRate:
+    type: number
+    nullable: true
+    description: '`null` si se pagó en la moneda de la cotización.'
+  convertedTotal:
+    type: number
+    description: '`totalPrice` en la moneda de la cotización.'
+  date:
+    type: string
+    format: date
+  registeredAt:
+    type: string
+    format: date-time
+  registeredBy:
+    $ref: './PersonSummary.yaml'

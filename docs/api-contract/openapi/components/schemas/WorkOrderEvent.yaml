@@ -1,0 +1,31 @@
+type: object
+description: Algo registrado o modificado sin ser un cambio de estado.
+required: [at, type, user, reason, changes]
+properties:
+  at:
+    type: string
+    format: date-time
+  type:
+    $ref: './WorkOrderEventType.yaml'
+  user:
+    $ref: './PersonSummary.yaml'
+  reason:
+    type: string
+    nullable: true
+  changes:
+    type: array
+    description: 'Para el `JT` no viajan los cambios de `convertedTotal`, `totalPrice`, `currency` ni `exchangeRate`.'
+    items:
+      type: object
+      required: [field, subject, previous, current]
+      properties:
+        field:
+          type: string
+          example: quantity
+        subject:
+          type: string
+          nullable: true
+        previous:
+          description: Texto, número, booleano o `null`. En una compra cotizada, lo cotizado.
+        current:
+          description: Texto, número, booleano o `null` (si se quitó).

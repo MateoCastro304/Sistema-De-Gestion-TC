@@ -1,0 +1,29 @@
+type: object
+description: Solo lo que llega cambia; tiene que llegar al menos un campo. `kind` e `itemId` no se modifican.
+additionalProperties: false
+minProperties: 1
+properties:
+  materialId:
+    type: integer
+  supplierId:
+    type: integer
+  presentation:
+    type: string
+    minLength: 1
+    maxLength: 100
+  unit:
+    $ref: './PurchaseUnit.yaml'
+  quantity:
+    $ref: './PositiveAmount.yaml'
+  currency:
+    $ref: './Currency.yaml'
+  totalPrice:
+    $ref: './PositiveAmount.yaml'
+  exchangeRate:
+    type: number
+    nullable: true
+    minimum: 0
+    exclusiveMinimum: true
+  date:
+    type: string
+    format: date

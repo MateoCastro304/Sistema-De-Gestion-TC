@@ -1,0 +1,22 @@
+type: object
+description: '`subject` y `body` son obligatorios con `EMAIL` y no se aceptan con `WHATSAPP`. El destinatario no se envía.'
+required: [channel, discounts]
+properties:
+  channel:
+    $ref: './SendChannel.yaml'
+  components:
+    description: Por defecto `NONE`. `WITH_PRICE` exige `discounts` en `ITEMIZED`.
+    allOf:
+      - $ref: './ReportComponents.yaml'
+  discounts:
+    $ref: './ReportDiscounts.yaml'
+  subject:
+    type: string
+    minLength: 1
+    maxLength: 200
+    description: Sin saltos de línea.
+  body:
+    type: string
+    minLength: 1
+    maxLength: 5000
+    description: Texto plano.

@@ -1,0 +1,16 @@
+get:
+  summary: Consultar los nombres de empleados
+  description: 'Rol: `JT`. Solo activos, ordenados por apellido y nombre. No paginado.'
+  operationId: listEmployeeNames
+  tags: [Empleados]
+  responses:
+    '200':
+      description: Nombres de los empleados activos.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/PersonList.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'

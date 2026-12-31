@@ -1,0 +1,41 @@
+type: object
+required: [hasComponents, channels, email, whatsapp]
+properties:
+  hasComponents:
+    type: boolean
+    description: '`true` si algún ítem tiene componentes.'
+  channels:
+    type: array
+    description: Siempre los dos canales, `EMAIL` primero.
+    items:
+      type: object
+      required: [channel, available, recipient, recipientProblem]
+      properties:
+        channel:
+          $ref: './SendChannel.yaml'
+        available:
+          type: boolean
+          description: '`false` si el servidor no tiene el canal configurado.'
+        recipient:
+          type: string
+          nullable: true
+        recipientProblem:
+          type: string
+          nullable: true
+          allOf:
+            - $ref: './RecipientProblem.yaml'
+  email:
+    type: object
+    required: [subject, body]
+    properties:
+      subject:
+        type: string
+      body:
+        type: string
+  whatsapp:
+    type: object
+    required: [message]
+    properties:
+      message:
+        type: string
+        description: Informativo; no se edita ni se envía en el `POST`.

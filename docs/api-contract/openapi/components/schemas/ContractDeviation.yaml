@@ -1,0 +1,32 @@
+type: object
+description: Desvío de un tercerizado, una pintura o un repuesto cotizado.
+required: [itemId, componentPath, name, pending]
+properties:
+  itemId:
+    type: integer
+  componentPath:
+    $ref: './ComponentPath.yaml'
+  name:
+    type: string
+  pending:
+    type: boolean
+    description: '`true` si no tiene costo real registrado.'
+  quotedCost:
+    type: number
+  actualCost:
+    type: number
+    nullable: true
+  amount:
+    type: number
+    nullable: true
+  quotedQuantity:
+    type: number
+    description: Solo en pintura (litros) y repuestos (unidades).
+  actualQuantity:
+    type: number
+    nullable: true
+    description: Solo en pintura y repuestos.
+  quantityDeviation:
+    type: number
+    nullable: true
+    description: Solo en pintura y repuestos.

@@ -1,0 +1,3 @@
+type: string
+description: 'Unidad en la que se compra un material.'
+enum: [KG, M, UNIT, L]
