@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { useSession } from '@/app/providers/SessionContext'
 import { useToast } from '@/app/providers/ToastContext'
-import { ROL_LABEL } from '@/domain/roles'
 import { ChangePasswordModal } from '@/features/auth'
 import { isApiError } from '@/shared/api/ApiError'
-import { Avatar, Badge, Button, Modal } from '@/shared/components/ui'
+import { Avatar, Button, Modal } from '@/shared/components/ui'
 
 /**
  * Menú de usuario de la topbar: "Cambiar contraseña" (CU-54) y "Cerrar sesión"
@@ -76,11 +75,6 @@ export function UserMenu({ dirty }: { dirty: boolean }) {
                 <b>{fullName}</b>
                 <span>Usuario {user.username}</span>
               </span>
-            </div>
-            <div className="user-menu__roles">
-              {user.roles.map((rol) => (
-                <Badge key={rol}>{ROL_LABEL[rol]}</Badge>
-              ))}
             </div>
             <div className="user-menu__actions">
               <button type="button" className="user-menu__action" onClick={openChangePassword}>

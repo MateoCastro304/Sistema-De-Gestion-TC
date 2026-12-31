@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useToast } from '@/app/providers/ToastContext'
+import { PdfPreviewModal } from '@/features/files'
 import { isApiError } from '@/shared/api/ApiError'
 import { Button, Modal } from '@/shared/components/ui'
-import type { Quotation } from '../types/quotation'
+import { useGoBack } from '@/shared/hooks/useGoBack'
+import type { Quotation, Report } from '../types/quotation'
 import { useIssueQuotation } from '../api/quotations.queries'
 import { isIssueBlocked, quotationErrorMessage } from '../utils/errorMessages'
 import {
@@ -14,6 +16,8 @@ import {
   formatPercentage,
   todayInCordoba,
 } from '../utils/format'
+import { quotationPath, QUOTATIONS_PATH } from '../utils/paths'
+import { ReportModal } from './ReportModal'
 
 const NO_ITEMS = 'La cotización no tiene ítems. Agregá al menos uno para poder emitirla.'
 const NO_PAYMENT_TERMS = 'Registrá la condición de pago en las condiciones comerciales antes de emitir la cotización.'
@@ -33,14 +37,32 @@ function blockReason(quotation: Quotation): { message: string; withoutItems: boo
 /**
  * Emitir la cotización (CU-14, pasos 10 a 13): el resumen para confirmar, o
  * el aviso de por qué no se puede. La API vuelve a validar y, si rechaza con
- * `422`, se muestra el mismo aviso.
+ * `422`, se muestra el mismo aviso. Ya emitida, sigue con "Generar documento"
+ * (CU-20, DTC-318); al cerrarlo, con o sin PDF, queda el detalle de la cotización.
  */
 export function IssueModal({ quotation, onClose }: IssueModalProps) {
   const showToast = useToast()
   const navigate = useNavigate()
   const issue = useIssueQuotation(quotation.id)
   const [rejected, setRejected] = useState<{ message: string; withoutItems: boolean } | null>(null)
+  const { leaveTo } = useGoBack(QUOTATIONS_PATH)
+  const [issued, setIssued] = useState(false)
+  const [report, setReport] = useState<Report | null>(null)
   const blocked = rejected ?? blockReason(quotation)
+
+  if (issued) {
+    const finish = () => leaveTo(quotationPath(quotation.id))
+    return report ? (
+      <PdfPreviewModal
+        title={`Documento ${quotation.code}`}
+        fileName={report.fileName}
+        url={report.url}
+        onClose={finish}
+      />
+    ) : (
+      <ReportModal quotation={quotation} onClose={finish} onGenerated={setReport} />
+    )
+  }
 
   if (blocked) {
     return (
@@ -99,10 +121,10 @@ export function IssueModal({ quotation, onClose }: IssueModalProps) {
 
   const confirm = () =>
     issue.mutate(undefined, {
-      onSuccess: (issued) => {
-        const expires = issued.expiresAt ? formatWeekdayDate(issued.expiresAt) : ''
-        showToast('success', `${issued.code} emitida: pasó a Cotizado y vence el ${expires}.`)
-        onClose()
+      onSuccess: (result) => {
+        const expires = result.expiresAt ? formatWeekdayDate(result.expiresAt) : ''
+        showToast('success', `${result.code} emitida: pasó a Cotizado y vence el ${expires}.`)
+        setIssued(true)
       },
       onError: (error) => {
         if (isIssueBlocked(error)) {

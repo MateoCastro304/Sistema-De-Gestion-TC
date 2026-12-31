@@ -68,6 +68,18 @@ test.describe('[DTC-3][CU-15] Consultar cotizaciones: listado y filtros', { tag:
     await expect(row(page, 'COT-120-1')).toContainText('Daniel Castro')
   })
 
+  test('[DTC-318] "Fábrica" va antes que "Cliente", y las dos fechas, juntas en el mismo renglón', async ({ page }) => {
+    await openList(page)
+    const filters = page.getByRole('region', { name: 'Filtros de cotizaciones' })
+    await expect(filters.locator('label')).toHaveText([
+      'Fábrica', 'Cliente', 'Plano o código', 'Estado', 'Responsable', 'Solicitud desde', 'Solicitud hasta',
+    ])
+    const from = (await filters.getByLabel('Solicitud desde', { exact: true }).boundingBox())!
+    const to = (await filters.getByLabel('Solicitud hasta', { exact: true }).boundingBox())!
+    expect(to.y).toBe(from.y)
+    expect(to.x - (from.x + from.width)).toBeLessThanOrEqual(10)
+  })
+
   test('filtra por fábrica y encargado cliente', async ({ page }) => {
     await openList(page)
     await chooseOption(page.getByLabel('Fábrica', { exact: true }), /^EDASA$/)

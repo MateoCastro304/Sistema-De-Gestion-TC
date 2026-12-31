@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { chooseOption, expect, test, toast } from '../../support/fixtures'
-import { detail } from '../../support/routes'
+import { ROUTES, detail } from '../../support/routes'
 
 /**
  * Registrar cotización (Sprint 3), para el Encargado de Cotización. Datos de
@@ -451,6 +451,38 @@ test.describe('[DTC-1][CU-14] Registrar cotización: carga del borrador', { tag:
     await expect(page.getByText('martes 01/12/2026').first()).toBeVisible()
     await expect(page.getByRole('button', { name: 'Emitir cotización' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Editar datos generales' })).toHaveCount(0)
+  })
+
+  test('[DTC-318] al emitir se ofrece "Generar documento" y, al cerrar el PDF, queda el detalle', async ({ page }) => {
+    await page.goto(detail.quotationDraft(1))
+    await page.getByRole('button', { name: 'Emitir cotización' }).click()
+    await dialog(page).getByRole('button', { name: 'Confirmar emisión' }).click()
+
+    const form = page.getByRole('dialog', { name: 'Generar documento' })
+    await expect(form).toBeVisible()
+    await form.getByRole('radio', { name: /Discriminados/ }).check()
+    await form.getByRole('button', { name: 'Generar PDF' }).click()
+    const viewer = page.getByRole('dialog', { name: 'Documento COT-121-1' })
+    await expect(viewer).toBeVisible()
+    await viewer.getByRole('button', { name: 'Cerrar' }).click()
+
+    await expect(page).toHaveURL(detail.quotation(1))
+    await expect(page.getByRole('button', { name: 'Generar documento' })).toBeVisible()
+  })
+
+  test('[DTC-318] cancelar "Generar documento" deja la cotización emitida, y "Volver" no repite el detalle', async ({ page }) => {
+    await page.goto(ROUTES.quotations)
+    await page.getByText('COT-121-1').first().click()
+    await page.getByRole('button', { name: 'Retomar' }).click()
+    await page.getByRole('button', { name: 'Emitir cotización' }).click()
+    await dialog(page).getByRole('button', { name: 'Confirmar emisión' }).click()
+    await page.getByRole('dialog', { name: 'Generar documento' }).getByRole('button', { name: 'Cancelar' }).click()
+
+    await expect(page).toHaveURL(detail.quotation(1))
+    await expect(page.getByText('Cotizado', { exact: true }).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Generar documento' })).toBeVisible()
+    await page.getByRole('link', { name: 'Volver' }).click()
+    await expect(page).toHaveURL(ROUTES.quotations)
   })
 
   test('emitir sin ítems no se permite (esc. 53 y 55)', async ({ page }) => {

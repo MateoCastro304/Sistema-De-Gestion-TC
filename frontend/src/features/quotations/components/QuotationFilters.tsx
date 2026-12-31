@@ -33,7 +33,8 @@ const STATUS_OPTIONS: SelectOption<QuotationStatus | ''>[] = [
 ]
 
 /**
- * Filtros del listado de cotizaciones (prototipo V4.0): se aplican en vivo.
+ * Filtros del listado de cotizaciones: se aplican en vivo. Compactos y con la
+ * fábrica antes que el encargado (DTC-318; el prototipo los tenía más grandes).
  * La búsqueda por descripción no está acá sino en el buscador de la barra
  * de herramientas.
  */
@@ -66,15 +67,6 @@ export function QuotationFilters({
       </div>
 
       <div className="filters__grid">
-        <ManagerFilter
-          id="filter-manager"
-          value={value.managerId}
-          // El contrato pide la fábrica junto con el encargado.
-          onSelect={(manager) =>
-            onChange(manager ? { managerId: manager.id, factoryId: manager.factoryId } : { managerId: '' })
-          }
-        />
-
         <div className="form-field">
           <FieldLabel htmlFor="filter-factory">Fábrica</FieldLabel>
           <Select
@@ -84,6 +76,15 @@ export function QuotationFilters({
             options={factoryOptions}
           />
         </div>
+
+        <ManagerFilter
+          id="filter-manager"
+          value={value.managerId}
+          // El contrato pide la fábrica junto con el encargado.
+          onSelect={(manager) =>
+            onChange(manager ? { managerId: manager.id, factoryId: manager.factoryId } : { managerId: '' })
+          }
+        />
 
         <Input
           id="filter-drawing"
@@ -116,23 +117,26 @@ export function QuotationFilters({
           />
         </div>
 
-        <Input
-          id="filter-date-from"
-          type="date"
-          label="Solicitud desde"
-          value={value.requestDateFrom}
-          aria-invalid={rangeInvalid || undefined}
-          onChange={(event) => onChange({ requestDateFrom: event.target.value })}
-        />
+        {/* Las dos fechas van juntas: son un solo rango. */}
+        <div className="filters__dates">
+          <Input
+            id="filter-date-from"
+            type="date"
+            label="Solicitud desde"
+            value={value.requestDateFrom}
+            aria-invalid={rangeInvalid || undefined}
+            onChange={(event) => onChange({ requestDateFrom: event.target.value })}
+          />
 
-        <Input
-          id="filter-date-to"
-          type="date"
-          label="Solicitud hasta"
-          value={value.requestDateTo}
-          error={rangeInvalid ? 'La fecha «hasta» es anterior a la fecha «desde».' : undefined}
-          onChange={(event) => onChange({ requestDateTo: event.target.value })}
-        />
+          <Input
+            id="filter-date-to"
+            type="date"
+            label="Solicitud hasta"
+            value={value.requestDateTo}
+            error={rangeInvalid ? 'La fecha «hasta» es anterior a la fecha «desde».' : undefined}
+            onChange={(event) => onChange({ requestDateTo: event.target.value })}
+          />
+        </div>
       </div>
     </section>
   )

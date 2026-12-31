@@ -50,7 +50,7 @@ export function CategoriesTable({
       header: '',
       align: 'center',
       cellClassName: 'table__cell--acciones',
-      // Editar y dar de baja como íconos, igual que los encargados dentro de
+      // Editar y eliminar como íconos, igual que los encargados dentro de
       // una fábrica: son dos acciones por fila.
       render: (c) => (
         <>
@@ -65,7 +65,7 @@ export function CategoriesTable({
               <path d="M13.5 3.5l3 3L7 16H4v-3zM11.5 5.5l3 3" />
             </svg>
           </button>
-          <TrashButton label={`Dar de baja ${c.name}`} onClick={() => onDelete(c)} />
+          <TrashButton label={`Eliminar ${c.name}`} onClick={() => onDelete(c)} />
         </>
       ),
     },

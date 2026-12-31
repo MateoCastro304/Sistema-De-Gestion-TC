@@ -902,16 +902,18 @@ test.describe('[DTC-252][CU-67] Acciones según el estado', { tag: '@sprint4' },
   test.describe('Encargado de Recepción de Pedidos', () => {
     test.use({ sessionUser: 'mrios' })
 
-    test('el ERP ve "Modificar" deshabilitado (a futuro) y no ve "Cotizar" ni "Desestimar"', async ({ page }) => {
+    test('[DTC-318] el ERP no ve acciones: ni "Modificar" (a futuro), ni "Cotizar", ni "Desestimar"', async ({ page }) => {
       await page.goto(detail.request(123))
-      await expect(action(page, 'Modificar')).toBeVisible()
-      await expect(action(page, 'Modificar')).toBeDisabled()
+      await expect(page.getByRole('heading', { level: 1 })).toContainText('·')
+      await expect(action(page, 'Modificar')).toHaveCount(0)
+      await expect(page.getByText('A futuro')).toHaveCount(0)
       await expect(action(page, 'Cotizar')).toHaveCount(0)
       await expect(action(page, 'Desestimar')).toHaveCount(0)
       await expect(action(page, /Nueva cotización/)).toHaveCount(0)
 
       await page.goto(detail.request(120))
-      await expect(action(page, 'Modificar')).toBeDisabled()
+      await expect(page.getByRole('heading', { level: 1 })).toContainText('·')
+      await expect(action(page, 'Modificar')).toHaveCount(0)
       await expect(action(page, /Nueva cotización/)).toHaveCount(0)
     })
   })

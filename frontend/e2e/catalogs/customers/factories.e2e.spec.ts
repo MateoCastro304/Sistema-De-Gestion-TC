@@ -197,7 +197,7 @@ test.describe('[DTC-248][CU-60] Detalle de fábrica', { tag: '@sprint3' }, () =>
     await expect(
       page.getByText('Esta fábrica está dada de baja, igual que sus encargados. Su código TDV no se puede volver a usar.'),
     ).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Dar de baja' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Eliminar', exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Editar', exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Agregar encargado' })).toHaveCount(0)
 
@@ -268,57 +268,117 @@ test.describe('[DTC-248][CU-59] Modificación de fábrica', { tag: '@sprint3' },
 test.describe('[DTC-248][CU-61] Baja de fábrica', { tag: '@sprint3' }, () => {
   test.use({ sessionUser: 'mrios' })
 
-  test('da de baja una fábrica sin encargados activos, con motivo', async ({ page }) => {
+  test('elimina una fábrica sin encargados activos, con motivo', async ({ page }) => {
     await page.goto(detail.factory(3))
-    await page.getByRole('button', { name: 'Dar de baja', exact: true }).click()
+    await page.getByRole('button', { name: 'Eliminar', exact: true }).click()
 
-    const dialog = page.getByRole('dialog', { name: 'Dar de baja fábrica' })
+    const dialog = page.getByRole('dialog', { name: 'Eliminar fábrica' })
     await expect(dialog.getByText('La fábrica no tiene encargados activos.')).toBeVisible()
     await dialog.getByLabel('Motivo de la baja').fill('Dejó de operar')
-    await dialog.getByRole('button', { name: 'Dar de baja' }).click()
+    await dialog.getByRole('button', { name: 'Eliminar' }).click()
 
-    await expect(toast(page, 'Fábrica dada de baja.')).toBeVisible()
+    await expect(toast(page, 'Fábrica eliminada.')).toBeVisible()
     await expect(dialog).toHaveCount(0)
   })
 
-  test('da de baja una fábrica junto con sus encargados activos, y cancelar no cambia nada', async ({ page }) => {
+  test('elimina una fábrica junto con sus encargados activos, y cancelar no cambia nada', async ({ page }) => {
     await page.goto(detail.factory(1))
-    await page.getByRole('button', { name: 'Dar de baja', exact: true }).click()
+    await page.getByRole('button', { name: 'Eliminar', exact: true }).click()
 
-    const dialog = page.getByRole('dialog', { name: 'Dar de baja fábrica' })
+    const dialog = page.getByRole('dialog', { name: 'Eliminar fábrica' })
     await expect(dialog.getByText(/Su código EDA no se va a poder volver a usar\./)).toBeVisible()
     await expect(dialog.getByText('Laura Gómez')).toBeVisible()
     await expect(dialog.getByText('Sofía Herrera')).toBeVisible()
     // Carlos Díaz ya estaba dado de baja por separado: no se lista.
     await expect(dialog.getByText('Carlos Díaz')).toHaveCount(0)
-    await expect(dialog.getByText('También se dan de baja sus 2 encargados (los de la lista).')).toBeVisible()
+    await expect(dialog.getByText('También se eliminan sus 2 encargados (los de la lista).')).toBeVisible()
 
     // Cancelar: se cierra y la fábrica sigue activa.
     await dialog.getByRole('button', { name: 'Cancelar' }).click()
     await expect(dialog).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Dar de baja', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Eliminar', exact: true })).toBeVisible()
     await expect(page.getByText(/está dada de baja/)).toHaveCount(0)
 
     // Confirmar.
-    await page.getByRole('button', { name: 'Dar de baja', exact: true }).click()
-    await dialog.getByRole('button', { name: 'Dar de baja' }).click()
-    await expect(toast(page, 'Fábrica dada de baja junto con sus 2 encargados.')).toBeVisible()
+    await page.getByRole('button', { name: 'Eliminar', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Eliminar' }).click()
+    await expect(toast(page, 'Fábrica eliminada junto con sus 2 encargados.')).toBeVisible()
   })
 
-  test('no da de baja una fábrica con cotizaciones en curso y las lista', async ({ page }) => {
+  test('no elimina una fábrica con cotizaciones en curso y las lista', async ({ page }) => {
     await page.goto(detail.factory(2))
-    await page.getByRole('button', { name: 'Dar de baja', exact: true }).click()
+    await page.getByRole('button', { name: 'Eliminar', exact: true }).click()
     await page
-      .getByRole('dialog', { name: 'Dar de baja fábrica' })
-      .getByRole('button', { name: 'Dar de baja' })
+      .getByRole('dialog', { name: 'Eliminar fábrica' })
+      .getByRole('button', { name: 'Eliminar' })
       .click()
 
-    await expect(page.getByText(/tiene 2 cotizaciones en curso/).first()).toBeVisible()
+    await expect(page.getByText('No se puede eliminar la fábrica: tiene 2 cotizaciones en curso.').first()).toBeVisible()
     await expect(page.getByText('COT-12-1').first()).toBeVisible()
     await expect(page.getByText('COT-15-2').first()).toBeVisible()
     await expect(page).toHaveURL(detail.factory(2))
     // Ni la fábrica ni sus encargados cambian.
     await expect(page.getByText(/está dada de baja/)).toHaveCount(0)
     await expect(row(page, 'Martín Pérez')).toBeVisible()
+  })
+})
+
+test.describe('[DTC-318][CU-58][CU-41] Registrar un rubro desde "Nueva fábrica"', { tag: '@sprint3' }, () => {
+  test.use({ sessionUser: 'mrios' })
+
+  test('el rubro nuevo queda elegido, se conserva lo cargado y la fábrica se crea con él', async ({ page }) => {
+    await page.goto(ROUTES.newFactory)
+    await fillNewFactory(page, { name: 'Fundidora Norte', code: 'FNT', cuit: '30-70987654-2' })
+    await page.getByLabel('Dirección').fill('Ruta 9 Km 10')
+
+    await page.getByRole('button', { name: '+ Registrar nuevo rubro' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Nuevo rubro' })
+    await dialog.getByLabel('Nombre del rubro').fill('Siderurgia')
+    await dialog.getByRole('button', { name: 'Crear rubro' }).click()
+
+    await expect(toast(page, 'Rubro "Siderurgia" creado.')).toBeVisible()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByRole('combobox', { name: 'Rubro' })).toContainText('Siderurgia')
+    // El alta del rubro no envía la fábrica ni borra sus datos.
+    await expect(page).toHaveURL(ROUTES.newFactory)
+    await expect(page.getByLabel('Nombre')).toHaveValue('Fundidora Norte')
+    await expect(page.getByLabel('Código')).toHaveValue('FNT')
+    await expect(page.getByLabel('CUIT')).toHaveValue('30-70987654-2')
+    await expect(page.getByLabel('Dirección')).toHaveValue('Ruta 9 Km 10')
+
+    await page.getByRole('button', { name: 'Crear fábrica' }).click()
+    await expect(page.getByRole('heading', { name: 'Fundidora Norte' })).toBeVisible()
+    await expect(page.getByText('Siderurgia').first()).toBeVisible()
+  })
+
+  test('con "Nueva fábrica" abierta desde un encargado, Escape cierra solo la ventana del rubro', async ({ page }) => {
+    await page.goto(ROUTES.newCustomer)
+    await page.getByRole('button', { name: '+ Registrar nueva fábrica' }).click()
+    const factoryDialog = page.getByRole('dialog', { name: 'Nueva fábrica' })
+    await factoryDialog.getByLabel('Nombre').fill('Fundidora Norte')
+
+    await factoryDialog.getByRole('button', { name: '+ Registrar nuevo rubro' }).click()
+    const categoryDialog = page.getByRole('dialog', { name: 'Nuevo rubro' })
+    await categoryDialog.getByLabel('Nombre del rubro').fill('Siderurgia')
+    await page.keyboard.press('Escape')
+    await expect(categoryDialog).toHaveCount(0)
+    await expect(factoryDialog.getByLabel('Nombre')).toHaveValue('Fundidora Norte')
+
+    // Registrarlo también conserva lo cargado; después, Escape cierra la fábrica.
+    await factoryDialog.getByRole('button', { name: '+ Registrar nuevo rubro' }).click()
+    await categoryDialog.getByLabel('Nombre del rubro').fill('Siderurgia')
+    await categoryDialog.getByRole('button', { name: 'Crear rubro' }).click()
+    await expect(categoryDialog).toHaveCount(0)
+    await expect(factoryDialog.getByRole('combobox', { name: 'Rubro' })).toContainText('Siderurgia')
+    await expect(factoryDialog.getByLabel('Nombre')).toHaveValue('Fundidora Norte')
+    await page.keyboard.press('Escape')
+    await expect(factoryDialog).toHaveCount(0)
+  })
+
+  test('al editar una fábrica no se ofrece registrar un rubro', async ({ page }) => {
+    await page.goto(detail.factory(1))
+    await page.getByRole('button', { name: 'Editar', exact: true }).click()
+    await expect(page.getByRole('combobox', { name: 'Rubro' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '+ Registrar nuevo rubro' })).toHaveCount(0)
   })
 })

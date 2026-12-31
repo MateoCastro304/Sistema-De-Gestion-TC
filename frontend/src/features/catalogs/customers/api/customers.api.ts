@@ -181,11 +181,14 @@ export async function deactivateFactory(id: string, reason: string | null): Prom
   if (response.status !== 409) return { deactivated: true }
 
   const body = response.data || {}
-  const message = body.message ?? 'No se pudo dar de baja la fábrica.'
   if (body.code === 'FACTORY_HAS_ACTIVE_QUOTATIONS') {
-    return { deactivated: false, message, blockingQuotations: body.blockingQuotations ?? [] }
+    // Texto propio: el del backend dice "dar de baja" y la pantalla, "eliminar" (DTC-318).
+    const blockingQuotations = body.blockingQuotations ?? []
+    const count = blockingQuotations.length
+    const message = `No se puede eliminar la fábrica: tiene ${count} ${count === 1 ? 'cotización' : 'cotizaciones'} en curso.`
+    return { deactivated: false, message, blockingQuotations }
   }
-  throw new ApiError(409, message, { code: body.code })
+  throw new ApiError(409, body.message ?? 'No se pudo eliminar la fábrica.', { code: body.code })
 }
 
 // Los rubros no se piden desde acá: la lista la trae la feature de Rubros

@@ -32,7 +32,7 @@ import { canGenerateReport } from '../utils/report'
  * CU-15 Consultar cotizaciones: el detalle de una cotización, en solo lectura
  * (también el de un borrador). "Retomar" solo se ofrece sobre un borrador y
  * solo al Encargado de Cotización: abre la carga del borrador, no hay endpoint.
- * "Generar informe" (CU-20), en cualquier estado menos Borrador y solo al
+ * "Generar documento" (CU-20), en cualquier estado menos Borrador y solo al
  * Encargado de Cotización: el formulario del nivel de detalle y la ventana del PDF.
  * "Registrar orden de compra" (CU-23), sobre una Cotizada y solo al Encargado
  * de Recepción; si la oferta ya venció, avisa acá mismo (A5).
@@ -44,7 +44,7 @@ export function QuotationDetailPage() {
   const roles = useSession().user?.roles ?? []
   const { data: quotation, isPending, error } = useQuotation(quotationId)
   const [expiredOpen, setExpiredOpen] = useState(false)
-  // CU-20: el formulario del informe y, ya generado, su PDF. La elección no se guarda.
+  // CU-20: el formulario del documento y, ya generado, su PDF. La elección no se guarda.
   const [reportFormOpen, setReportFormOpen] = useState(false)
   const [report, setReport] = useState<Report | null>(null)
   // La documentación de la solicitud no viaja con la cotización.
@@ -105,7 +105,7 @@ export function QuotationDetailPage() {
             <div className="detail-header__actions">
               {canReport && (
                 <Button variant="outline" onClick={() => setReportFormOpen(true)}>
-                  Generar informe
+                  Generar documento
                 </Button>
               )}
               {canRegisterOrder && <Button onClick={registerOrder}>Registrar orden de compra</Button>}
@@ -143,7 +143,7 @@ export function QuotationDetailPage() {
       )}
       {report && (
         <PdfPreviewModal
-          title={`Informe ${quotation.code}`}
+          title={`Documento ${quotation.code}`}
           fileName={report.fileName}
           url={report.url}
           onClose={() => setReport(null)}
