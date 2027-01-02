@@ -1,0 +1,29 @@
+type: object
+description: Entrega de una orden, por remito.
+required: [id, deliveryNoteNumber, date, quantity, registeredAt, registeredBy, otherWorkOrders]
+properties:
+  id:
+    type: integer
+  deliveryNoteNumber:
+    type: string
+  date:
+    type: string
+    format: date
+  quantity:
+    type: integer
+    description: Unidades de esta orden en ese remito.
+  registeredAt:
+    type: string
+    format: date-time
+  registeredBy:
+    $ref: './PersonSummary.yaml'
+  otherWorkOrders:
+    type: array
+    items:
+      type: object
+      required: [id, code]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string

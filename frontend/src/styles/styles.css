@@ -1082,15 +1082,23 @@ table { border-collapse: collapse; width: 100%; }
 
 /* Filtros de un listado (cotizaciones): una tarjeta con su título, el enlace
    "Limpiar filtros" y una grilla de campos que se acomoda al ancho. */
-.filters { gap: 14px; padding: 18px 22px; }
+.filters { gap: 10px; padding: 14px 18px; }
 .filters__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .filters__title {
   margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .12em;
   text-transform: uppercase; color: var(--rp-acento);
 }
 .filters__grid {
-  display: grid; align-items: start; gap: 14px 16px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  display: grid; align-items: start; gap: 10px 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+}
+/* "Solicitud desde" y "hasta" son un solo rango: siempre juntas, en el lugar de dos campos. */
+.filters__dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 8px; }
+@media (min-width: 640px) { .filters__dates { grid-column: span 2; } }
+/* Campos más bajos que los de un formulario; en pantallas táctiles conservan su alto. */
+@media (min-width: 901px) {
+  .filters .form-field { gap: 5px; }
+  .filters .form-field__input, .filters .form-field__select { height: 42px; padding-top: 0; padding-bottom: 0; font-size: 14px; }
 }
 /* La lista de encargados flota sobre los filtros de abajo, no los empuja. */
 .manager-filter { position: relative; }
@@ -1898,8 +1906,7 @@ form .card__grid--2, form .card__grid--3 { row-gap: 20px; column-gap: 24px; }
 .user-menu__text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .user-menu__text b { font-size: 16px; font-weight: 800; color: var(--rp-navy); }
 .user-menu__text span { font-size: 13px; color: var(--rp-texto-sec); }
-.user-menu__roles { display: flex; flex-wrap: wrap; gap: 6px; }
-/* Las acciones van juntas debajo de los roles, separadas por una línea. */
+/* Las acciones van juntas debajo del nombre, separadas por una línea. */
 .user-menu__actions {
   display: flex; flex-direction: column; gap: 4px;
   padding-top: 12px; border-top: 1px solid #eef0f3;

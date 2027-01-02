@@ -13,7 +13,7 @@ properties:
   type:
     $ref: './ItemType.yaml'
   part:
-    $ref: './Part.yaml'
+    $ref: './ItemPart.yaml'
   description:
     type: string
   quantity:
@@ -41,7 +41,7 @@ properties:
       unit:
         $ref: './MeasureUnit.yaml'
       supplier:
-        $ref: './SupplierRef.yaml'
+        $ref: './ItemSupplierRef.yaml'
       quantity:
         type: number
       unitPrice:
@@ -81,7 +81,7 @@ properties:
         description:
           type: string
         supplier:
-          $ref: './SupplierRef.yaml'
+          $ref: './ItemSupplierRef.yaml'
         totalCost:
           type: number
   painting:
@@ -91,7 +91,7 @@ properties:
       paintType:
         type: string
       supplier:
-        $ref: './SupplierRef.yaml'
+        $ref: './ItemSupplierRef.yaml'
       liters:
         type: number
       pricePerLiter:
@@ -115,7 +115,7 @@ properties:
         description:
           type: string
         supplier:
-          $ref: './SupplierRef.yaml'
+          $ref: './ItemSupplierRef.yaml'
         quantityPerUnit:
           type: number
         unitPrice:

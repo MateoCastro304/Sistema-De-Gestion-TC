@@ -1,0 +1,55 @@
+type: object
+description: Hoja de ruta de una orden. No tiene importes.
+required: [workOrder, status, initialObservation, processes, totalPlannedHours, totalActualHours, closing, draft, pieces]
+properties:
+  workOrder:
+    allOf:
+      - $ref: './WorkOrderSummary.yaml'
+      - type: object
+        required: [quantity]
+        properties:
+          quantity:
+            type: integer
+  status:
+    $ref: './RouteSheetStatus.yaml'
+  initialObservation:
+    type: string
+    nullable: true
+  processes:
+    type: array
+    items:
+      $ref: './RouteSheetProcess.yaml'
+  totalPlannedHours:
+    type: number
+  totalActualHours:
+    type: number
+    nullable: true
+    description: Solo en `COMPLETED`.
+  closing:
+    type: object
+    nullable: true
+    description: Solo en `COMPLETED`.
+    required: [completedQuantity, reworked, delayReason, registeredAt, registeredBy]
+    properties:
+      completedQuantity:
+        type: integer
+      reworked:
+        type: boolean
+      delayReason:
+        type: string
+        nullable: true
+      registeredAt:
+        type: string
+        format: date-time
+      registeredBy:
+        $ref: './PersonSummary.yaml'
+  draft:
+    type: object
+    nullable: true
+    description: En `IN_PROGRESS`, si hay un avance guardado.
+    allOf:
+      - $ref: './DraftStamp.yaml'
+  pieces:
+    type: array
+    items:
+      $ref: './WorkOrderPiece.yaml'

@@ -1,6 +1,6 @@
 import type { Quotation, ReportComponents, ReportDiscounts } from '../types/quotation'
 
-/** Una opción del formulario "Generar informe": su valor, su rótulo y la ayuda del prototipo. */
+/** Una opción del formulario "Generar documento": su valor, su rótulo y la ayuda del prototipo. */
 export interface ReportOption<T> {
   value: T
   label: string

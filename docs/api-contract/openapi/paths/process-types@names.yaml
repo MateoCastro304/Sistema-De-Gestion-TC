@@ -1,0 +1,16 @@
+get:
+  summary: Consultar los tipos de proceso sin precios
+  description: 'Rol: `JT`. No paginado.'
+  operationId: listProcessTypeNames
+  tags: [Tipos de proceso]
+  responses:
+    '200':
+      description: Tipos de proceso.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/ProcessTypeNameList.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'

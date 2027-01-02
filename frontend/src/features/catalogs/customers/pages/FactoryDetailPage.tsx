@@ -53,7 +53,7 @@ const EDIT_FORM_ID = 'factory-edit-form'
 
 /**
  * CU-60 Consultar Fábrica (read-only) with an "Editar" toggle for CU-59
- * Modificar Fábrica and "Dar de baja" (CU-61), plus the list of its
+ * Modificar Fábrica and "Eliminar" (CU-61), plus the list of its
  * encargados: from here you can add, edit or deactivate them. Una fábrica dada
  * de baja se ve en lectura, sin acciones (prototipo).
  */
@@ -258,7 +258,7 @@ export function FactoryDetailPage() {
               factory.active && (
                 <>
                   <Button variant="secondary" onClick={() => setDeactivateFactoryOpen(true)}>
-                    Dar de baja
+                    Eliminar
                   </Button>
                   {/* key: sin ella React reusa este mismo <button> para "Guardar
                       cambios" (type="submit") en medio del click, y el navegador
@@ -340,7 +340,7 @@ export function FactoryDetailPage() {
                 </span>
                 <p className="card__empty-text">
                   Esta fábrica no tiene encargados registrados; no será posible
-                  enviar informes de cotización.
+                  enviar documentos de cotización.
                 </p>
               </div>
             }

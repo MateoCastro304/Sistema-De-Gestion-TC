@@ -95,7 +95,7 @@ export function CustomerDetailPage() {
     ? null
     : factory?.active === false
       ? 'Este encargado está inactivo porque su fábrica fue dada de baja: no se puede reactivar.'
-      : 'Este encargado está inactivo: no aparece en los listados ni recibe informes de cotización.'
+      : 'Este encargado está inactivo: no aparece en los listados ni recibe documentos de cotización.'
 
   const handleSubmit = (input: CustomerInput) => {
     update.mutate(input, {

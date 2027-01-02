@@ -1,5 +1,5 @@
 type: object
-required: [id, code, sequence, status, request, responsible, currency, exchangeRate, validityDays, notes, createdAt, quotedAt, expiresAt, projectedExpiresAt, items, commercialConditions, purchaseOrder, history, totals]
+required: [id, code, sequence, status, request, responsible, currency, exchangeRate, validityDays, notes, createdAt, quotedAt, expiresAt, projectedExpiresAt, items, commercialConditions, purchaseOrder, history, totals, documentSends]
 properties:
   id:
     type: integer
@@ -84,6 +84,11 @@ properties:
     type: array
     items:
       $ref: './HistoryEntry.yaml'
+  documentSends:
+    type: array
+    description: Envíos del informe, también los fallidos, del más antiguo al más reciente.
+    items:
+      $ref: './DocumentSend.yaml'
   totals:
     type: object
     required: [subtotal, generalDiscountAmount, itemDiscountsAmount, discountTotal, finalPrice, downPaymentAmount]

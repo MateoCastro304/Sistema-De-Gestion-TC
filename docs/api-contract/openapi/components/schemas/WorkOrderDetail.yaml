@@ -1,7 +1,7 @@
 allOf:
   - $ref: './WorkOrder.yaml'
   - type: object
-    required: [itemType, componentCount, deliveryDays, plannedSteps, documents, cancellationReason, history]
+    required: [itemType, componentCount, deliveryDays, plannedSteps, documents, materialReception, routeSheet, deviations, deliveries, cancellationReason, history, events]
     properties:
       itemType:
         $ref: './ItemType.yaml'
@@ -56,6 +56,36 @@ allOf:
                   type: array
                   items:
                     type: string
+      materialReception:
+        type: object
+        nullable: true
+        description: '`null` si no se registró o si la orden no lleva material.'
+        required: [date, registeredAt, registeredBy]
+        properties:
+          date:
+            type: string
+            format: date
+          registeredAt:
+            type: string
+            format: date-time
+          registeredBy:
+            $ref: './PersonSummary.yaml'
+      routeSheet:
+        type: object
+        nullable: true
+        description: '`null` hasta que se inicia la construcción.'
+        allOf:
+          - $ref: './RouteSheet.yaml'
+      deviations:
+        type: object
+        nullable: true
+        description: '`null` hasta que se finaliza. Según el rol.'
+        allOf:
+          - $ref: './Deviations.yaml'
+      deliveries:
+        type: array
+        items:
+          $ref: './WorkOrderDelivery.yaml'
       cancellationReason:
         type: string
         nullable: true
@@ -63,3 +93,8 @@ allOf:
         type: array
         items:
           $ref: './HistoryEntry.yaml'
+      events:
+        type: array
+        description: Del más antiguo al más reciente.
+        items:
+          $ref: './WorkOrderEvent.yaml'

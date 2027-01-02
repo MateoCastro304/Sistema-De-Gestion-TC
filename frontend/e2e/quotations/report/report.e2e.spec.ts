@@ -3,7 +3,7 @@ import { expect, test } from '../../support/fixtures'
 import { detail } from '../../support/routes'
 
 /**
- * HU-20 · Generar informe de cotización (CU-20, DTC-8). Cotizaciones de la semilla (id interno):
+ * HU-20 · Generar documento de cotización (CU-20, DTC-8). Cotizaciones de la semilla (id interno):
  * 1 COT-121-1 (Borrador), 2 COT-120-1 (Cotizada, `dcastro`, sin componentes), 6 COT-117-1 (Vencida),
  * 4 COT-119-1 (Adjudicada), 5 COT-118-1 (Adjudicada parcial), 13 COT-109-1 (Cotizada, `fpaz`, con
  * conjuntos y componentes). El PDF lo arma el backend: con los mocks siempre es el mismo archivo.
@@ -18,8 +18,8 @@ const COT_109 = 13
 
 const FAILURE_KEY = 'castro-mock-report-failure'
 
-const generateButton = (page: Page) => page.getByRole('button', { name: 'Generar informe' })
-const form = (page: Page) => page.getByRole('dialog', { name: 'Generar informe' })
+const generateButton = (page: Page) => page.getByRole('button', { name: 'Generar documento' })
+const form = (page: Page) => page.getByRole('dialog', { name: 'Generar documento' })
 const submit = (page: Page) => form(page).getByRole('button', { name: 'Generar PDF' })
 const componentsOption = (page: Page, name: RegExp) => form(page).getByRole('radio', { name })
 const discountsOption = (page: Page, name: RegExp) => form(page).getByRole('radio', { name })
@@ -35,13 +35,13 @@ async function openForm(page: Page, quotationId: number) {
   await expect(form(page)).toBeVisible()
 }
 
-test.describe('[DTC-8][CU-20] Generar informe de cotización', { tag: '@sprint4' }, () => {
+test.describe('[DTC-8][CU-20] Generar documento de cotización', { tag: '@sprint4' }, () => {
   test.describe('Encargado de Cotización', () => {
     test.use({ sessionUser: 'fpaz' })
 
     test('el formulario ofrece los niveles de detalle y acepta las combinaciones admitidas (esc. 6)', async ({ page }) => {
       await openForm(page, COT_109)
-      await expect(form(page).getByText(/El informe nunca muestra costos internos/)).toBeVisible()
+      await expect(form(page).getByText(/El documento nunca muestra costos internos/)).toBeVisible()
       await expect(form(page).getByText('Componentes de conjuntos y reparaciones')).toBeVisible()
       await expect(componentsOption(page, /No mostrarlos/)).toBeVisible()
       await expect(componentsOption(page, /Descripción sin precio/)).toBeVisible()
@@ -66,26 +66,26 @@ test.describe('[DTC-8][CU-20] Generar informe de cotización', { tag: '@sprint4'
         await componentsOption(page, components).check()
         await discountsOption(page, discounts).check()
         await submit(page).click()
-        await expect(page.getByRole('dialog', { name: 'Informe COT-109-1' })).toBeVisible()
+        await expect(page.getByRole('dialog', { name: 'Documento COT-109-1' })).toBeVisible()
         await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click()
         await expect(page.getByRole('dialog')).toHaveCount(0)
       }
     })
 
-    test('una cotización sin componentes no pregunta por ellos y genera el informe (esc. 7)', async ({ page }) => {
+    test('una cotización sin componentes no pregunta por ellos y genera el documento (esc. 7)', async ({ page }) => {
       await openForm(page, COT_120)
       await expect(form(page).getByText('Componentes de conjuntos y reparaciones')).toHaveCount(0)
       await discountsOption(page, /Discriminados/).check()
       await submit(page).click()
-      await expect(page.getByRole('dialog', { name: 'Informe COT-120-1' })).toBeVisible()
+      await expect(page.getByRole('dialog', { name: 'Documento COT-120-1' })).toBeVisible()
     })
 
-    test('la elección no se conserva: cada informe vuelve a pedir el nivel de detalle (esc. 8)', async ({ page }) => {
+    test('la elección no se conserva: cada documento vuelve a pedir el nivel de detalle (esc. 8)', async ({ page }) => {
       await openForm(page, COT_109)
       await componentsOption(page, /No mostrarlos/).check()
       await discountsOption(page, /Discriminados/).check()
       await submit(page).click()
-      await expect(page.getByRole('dialog', { name: 'Informe COT-109-1' })).toBeVisible()
+      await expect(page.getByRole('dialog', { name: 'Documento COT-109-1' })).toBeVisible()
       await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click()
 
       await generateButton(page).click()
@@ -109,16 +109,16 @@ test.describe('[DTC-8][CU-20] Generar informe de cotización', { tag: '@sprint4'
       await openForm(page, COT_120)
       await submit(page).click()
       await expect(form(page).getByText('Elegí cómo mostrar los descuentos')).toBeVisible()
-      await expect(page.getByRole('dialog', { name: /Informe COT/ })).toHaveCount(0)
+      await expect(page.getByRole('dialog', { name: /Documento COT/ })).toHaveCount(0)
     })
 
-    test('un borrador no ofrece "Generar informe" (esc. 23)', async ({ page }) => {
+    test('un borrador no ofrece "Generar documento" (esc. 23)', async ({ page }) => {
       await page.goto(detail.quotation(COT_121_BORRADOR))
       await expect(page.getByRole('heading', { name: /COT-121-1/ }).first()).toBeVisible()
       await expect(generateButton(page)).toHaveCount(0)
     })
 
-    test('ve "Generar informe" en una cotización Cotizada, Vencida, Adjudicada y Adjudicada parcial (esc. 24 a 27)', async ({
+    test('ve "Generar documento" en una cotización Cotizada, Vencida, Adjudicada y Adjudicada parcial (esc. 24 a 27)', async ({
       page,
     }) => {
       for (const id of [COT_120, COT_117_VENCIDA, COT_119_ADJUDICADA, COT_118_PARCIAL]) {
@@ -132,12 +132,12 @@ test.describe('[DTC-8][CU-20] Generar informe de cotización', { tag: '@sprint4'
       await openForm(page, COT_120)
       await discountsOption(page, /Discriminados/).check()
       await submit(page).click()
-      await expect(page.getByText(/No se pudo generar el PDF del informe/).first()).toBeVisible()
-      await expect(page.getByRole('dialog', { name: /Informe COT/ })).toHaveCount(0)
+      await expect(page.getByText(/No se pudo generar el PDF del documento/).first()).toBeVisible()
+      await expect(page.getByRole('dialog', { name: /Documento COT/ })).toHaveCount(0)
       // Sigue en el formulario con lo elegido, y la cotización conserva sus datos.
       await expect(discountsOption(page, /Discriminados/)).toBeChecked()
 
-      // La cotización no cambió: al cancelar, el detalle sigue Cotizado y con "Generar informe".
+      // La cotización no cambió: al cancelar, el detalle sigue Cotizado y con "Generar documento".
       await form(page).getByRole('button', { name: 'Cancelar' }).click()
       await expect(form(page)).toHaveCount(0)
       await expect(page.getByText('Cotizado', { exact: true }).first()).toBeVisible()
@@ -148,16 +148,16 @@ test.describe('[DTC-8][CU-20] Generar informe de cotización', { tag: '@sprint4'
       await discountsOption(page, /Discriminados/).check()
       await page.evaluate((key) => localStorage.removeItem(key), FAILURE_KEY)
       await submit(page).click()
-      await expect(page.getByRole('dialog', { name: 'Informe COT-120-1' })).toBeVisible()
+      await expect(page.getByRole('dialog', { name: 'Documento COT-120-1' })).toBeVisible()
     })
 
-    test('genera el informe, lo muestra con su nombre y ofrece "Descargar PDF", "Imprimir" y "Cerrar" (esc. 33)', async ({
+    test('genera el documento, lo muestra con su nombre y ofrece "Descargar PDF", "Imprimir" y "Cerrar" (esc. 33)', async ({
       page,
     }) => {
       await openForm(page, COT_120)
       await discountsOption(page, /Discriminados/).check()
       await submit(page).click()
-      const viewer = page.getByRole('dialog', { name: 'Informe COT-120-1' })
+      const viewer = page.getByRole('dialog', { name: 'Documento COT-120-1' })
       await expect(viewer).toBeVisible()
       await expect(viewer.getByText('Cotización COT-120-1 - Tornería Castro.pdf')).toBeVisible()
       await expect(viewer.getByRole('button', { name: 'Descargar PDF' })).toBeVisible()
@@ -170,7 +170,7 @@ test.describe('[DTC-8][CU-20] Generar informe de cotización', { tag: '@sprint4'
   test.describe('Encargado de Recepción', () => {
     test.use({ sessionUser: 'mrios' })
 
-    test('el ERP ve la cotización emitida sin "Generar informe" (esc. 35)', async ({ page }) => {
+    test('el ERP ve la cotización emitida sin "Generar documento" (esc. 35)', async ({ page }) => {
       await page.goto(detail.quotation(COT_120))
       await expect(page.getByText(/COT-120-1/).first()).toBeVisible()
       await expect(generateButton(page)).toHaveCount(0)

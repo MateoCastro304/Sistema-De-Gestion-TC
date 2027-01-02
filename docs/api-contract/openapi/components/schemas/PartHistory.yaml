@@ -31,6 +31,7 @@ properties:
                 type: number
               itemId:
                 type: integer
+                description: En una fila de componente, el del componente.
               itemPosition:
                 type: integer
               isComponent:
@@ -43,9 +44,20 @@ properties:
               awarded:
                 type: boolean
               costDeviation:
-                type: number
+                type: object
                 nullable: true
-                description: Siempre `null` por ahora.
+                description: Desvío económico total; `null` si no se adjudicó, si la orden no finalizó o si la fila es de un componente.
+                required: [amount, percentage, currency, partial]
+                properties:
+                  amount:
+                    type: number
+                  percentage:
+                    type: number
+                  currency:
+                    $ref: './Currency.yaml'
+                  partial:
+                    type: boolean
+                    description: '`true` si falta el costo real de alguna contratación.'
               notes:
                 type: string
                 nullable: true

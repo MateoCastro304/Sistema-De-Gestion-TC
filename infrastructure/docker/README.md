@@ -31,6 +31,7 @@ docker/
 ├── .env.storage.dev           # Development storage credentials (gitignored, created by make dev-env)
 ├── .env.prod                  # Production variables (gitignored, created from .env.example)
 ├── .env.test                  # Test variables (gitignored, created from .env.example)
+├── secrets/                   # Production secrets as files, EC2 only (gitignored, see Secrets in Production)
 ├── postgres/
 │   ├── Dockerfile             # PostgreSQL image (target server) and the backup image (target backup)
 │   ├── init/                  # Initialization scripts (executed on first container start)
@@ -143,6 +144,8 @@ Each file is created by copying `.env.example` and adjusting the values. The Mak
 - `--env-file`: Compose interpolates `${POSTGRES_USER}`, `${POSTGRES_PASSWORD}` and `${POSTGRES_DB}` in the compose files (the `postgres` service and the `DATABASE_URL` anchor).
 - `env_file`: the `backend` container receives every variable in the file as its environment.
 
+`NODE_ENV` is the exception in test and production: those compose files set it under `environment`, which wins over `env_file`, so a wrong value in a local `.env.test` or in `.env.prod` has no effect.
+
 There is no `.env` in this directory: Compose only reads the file passed with `--env-file`. Running `docker compose` by hand without that flag leaves the `POSTGRES_*` variables empty.
 
 ### Validation
@@ -154,17 +157,17 @@ The backend validates its variables on startup (`backend/src/config/env.validati
 | Variable | Required | Used by | Description |
 | --- | :-: | --- | --- |
 | `POSTGRES_USER` | Yes | Compose | Database user. Also used in `DATABASE_URL` |
-| `POSTGRES_PASSWORD` | Yes | Compose | Database password. Also used in `DATABASE_URL` |
+| `POSTGRES_PASSWORD` | Yes (dev, test) | Compose | Database password. Also used in `DATABASE_URL`. **Not in `.env.prod`**: in production it is the `db_password` secret file (see [Secrets in Production](#secrets-in-production)) |
 | `POSTGRES_DB` | Yes | Compose | Database name. Also used in `DATABASE_URL` |
 | `NODE_ENV` | Yes | Backend | `development`, `production` or `test` |
 | `PORT` | Yes | Backend | Port the backend listens on inside the container (`3000`; the healthcheck and Nginx assume it) |
-| `DATABASE_URL` | — | Backend | **Do not set it.** `docker-compose.yaml` builds it from the `POSTGRES_*` variables and the `postgres` service host |
-| `JWT_SECRET` | Yes | Backend | Access token signing secret. At least 32 characters |
-| `JWT_REFRESH_SECRET` | Yes | Backend | Refresh token signing secret. At least 32 characters and **different from `JWT_SECRET`** |
+| `DATABASE_URL` | — | Backend | **Do not set it.** In dev and test, `docker-compose.yaml` builds it from the `POSTGRES_*` variables and the `postgres` service host. In production the backend builds it (`backend/src/config/database-url.ts`), URL-encoding the password read from its file |
+| `JWT_SECRET` | Yes | Backend | Access token signing secret. At least 32 characters. In production, the `jwt_secret` secret file instead |
+| `JWT_REFRESH_SECRET` | Yes | Backend | Refresh token signing secret. At least 32 characters and **different from `JWT_SECRET`**. In production, the `jwt_refresh_secret` secret file instead |
 | `JWT_EXPIRATION` | No | Backend | Access token lifetime (`15m`, `1h`…). Default `15m` |
 | `JWT_REFRESH_EXPIRATION` | No | Backend | Refresh token lifetime (`7d`…). Default `7d` |
 | `ALLOWED_ORIGINS` | No | Backend | Comma-separated CORS origins. Dev: `http://localhost:8081` (Swagger UI). Leave it unset in prod |
-| `STORAGE_DRIVER` | No | Backend | `local` (default) or `s3`. Dev: `s3` (SeaweedFS) |
+| `STORAGE_DRIVER` | Yes (prod) | Backend | Only `s3`. Required in production: without it the backend does not start. In dev and test it is optional: without it the backend starts and uploads fail. Dev: `s3` (SeaweedFS) |
 | `S3_REGION`, `S3_BUCKET`, `S3_BUCKET_UPLOADS` | If `s3` | Backend | Region (SeaweedFS ignores it, but the AWS SDK requires it), business files bucket and unconfirmed uploads bucket |
 | `S3_ENDPOINT` | No | Backend | Where the backend connects. Dev: `http://seaweed:8333`. Unset: the AWS endpoint for the region |
 | `S3_PUBLIC_ENDPOINT` | No | Backend | Host signed into presigned URLs; the browser opens them. Dev: `http://localhost:8333`. Defaults to `S3_ENDPOINT` |
@@ -301,6 +304,9 @@ Changing `POSTGRES_USER`, `POSTGRES_PASSWORD` or `POSTGRES_DB` does not change a
 ### Production
 
 ```bash
+# After each git pull: validate the environment with the new image (see below)
+make prod-check-env
+
 # Start production environment
 make prod-up
 
@@ -310,6 +316,50 @@ make prod-logs
 # Stop services
 make prod-down
 ```
+
+### Secrets in Production
+
+Three secrets reach the containers as files mounted at `/run/secrets/<name>`, not as environment variables. The files live in `infrastructure/docker/secrets/` on the EC2 host only (the folder is gitignored):
+
+| File | Replaces | Read by |
+| --- | --- | --- |
+| `secrets/db_password` | `POSTGRES_PASSWORD` | `postgres` (`POSTGRES_PASSWORD_FILE`), `backend` and `migrate` |
+| `secrets/jwt_secret` | `JWT_SECRET` | `backend` (`JWT_SECRET_FILE`) |
+| `secrets/jwt_refresh_secret` | `JWT_REFRESH_SECRET` | `backend` (`JWT_REFRESH_SECRET_FILE`) |
+
+Create each one once, on the host, before the first `make prod-up`:
+
+```bash
+mkdir -p secrets && chmod 700 secrets
+openssl rand -hex 32 > secrets/db_password
+openssl rand -hex 32 > secrets/jwt_secret
+openssl rand -hex 32 > secrets/jwt_refresh_secret
+```
+
+### Checking the Environment Before a Deploy
+
+`make prod-check-env` (or `sh infrastructure/docker/check-env.sh`, without make) builds the new backend image and runs only its environment validation (`backend/src/config/env.validation.ts`) in a throwaway container, with the same `env_file`, `environment` and secret files as the real backend. Run it after `git pull` and before `make prod-up`:
+
+- It passes: `check-env: ✅ el entorno de producción está completo`. Go on with `make prod-up`.
+- It fails: it lists each missing or invalid variable or secret file, once, and exits with an error. The running backend keeps serving: fix `.env.prod` or `secrets/` and run it again.
+
+It always checks `.env.prod`, the fixed `env_file` of the backend in `docker-compose.prod.yaml`. It does not start Postgres or the converter (`--no-deps`), but Compose creates the project network and volume if they do not exist yet.
+
+The other half runs in CI: `scripts/check-env-example.mjs` fails a PR when the backend declares a variable that `.env.example` does not document, or when `.env.example` has one nobody uses.
+
+Why files:
+
+- The values do not show in `docker inspect` or `docker compose config`, so they do not leak when someone pastes that output to ask for help.
+- Compose does not interpolate a file's content: a `$` in a password no longer cuts it silently.
+- The backend builds `DATABASE_URL` itself and URL-encodes the password, so `@` or `/` no longer break the URL.
+
+Rules and limits:
+
+- Do **not** also put those three variables in `.env.prod`: with both the value and the `_FILE`, the backend refuses to start (`va una sola de las dos`).
+- A final line break in the file is ignored. An empty or unreadable file stops the backend with the file name in the error.
+- `db_password` is read by Postgres only when the volume is created. Changing the file later does not change the database password: change it with `ALTER USER` first, then the file.
+- It does not protect against root on the host, who can read the files. And once the backend has validated its configuration, NestJS copies the values into the Node process's `process.env`: code inside the backend can still see them.
+- S3 needs no secret in production: the AWS SDK uses the EC2 IAM Role.
 
 ### One Compose Project per Environment
 

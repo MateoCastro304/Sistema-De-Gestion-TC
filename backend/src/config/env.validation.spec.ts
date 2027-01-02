@@ -1,4 +1,7 @@
 import 'reflect-metadata';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { validate } from './env.validation';
 
 const baseEnv = {
@@ -66,6 +69,105 @@ describe('validate (auth variables)', () => {
   });
 });
 
+describe('validate (secrets as files)', () => {
+  let dir: string;
+  const { JWT_SECRET: _direct, ...envWithoutJwtSecret } = baseEnv;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'env-validation-'));
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  function jwtSecretFile(content: string): string {
+    const path = join(dir, 'jwt_secret');
+    writeFileSync(path, content);
+    return path;
+  }
+
+  it('returns the secret read from the file under its plain name', () => {
+    const config = validate({ ...envWithoutJwtSecret, JWT_SECRET_FILE: jwtSecretFile('c'.repeat(32)) });
+
+    expect(config.JWT_SECRET).toBe('c'.repeat(32));
+  });
+
+  it('validates the content of the file like a direct value', () => {
+    expect(() => validate({ ...envWithoutJwtSecret, JWT_SECRET_FILE: jwtSecretFile('short') })).toThrow(
+      /JWT_SECRET: .*32/,
+    );
+  });
+
+  it('builds DATABASE_URL from the parts and the password file when it is not set (prod)', () => {
+    const { DATABASE_URL: _url, ...envWithoutUrl } = baseEnv;
+    const passwordFile = join(dir, 'db_password');
+    writeFileSync(passwordFile, 'p@ss/word\n');
+
+    const config = validate({
+      ...envWithoutUrl,
+      POSTGRES_USER: 'torneria',
+      POSTGRES_HOST: 'postgres',
+      POSTGRES_DB: 'torneria',
+      POSTGRES_PASSWORD_FILE: passwordFile,
+    });
+
+    expect(config.DATABASE_URL).toBe('postgresql://torneria:p%40ss%2Fword@postgres:5432/torneria');
+  });
+
+  it('rejects an environment without DATABASE_URL and without its parts', () => {
+    const { DATABASE_URL: _url, ...envWithoutUrl } = baseEnv;
+
+    expect(() => validate(envWithoutUrl)).toThrow(/DATABASE_URL: falta/);
+  });
+
+  describe('reports each cause once, without the errors it drags along', () => {
+    const { DATABASE_URL: _url, JWT_SECRET: _jwt, ...prodLike } = baseEnv;
+    const parts = { POSTGRES_USER: 'torneria', POSTGRES_HOST: 'postgres', POSTGRES_DB: 'torneria' };
+
+    function errorsOf(env: Record<string, unknown>): string[] {
+      try {
+        validate(env);
+        return [];
+      } catch (error) {
+        return (error as Error).message.split('\n');
+      }
+    }
+
+    it('a missing JWT secret file: neither "JWT_SECRET is too short" nor a DATABASE_URL error', () => {
+      const passwordFile = join(dir, 'db_password');
+      writeFileSync(passwordFile, 'secret');
+      const missing = join(dir, 'jwt_secret');
+
+      expect(
+        errorsOf({ ...prodLike, ...parts, POSTGRES_PASSWORD_FILE: passwordFile, JWT_SECRET_FILE: missing }),
+      ).toEqual([`JWT_SECRET_FILE: no se puede leer el archivo ${missing}`]);
+    });
+
+    it('a missing database password file: no extra DATABASE_URL error', () => {
+      const missing = join(dir, 'db_password');
+
+      expect(errorsOf({ ...prodLike, ...parts, JWT_SECRET: 'c'.repeat(32), POSTGRES_PASSWORD_FILE: missing })).toEqual([
+        `POSTGRES_PASSWORD_FILE: no se puede leer el archivo ${missing}`,
+      ]);
+    });
+
+    it('no DATABASE_URL and no parts: only the message that says what to set', () => {
+      expect(errorsOf({ ...prodLike, JWT_SECRET: 'c'.repeat(32) })).toEqual([
+        'DATABASE_URL: falta, o faltan las partes para armarla (POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_HOST, POSTGRES_DB)',
+      ]);
+    });
+  });
+
+  it('reports an unreadable file together with the other errors', () => {
+    const missing = join(dir, 'missing');
+
+    expect(() => validate({ ...envWithoutJwtSecret, PORT: '0', JWT_SECRET_FILE: missing })).toThrow(
+      new RegExp(`JWT_SECRET_FILE: no se puede leer[\\s\\S]*PORT`),
+    );
+  });
+});
+
 describe('validate (storage variables)', () => {
   const s3Env = {
     ...baseEnv,
@@ -94,8 +196,22 @@ describe('validate (storage variables)', () => {
     );
   });
 
-  it.each([undefined, 'local'])('does not require the buckets when STORAGE_DRIVER is %p', (driver) => {
-    expect(() => validate({ ...baseEnv, ...(driver ? { STORAGE_DRIVER: driver } : {}) })).not.toThrow();
+  it.each(['development', 'test'])('accepts %s without STORAGE_DRIVER and without buckets', (environment) => {
+    expect(() => validate({ ...baseEnv, NODE_ENV: environment })).not.toThrow();
+  });
+
+  it('rejects production without STORAGE_DRIVER: it does not start without storage', () => {
+    expect(() => validate({ ...baseEnv, NODE_ENV: 'production' })).toThrow(
+      'STORAGE_DRIVER tiene que ser s3 (en producción es obligatoria)',
+    );
+  });
+
+  it('accepts production with the s3 driver', () => {
+    expect(() => validate({ ...s3Env, NODE_ENV: 'production' })).not.toThrow();
+  });
+
+  it('rejects STORAGE_DRIVER=local, a driver that does not exist', () => {
+    expect(() => validate({ ...baseEnv, STORAGE_DRIVER: 'local' })).toThrow(/STORAGE_DRIVER tiene que ser s3/);
   });
 });
 

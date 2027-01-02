@@ -73,7 +73,7 @@ BACKEND_WAIT := 240
         shell-db storage-up backup-up backup backup-logs web-logs \
         tools-up tools-stop openapi-docs-build openapi-docs-logs \
         test-up test-build test-down test-down-v test-logs test-ps test-clean \
-        prod-up prod-build prod-down prod-logs
+        prod-check-env prod-up prod-build prod-down prod-logs
 
 # help y dev-env necesitan un shell de verdad (grep, sed, awk, `[ -f ]`). En
 # Windows, make usa sh si lo encuentra en el PATH (Git Bash) y, si no
@@ -329,6 +329,10 @@ test-clean: ## Stops everything, removes volumes and orphaned images/containers 
 	$(DC_TEST) down -v --remove-orphans
 
 # ---- Dev Production -------------------------------------------------------
+
+# Antes de cada prod-up/prod-build: si falla, el backend que está corriendo sigue atendiendo.
+prod-check-env: ## Builds the backend and validates the production environment (run before prod-up)
+	sh infrastructure/docker/check-env.sh
 
 prod-up: ## Starts the production environment (detached)
 	$(DC_PROD) up -d

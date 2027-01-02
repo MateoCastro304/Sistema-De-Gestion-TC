@@ -17,12 +17,12 @@ import {
 interface ReportModalProps {
   quotation: Pick<Quotation, 'id' | 'code' | 'items'>
   onClose: () => void
-  /** El informe ya está generado: se cierra el formulario y se muestra el PDF. */
+  /** El documento ya está generado: se cierra el formulario y se muestra el PDF. */
   onGenerated: (report: Report) => void
 }
 
 /**
- * El formulario "Generar informe" (CU-20, prototipo `modalInforme`): el nivel de
+ * El formulario "Generar documento" (CU-20, prototipo `modalInforme`): el nivel de
  * detalle de los componentes (solo si la cotización los tiene) y de los
  * descuentos. La elección no se conserva: cada vez que se abre vuelve en blanco.
  * "Incluidos" no se ofrece con componentes con precio (escenario 9).
@@ -65,7 +65,7 @@ export function ReportModal({ quotation, onClose, onGenerated }: ReportModalProp
             setErrors({ [detail.field]: detail.message })
             return
           }
-          setFailure(quotationErrorMessage(error, 'No se pudo generar el PDF del informe. Intentá de nuevo.'))
+          setFailure(quotationErrorMessage(error, 'No se pudo generar el PDF del documento. Intentá de nuevo.'))
         },
       },
     )
@@ -76,7 +76,7 @@ export function ReportModal({ quotation, onClose, onGenerated }: ReportModalProp
       open
       size="md"
       onClose={onClose}
-      title="Generar informe"
+      title="Generar documento"
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -89,7 +89,7 @@ export function ReportModal({ quotation, onClose, onGenerated }: ReportModalProp
       }
     >
       <p>
-        Elegí el nivel de detalle del informe de <strong>{quotation.code}</strong>. El informe nunca muestra costos
+        Elegí el nivel de detalle del documento de <strong>{quotation.code}</strong>. El documento nunca muestra costos
         internos: material, horas, costo hora, tercerizados ni proveedores.
       </p>
       <div className="report-form">

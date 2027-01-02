@@ -1,0 +1,38 @@
+parameters:
+  - $ref: '../components/parameters/WorkOrderId.yaml'
+post:
+  summary: Iniciar la construcción
+  description: 'Rol: `JT`. La orden pasa de `PENDING_CONSTRUCTION` a `IN_CONSTRUCTION` y se genera la hoja de ruta.'
+  operationId: startConstruction
+  tags: [Órdenes de trabajo]
+  requestBody:
+    required: false
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/ConstructionRequest.yaml'
+  responses:
+    '200':
+      description: 'El detalle de la orden, con su hoja de ruta.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/WorkOrderDetail.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`WORK_ORDER_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`WORK_ORDER_INVALID_STATUS`, con `currentStatus`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

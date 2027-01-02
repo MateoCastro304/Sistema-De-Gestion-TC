@@ -2,11 +2,11 @@ openapi: 3.0.3
 
 info:
   title: Torneria Castro API
-  version: 0.4.0
+  version: 0.5.0
   description: |
-    Resumen del contrato de la API de **Castro Tornería S.R.L.** al cierre del Sprint 4.
+    Resumen del contrato de la API de **Castro Tornería S.R.L.** al cierre del Sprint 5.
 
-    > **Fuente de verdad:** `docs/api-contract/API_CONTRACT_SPRINT_4.md`. Ante
+    > **Fuente de verdad:** `docs/api-contract/API_CONTRACT_SPRINT_5.md`. Ante
     > cualquier diferencia, manda el `.md`, que tiene además las reglas de negocio.
 
     **Autenticación:** todo salvo `/auth/login`, `/auth/refresh`, `/auth/logout` y
@@ -72,7 +72,9 @@ tags:
   - name: Órdenes de compra
     description: Adjudicación de una cotización (§3.16).
   - name: Órdenes de trabajo
-    description: Consulta de órdenes de trabajo (§3.17).
+    description: Consulta y producción de las órdenes de trabajo (§3.17).
+  - name: Entregas
+    description: Entregas de trabajos por remito (§3.18).
 
 paths:
   /auth/login:
@@ -88,6 +90,8 @@ paths:
 
   /employees:
     $ref: './paths/employees.yaml'
+  /employees/names:
+    $ref: './paths/employees@names.yaml'
   /employees/{employeeId}:
     $ref: './paths/employees@{employeeId}.yaml'
   /users:
@@ -96,6 +100,8 @@ paths:
     $ref: './paths/users@{userId}.yaml'
   /process-types:
     $ref: './paths/process-types.yaml'
+  /process-types/names:
+    $ref: './paths/process-types@names.yaml'
   /process-types/{processTypeId}:
     $ref: './paths/process-types@{processTypeId}.yaml'
   /process-types/{processTypeId}/history:
@@ -157,6 +163,10 @@ paths:
     $ref: './paths/quotations@{quotationId}@issue.yaml'
   /quotations/{quotationId}/report:
     $ref: './paths/quotations@{quotationId}@report.yaml'
+  /quotations/{quotationId}/send-document/options:
+    $ref: './paths/quotations@{quotationId}@send-document@options.yaml'
+  /quotations/{quotationId}/send-document:
+    $ref: './paths/quotations@{quotationId}@send-document.yaml'
   /quotation-responsibles:
     $ref: './paths/quotation-responsibles.yaml'
   /factories/{factoryId}/parts:
@@ -182,6 +192,24 @@ paths:
     $ref: './paths/work-orders.yaml'
   /work-orders/{workOrderId}:
     $ref: './paths/work-orders@{workOrderId}.yaml'
+  /work-orders/{workOrderId}/material-purchases:
+    $ref: './paths/work-orders@{workOrderId}@material-purchases.yaml'
+  /work-orders/{workOrderId}/material-purchases/{purchaseId}:
+    $ref: './paths/work-orders@{workOrderId}@material-purchases@{purchaseId}.yaml'
+  /work-orders/{workOrderId}/material-reception:
+    $ref: './paths/work-orders@{workOrderId}@material-reception.yaml'
+  /work-orders/{workOrderId}/construction:
+    $ref: './paths/work-orders@{workOrderId}@construction.yaml'
+  /work-orders/{workOrderId}/route-sheet:
+    $ref: './paths/work-orders@{workOrderId}@route-sheet.yaml'
+  /work-orders/{workOrderId}/route-sheet/document:
+    $ref: './paths/work-orders@{workOrderId}@route-sheet@document.yaml'
+  /work-orders/{workOrderId}/completion:
+    $ref: './paths/work-orders@{workOrderId}@completion.yaml'
+  /work-orders/{workOrderId}/completion/draft:
+    $ref: './paths/work-orders@{workOrderId}@completion@draft.yaml'
+  /deliveries:
+    $ref: './paths/deliveries.yaml'
 
 components:
   securitySchemes:

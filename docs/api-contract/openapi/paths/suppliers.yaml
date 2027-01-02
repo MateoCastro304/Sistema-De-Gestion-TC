@@ -1,6 +1,6 @@
 post:
   summary: Registrar proveedor
-  description: 'Rol: `AT` o `EC`.'
+  description: 'Rol: `AT`, `EC` o `JT`.'
   operationId: createSupplier
   tags: [Proveedores]
   requestBody:
@@ -30,7 +30,7 @@ post:
             $ref: '../components/schemas/Error.yaml'
 get:
   summary: Consultar proveedores
-  description: 'Rol: `AT` o `EC`. Solo los activos.'
+  description: 'Rol: `AT`, `EC` o `JT`. Solo los activos.'
   operationId: listSuppliers
   tags: [Proveedores]
   parameters:

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '@/shared/lib/cn'
@@ -24,9 +24,15 @@ interface ModalProps {
   closeButton?: boolean
 }
 
+/** Las ventanas abiertas, de la de abajo a la de arriba: Escape cierra solo la última. */
+const openModals: string[] = []
+/** Los Escape que ya cerraron una ventana: el mismo no cierra también la de abajo. */
+const handledEscapes = new WeakSet<Event>()
+
 /**
  * Floating dialog rendered through a portal on `document.body`.
  * Closes on Escape and on scrim click, and locks body scroll while open.
+ * Con una ventana encima de otra, Escape cierra solo la de arriba.
  * El click en el fondo cuenta solo si empezó y terminó ahí: seleccionar texto
  * adentro y soltar el botón afuera no la cierra.
  */
@@ -42,6 +48,7 @@ export function Modal({
 }: ModalProps) {
   // Si el botón del mouse se apretó sobre el fondo y no dentro de la ventana.
   const pressedOnScrim = useRef(false)
+  const id = useId()
 
   const onScrimMouseDown = (event: MouseEvent<HTMLDivElement>) => {
     pressedOnScrim.current = event.target === event.currentTarget
@@ -53,21 +60,30 @@ export function Modal({
     if (closes) onClose()
   }
 
+  // Aparte del de Escape: si `onClose` cambia, la ventana no pierde su lugar en la pila.
+  useEffect(() => {
+    if (!open) return
+    openModals.push(id)
+    document.body.style.overflow = 'hidden'
+
+    return () => {
+      openModals.splice(openModals.indexOf(id), 1)
+      if (openModals.length === 0) document.body.style.overflow = ''
+    }
+  }, [open, id])
+
   useEffect(() => {
     if (!open) return
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key !== 'Escape' || handledEscapes.has(event) || openModals.at(-1) !== id) return
+      handledEscapes.add(event)
+      onClose()
     }
 
     document.addEventListener('keydown', onKeyDown)
-    document.body.style.overflow = 'hidden'
-
-    return () => {
-      document.removeEventListener('keydown', onKeyDown)
-      document.body.style.overflow = ''
-    }
-  }, [open, onClose])
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [open, onClose, id])
 
   if (!open) return null
 

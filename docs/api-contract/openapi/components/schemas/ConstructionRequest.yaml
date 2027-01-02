@@ -1,0 +1,6 @@
+type: object
+properties:
+  initialObservation:
+    type: string
+    nullable: true
+    maxLength: 1000

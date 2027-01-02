@@ -1,0 +1,114 @@
+type: object
+description: |
+  Lo que costó y llevó el trabajo contra lo cotizado; un valor positivo es más
+  que lo cotizado. Los campos que un rol no puede ver no viajan:
+  `total` y `processes[].amount` solo los recibe el `ERP`; `quotedCost`,
+  `actualCost` y `amount` de materiales, tercerizados, pintura y repuestos, el
+  `ERP` en el detalle y el `JT` solo en la respuesta de la finalización.
+required: [currency, partial, processes, materials, outsourcedProcesses, painting, spareParts]
+properties:
+  currency:
+    $ref: './Currency.yaml'
+  partial:
+    type: boolean
+    description: '`true` si alguna contratación no tiene costo real.'
+  processes:
+    type: array
+    items:
+      type: object
+      required: [processId, origin, kind, itemId, componentPath, name, performed, quotedHours, actualHours, hoursDeviation]
+      properties:
+        processId:
+          type: integer
+          nullable: true
+          description: '`null` si era cotizado y se quitó de la hoja.'
+        origin:
+          $ref: './RouteProcessOrigin.yaml'
+        kind:
+          type: string
+          enum: [OWN_PROCESS, PAINTING]
+        itemId:
+          type: integer
+        componentPath:
+          $ref: './ComponentPath.yaml'
+        name:
+          type: string
+        performed:
+          type: boolean
+        quotedHours:
+          type: number
+        actualHours:
+          type: number
+        hoursDeviation:
+          type: number
+        amount:
+          type: number
+  materials:
+    type: array
+    description: Uno por compra.
+    items:
+      type: object
+      required: [purchaseId, kind, itemId, componentPath, material, presentation, unit, quotedUnit, quotedQuantity, purchasedQuantity, usedQuantity, quantityDeviation]
+      properties:
+        purchaseId:
+          type: integer
+        kind:
+          $ref: './PurchaseKind.yaml'
+        itemId:
+          type: integer
+        componentPath:
+          $ref: './ComponentPath.yaml'
+        material:
+          $ref: './MaterialRef.yaml'
+        presentation:
+          type: string
+        unit:
+          $ref: './PurchaseUnit.yaml'
+        quotedUnit:
+          type: string
+          nullable: true
+          allOf:
+            - $ref: './MeasureUnit.yaml'
+        quotedQuantity:
+          type: number
+        purchasedQuantity:
+          type: number
+        usedQuantity:
+          type: number
+        quantityDeviation:
+          type: number
+          nullable: true
+          description: '`null` si se compró en otra unidad que la cotizada.'
+        quotedCost:
+          type: number
+        actualCost:
+          type: number
+        amount:
+          type: number
+  outsourcedProcesses:
+    type: array
+    items:
+      $ref: './ContractDeviation.yaml'
+  painting:
+    type: array
+    items:
+      $ref: './ContractDeviation.yaml'
+  spareParts:
+    type: array
+    items:
+      $ref: './ContractDeviation.yaml'
+  total:
+    type: object
+    description: Desvío económico total. Solo `ERP`.
+    required: [amount, percentage, registeredAt, registeredBy]
+    properties:
+      amount:
+        type: number
+      percentage:
+        type: number
+        description: Sobre el costo total cotizado del ítem.
+      registeredAt:
+        type: string
+        format: date-time
+      registeredBy:
+        $ref: './PersonSummary.yaml'

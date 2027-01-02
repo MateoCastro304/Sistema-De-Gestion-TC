@@ -1,0 +1,38 @@
+allOf:
+  - $ref: './Employee.yaml'
+  - type: object
+    required: [deactivation, openAssignedRequests]
+    properties:
+      deactivation:
+        type: object
+        nullable: true
+        description: Datos de la baja, o `null` si está activo.
+        required: [at, reason, by]
+        properties:
+          at:
+            type: string
+            format: date-time
+          reason:
+            type: string
+            nullable: true
+          by:
+            type: object
+            nullable: true
+            allOf:
+              - $ref: './PersonSummary.yaml'
+      openAssignedRequests:
+        type: array
+        description: Solicitudes `PENDING` o `IN_QUOTATION` asignadas a su usuario, por número.
+        items:
+          type: object
+          required: [id, code, status, description]
+          properties:
+            id:
+              type: integer
+            code:
+              type: string
+              example: COT-123
+            status:
+              $ref: './QuotationRequestStatus.yaml'
+            description:
+              type: string

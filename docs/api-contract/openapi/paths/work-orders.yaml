@@ -10,6 +10,12 @@ get:
       in: query
       schema:
         $ref: '../components/schemas/WorkOrderStatus.yaml'
+    - name: factoryId
+      in: query
+      description: Solo las órdenes de esa fábrica.
+      schema:
+        type: string
+        maxLength: 20
     - name: delayed
       in: query
       schema:

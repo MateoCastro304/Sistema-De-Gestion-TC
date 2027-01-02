@@ -1,6 +1,6 @@
 get:
   summary: Consultar el tipo de cambio actual
-  description: 'Rol: `AT` o `EC`.'
+  description: 'Rol: `AT`, `EC` o `JT`.'
   operationId: getExchangeRate
   tags: [Tipo de cambio]
   responses:

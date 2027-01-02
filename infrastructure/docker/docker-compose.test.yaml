@@ -12,6 +12,10 @@ services:
       target: production
     env_file:
       - ./.env.test
+    # Fijo acá y no en .env.test: `environment` pisa al `env_file`, así que vale lo
+    # mismo en todas las máquinas. Con `production` el seed no carga los usuarios de prueba.
+    environment:
+      NODE_ENV: development
 
   # El entorno de test no procesa vistas previas: el conversor queda apagado salvo que se pida
   # el perfil "previews" (y se definan FILE_CONVERTER_URL y CONVERTER_ALLOWED_HOSTS en .env.test).
@@ -55,6 +59,7 @@ services:
     # seed no esta en el compose base: sin esto no recibe DATABASE_URL ni ve a postgres.
     environment:
       <<: *database-url
+      NODE_ENV: development
     networks:
       - torneria-network
     depends_on:

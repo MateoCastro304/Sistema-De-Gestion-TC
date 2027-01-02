@@ -20,8 +20,8 @@ Diferencias entre documentos, o entre un documento y el código, que todavía no
 | DOC-16 | Desglose de costos para el Encargado de Recepción: prototipo frente a RN42 y CU-14.1 | Decidida en el contrato (D-65) |
 | DOC-17 | Email del encargado: prototipo frente a HU-01 | Abierta |
 | DOC-18 | Fábricas: HU-58 y HU-61 frente al prototipo V3.1 | Decidida en el contrato (D-68, D-69, D-96) |
-| DOC-19 | Presentaciones del material: modelo de dominio frente al prototipo V3.1 | Abierta |
-| DOC-20 | Alta de proveedores por el Jefe de Taller: matriz de permisos frente a lo implementado | Abierta |
+| DOC-19 | Presentaciones del material: modelo de dominio frente al prototipo V3.1 | Definida en la V1.5 (RN13, RN50): lista cerrada; se implementa con la calculadora (DOC-68) |
+| DOC-20 | Alta de proveedores por el Jefe de Taller: matriz de permisos frente a lo implementado | Decidida en el contrato V5 (D-137): el JT lee y registra proveedores |
 | DOC-21 | Formatos de la documentación: HU-13, CU-13 y RNF17 frente al flujo de vistas previas | Decidida en el contrato (D-59) |
 | DOC-23 | Foto de la pieza sin plano: HU-14.1 y CU-14.1 frente al prototipo V3.2 | Abierta (punto abierto P-02 del contrato) |
 | DOC-24 | Dueño de la tabla `part`: ADR-015 frente a ADR-014 y el código | Abierta |
@@ -41,13 +41,13 @@ Diferencias entre documentos, o entre un documento y el código, que todavía no
 | DOC-38 | Confirmación de una subida: el contrato encola los derivados y la implementación no | Abierta: pendiente en DTC-245 y del ADR de P-09; fuera de HU-13 |
 | DOC-39 | Otras diferencias de HU-13 con el contrato y las reglas | Abierta: a–d decididas, pendientes en la documentación normativa; e–f sin decisión |
 | DOC-40 | Número de la solicitud antes de registrarla: prototipo frente al contrato | Abierta |
-| DOC-41 | Consulta de órdenes de trabajo: las dos matrices de permisos frente a DTC-7 y el prototipo V4.0 | Decidida en el contrato (D-114) |
+| DOC-41 | Consulta de órdenes de trabajo: las dos matrices de permisos frente a DTC-7 y el prototipo V4.0 | Resuelta (30/12/2026): las dos matrices suman el ERP |
 | DOC-42 | Estados en que se genera el informe: RN31 frente a DTC-8 y el prototipo V4.0 | Decidida en el contrato (D-108) |
 | DOC-43 | Número de la orden de compra informal: RN33 frente al prototipo V4.0 | Decidida en el contrato (D-111) |
-| DOC-44 | Forma del desvío de costo: RN40 frente al prototipo V4.0 | Abierta (punto abierto P-11 del contrato) |
+| DOC-44 | Forma del desvío de costo: RN40 frente al prototipo V4.0 | Decidida en el contrato V5 (D-143): importe y porcentaje |
 | DOC-45 | Columnas de la consulta de cotizaciones: DTC-3 frente al prototipo V4.0 | Decidida en el contrato (D-120) |
 | DOC-46 | Archivos para el Jefe de Taller: D-88 del contrato V3 frente a `07-matriz-rbac.md` | Decidida en el contrato (D-110) |
-| DOC-47 | Hoja de ruta desde el historial de la pieza: DTC-4 frente al prototipo V4.0 | Decidida en el contrato (D-104, a futuro) |
+| DOC-47 | Hoja de ruta desde el historial de la pieza: DTC-4 frente al prototipo V4.0 | Decidida en el contrato (D-104) y completada en el V5 (D-139): el EC lee la hoja de ruta |
 | DOC-48 | «Modificar» la solicitud: DTC-252 frente al alcance del Sprint 4 y el prototipo V4.0 | Decidida en el contrato (D-119) |
 | DOC-49 | Información económica de la orden de trabajo: `07-matriz-rbac.md` §2.2 frente al prototipo V4.0 | Decidida en el contrato (D-115) |
 | DOC-51 | Historial de un borrador eliminado: RN49 frente a D-126 | Decidida en el contrato (D-126) |
@@ -65,8 +65,18 @@ Diferencias entre documentos, o entre un documento y el código, que todavía no
 | DOC-63 | Quién firma las URL del conversor: la task se contradice | Resuelta (23/12/2026): task y Jira |
 | DOC-64 | Jobs de la CI: ADR-010 frente al workflow | Resuelta (23/12/2026): ADR-010 |
 | DOC-65 | Herramientas del conversor: ADR-026 frente a lo implementado | Resuelta (23/12/2026): ADR-026, que sigue en estado Propuesta |
-| DOC-66 | Huecos del contrato V4 en el historial de la pieza (DTC-4, CU-16) | Abierta: implementado como dice cada punto, falta en el contrato |
+| DOC-66 | Huecos del contrato V4 en el historial de la pieza (DTC-4, CU-16) | Decidida en el contrato V5 (D-150) |
 | DOC-67 | Descuentos en el informe de cotización: RN42 frente a RN30 | Decidida por el desarrollador (26/12/2026): se sigue RN30 y el contrato |
+| DOC-68 | Calculadora de material (CU-69): V1.5 frente al prototipo V5.0 | Decidida (30/12/2026): queda definida, sin sprint asignado (DTC-293) |
+| DOC-69 | Importes para el Jefe de Taller en el detalle de la orden: RN42 y DTC-294 frente a DTC-7 y el prototipo V5.0 | Decidida en el contrato V5 (D-136): el JT no ve importes en el detalle hasta DTC-294 |
+| DOC-70 | Material utilizado: CU-30 frente a la hoja de ruta impresa del prototipo V5.0 | Abierta (punto abierto P-20 del contrato V5) |
+| DOC-71 | Cantidad realizada menor a la pedida: CU-30 frente a RN41 y CU-31 | Abierta (punto abierto P-19 del contrato V5): por ahora el tope es la cantidad pedida |
+| DOC-72 | Compra adicional en Pendiente de compra de material: CU-25 frente al prototipo V5.0 | Decidida en el contrato V5 (D-134): los cuatro estados anteriores a Finalizado |
+| DOC-73 | «Eliminar» y «dar de baja»: prototipo V5.0 frente a los casos de uso | Abierta |
+| DOC-74 | Pintura y repuestos utilizados: HU-30, CU-30 y RN40 frente al prototipo V5.0 | Decidida en el contrato V5 (D-140) |
+| DOC-75 | HU-30 usa el costo real de las contrataciones, pero CU-63 no está en el Sprint 5 | Abierta (punto abierto P-18 del contrato V5) |
+| DOC-76 | Descripción del rol Jefe de Taller: prototipo V5.0 frente a RN42 | Abierta |
+| DOC-77 | Dólar para valorizar un proceso no cotizado: CU-30 (A9) frente a RNF11 y el prototipo V5.0 | Decidida en el contrato V5 (D-142), pendiente en CU-30 |
 
 > Las «decididas en el contrato» tienen una decisión del [contrato vigente](../api-contract/), pero los documentos de origen (historias, reglas, prototipo) todavía dicen otra cosa. Se borran cuando esos documentos se alinean.
 
@@ -492,3 +502,69 @@ La task dice en la línea 187 que «el conversor firma contra el endpoint intern
 **Decisión (26/12/2026):** el informe sigue a RN30 y al contrato.
 
 **Propuesta:** en RN42, aclarar que el informe puede mostrar los descuentos y el costo total de cada componente según las opciones de RN30.
+
+## Sprint 5 (prototipo V5.0)
+
+Detectadas el 30/12/2026 al alinear las historias del sprint «DTC Sprint 5» y la documentación V1.5 con el prototipo V5.0. Las historias y los casos de uso siguen al prototipo, salvo en estos puntos.
+
+### DOC-68 · Calculadora de material
+
+[RN50](../dominio/02-reglas-de-negocio.md) y CU-69 definen la calculadora y la lista cerrada de presentaciones (RN13). El prototipo V5.0 la muestra «a futuro», quitó el campo «Largo total» de la compra y mantiene la presentación como texto.
+
+**Decisión (30/12/2026):** la calculadora queda definida, sin sprint asignado (DTC-293). Hasta entonces la presentación se carga como texto, con sus medidas, y la cantidad, a mano (DTC-12, escenario 10).
+
+### DOC-69 · Importes para el Jefe de Taller en el detalle de la orden
+
+[RN42](../dominio/02-reglas-de-negocio.md), CU-19 y DTC-294 dejan ver al Jefe de Taller los importes de materiales, tercerizados, insumo de pintura y repuestos. El prototipo V5.0 no le muestra ningún importe en el detalle de la orden, como DTC-7 (escenario 11); solo los ve al registrar la compra y al finalizar el trabajo.
+
+**Propuesta:** mostrarlos también en el detalle cuando se implemente DTC-294, y ajustar entonces el escenario 11 de DTC-7.
+
+### DOC-70 · Material utilizado
+
+CU-30 y el prototipo V5.0 piden la cantidad utilizada de cada material al finalizar. La hoja de ruta impresa de ese mismo prototipo no tiene un espacio para anotarla, que RNF04 pedía hasta la V1.4. Tampoco muestra las horas planificadas de cada proceso.
+
+**A resolver:** con el cliente, si se agrega el espacio a la hoja o si el Jefe de Taller obtiene el dato de otra forma.
+
+### DOC-71 · Cantidad realizada menor a la pedida
+
+El prototipo V5.0 permite finalizar una orden con menos unidades que las pedidas (CU-30). [RN41](../dominio/02-reglas-de-negocio.md) y CU-31 pasan la orden a `Entregado` solo cuando se entrega toda la cantidad pedida, y el prototipo permite entregar la cantidad pedida aunque se hayan hecho menos unidades.
+
+**A resolver:** con el cliente, si la entrega y la facturación se limitan a la cantidad realizada y cómo se cierra la orden.
+
+### DOC-72 · Compra adicional en Pendiente de compra de material
+
+CU-25 (A7) admite una compra adicional en cualquier estado anterior a `Finalizado`. El prototipo V5.0 la ofrece desde `MaterialPedido` y no en `PteCompraMaterial`.
+
+**A resolver:** qué estados la admiten.
+
+### DOC-73 · «Eliminar» y «dar de baja»
+
+El prototipo V5.0 usa «Eliminar» en todos los textos donde decía «Dar de baja»; sigue siendo una baja lógica. DTC-200 y DTC-202 ya usan «eliminar». Los nombres de los casos de uso, los requerimientos y las historias de los sprints anteriores dicen «baja».
+
+**Propuesta:** conservar «baja» como término del dominio y «Eliminar» como texto de la interfaz.
+
+### DOC-74 · Pintura y repuestos utilizados
+
+El prototipo V5.0 pide, al registrar la finalización, los litros de pintura y las unidades de repuestos utilizados. [HU-30](../dominio/historias-de-usuario/sprint5/hu-30-registrar-finalizacion-de-trabajo.md) (escenarios 10 y 19), CU-30 y RN40 toman el costo real de la contratación (CU-63) y no piden esos datos.
+
+**Decisión del contrato V5 (D-140):** la finalización no los recibe; hasta que exista CU-63 quedan pendientes y el desvío total es parcial.
+
+### DOC-75 · Costo real de las contrataciones sin CU-63
+
+HU-30 calcula el desvío de tercerizados, pintura y repuestos con su costo real (escenario 10), avisa los pendientes (escenario 19) y recalcula al registrarlos después (escenario 20). Ese costo se registra con CU-63 (DTC-250), que no está en el Sprint 5. En este sprint toda orden con contrataciones cotizadas queda con el desvío parcial, y los escenarios 10 y 20 no se pueden probar completos.
+
+**A resolver:** con el Product Owner, si CU-63 entra en el sprint o si esos escenarios se verifican cuando se implemente.
+
+### DOC-76 · Descripción del rol Jefe de Taller
+
+El prototipo V5.0 describe al rol, al asignarlo, con «No ve precios ni costos». [RN42](../dominio/02-reglas-de-negocio.md) le deja ver los importes de materiales, tercerizados, insumo de pintura y repuestos, y el mismo prototipo se los muestra al registrar la compra y al finalizar.
+
+**Propuesta:** cambiar la descripción por «No ve precios de venta ni costos de mano de obra».
+
+### DOC-77 · Dólar para valorizar un proceso no cotizado
+
+CU-30 (A9) obtiene el valor del dólar con CU-65, es decir, el actual, para pasar a dólares el precio hora de un proceso no cotizado. RNF11 pide calcular «respetando el dólar registrado al cotizar» y el prototipo V5.0 usa el de la cotización. HU-30 (escenario 15) no dice cuál es.
+
+**Decisión del contrato V5 (D-142):** el dólar de la cotización, para que el desvío se mida con el mismo valor que lo cotizado.
+
+**Propuesta:** corregir A9 de CU-30 y quitarle la extensión CU-65.

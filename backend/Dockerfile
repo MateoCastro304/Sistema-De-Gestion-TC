@@ -58,6 +58,9 @@ ENV NODE_ENV=production
 COPY package*.json ./
 COPY prisma ./prisma/
 COPY prisma.config.ts ./
+# prisma.config.ts arma la URL con estos dos (migrate corre en esta imagen, que no tiene src/).
+# Si alguno de los dos importa otro archivo de src/, hay que sumarlo acá.
+COPY src/config/database-url.ts src/config/file-secrets.ts ./src/config/
 
 RUN npm ci --omit=dev && npm cache clean --force
 

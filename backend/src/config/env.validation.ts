@@ -14,6 +14,8 @@ import {
   ValidateIf,
   validateSync,
 } from 'class-validator';
+import { DatabaseUrl } from './database-url';
+import { FileSecrets } from './file-secrets';
 
 enum Entorno {
   Development = 'development',
@@ -21,8 +23,8 @@ enum Entorno {
   Test = 'test',
 }
 
+// Solo s3: no hay almacenamiento local (AUD-13). Sin STORAGE_DRIVER, dev y test arrancan sin almacenamiento.
 enum StorageDriver {
-  Local = 'local',
   S3 = 's3',
 }
 
@@ -139,8 +141,10 @@ class EnvironmentVariables {
   @IsString()
   APP_TIMEZONE?: string;
 
-  @IsOptional()
-  @IsEnum(StorageDriver)
+  // Fail fast: en producción, sin almacenamiento el backend no arranca (antes arrancaba y fallaba
+  // con el primer archivo). En dev y test es opcional: sin ella, subir archivos falla con un mensaje.
+  @ValidateIf((env: EnvironmentVariables) => env.NODE_ENV === Entorno.Production || env.STORAGE_DRIVER !== undefined)
+  @IsEnum(StorageDriver, { message: 'STORAGE_DRIVER tiene que ser s3 (en producción es obligatoria)' })
   STORAGE_DRIVER?: StorageDriver;
 
   // Solo hacen falta si el driver es s3.
@@ -196,13 +200,38 @@ class EnvironmentVariables {
 }
 
 export function validate(config: Record<string, unknown>) {
-  const validatedConfig = plainToInstance(EnvironmentVariables, config, {
+  // Primero los secretos que llegan como archivo (`X_FILE`): después se validan como cualquier `X`.
+  const secrets = FileSecrets.resolve(config);
+  const errors = [...secrets.errors];
+  // Variables cuyo error ya se informó: no se repite "falta" o "es corta" por la misma causa.
+  const alreadyReported = new Set<string>(Object.keys(secrets.failures));
+
+  // Sin DATABASE_URL (prod) se arma con las POSTGRES_*. Queda en la configuración validada y, por
+  // eso, en process.env, donde la lee PrismaService.
+  // Recibe el entorno original: resuelve POSTGRES_PASSWORD_FILE por su cuenta, como en prisma.config.ts.
+  const env = { ...secrets.env };
+  if (secrets.failures.POSTGRES_PASSWORD) {
+    alreadyReported.add('DATABASE_URL');
+  } else {
+    try {
+      env.DATABASE_URL = DatabaseUrl.from(config);
+    } catch (error) {
+      errors.push((error as Error).message);
+      alreadyReported.add('DATABASE_URL');
+    }
+  }
+
+  const validatedConfig = plainToInstance(EnvironmentVariables, env, {
     enableImplicitConversion: true,
   });
 
-  const errors = validateSync(validatedConfig, {
-    skipMissingProperties: false,
-  }).map((error) => `${error.property}: ${Object.values(error.constraints ?? {}).join(', ')}`);
+  errors.push(
+    ...validateSync(validatedConfig, {
+      skipMissingProperties: false,
+    })
+      .filter((error) => !alreadyReported.has(error.property))
+      .map((error) => `${error.property}: ${Object.values(error.constraints ?? {}).join(', ')}`),
+  );
 
   // Con el mismo secreto, un refresh token pasaria como access token (y al reves).
   if (validatedConfig.JWT_SECRET && validatedConfig.JWT_SECRET === validatedConfig.JWT_REFRESH_SECRET) {

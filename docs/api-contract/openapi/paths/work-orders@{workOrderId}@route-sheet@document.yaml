@@ -1,0 +1,38 @@
+parameters:
+  - $ref: '../components/parameters/WorkOrderId.yaml'
+post:
+  summary: Generar el PDF de la hoja de ruta
+  description: 'Rol: `JT`, `ERP` o `EC`. En `IN_CONSTRUCTION` (para completar) o ya finalizada. Sin cuerpo; devuelve una URL firmada.'
+  operationId: createRouteSheetDocument
+  tags: [Órdenes de trabajo]
+  responses:
+    '200':
+      description: 'El PDF.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/QuotationReport.yaml'
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`WORK_ORDER_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`ROUTE_SHEET_NOT_AVAILABLE`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '502':
+      description: '`REPORT_GENERATION_FAILED`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

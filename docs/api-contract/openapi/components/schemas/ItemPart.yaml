@@ -1,0 +1,9 @@
+description: La pieza de un ítem o de un componente.
+allOf:
+  - $ref: './Part.yaml'
+  - type: object
+    required: [otherItemCount]
+    properties:
+      otherItemCount:
+        type: integer
+        description: Cantidad de otros ítems con esta pieza, en cualquier estado. Con `0`, al eliminar el ítem se elimina la pieza.

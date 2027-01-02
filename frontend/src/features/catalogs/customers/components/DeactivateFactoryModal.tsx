@@ -20,19 +20,19 @@ interface DeactivateFactoryModalProps {
 /** Aviso de la ventana según cuántos encargados se dan de baja (prototipo). */
 function managersNotice(count: number): string {
   if (count === 0) return 'La fábrica no tiene encargados activos.'
-  if (count === 1) return 'También se da de baja su encargado (el de la lista).'
-  return `También se dan de baja sus ${count} encargados (los de la lista).`
+  if (count === 1) return 'También se elimina su encargado (el de la lista).'
+  return `También se eliminan sus ${count} encargados (los de la lista).`
 }
 
 /** Aviso al terminar (prototipo). */
 function successMessage(count: number): string {
-  if (count === 0) return 'Fábrica dada de baja.'
-  if (count === 1) return 'Fábrica dada de baja junto con su encargado.'
-  return `Fábrica dada de baja junto con sus ${count} encargados.`
+  if (count === 0) return 'Fábrica eliminada.'
+  if (count === 1) return 'Fábrica eliminada junto con su encargado.'
+  return `Fábrica eliminada junto con sus ${count} encargados.`
 }
 
 /**
- * "Dar de baja fábrica" (CU-61): pide confirmación con sus encargados activos
+ * "Eliminar fábrica" (CU-61, baja lógica): pide confirmación con sus encargados activos
  * y un motivo opcional. Si la fábrica tiene cotizaciones en curso no se da de
  * baja y la ventana las lista.
  */
@@ -61,7 +61,7 @@ function DeactivateFactoryDialog({ open, onClose, factory, activeManagers }: Dea
         onClose()
       },
       onError: (error) => {
-        showToast('error', factoryErrorMessage(error, 'No se pudo dar de baja la fábrica.'))
+        showToast('error', factoryErrorMessage(error, 'No se pudo eliminar la fábrica.'))
         onClose()
       },
     })
@@ -71,7 +71,7 @@ function DeactivateFactoryDialog({ open, onClose, factory, activeManagers }: Dea
     <Modal
       open={open}
       onClose={onClose}
-      title="Dar de baja fábrica"
+      title="Eliminar fábrica"
       tone="danger"
       size="md"
       footer={
@@ -83,14 +83,14 @@ function DeactivateFactoryDialog({ open, onClose, factory, activeManagers }: Dea
           {!blocked && (
             <Button variant="danger" onClick={confirm} disabled={deactivate.isPending}>
               <IconTrash />
-              {deactivate.isPending ? 'Dando de baja…' : 'Dar de baja'}
+              {deactivate.isPending ? 'Eliminando…' : 'Eliminar'}
             </Button>
           )}
         </>
       }
     >
       <p>
-        ¿Seguro que querés dar de baja <strong>{factory.name}</strong>? Su código {factory.code} no se va a poder
+        ¿Seguro que querés eliminar <strong>{factory.name}</strong>? Su código {factory.code} no se va a poder
         volver a usar.
       </p>
 

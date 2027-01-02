@@ -1,0 +1,68 @@
+parameters:
+  - $ref: '../components/parameters/WorkOrderId.yaml'
+get:
+  summary: Consultar los datos para finalizar
+  description: 'Rol: `JT`. Solo en `IN_CONSTRUCTION`.'
+  operationId: getWorkOrderCompletion
+  tags: [Órdenes de trabajo]
+  responses:
+    '200':
+      description: 'Procesos, materiales, contrataciones pendientes y avance.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/WorkOrderCompletion.yaml'
+    '400':
+      $ref: '../components/responses/InvalidPathParameter.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`WORK_ORDER_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`WORK_ORDER_INVALID_STATUS`, con `currentStatus`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+post:
+  summary: Registrar la finalización
+  description: 'Rol: `JT`. La orden pasa de `IN_CONSTRUCTION` a `FINISHED`, se calculan los desvíos y se elimina el avance.'
+  operationId: completeWorkOrder
+  tags: [Órdenes de trabajo]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/CompletionRequest.yaml'
+  responses:
+    '200':
+      description: 'La orden finalizada y los desvíos que ve el `JT`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/CompletionResult.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`WORK_ORDER_NOT_FOUND`, `EMPLOYEE_NOT_FOUND` o `PROCESS_TYPE_NOT_FOUND`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`WORK_ORDER_INVALID_STATUS`, con `currentStatus`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'

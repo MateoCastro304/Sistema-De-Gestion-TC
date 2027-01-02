@@ -7,11 +7,11 @@ get:
   tags: [Empleados]
   responses:
     '200':
-      description: El empleado.
+      description: El empleado, con los datos de su baja y sus solicitudes abiertas.
       content:
         application/json:
           schema:
-            $ref: '../components/schemas/Employee.yaml'
+            $ref: '../components/schemas/EmployeeDetail.yaml'
     '400':
       $ref: '../components/responses/InvalidPathParameter.yaml'
     '401':
@@ -20,6 +20,74 @@ get:
       $ref: '../components/responses/Forbidden.yaml'
     '404':
       description: '`EMPLOYEE_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+patch:
+  summary: Modificar empleado
+  description: 'Rol: `AS`. Solo un empleado activo. No cambia los roles ni el nombre de usuario.'
+  operationId: updateEmployee
+  tags: [Empleados]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/EmployeeUpdate.yaml'
+  responses:
+    '200':
+      description: El empleado como quedó.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/EmployeeDetail.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`EMPLOYEE_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: '`EMPLOYEE_ALREADY_INACTIVE` o `EMPLOYEE_DNI_TAKEN`.'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+delete:
+  summary: Dar de baja empleado
+  description: 'Rol: `AS`. Baja lógica: también desactiva su usuario y cierra sus sesiones. El DNI no se libera.'
+  operationId: deactivateEmployee
+  tags: [Empleados]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/EmployeeDeactivateRequest.yaml'
+  responses:
+    '204':
+      description: Empleado dado de baja.
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      description: '`EMPLOYEE_NOT_FOUND`'
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Error.yaml'
+    '409':
+      description: 'En este orden: `EMPLOYEE_ALREADY_INACTIVE`, `LAST_ACTIVE_ADMIN` o `CANNOT_DELETE_SELF`.'
       content:
         application/json:
           schema:

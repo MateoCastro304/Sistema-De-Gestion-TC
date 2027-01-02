@@ -1,0 +1,73 @@
+type: object
+required: [workOrder, currency, purchaseOrderDate, lastPurchaseDate, quotedMaterials, additionalPurchases, pieces]
+properties:
+  workOrder:
+    $ref: './WorkOrderSummary.yaml'
+  currency:
+    $ref: './Currency.yaml'
+  purchaseOrderDate:
+    type: string
+    format: date
+    description: La fecha mínima de una compra.
+  lastPurchaseDate:
+    type: string
+    format: date
+    nullable: true
+    description: La fecha mínima de la recepción.
+  quotedMaterials:
+    type: array
+    description: Uno por cada pieza con material cotizado.
+    items:
+      type: object
+      required: [itemId, componentPath, description, quoted, purchase]
+      properties:
+        itemId:
+          type: integer
+        componentPath:
+          $ref: './ComponentPath.yaml'
+        description:
+          type: string
+        quoted:
+          type: object
+          required: [material, supplier, presentation, unit, quantity, unitPrice, cost]
+          properties:
+            material:
+              allOf:
+                - $ref: './MaterialRef.yaml'
+                - type: object
+                  required: [active]
+                  properties:
+                    active:
+                      type: boolean
+            supplier:
+              allOf:
+                - $ref: './SupplierRef.yaml'
+                - type: object
+                  required: [active]
+                  properties:
+                    active:
+                      type: boolean
+            presentation:
+              type: string
+            unit:
+              $ref: './MeasureUnit.yaml'
+            quantity:
+              type: number
+            unitPrice:
+              type: number
+            cost:
+              type: number
+        purchase:
+          type: object
+          nullable: true
+          description: '`null` si está pendiente.'
+          allOf:
+            - $ref: './MaterialPurchase.yaml'
+  additionalPurchases:
+    type: array
+    items:
+      $ref: './MaterialPurchase.yaml'
+  pieces:
+    type: array
+    items:
+      $ref: './WorkOrderPiece.yaml'
